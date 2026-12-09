@@ -1,0 +1,66 @@
+# Two-Tone Value Standard
+
+**Status:** Approved v1.0  
+**Scope:** Numeric values, percentages, stacking, and rounding across the simulator
+
+## 1. Whole-number rule
+
+All stored, resolved, displayed, and event-recorded numeric values must be whole numbers. This includes:
+
+- Stats and stat allocations
+- Current and maximum HP
+- Damage, healing, and Overheal amounts
+- Durations and counters
+- Percentages and percentage modifiers
+
+A percentage is written as an integer: `10` means 10%.
+
+## 2. Rounding rule
+
+When a calculation produces a fractional result, round to the nearest whole number. An exact `.5` rounds up.
+
+Apply rounding when the result becomes a gameplay value, such as a derived stat, effective source percentage, or HP amount. Do not store or emit fractional values in unit state or event records.
+
+Examples:
+
+| Calculated result | Stored value |
+|---:|---:|
+| 10.2 | 10 |
+| 10.5 | 11 |
+| 10.8 | 11 |
+
+## 3. Additive percentage sources
+
+Separate percentage sources that affect the same value are added together before being applied.
+
+```text
+20% source + 10% source = 30% total
+```
+
+For example, two Vitality sources of 20% and 10% produce 30% total Vitality.
+
+## 4. Increasing an individual source
+
+An effect that increases a percentage source changes that source’s magnitude relative to its original value. The percentage modifiers applied to the same source are added together before scaling it.
+
+```text
+effective_source_percent =
+  round_nearest(base_source_percent × (100 + sum_of_source_modifiers) ÷ 100)
+```
+
+For example, a 100% increase to a 20% Vitality source makes that source 40%, not 120%.
+
+If that 40% source is combined with a separate 10% source, the total is 50%. Multiple increases to one source do not compound in application order; their modifier percentages are added first.
+
+## 5. Applying a combined percentage
+
+After calculating and adding the effective sources, apply their combined whole-number percentage to the relevant base value. Round the resulting gameplay value using the rounding rule above.
+
+For example, 30% Vitality applied to 100 max HP increases max HP by 30, giving 130 max HP.
+
+## 6. Consistency with other standards
+
+- Stat derivation from the 500-point budget uses this rounding rule.
+- HP, Heal, Overheal, Revive, and Vitality calculations use this rounding rule.
+- Event records store the whole-number values that were actually resolved.
+- Percentage-source stacking follows this standard even when the sources come from different units or mechanics.
