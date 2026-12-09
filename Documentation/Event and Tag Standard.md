@@ -39,6 +39,7 @@ Every event has:
 | `round`, `turn_id` | When it happened |
 | `event_type` | Canonical name for the event |
 | `mechanic_id` | Mechanic that produced the event |
+| `damage_type` | Required for `health.damage`; one of `physical`, `magical`, `mixed`, or `true` |
 | `actor_id` | Unit or system process that triggered it |
 | `credit_source_id` | Unit credited for the effect; may differ from `actor_id` |
 | `target_id` | Unit affected; one target per effect event |
@@ -66,12 +67,13 @@ Use lowercase dot-separated names from a controlled registry:
 Tags come from a fixed, versioned catalog:
 
 - `domain.*` — `domain.health`, `domain.status`, `domain.turn_order`, `domain.resource`
+- `damage.*` — `damage.physical`, `damage.magical`, `damage.mixed`, `damage.true`
 - `effect.*` — `effect.damage`, `effect.heal`, `effect.overheal`, `effect.vitality`, `effect.shield`, `effect.buff`, `effect.debuff`, `effect.control`, `effect.knockout`, `effect.revival`
 - `target.*` — `target.self`, `target.ally`, `target.enemy`, `target.team`, `target.area`
 - `trigger.*` — `trigger.action`, `trigger.passive`, `trigger.turn_start`, `trigger.turn_end`, `trigger.status_tick`, `trigger.reaction`
 - `metric.*` — `metric.hp_loss`, `metric.hp_restored`, `metric.overheal_added`, `metric.damage_prevented`, `metric.units_knocked_out`, `metric.units_revived`, `metric.actions_denied`
 
-Every effect event must have one `domain.*` tag and one `effect.*` tag. Target and trigger tags describe how this particular event occurred. Metric tags identify events that can contribute to performance analysis.
+Every effect event must have one `domain.*` tag and one `effect.*` tag. A `health.damage` event must also have exactly one `damage.*` tag matching its `damage_type` field. Target and trigger tags describe how this particular event occurred. Metric tags identify events that can contribute to performance analysis.
 
 Mechanics declare their stable tags; events inherit those tags and add the applicable target and trigger tags. Unknown tags or unregistered mechanics fail validation.
 
@@ -122,12 +124,14 @@ Each lifecycle event for the same effect shares an `effect_instance_id`. The `ca
   "turn_id": "turn_07",
   "event_type": "health.damage",
   "mechanic_id": "basic_attack",
+  "damage_type": "physical",
   "actor_id": "unit_a1",
   "credit_source_id": "unit_a1",
   "target_id": "enemy_b2",
   "tags": [
     "domain.health",
     "effect.damage",
+    "damage.physical",
     "target.enemy",
     "trigger.action",
     "metric.hp_loss"
@@ -153,6 +157,7 @@ Each lifecycle event for the same effect shares an `effect_instance_id`. The `ca
 - Event sequence numbers increase and events are append-only.
 - Every referenced actor, target, action, mechanic, and parent event must exist, except for an explicitly defined system actor.
 - Every event uses a registered event type and registered tags.
+- Every `health.damage` event has exactly one valid `damage_type` and its matching `damage.*` tag.
 - Amounts and state changes must agree.
 - Persistent effects must declare a duration policy and an effect instance ID.
 - Battle summaries and character ratings are derived from the event log, not separately maintained counters.
