@@ -24,7 +24,7 @@ A baseline unit allocates 100 budget points to each stat:
 
 ## 3. Allocation rule
 
-Each unit definition must provide a nonnegative whole-number allocation for all five stats. The allocations must total exactly 500:
+Each unit definition must provide a nonnegative whole-number allocation for all five stats. The HP allocation must be at least 1; other stat allocations may be zero. The allocations must total exactly 500:
 
 `HP budget + Attack budget + Physical Defense budget + Magical Defense budget + Speed budget = 500`
 
@@ -83,6 +83,7 @@ At initialization, the simulator validates the allocation and derives the base s
 - Apply the same baseline values and conversion formula to characters and enemies.
 - Require all five allocation fields.
 - Require every allocation to be a nonnegative integer.
+- Require the HP allocation to be at least 1.
 - Require the allocation sum to equal exactly 500.
 - Preserve fractional derived stats internally. Round only where a specific battle formula or display rule requires it.
 - Keep a unit's original allocation unchanged during battle.
@@ -101,7 +102,7 @@ Validation errors should identify the invalid field or the incorrect total.
 
 ## 8. Open balancing decision
 
-This draft permits an allocation of zero to any stat, which produces an actual base stat of zero. Decide later whether characters or enemies need minimum or maximum allocations for specific stats, especially HP and Speed. Until those limits are specified, the simulator should enforce the 500-point total but not invent additional caps.
+This draft permits zero allocations for Attack, Physical Defense, Magical Defense, and Speed. HP allocation must be at least 1 so every unit has positive maximum health. Decide later whether other stats need minimum or maximum allocations.
 
 ## 9. Implementation sequence
 
