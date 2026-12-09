@@ -5,7 +5,7 @@
 
 ## 1. HP values and battle start
 
-Every character and enemy has `current_hp` and `max_hp`. Maximum HP is derived from the unit’s stat allocation and must be greater than zero.
+Every character and enemy has whole-number `current_hp` and `max_hp`. Maximum HP is derived from the unit’s stat allocation and must be greater than zero. Percentage inputs are whole numbers: `30` means 30%. Calculated HP amounts are rounded to the nearest whole number, with `.5` rounded up.
 
 At the start of every battle:
 
@@ -36,7 +36,7 @@ When current HP reaches zero:
 A Heal mechanic specifies `heal_percent`, such as `30` for 30% of max HP:
 
 ```text
-heal_requested = max_hp × heal_percent ÷ 100
+heal_requested = round_nearest(max_hp × heal_percent ÷ 100)
 heal_applied = min(heal_requested, max(0, max_hp - current_hp))
 new_current_hp = current_hp + heal_applied
 ```
@@ -48,7 +48,7 @@ Ordinary Heal stops at max HP. Any unapplied portion is recorded and does not be
 An Overheal mechanic specifies its own `overheal_percent`. Its percentage defines the effect’s total HP restoration, based on max HP:
 
 ```text
-effect_amount = max_hp × overheal_percent ÷ 100
+effect_amount = round_nearest(max_hp × overheal_percent ÷ 100)
 heal_part = min(effect_amount, max(0, max_hp - current_hp))
 overheal_part = effect_amount - heal_part
 new_current_hp = current_hp + effect_amount
@@ -65,7 +65,7 @@ A downed character cannot receive Overheal; they require Revive.
 A Revive mechanic specifies `revive_percent`, based on max HP:
 
 ```text
-revived_current_hp = max_hp × revive_percent ÷ 100
+revived_current_hp = round_nearest(max_hp × revive_percent ÷ 100)
 ```
 
 Revive applies only to a downed ally. It sets current HP to this amount and returns the ally to active. If the amount exceeds max HP, the excess is recorded as Overheal. Revive is distinct from Heal.
@@ -75,8 +75,8 @@ Revive applies only to a downed ally. It sets current HP to this amount and retu
 **Vitality** increases max HP by a percentage while preserving the unit’s current HP ratio:
 
 ```text
-new_max_hp = old_max_hp × (1 + vitality_percent ÷ 100)
-new_current_hp = old_current_hp × (new_max_hp ÷ old_max_hp)
+new_max_hp = round_nearest(old_max_hp × (100 + vitality_percent) ÷ 100)
+new_current_hp = round_nearest(old_current_hp × new_max_hp ÷ old_max_hp)
 ```
 
 For example, 70/100 HP becomes 140/200 HP after a 100% Vitality increase. Vitality is a stat change, not a Heal. A downed character remains at zero HP and stays downed.
@@ -97,6 +97,5 @@ Vitality emits linked max-HP and current-HP change events. Its current-HP change
 
 ## 8. Remaining decisions
 
-- How fractional HP values are stored and rounded.
 - Whether Vitality expiration and max-HP decreases use the same proportional adjustment as increases.
 - Which units a specific Heal or Overheal mechanic may target; this is determined by each mechanic’s target rules.
