@@ -28,19 +28,19 @@ Each unit definition must provide a nonnegative whole-number allocation for all 
 
 `HP budget + Attack budget + Physical Defense budget + Magical Defense budget + Speed budget = 500`
 
-The simulator derives each base stat using:
+The simulator derives each base stat using the Value Standard rounding rule:
 
-`actual stat = baseline stat × (allocated budget ÷ 100)`
+`actual stat = round_nearest(baseline stat × allocated budget ÷ 100)`
 
 Equivalent conversion rules:
 
 | Stat | Derived base stat |
 |---|---|
-| HP | `100 × (HP budget ÷ 100)` |
-| Attack | `20 × (Attack budget ÷ 100)` |
-| Physical Defense | `4 × (Physical Defense budget ÷ 100)` |
-| Magical Defense | `4 × (Magical Defense budget ÷ 100)` |
-| Speed | `20 × (Speed budget ÷ 100)` |
+| HP | `round_nearest(100 × HP budget ÷ 100)` |
+| Attack | `round_nearest(20 × Attack budget ÷ 100)` |
+| Physical Defense | `round_nearest(4 × Physical Defense budget ÷ 100)` |
+| Magical Defense | `round_nearest(4 × Magical Defense budget ÷ 100)` |
+| Speed | `round_nearest(20 × Speed budget ÷ 100)` |
 
 The allocation is stored in the unit definition. The simulator derives the base stats from it; designers should not enter a separate stat line that could disagree with the allocation.
 
@@ -52,8 +52,8 @@ A character could use this allocation:
 |---|---:|---:|
 | HP | 140 | 140 |
 | Attack | 130 | 26 |
-| Physical Defense | 80 | 3.2 |
-| Magical Defense | 70 | 2.8 |
+| Physical Defense | 80 | 3 |
+| Magical Defense | 70 | 3 |
 | Speed | 80 | 16 |
 | **Total** | **500** | — |
 
@@ -85,7 +85,7 @@ At initialization, the simulator validates the allocation and derives the base s
 - Require every allocation to be a nonnegative integer.
 - Require the HP allocation to be at least 1.
 - Require the allocation sum to equal exactly 500.
-- Preserve fractional derived stats internally. Round only where a specific battle formula or display rule requires it.
+- Store and use derived stats as whole numbers, using the Value Standard rounding rule.
 - Keep a unit's original allocation unchanged during battle.
 - Apply temporary buffs and debuffs as runtime modifiers to effective stats; they do not alter the original budget allocation.
 - In this version, the 500-point budget defines baseline stats before temporary battle effects.
