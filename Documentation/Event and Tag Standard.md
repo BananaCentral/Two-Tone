@@ -1,0 +1,153 @@
+# Two-Tone Event and Tag Standard
+
+**Status:** Draft v0.1  
+**Scope:** Event records and mechanic tags for battle simulation
+
+## 1. Purpose
+
+This standard defines how the simulator records what happens during a battle. Every mechanic must be traceable: what caused an effect, what it affected, how much changed, when it happened, and how long it lasts.
+
+Tags classify events. Structured fields store actors, targets, amounts, timing, and duration. A tag such as `effect.damage` must not encode a value such as “18 HP” or “two turns.”
+
+## 2. Core rule
+
+Every mechanic is registered with a unique `mechanic_id` and a fixed set of tags. Every resolved action produces an action-result event, and every resulting state change produces an effect event.
+
+A mechanic can produce several events. An area attack, for example, produces one damage event per target.
+
+## 3. Registered mechanic
+
+Each mechanic definition contains:
+
+| Field | Meaning |
+|---|---|
+| `mechanic_id` | Stable identifier, such as `basic_attack` or `poison` |
+| `tags` | Classification tags used by events from this mechanic |
+| `event_types` | Types of events this mechanic can produce |
+| `duration_policy` | Required only if the mechanic creates a lasting effect |
+
+## 4. Required event fields
+
+Every event has:
+
+| Field | Meaning |
+|---|---|
+| `schema_version` | Version of this event format |
+| `event_id` | Unique event identifier |
+| `battle_id` | Battle this event belongs to |
+| `sequence` | Monotonically increasing order within the battle |
+| `round`, `turn_id` | When it happened |
+| `event_type` | Canonical name for the event |
+| `mechanic_id` | Mechanic that produced the event |
+| `actor_id` | Unit or system process that triggered it |
+| `credit_source_id` | Unit credited for the effect; may differ from `actor_id` |
+| `target_id` | Unit affected; one target per effect event |
+| `tags` | Registered mechanic tags plus relevant context tags |
+| `caused_by` | Event or action IDs that led to this one |
+| `amount` | Values relevant to the event |
+| `state_change` | Field changed, with before and after values |
+| `duration` | Required for lasting effects; otherwise `null` |
+
+## 5. Event names
+
+Use lowercase dot-separated names from a controlled registry:
+
+- Actions: `action.resolved`
+- Health: `health.damage`, `health.heal`, `health.max_changed`
+- Unit state: `unit.knocked_out`, `unit.revived`
+- Lasting effects: `status.applied`, `status.ticked`, `status.refreshed`, `status.removed`, `status.expired`
+- Turn order: `turn.started`, `turn.ended`
+- Resources: `resource.changed`
+
+`action.resolved` records the outcome, such as `hit`, `miss`, `blocked`, or `cancelled`. Effect events record the actual changes caused by that action. An invalid command is rejected before becoming a battle event.
+
+## 6. Tag categories
+
+Tags come from a fixed, versioned catalog:
+
+- `domain.*` — `domain.health`, `domain.status`, `domain.turn_order`, `domain.resource`
+- `effect.*` — `effect.damage`, `effect.heal`, `effect.shield`, `effect.buff`, `effect.debuff`, `effect.control`, `effect.knockout`, `effect.revival`
+- `target.*` — `target.self`, `target.ally`, `target.enemy`, `target.team`, `target.area`
+- `trigger.*` — `trigger.action`, `trigger.passive`, `trigger.turn_start`, `trigger.turn_end`, `trigger.status_tick`, `trigger.reaction`
+- `metric.*` — `metric.hp_loss`, `metric.hp_restored`, `metric.damage_prevented`, `metric.units_knocked_out`, `metric.units_revived`, `metric.actions_denied`
+
+Every effect event must have one `domain.*` tag and one `effect.*` tag. Target and trigger tags describe how this particular event occurred. Metric tags identify events that can contribute to performance analysis.
+
+Mechanics declare their stable tags; events inherit those tags and add the applicable target and trigger tags. Unknown tags or unregistered mechanics fail validation.
+
+## 7. Amounts and state changes
+
+For damage, record:
+
+- `calculated`: damage after the attack’s power and defense calculations
+- `prevented`: damage absorbed or reduced before HP loss
+- `applied`: actual HP removed, capped at the target’s remaining HP
+
+For healing, record:
+
+- `requested`: healing attempted
+- `applied`: actual HP restored, capped at the target’s missing HP
+
+The `state_change` before and after values must agree with the applied amount. This lets performance analysis count actual HP loss or restoration without inflating results through overkill or overhealing.
+
+## 8. Duration and cause tracking
+
+Lasting effects use a duration object, for example:
+
+```json
+{
+  "value": 2,
+  "unit": "target_turns",
+  "tick_at": "turn_start",
+  "remaining": 2
+}
+```
+
+Each lifecycle event for the same effect shares an `effect_instance_id`. The `caused_by` field links an effect back to its action and earlier events. For a damage-over-time tick, `actor_id` can identify the trigger while `credit_source_id` identifies the unit that applied the effect.
+
+## 9. Example damage event
+
+```json
+{
+  "schema_version": "1.0",
+  "event_id": "evt_0018",
+  "battle_id": "battle_01",
+  "sequence": 18,
+  "round": 2,
+  "turn_id": "turn_07",
+  "event_type": "health.damage",
+  "mechanic_id": "basic_attack",
+  "actor_id": "unit_a1",
+  "credit_source_id": "unit_a1",
+  "target_id": "enemy_b2",
+  "tags": [
+    "domain.health",
+    "effect.damage",
+    "target.enemy",
+    "trigger.action",
+    "metric.hp_loss"
+  ],
+  "caused_by": ["action_07"],
+  "amount": {
+    "calculated": 24,
+    "prevented": 4,
+    "applied": 20,
+    "unit": "HP"
+  },
+  "state_change": {
+    "field": "current_hp",
+    "before": 60,
+    "after": 40
+  },
+  "duration": null
+}
+```
+
+## 10. Validation invariants
+
+- Event sequence numbers increase and events are append-only.
+- Every referenced actor, target, action, mechanic, and parent event must exist, except for an explicitly defined system actor.
+- Every event uses a registered event type and registered tags.
+- Amounts and state changes must agree.
+- Persistent effects must declare a duration policy and an effect instance ID.
+- Battle summaries and character ratings are derived from the event log, not separately maintained counters.
