@@ -53,8 +53,8 @@ Every event has:
 Use lowercase dot-separated names from a controlled registry:
 
 - Actions: `action.resolved`
-- Health: `health.damage`, `health.heal`, `health.max_changed`
-- Unit state: `unit.knocked_out`, `unit.revived`
+- Health: `health.damage`, `health.heal`, `health.overheal`, `health.revive_restore`, `health.max_changed`, `health.current_changed`
+- Unit state: `unit.knocked_out`, `unit.revived`, `unit.removed`
 - Lasting effects: `status.applied`, `status.ticked`, `status.refreshed`, `status.removed`, `status.expired`
 - Turn order: `turn.started`, `turn.ended`
 - Resources: `resource.changed`
@@ -66,10 +66,10 @@ Use lowercase dot-separated names from a controlled registry:
 Tags come from a fixed, versioned catalog:
 
 - `domain.*` — `domain.health`, `domain.status`, `domain.turn_order`, `domain.resource`
-- `effect.*` — `effect.damage`, `effect.heal`, `effect.shield`, `effect.buff`, `effect.debuff`, `effect.control`, `effect.knockout`, `effect.revival`
+- `effect.*` — `effect.damage`, `effect.heal`, `effect.overheal`, `effect.vitality`, `effect.shield`, `effect.buff`, `effect.debuff`, `effect.control`, `effect.knockout`, `effect.revival`
 - `target.*` — `target.self`, `target.ally`, `target.enemy`, `target.team`, `target.area`
 - `trigger.*` — `trigger.action`, `trigger.passive`, `trigger.turn_start`, `trigger.turn_end`, `trigger.status_tick`, `trigger.reaction`
-- `metric.*` — `metric.hp_loss`, `metric.hp_restored`, `metric.damage_prevented`, `metric.units_knocked_out`, `metric.units_revived`, `metric.actions_denied`
+- `metric.*` — `metric.hp_loss`, `metric.hp_restored`, `metric.overheal_added`, `metric.damage_prevented`, `metric.units_knocked_out`, `metric.units_revived`, `metric.actions_denied`
 
 Every effect event must have one `domain.*` tag and one `effect.*` tag. Target and trigger tags describe how this particular event occurred. Metric tags identify events that can contribute to performance analysis.
 
@@ -87,6 +87,9 @@ For healing, record:
 
 - `requested`: healing attempted
 - `applied`: actual HP restored, capped at the target’s missing HP
+- `unapplied`: healing that could not be applied because the target was already at or above max HP
+
+Overheal records the total effect amount and splits it into the portion that fills missing HP and the portion added above max HP. Vitality records max-HP and current-HP changes as linked events; the current-HP change is not tagged as healing.
 
 The `state_change` before and after values must agree with the applied amount. This lets performance analysis count actual HP loss or restoration without inflating results through overkill or overhealing.
 
