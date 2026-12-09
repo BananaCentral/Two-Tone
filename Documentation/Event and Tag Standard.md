@@ -77,6 +77,8 @@ Mechanics declare their stable tags; events inherit those tags and add the appli
 
 ## 7. Amounts and state changes
 
+All stored, resolved, displayed, and event-recorded numeric values must be whole numbers. Percentage values are integers, with `20` meaning 20%. When a calculation produces a fractional value, round to the nearest whole number; an exact `.5` rounds up. Apply rounding when a calculated value becomes a gameplay value or event amount.
+
 For damage, record:
 
 - `calculated`: damage after the attack’s power and defense calculations
