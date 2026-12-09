@@ -1,0 +1,112 @@
+# Two-Tone Stat Budget Standard
+
+**Status:** Draft v0.1  
+**Scope:** Baseline stat allocation for all characters and enemies
+
+## 1. Purpose
+
+Every character and enemy is built from the same five base stats. Each unit receives a fixed **500-point stat budget**. The budget is distributed across the stats to create different unit profiles.
+
+The 500 points are **allocation points**, not the sum of the resulting in-battle stat values. Each stat has its own scale.
+
+## 2. Baseline values
+
+A baseline unit allocates 100 budget points to each stat:
+
+| Stat | Actual stat at 100 budget points |
+|---|---:|
+| HP | 100 |
+| Attack | 20 |
+| Physical Defense | 4 |
+| Magical Defense | 4 |
+| Speed | 20 |
+| **Total allocation** | **500** |
+
+## 3. Allocation rule
+
+Each unit definition must provide a nonnegative whole-number allocation for all five stats. The allocations must total exactly 500:
+
+`HP budget + Attack budget + Physical Defense budget + Magical Defense budget + Speed budget = 500`
+
+The simulator derives each base stat using:
+
+`actual stat = baseline stat × (allocated budget ÷ 100)`
+
+Equivalent conversion rules:
+
+| Stat | Derived base stat |
+|---|---|
+| HP | `100 × (HP budget ÷ 100)` |
+| Attack | `20 × (Attack budget ÷ 100)` |
+| Physical Defense | `4 × (Physical Defense budget ÷ 100)` |
+| Magical Defense | `4 × (Magical Defense budget ÷ 100)` |
+| Speed | `20 × (Speed budget ÷ 100)` |
+
+The allocation is stored in the unit definition. The simulator derives the base stats from it; designers should not enter a separate stat line that could disagree with the allocation.
+
+## 4. Example allocation
+
+A character could use this allocation:
+
+| Stat | Budget allocation | Derived base stat |
+|---|---:|---:|
+| HP | 140 | 140 |
+| Attack | 130 | 26 |
+| Physical Defense | 80 | 3.2 |
+| Magical Defense | 70 | 2.8 |
+| Speed | 80 | 16 |
+| **Total** | **500** | — |
+
+The budget totals 500 even though the resulting combat stats do not. Each stat retains its own baseline scale.
+
+## 5. Unit definition shape
+
+A unit definition stores the allocation, not manually calculated base stats:
+
+```json
+{
+  "unit_id": "example_character",
+  "stat_budget": {
+    "hp": 140,
+    "attack": 130,
+    "physical_defense": 80,
+    "magical_defense": 70,
+    "speed": 80
+  }
+}
+```
+
+At initialization, the simulator validates the allocation and derives the base stats from the baseline table.
+
+## 6. Standardization rules
+
+- Apply the same baseline values and conversion formula to characters and enemies.
+- Require all five allocation fields.
+- Require every allocation to be a nonnegative integer.
+- Require the allocation sum to equal exactly 500.
+- Preserve fractional derived stats internally. Round only where a specific battle formula or display rule requires it.
+- Keep a unit's original allocation unchanged during battle.
+- Apply temporary buffs and debuffs as runtime modifiers to effective stats; they do not alter the original budget allocation.
+- In this version, the 500-point budget defines baseline stats before temporary battle effects.
+
+## 7. Validation behavior
+
+The simulator must reject a unit definition if:
+
+- a stat allocation is missing;
+- an allocation is negative or not an integer; or
+- the five allocations do not sum to 500.
+
+Validation errors should identify the invalid field or the incorrect total.
+
+## 8. Open balancing decision
+
+This draft permits an allocation of zero to any stat, which produces an actual base stat of zero. Decide later whether characters or enemies need minimum or maximum allocations for specific stats, especially HP and Speed. Until those limits are specified, the simulator should enforce the 500-point total but not invent additional caps.
+
+## 9. Implementation sequence
+
+1. Define the baseline-stat table as the single source of truth.
+2. Implement allocation validation.
+3. Implement base-stat derivation from the allocation.
+4. Add unit definitions using this format.
+5. Add any minimums or maximums only after they are agreed and documented.
