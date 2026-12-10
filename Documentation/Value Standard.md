@@ -5,13 +5,14 @@
 
 ## 1. Whole-number rule
 
-All stored, resolved, displayed, and event-recorded numeric values must be whole numbers. This includes:
+All stored, resolved, and event-recorded numeric values must be whole numbers. Ability multipliers are the exception in display format: they are stored as whole-number quarter-units and displayed in 0.25 increments. This includes:
 
 - Stats and stat allocations
 - Current and maximum HP
 - Damage, healing, and Overheal amounts
 - Durations and counters
 - Percentages and percentage modifiers
+- Ability multiplier quarter-units
 
 A percentage is written as an integer: `10` means 10%.
 
@@ -19,7 +20,7 @@ A percentage is written as an integer: `10` means 10%.
 
 When a calculation produces a fractional result, round to the nearest whole number. An exact `.5` rounds up.
 
-Apply rounding when the result becomes a gameplay value, such as a derived stat, effective source percentage, or HP amount. Do not store or emit fractional values in unit state or event records.
+Apply rounding when the result becomes a gameplay value, such as a derived stat, effective source percentage, or HP amount. Do not store or emit fractional values in unit state or event records. Ability multipliers instead round to the nearest 0.25 increment; an exact halfway value rounds up. Store a multiplier as its number of quarter-units: for example, 1.0 is 4 quarter-units and 0.75 is 3.
 
 Examples:
 
@@ -64,3 +65,4 @@ For example, 30% Vitality applied to 100 max HP increases max HP by 30, giving 1
 - HP, Heal, Overheal, Revive, and Vitality calculations use this rounding rule.
 - Event records store the whole-number values that were actually resolved.
 - Percentage-source stacking follows this standard even when the sources come from different units or mechanics.
+- Damage multipliers use integer quarter-unit storage and the 0.25 increment rule.
