@@ -25,6 +25,8 @@ Each mechanic definition contains:
 | `tags` | Classification tags used by events from this mechanic |
 | `event_types` | Types of events this mechanic can produce |
 | `duration_policy` | Required only if the mechanic creates a lasting effect |
+| `speed_effect_percent` | For Speed Boost or Slow: whole-number percentage that modifies Speed |
+| `action_progress_percent` | For Action Advance or Action Delay: whole-number progress adjustment |
 | `ability_type` | For damaging abilities: `passive`, `basic_attack`, `skill`, or `ultimate` |
 | `target_side` | For targeted abilities: `ally` or `enemy` |
 | `target_shape` | For damaging abilities: `single`, `blast`, or `aoe` |
@@ -42,6 +44,10 @@ Every event has:
 | `battle_id` | Battle this event belongs to |
 | `sequence` | Monotonically increasing order within the battle |
 | `round`, `turn_id` | When it happened |
+| `cycle_id`, `cycle_number` | Required for cycle and turn-order events |
+| `cycle_value` | Fixed positive whole-number reference for the battle; recorded at battle start |
+| `rotation_value` | For turn-order events: exact numerator/denominator ratio |
+| `action_progress` | For progress events: exact numerator/denominator ratio; may be negative |
 | `event_type` | Canonical name for the event |
 | `mechanic_id` | Mechanic that produced the event |
 | `damage_type` | Required for `health.damage`; one of `physical`, `magical`, `mixed`, or `true` |
@@ -65,7 +71,9 @@ Use lowercase dot-separated names from a controlled registry:
 - Health: `health.damage`, `health.heal`, `health.overheal`, `health.revive_restore`, `health.max_changed`, `health.current_changed`
 - Unit state: `unit.knocked_out`, `unit.revived`, `unit.removed`
 - Lasting effects: `status.applied`, `status.ticked`, `status.refreshed`, `status.removed`, `status.expired`
-- Turn order: `turn.started`, `turn.ended`
+- Battle: `battle.started`
+- Cycles: `cycle.started`, `cycle.ended`
+- Turn order: `turn.speed_changed`, `turn.progress_changed`, `turn.ready`, `turn.started`, `turn.ended`
 - Resources: `resource.changed`
 
 `action.resolved` records the outcome, such as `hit`, `miss`, `blocked`, or `cancelled`. Effect events record the actual changes caused by that action. An invalid command is rejected before becoming a battle event.
@@ -76,11 +84,11 @@ Tags come from a fixed, versioned catalog:
 
 - `domain.*` — `domain.health`, `domain.status`, `domain.turn_order`, `domain.resource`
 - `damage.*` — `damage.physical`, `damage.magical`, `damage.mixed`, `damage.true`
-- `effect.*` — `effect.damage`, `effect.heal`, `effect.overheal`, `effect.vitality`, `effect.shield`, `effect.buff`, `effect.debuff`, `effect.control`, `effect.knockout`, `effect.revival`
+- `effect.*` — `effect.damage`, `effect.heal`, `effect.overheal`, `effect.vitality`, `effect.shield`, `effect.buff`, `effect.debuff`, `effect.control`, `effect.knockout`, `effect.revival`, `effect.action_advance`, `effect.action_delay`, `effect.speed_boost`, `effect.slow`
 - `target.*` — `target.self`, `target.ally`, `target.enemy`, `target.team`, `target.area`, `target.single`, `target.blast`, `target.aoe`
 - `distribution.*` — `distribution.full`, `distribution.distributed`
-- `trigger.*` — `trigger.action`, `trigger.passive`, `trigger.turn_start`, `trigger.turn_end`, `trigger.status_tick`, `trigger.reaction`
-- `metric.*` — `metric.hp_loss`, `metric.hp_restored`, `metric.overheal_added`, `metric.damage_prevented`, `metric.units_knocked_out`, `metric.units_revived`, `metric.actions_denied`
+- `trigger.*` — `trigger.action`, `trigger.passive`, `trigger.turn_start`, `trigger.turn_end`, `trigger.cycle_start`, `trigger.cycle_end`, `trigger.status_tick`, `trigger.reaction`
+- `metric.*` — `metric.hp_loss`, `metric.hp_restored`, `metric.overheal_added`, `metric.damage_prevented`, `metric.units_knocked_out`, `metric.units_revived`, `metric.actions_denied`, `metric.turns_advanced`, `metric.turns_delayed`
 
 Every effect event must have one `domain.*` tag and one `effect.*` tag. A `health.damage` event must also have exactly one `damage.*` tag matching its `damage_type` field. Ability damage events must have matching target-shape and distribution tags for their `target_shape` and `damage_distribution` fields, and record the `multiplier_quarters` used. Target and trigger tags describe how this particular event occurred. Metric tags identify events that can contribute to performance analysis.
 
@@ -171,6 +179,8 @@ Each lifecycle event for the same effect shares an `effect_instance_id`. The `ca
 - Event sequence numbers increase and events are append-only.
 - Every referenced actor, target, action, mechanic, and parent event must exist, except for an explicitly defined system actor.
 - Every event uses a registered event type and registered tags.
+- `cycle_value` is positive and does not change during a battle.
+- Turn-order ratios use exact integer numerator/denominator pairs; progress events record before and after ratios.
 - Every `health.damage` event has exactly one valid `damage_type` and its matching `damage.*` tag.
 - Ability damage events have valid `target_shape`, `damage_distribution`, and `multiplier_quarters` values with matching tags.
 - Amounts and state changes must agree.
