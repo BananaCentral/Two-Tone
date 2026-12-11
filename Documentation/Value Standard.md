@@ -16,6 +16,8 @@ All stored, resolved, and event-recorded numeric values must be whole numbers. A
 
 A percentage is written as an integer: `10` means 10%.
 
+Derived ratios, including Rotation Value and action progress, are stored as exact pairs of whole-number `numerator` and positive `denominator` fields. They may be displayed as decimals, but the stored ratio is not rounded. For example, `50 ÷ 100` is stored as `1/2` and may be displayed as `0.5`. Action progress may have a negative numerator when Action Delay creates a debt.
+
 ## 2. Rounding rule
 
 When a calculation produces a fractional result, round to the nearest whole number. An exact `.5` rounds up.
@@ -66,3 +68,4 @@ For example, 30% Vitality applied to 100 max HP increases max HP by 30, giving 1
 - Event records store the whole-number values that were actually resolved.
 - Percentage-source stacking follows this standard even when the sources come from different units or mechanics.
 - Damage multipliers use integer quarter-unit storage and the 0.25 increment rule.
+- Turn-order ratios use exact integer numerator/denominator storage; their decimal displays are not stored values.
