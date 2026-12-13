@@ -1,0 +1,62 @@
+# Dawn — Character Sheet
+
+**Status:** Approved v1.0  
+**Scope:** Dawn's base stats, Passive, Basic Attack, Skill, and Ultimate
+
+## Character overview
+
+Dawn is a resource-support ally who increases the team's Skill Point capacity and starting pool, buffs an ally's next Basic Attack, and uses her Ultimate to advance an ally and restore Skill Points.
+
+## Base stats
+
+| Stat | Value | Allocation |
+|---|---:|---:|
+| HP | 50 | 50 |
+| Attack | 30 | 150 |
+| Physical Defense | 2 | 50 |
+| Magical Defense | 6 | 150 |
+| Speed | 20 | 100 |
+| **Total** |  | **500** |
+
+Dawn's allocations sum to 500 and follow the Stat Budget Standard.
+
+## Passive — Investment
+
+**Mechanic ID:** `dawn.investment_passive`
+
+Increases the ally team's starting Skill Points by 2 and maximum Skill Points by 2.
+
+With the default resource values, this gives the team:
+
+- 5 starting Skill Points (default 3 + 2)
+- 7 maximum Skill Points (default 5 + 2)
+
+## Basic Attack
+
+**Mechanic ID:** `dawn.basic_attack`
+
+Deals Magical damage to one enemy at a 1.0 multiplier. At Dawn's base Attack of 30, this is 30 damage before Magical Defense.
+
+The Basic Attack restores 10 Ultimate energy and grants 1 shared Skill Point by default. Apply energy and Skill Point limits according to the Skills, Ultimates, and Stun Standard.
+
+## Skill — Sponsor
+
+**Mechanic ID:** `dawn.sponsor`
+
+Buffs one ally's next Basic Attack, increasing that attack's damage by 100%. The buff applies to the target's next Basic Attack and is consumed by that attack.
+
+When Sponsor grants the buff, Dawn gains 20 Ultimate energy and recovers 1 shared Skill Point. The default Skill cost is 1 Skill Point, so a successful Sponsor use has a net Skill Point cost of 0.
+
+Percentage increases apply according to the Value Standard. For example, a +100% damage buff doubles the affected Basic Attack's damage before its damage type's defense calculation.
+
+## Ultimate — Investment
+
+**Mechanic ID:** `dawn.investment_ultimate`
+
+Investment requires 100 Ultimate energy. It applies 100% Action Advance to one ally, then restores 3 shared Skill Points.
+
+Both effects resolve before the advanced ally takes their turn, so the restored Skill Points are available for that turn. Apply Action Advance according to the Turn and Cycle Standard. Ultimate activation follows the Skills, Ultimates, and Stun Standard.
+
+## Event and tag tracking
+
+Register each mechanic under its listed `mechanic_id` and record resolved effects according to the Event and Tag Standard. Record the Passive's starting and maximum Skill Point changes, Sponsor's buff application and resource changes, and the Ultimate's Action Advance followed by the 3 Skill Point restoration.
