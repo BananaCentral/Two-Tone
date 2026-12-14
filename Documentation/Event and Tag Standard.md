@@ -1,6 +1,6 @@
 # Two-Tone Event and Tag Standard
 
-**Status:** Draft v0.1  
+**Status:** Draft v0.2  
 **Scope:** Event records and mechanic tags for battle simulation
 
 ## 1. Purpose
@@ -84,11 +84,13 @@ Tags come from a fixed, versioned catalog:
 
 - `domain.*` — `domain.health`, `domain.status`, `domain.turn_order`, `domain.resource`
 - `damage.*` — `damage.physical`, `damage.magical`, `damage.mixed`, `damage.true`
-- `effect.*` — `effect.damage`, `effect.heal`, `effect.overheal`, `effect.vitality`, `effect.shield`, `effect.buff`, `effect.debuff`, `effect.control`, `effect.knockout`, `effect.revival`, `effect.action_advance`, `effect.action_delay`, `effect.speed_boost`, `effect.slow`
+- `effect.*` — `effect.damage`, `effect.heal`, `effect.overheal`, `effect.vitality`, `effect.shield`, `effect.buff`, `effect.debuff`, `effect.mark`, `effect.execute`, `effect.control`, `effect.knockout`, `effect.revival`, `effect.action_advance`, `effect.action_delay`, `effect.speed_boost`, `effect.slow`
 - `target.*` — `target.self`, `target.ally`, `target.enemy`, `target.team`, `target.area`, `target.single`, `target.blast`, `target.aoe`
 - `distribution.*` — `distribution.full`, `distribution.distributed`
 - `trigger.*` — `trigger.action`, `trigger.passive`, `trigger.turn_start`, `trigger.turn_end`, `trigger.cycle_start`, `trigger.cycle_end`, `trigger.status_tick`, `trigger.reaction`
 - `metric.*` — `metric.hp_loss`, `metric.hp_restored`, `metric.overheal_added`, `metric.damage_prevented`, `metric.units_knocked_out`, `metric.units_revived`, `metric.actions_denied`, `metric.turns_advanced`, `metric.turns_delayed`
+
+A Mark is tracked as a lasting effect using `effect.mark`; it is not a debuff and must not receive `effect.debuff`. Mark duration and tick timing use the standard duration fields. An Execute removes an enemy or downs an ally when its current HP reaches the mechanic's configured threshold; record the result with `effect.execute` and link it to the attack that caused the threshold check.
 
 Every effect event must have one `domain.*` tag and one `effect.*` tag. A `health.damage` event must also have exactly one `damage.*` tag matching its `damage_type` field. Ability damage events must have matching target-shape and distribution tags for their `target_shape` and `damage_distribution` fields, and record the `multiplier_quarters` used. Target and trigger tags describe how this particular event occurred. Metric tags identify events that can contribute to performance analysis.
 
@@ -185,4 +187,5 @@ Each lifecycle event for the same effect shares an `effect_instance_id`. The `ca
 - Ability damage events have valid `target_shape`, `damage_distribution`, and `multiplier_quarters` values with matching tags.
 - Amounts and state changes must agree.
 - Persistent effects must declare a duration policy and an effect instance ID.
+- Mark lifecycle events use `effect.mark`, never `effect.debuff`; execution outcomes use `effect.execute`.
 - Battle summaries and character ratings are derived from the event log, not separately maintained counters.
