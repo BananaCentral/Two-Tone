@@ -14,15 +14,17 @@ The initial engine supports:
 - Exact speed-based turn readiness, fixed Cycle Value, Action Advance, and
   simultaneous ready-turn choices surfaced to the controller.
 - Basic Attacks, Soul's Enhance and Follow Up, Dawn's Sponsor and Investment,
-  damage types, defense, hit energy, Skill Point and Ultimate energy changes.
+  Dylan's First Strike, Lethality, and Ambush, damage types, defense, hit
+  energy, Skill Point and Ultimate energy changes.
+- Mark lifecycle and threshold-based execution.
 - HP damage, Heal, Overheal, Revive, Vitality, and Stun duration countdown.
 - Structured event records with mechanic IDs, tags, causal links, and resolved
   values.
 
 The engine does not invent enemy decision rules. A controller chooses enemy
 actions using the same action interface until enemy behavior is standardized.
-Status stacking, Speed Boost, Slow, Action Delay, Shields, and other mechanics
-can be added as their rules are defined.
+General status stacking, Speed Boost, Slow, Action Delay, Shields, and other
+mechanics can be added as their rules are defined.
 
 ## Programmatic interface
 
