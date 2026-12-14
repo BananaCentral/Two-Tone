@@ -1,0 +1,51 @@
+# Two-Tone
+
+Two-Tone is a headless, turn-based combat simulator. It has no graphics. The
+Python engine exposes the current battle state and legal actions so an
+external player can choose actions programmatically; the player does not need
+to type commands into a game UI.
+
+## Current engine slice
+
+The initial engine supports:
+
+- Battle initialization at full HP, ally starting Ultimate energy, and shared
+  Skill Points, including Dawn's Passive.
+- Exact speed-based turn readiness, fixed Cycle Value, Action Advance, and
+  simultaneous ready-turn choices surfaced to the controller.
+- Basic Attacks, Soul's Enhance and Follow Up, Dawn's Sponsor and Investment,
+  damage types, defense, hit energy, Skill Point and Ultimate energy changes.
+- HP damage, Heal, Overheal, Revive, Vitality, and Stun duration countdown.
+- Structured event records with mechanic IDs, tags, causal links, and resolved
+  values.
+
+The engine does not invent enemy decision rules. A controller chooses enemy
+actions using the same action interface until enemy behavior is standardized.
+Status stacking, Speed Boost, Slow, Action Delay, Shields, and other mechanics
+can be added as their rules are defined.
+
+## Programmatic interface
+
+The engine uses only the Python standard library. A controller constructs a
+battle, asks which units are ready, inspects available actions, then submits
+one action. The assistant can use this interface to play; the user does not
+need to provide action commands.
+
+```python
+from two_tone import Battle, Stats, dawn_spec, enemy_spec, soul_spec
+
+enemy = enemy_spec("enemy_1", "Training Target", Stats(100, 20, 4, 4, 20))
+battle = Battle([soul_spec(), dawn_spec()], [enemy])
+
+ready = battle.ready_turns()
+if battle.start_turn("soul"):
+    choices = battle.available_actions("soul")
+    battle.act("soul", "enhance")
+    battle.act("soul", "basic", target_id="enemy_1")
+
+state = battle.state()
+events = battle.events
+```
+
+`ready_turns()` returns every unit tied at the earliest action time. The
+controller selects one of them, leaving the unresolved tie-break rule explicit.
