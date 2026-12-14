@@ -6,7 +6,7 @@ player (including an AI player) can inspect state and choose actions.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Any, Iterable
 
@@ -71,6 +71,8 @@ class UnitState:
     follow_up_charges: int = 0
     next_basic_bonus_percent: int = 0
     stun_instance_id: str | None = None
+    marks: dict[str, int] = field(default_factory=dict)
+    mark_instance_ids: dict[str, str] = field(default_factory=dict)
 
     @property
     def alive(self) -> bool:
@@ -87,6 +89,12 @@ def dawn_spec(unit_id: str = "dawn") -> UnitSpec:
     return UnitSpec(unit_id, "Dawn", "ally", Stats(50, 30, 2, 6, 20),
                     character="dawn", basic_damage_type="magical",
                     basic_multiplier_quarters=4)
+
+
+def dylan_spec(unit_id: str = "dylan") -> UnitSpec:
+    return UnitSpec(unit_id, "Dylan", "ally", Stats(50, 35, 2, 2, 35),
+                    character="dylan", basic_damage_type="physical",
+                    basic_multiplier_quarters=3)
 
 
 def enemy_spec(unit_id: str, name: str, stats: Stats, *,
@@ -209,6 +217,7 @@ class Battle:
                     "stunned_turns": unit.stunned_turns,
                     "enhance_stacks": unit.enhance_stacks,
                     "follow_up_charges": unit.follow_up_charges,
+                    "marks": dict(unit.marks),
                 } for unit_id, unit in self.units.items()
             },
         }
@@ -390,8 +399,9 @@ class Battle:
         if unit_id not in ready:
             raise ValueError(f"{unit_id} is not ready; ready units: {ready}")
         unit = self.units[unit_id]
+        self.turn_counter += 1
+        self._tick_marks(unit)
         if unit.stunned_turns:
-            self.turn_counter += 1
             before = unit.stunned_turns
             unit.stunned_turns -= 1
             unit.action_progress -= 1
@@ -417,11 +427,34 @@ class Battle:
                 unit.stun_instance_id = None
             return False
         self.active_actor_id = unit_id
-        self.turn_counter += 1
         self._emit("turn.started", "system.turn", unit_id, unit_id,
                    ["domain.turn_order", "trigger.turn_start"],
                    amount={"action_progress": f"{unit.action_progress.numerator}/{unit.action_progress.denominator}"})
         return True
+
+    def _tick_marks(self, target: UnitState) -> None:
+        for mark_id, remaining in list(target.marks.items()):
+            after = remaining - 1
+            instance_id = target.mark_instance_ids.get(mark_id)
+            target.marks[mark_id] = after
+            self._emit("status.ticked", f"status.{mark_id}", target.spec.unit_id,
+                       target.spec.unit_id,
+                       ["domain.status", "effect.mark", "trigger.turn_start"],
+                       amount={"remaining": after, "unit": "target_turns"},
+                       state_change={"field": f"marks.{mark_id}", "before": remaining,
+                                     "after": after},
+                       duration={"value": remaining, "unit": "target_turns",
+                                 "tick_at": "turn_start", "remaining": after},
+                       effect_instance_id=instance_id)
+            if after <= 0:
+                del target.marks[mark_id]
+                target.mark_instance_ids.pop(mark_id, None)
+                self._emit("status.expired", f"status.{mark_id}", target.spec.unit_id,
+                           target.spec.unit_id, ["domain.status", "effect.mark"],
+                           amount={"reason": "duration_elapsed"},
+                           duration={"value": remaining, "unit": "target_turns",
+                                     "tick_at": "turn_start", "remaining": 0},
+                           effect_instance_id=instance_id)
 
     def end_turn(self) -> None:
         if self.active_actor_id is None:
@@ -451,17 +484,22 @@ class Battle:
             elif actor.spec.character == "dawn" and self.skill_points >= 1:
                 actions.append({"action": "sponsor", "skill_point_cost": 1,
                                 "targets": self._living_ids("ally")})
+            elif actor.spec.character == "dylan" and self.skill_points >= 1:
+                actions.append({"action": "first_strike", "skill_point_cost": 1,
+                                "targets": self._living_ids("enemy")})
         if actor.energy >= actor.spec.ultimate_cost:
             if actor.spec.character == "soul":
                 actions.append({"action": "lethal_slash", "targets": self._living_ids("enemy")})
             elif actor.spec.character == "dawn":
                 actions.append({"action": "investment_ultimate",
                                 "targets": self._living_ids("ally")})
+            elif actor.spec.character == "dylan":
+                actions.append({"action": "ambush", "targets": self._living_ids("enemy")})
         return actions
 
     def act(self, actor_id: str, action: str, target_id: str | None = None) -> None:
         actor = self.units[actor_id]
-        if action in {"lethal_slash", "investment_ultimate"}:
+        if action in {"lethal_slash", "investment_ultimate", "ambush"}:
             self._ultimate(actor, target_id)
             return
         if self.active_actor_id != actor_id:
@@ -477,6 +515,11 @@ class Battle:
             if target_id is None:
                 raise ValueError("Sponsor requires an ally target")
             self._sponsor(actor, target_id)
+            self.end_turn()
+        elif action == "first_strike" and actor.spec.character == "dylan":
+            if target_id is None:
+                raise ValueError("First Strike requires an enemy target")
+            self._first_strike(actor, target_id)
             self.end_turn()
         else:
             raise ValueError(f"Unknown or unavailable action: {action}")
@@ -518,6 +561,15 @@ class Battle:
             self._consume_basic_buff(actor)
             self._change_energy(actor, 10, "dawn.basic_attack")
             self._change_sp(1, "dawn.basic_attack", actor.spec.unit_id)
+        elif actor.spec.character == "dylan":
+            targets = self._blast_targets(target_id)
+            multiplier = round_value(Fraction(3 * (100 + actor.next_basic_bonus_percent), 100))
+            self._attack(actor, targets, "physical", multiplier,
+                         mechanic_id="dylan.basic_attack", distribution="full",
+                         target_shape="blast")
+            self._consume_basic_buff(actor)
+            self._change_energy(actor, 10, "dylan.basic_attack")
+            self._change_sp(1, "dylan.basic_attack", actor.spec.unit_id)
         else:
             target_ids = self._selected_targets(actor, self._opposing_side(actor), target_id)
             multiplier = round_value(Fraction(actor.spec.basic_multiplier_quarters *
@@ -530,6 +582,19 @@ class Battle:
             self._change_energy(actor, 10, f"{actor.spec.character}.basic_attack")
             if actor.spec.side == "ally":
                 self._change_sp(1, f"{actor.spec.character}.basic_attack", actor.spec.unit_id)
+
+    def _first_strike(self, actor: UnitState, target_id: str) -> None:
+        if self.skill_points < 1:
+            raise ValueError("Not enough Skill Points")
+        if target_id not in self._living_ids("enemy"):
+            raise ValueError("First Strike requires a living enemy target")
+        target = self.units[target_id]
+        multiplier_quarters = 4 if target.marks.get("lethality", 0) else 8
+        self._change_sp(-1, "dylan.first_strike", actor.spec.unit_id)
+        self._attack(actor, [target_id], "physical", multiplier_quarters,
+                     mechanic_id="dylan.first_strike", distribution="full",
+                     target_shape="single")
+        self._change_energy(actor, 20, "dylan.first_strike")
 
     def _consume_basic_buff(self, actor: UnitState) -> None:
         if actor.next_basic_bonus_percent:
@@ -624,6 +689,30 @@ class Battle:
                            amount={"action_progress": f"{target.action_progress.numerator}/{target.action_progress.denominator}"},
                            caused_by=[action_id])
             self._change_sp(3, "dawn.investment_ultimate", actor.spec.unit_id)
+        elif actor.spec.character == "dylan":
+            targets = self._living_ids("enemy")
+            if not targets:
+                raise ValueError("Ambush requires at least one living enemy")
+            self._change_energy(actor, -actor.spec.ultimate_cost, "dylan.ambush")
+            action_id = self._attack(actor, targets, "physical", 5,
+                                     mechanic_id="dylan.ambush", distribution="full",
+                                     target_shape="aoe")
+            before = actor.action_progress
+            actor.action_progress += 1
+            self._emit("turn.progress_changed", "dylan.ambush", actor.spec.unit_id,
+                       actor.spec.unit_id,
+                       ["domain.turn_order", "effect.action_advance", "target.self"],
+                       amount={"action_advance_percent": 100},
+                       state_change={"field": "action_progress",
+                                     "before": f"{before.numerator}/{before.denominator}",
+                                     "after": f"{actor.action_progress.numerator}/{actor.action_progress.denominator}"},
+                       caused_by=[action_id])
+            if before < 1 <= actor.action_progress:
+                self._emit("turn.ready", "dylan.ambush", actor.spec.unit_id,
+                           actor.spec.unit_id,
+                           ["domain.turn_order", "trigger.action_advance"],
+                           amount={"action_progress": f"{actor.action_progress.numerator}/{actor.action_progress.denominator}"},
+                           caused_by=[action_id])
         else:
             raise ValueError("This unit has no implemented Ultimate")
 
@@ -655,6 +744,11 @@ class Battle:
                                multiplier_quarters=multiplier_quarters)
         affected: list[str] = []
         for target, amount in zip(targets, amounts):
+            had_lethality_mark = (
+                actor.spec.character == "dylan" and
+                target.spec.side == "enemy" and
+                target.marks.get("lethality", 0) > 0
+            )
             reduction = self._defense_reduction(target, damage_type)
             after_defense = max(0, amount - reduction)
             applied = min(target.current_hp, after_defense)
@@ -685,12 +779,43 @@ class Battle:
             if knockout:
                 self._emit(knockout, mechanic_id, actor.spec.unit_id, target.spec.unit_id,
                            ["domain.health", "effect.knockout"], caused_by=[action_id])
+            if actor.spec.character == "dylan" and target.spec.side == "enemy":
+                self._resolve_lethality(actor, target, had_lethality_mark, action_id)
             affected.append(target.spec.unit_id)
             if target.spec.side == "ally":
                 self._change_energy(target, 5, "trigger.hit", actor.spec.unit_id)
         if trigger_follow_up and actor.spec.side == "ally" and actor.spec.character != "soul":
             self._trigger_soul_follow_up(affected, action_id)
         return action_id
+
+    def _resolve_lethality(self, actor: UnitState, target: UnitState,
+                           was_marked: bool, caused_by: str) -> None:
+        if not target.alive:
+            return
+        if was_marked:
+            if target.current_hp * 100 <= target.spec.stats.hp * 10:
+                before = target.current_hp
+                target.current_hp = 0
+                target.removed = True
+                self._emit("unit.removed", "dylan.lethality", actor.spec.unit_id,
+                           target.spec.unit_id,
+                           ["domain.health", "effect.mark", "effect.execute",
+                            "effect.knockout", "metric.units_knocked_out"],
+                           amount={"threshold_percent": 10, "reason": "execute"},
+                           state_change={"field": "current_hp", "before": before,
+                                         "after": 0}, caused_by=[caused_by])
+            return
+
+        instance_id = self._emit(
+            "status.applied", "dylan.lethality", actor.spec.unit_id,
+            target.spec.unit_id,
+            ["domain.status", "effect.mark", "target.enemy"],
+            amount={"mark": "lethality", "duration": 2, "unit": "target_turns"},
+            state_change={"field": "marks.lethality", "before": 0, "after": 2},
+            duration={"value": 2, "unit": "target_turns",
+                      "tick_at": "turn_start", "remaining": 2})
+        target.marks["lethality"] = 2
+        target.mark_instance_ids["lethality"] = instance_id
 
     def _trigger_soul_follow_up(self, target_ids: list[str], caused_by: str) -> None:
         soul = next((u for u in self.units.values() if u.spec.character == "soul" and u.alive), None)
@@ -757,6 +882,15 @@ class Battle:
         if primary not in enemies:
             raise ValueError("Basic Attack requires an enemy target")
         return [primary]
+
+    def _blast_targets(self, primary: str | None) -> list[str]:
+        enemies = self._living_ids("enemy")
+        if primary not in enemies:
+            raise ValueError("Blast attack requires a living primary enemy target")
+        order = self.formation["enemy"]
+        index = order.index(primary)
+        return [uid for uid in order[max(0, index - 1):index + 2]
+                if uid in enemies]
 
     def _selected_targets(self, actor: UnitState, side: str,
                           target_id: str | None) -> list[str]:
