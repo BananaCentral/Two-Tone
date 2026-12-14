@@ -1,6 +1,6 @@
 # Two-Tone Damage Type Standard
 
-**Status:** Draft v0.1  
+**Status:** Draft v0.2  
 **Scope:** Damage types and their interaction with Physical and Magical Defense
 
 ## 1. Damage type
@@ -16,34 +16,40 @@ A `health.damage` event records the same type and receives its corresponding tag
 
 ## 2. Defense calculation
 
-Defense is a flat reduction from incoming damage. Apply the matching defense before reducing the target’s HP:
+Physical and Magical Defense reduce damage by a percentage based on the attacker’s Attack stat. A defense value equal to the attacker’s Attack reduces that damage type by 100%. Apply mitigation to the calculated damage, then round the resulting HP damage to the nearest whole number using the Value Standard’s rule (`.5` rounds up).
 
 ```text
 Physical:
-damage_after_defense = max(0, incoming_damage - physical_defense)
+damage_factor = max(0, (attacker_attack - target_physical_defense) / attacker_attack)
 
 Magical:
-damage_after_defense = max(0, incoming_damage - magical_defense)
+damage_factor = max(0, (attacker_attack - target_magical_defense) / attacker_attack)
 
 Mixed:
-physical_reduction = round_nearest(physical_defense ÷ 2)
-magical_reduction = round_nearest(magical_defense ÷ 2)
-damage_after_defense = max(0, incoming_damage - physical_reduction - magical_reduction)
+effective_defense = (target_physical_defense + target_magical_defense) / 2
+damage_factor = max(0, (attacker_attack - effective_defense) / attacker_attack)
+
+damage_after_defense = round_nearest(calculated_damage * damage_factor)
 
 True:
-damage_after_defense = incoming_damage
+damage_after_defense = calculated_damage
 ```
 
-Use the Value Standard’s nearest-whole-number rule, with `.5` rounding up, for each Mixed defense contribution.
+The mixed formula makes each defense contribute 50% of its value. Positive defense can reduce damage to zero, but never below zero. Negative defense is allowed and increases damage above its calculated amount. The formula is applied using the exact ratio before rounding HP damage; intermediate percentages are not rounded.
+
+If the attacker has 0 Attack, the attack calculates to 0 damage and defense does not create damage from that zero value.
 
 ## 3. Examples
 
-- 20 Physical damage against 4 Physical Defense deals **16**.
-- 20 Magical damage against 4 Magical Defense deals **16**.
-- 20 Mixed damage against 4 Physical and 4 Magical Defense deals **16**: each defense contributes 2 reduction.
-- 20 True damage is unchanged by either defense.
+- 20 Attack against 20 Physical Defense gives a 0.0 Physical damage factor: **100% reduction**.
+- 20 calculated Physical damage against 4 Physical Defense, from an attacker with 20 Attack, deals **16**.
+- 20 calculated Magical damage against 4 Magical Defense, from an attacker with 20 Attack, deals **16**.
+- 20 calculated Mixed damage against 4 Physical and 4 Magical Defense, from an attacker with 20 Attack, deals **16**: effective Defense is 4.
+- 20 calculated Mixed damage against 20 Physical and 0 Magical Defense, from an attacker with 20 Attack, deals **10**: effective Defense is 10, a 50% reduction.
+- 20 calculated Physical damage against -20 Physical Defense, from an attacker with 20 Attack, deals **40**: the damage factor is 2.0.
+- True damage is unchanged by Physical or Magical Defense.
 
-Damage cannot be reduced below zero. Overkill is handled by the HP Standard and does not carry over to another target.
+Defense changes damage, not Overkill handling. Overkill does not carry over to another target. When negative Defense raises damage above the calculated amount, the event should record that extra as `bonus_damage`; `prevented` remains nonnegative.
 
 ## 4. Scope
 
