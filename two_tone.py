@@ -28,9 +28,8 @@ class Stats:
     speed: int
 
     def __post_init__(self) -> None:
-        if min(self.hp, self.attack, self.physical_defense,
-               self.magical_defense, self.speed) < 0:
-            raise ValueError("Stats cannot be negative")
+        if min(self.hp, self.attack, self.speed) < 0:
+            raise ValueError("HP, Attack, and Speed cannot be negative")
         if self.hp == 0:
             raise ValueError("Maximum HP must be positive")
 
@@ -749,8 +748,8 @@ class Battle:
                 target.spec.side == "enemy" and
                 target.marks.get("lethality", 0) > 0
             )
-            reduction = self._defense_reduction(target, damage_type)
-            after_defense = max(0, amount - reduction)
+            after_defense, defense_factor = self._apply_defense(
+                actor, target, amount, damage_type)
             applied = min(target.current_hp, after_defense)
             before = target.current_hp
             target.current_hp -= applied
@@ -766,7 +765,15 @@ class Battle:
             self._emit("health.damage", mechanic_id, actor.spec.unit_id, target.spec.unit_id,
                        ["domain.health", "effect.damage", f"damage.{damage_type}",
                         "metric.hp_loss", f"target.{target.spec.side}", *context_tags],
-                       amount={"calculated": amount, "prevented": min(amount, reduction),
+                       amount={"calculated": amount,
+                               "prevented": max(0, amount - after_defense),
+                               "bonus_damage": max(0, after_defense - amount),
+                               "defense_factor": {
+                                   "numerator": defense_factor.numerator,
+                                   "denominator": defense_factor.denominator},
+                               "attacker_attack": actor.spec.stats.attack,
+                               "physical_defense": target.spec.stats.physical_defense,
+                               "magical_defense": target.spec.stats.magical_defense,
                                "overkill": after_defense - applied, "applied": applied,
                                "damage_type": damage_type, "target_shape": target_shape,
                                "damage_distribution": distribution,
@@ -857,15 +864,31 @@ class Battle:
                                  "after": self.skill_points})
 
     @staticmethod
-    def _defense_reduction(target: UnitState, damage_type: str) -> int:
+    def _apply_defense(attacker: UnitState, target: UnitState, raw_damage: int,
+                       damage_type: str) -> tuple[int, Fraction]:
+        """Apply defense as a percentage of the attacker's base Attack.
+
+        Mixed damage averages the two defenses before deriving its reduction.
+        Negative defense therefore produces a damage factor above one. HP
+        damage is rounded only after applying the full rational factor.
+        """
+        attack = attacker.spec.stats.attack
+        if damage_type == "true" or attack == 0:
+            return raw_damage, Fraction(1)
+
+        physical = target.spec.stats.physical_defense
+        magical = target.spec.stats.magical_defense
         if damage_type == "physical":
-            return target.spec.stats.physical_defense
-        if damage_type == "magical":
-            return target.spec.stats.magical_defense
-        if damage_type == "mixed":
-            return (round_value(Fraction(target.spec.stats.physical_defense, 2)) +
-                    round_value(Fraction(target.spec.stats.magical_defense, 2)))
-        return 0
+            defense = Fraction(physical)
+        elif damage_type == "magical":
+            defense = Fraction(magical)
+        elif damage_type == "mixed":
+            defense = Fraction(physical + magical, 2)
+        else:
+            raise ValueError(f"Unknown damage type: {damage_type}")
+
+        factor = max(Fraction(0), (Fraction(attack) - defense) / attack)
+        return round_value(raw_damage * factor), factor
 
     def _soul_basic_targets(self, primary: str | None) -> list[str]:
         enemies = self._living_ids("enemy")
