@@ -66,7 +66,7 @@ For each damage event and target:
 3. Credit the attacker with the lesser of actual HP removed and this baseline impact.
 4. Treat any remaining actual HP removed as enabled HPI. Buffs, Vulnerability, Skill Points, Energy, Action Advance, and other sources receive credit only for this enabled portion.
 
-For one enabling source, its credit is the enabled HPI it caused. When multiple sources jointly enable an outcome, measure each source's marginal impact by replaying with that source removed and the other sources retained. Allocate the enabled HPI among sources in proportion to their positive marginal impacts. Round to whole numbers and assign any rounding remainder in stable source-ID order so credits sum exactly to actual HP removed. If no positive marginal impact can be measured, leave the enabled portion unassigned and flag it in the report rather than double-counting it.
+For one enabling source, its credit is the enabled HPI it caused. When multiple sources jointly enable an outcome, measure each source's marginal impact by replaying with that source removed and the other sources retained. Allocate the enabled HPI among sources in proportion to their positive marginal impacts. Round to whole numbers and assign any rounding remainder in stable source-ID order so the assigned credits sum to the actual HP removed whenever positive marginal impacts exist. If none exist, leave the enabled portion unassigned and flag it in the report rather than double-counting it.
 
 Triggered attacks such as Follow Up and Ricochet are direct damage events owned by the character whose mechanic deals the damage. The ally action that triggered them is not credited with the triggered damage unless it independently enables additional HP loss.
 
