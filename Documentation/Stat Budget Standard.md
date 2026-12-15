@@ -86,7 +86,7 @@ At initialization, the simulator validates character and Grunt allocations and d
 - For character and Grunt definitions, require the HP allocation to be at least 1.
 - For character and Grunt definitions, require the allocation sum to equal exactly 500.
 - Store and use derived stats as whole numbers, using the Value Standard rounding rule.
-- Keep a unit's original allocation unchanged during battle.
+- Keep a character's or Grunt's original allocation unchanged during battle.
 - Apply temporary buffs and debuffs as runtime modifiers to effective stats; they do not alter the original budget allocation.
 - For characters, the 500-point budget defines baseline stats before temporary battle effects. Enemy tier multipliers are applied to the baseline profile as defined in the Base Mechanics Standard.
 
@@ -109,5 +109,5 @@ This draft permits zero allocations for Attack, Physical Defense, Magical Defens
 1. Define the baseline-stat table as the single source of truth.
 2. Implement allocation validation.
 3. Implement base-stat derivation from the allocation.
-4. Add unit definitions using this format.
+4. Add character and Grunt definitions using this format.
 5. Add any minimums or maximums only after they are agreed and documented.
