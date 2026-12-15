@@ -14,28 +14,7 @@ Base stats and ability multipliers define the HPI reference quota; they are not 
 
 ## 2. Base Mechanics reference quota
 
-The HPI quota is calculated from the universal Base Mechanics profile, not from the character being rated.
-
-### Base stats
-
-| Stat | Base value |
-|---|---:|
-| HP | 100 |
-| Attack | 20 |
-| Physical Defense | 4 |
-| Magical Defense | 4 |
-| Speed | 20 |
-
-### Base ability multipliers
-
-| Ability | Single | Blast | AoE |
-|---|---:|---:|---:|
-| Passive | 0.5 | 0.5 | 0.5 |
-| Basic Attack | 1.0 | 0.75 | 0.5 |
-| Skill | 1.5 | 1.25 | 1.0 |
-| Ultimate | 2.0 | 1.75 | 1.5 |
-
-Use the Targeting and Damage Multiplier Standard for target shape and damage distribution, the Damage Type Standard for defense, and the Value Standard for rounding. The Base Mechanics reference runs under the same encounter and test conditions as the character being rated.
+The HPI quota is calculated from the universal Base Mechanics profile, not from the character being rated. Stat values, enemy tiers, and ability multiplier budgets are defined in the [Base Mechanics Standard](Base%20Mechanics%20Standard.md). Use the Targeting and Damage Multiplier Standard for target shape and damage distribution, the Damage Type Standard for defense, and the Value Standard for rounding. The Base Mechanics reference runs under the same encounter and test conditions as the character being rated. Enemy action-category selection follows the tier weights in the Base Mechanics Standard; target selection remains part of the benchmark configuration.
 
 ## 3. Weighted test policies
 
@@ -104,7 +83,7 @@ Calculate Win Rate over the same benchmark encounters and weighted test policies
 
 Numerical ratings are comparable only when Base Mechanics and character runs use the same:
 
-- Enemy stats, HP, damage types, and enemy action policy
+- Enemy ability kits, damage types, target-selection policy, and enemy count/formation (tier stats and action-category weights are defined in the Base Mechanics Standard)
 - Enemy count, formation, and target-shape opportunities
 - Ally team context and starting resources
 - Passive trigger opportunities
