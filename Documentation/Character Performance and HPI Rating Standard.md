@@ -14,7 +14,7 @@ Base stats and ability multipliers define the HPI reference quota; they are not 
 
 ## 2. Base Mechanics reference quota
 
-The HPI quota is calculated from a four-member reference team of identical Base Mechanics profiles, not from the character being rated. Stat values, enemy tiers, and ability multiplier budgets are defined in the [Base Mechanics Standard](Base%20Mechanics%20Standard.md). For each test profile, record the reference team's mean HPI per member as Q; this is the per-character quota for comparisons across full-team compositions. Use the Targeting and Damage Multiplier Standard for target shape and damage distribution, the Damage Type Standard for defense, and the Value Standard for rounding. The Base Mechanics reference runs under the same encounter and test conditions as the character being rated. Enemy action-category and target selection follow the Base Mechanics Standard; encounter composition, enemy kits, and target shapes are fixed by the benchmark configuration.
+The HPI quota is calculated from a four-member reference team of identical Base Mechanics profiles, not from the character being rated. Stat values, enemy tiers, and ability multiplier budgets are defined in the [Base Mechanics Standard](Base%20Mechanics%20Standard.md). For each test profile, record the reference team's mean face-value quota per member as Q; this is the per-character quota for comparisons across full-team compositions. Calculate quota before Defense, Vulnerability, and HP caps, without assigning a damage type. This is equivalent to True Damage only for quota calculation. Actual HPI uses HP actually removed after the ability's declared damage type, Defense, Vulnerability, and HP caps. Use the Targeting and Damage Multiplier Standard for target shape and damage distribution, and the Value Standard for rounding. The Base Mechanics reference uses the same action profile, turn opportunities, and encounter conditions as the character being rated. Enemy action-category and target selection follow the Base Mechanics Standard; encounter composition, enemy kits, and target shapes are fixed by the benchmark configuration.
 
 ## 3. Weighted test policies
 
@@ -34,9 +34,9 @@ This draft interprets weights as probabilities at legal action decisions. If Ski
 
 For each test profile, run the Base Mechanics reference and record its attributed HPI:
 
-- `Q1`: Base Mechanics HPI in the Basic-focused test
-- `Q2`: Base Mechanics HPI in the Skill-focused test
-- `Q3`: Base Mechanics HPI in the Balanced test
+- `Q1`: Base Mechanics face-value quota in the Basic-focused test
+- `Q2`: Base Mechanics face-value quota in the Skill-focused test
+- `Q3`: Base Mechanics face-value quota in the Balanced test
 
 The quota is the arithmetic mean:
 
