@@ -33,7 +33,7 @@ mechanics can be added as their rules are defined.
 
 ## Character rating
 
-The draft method for calculating HPI quotas, applying three weighted action tests, and combining HPI with Win Rate is documented in [Character Performance and HPI Rating Standard](Documentation/Character%20Performance%20and%20HPI%20Rating%20Standard.md). The [Base Mechanics Standard](Documentation/Base%20Mechanics%20Standard.md) defines enemy tier stats and attack-category weights. Benchmark team, enemy target selection, and encounter details are still pending.
+The draft method for testing full team compositions, averaging individual character ratings across teams, calculating HPI quotas, applying three weighted action tests, and combining HPI with Win Rate is documented in [Character Performance and HPI Rating Standard](Documentation/Character%20Performance%20and%20HPI%20Rating%20Standard.md). The [Base Mechanics Standard](Documentation/Base%20Mechanics%20Standard.md) defines enemy tier stats and attack-category weights. Benchmark team, enemy target selection, and encounter details are still pending.
 
 ## Programmatic interface
 
