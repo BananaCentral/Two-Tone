@@ -84,7 +84,7 @@ Calculate Win Rate over the same benchmark encounters and weighted test policies
 Numerical ratings are comparable only when Base Mechanics and character runs use the same:
 
 - Enemy ability kits, damage types, target-selection policy, and enemy count/formation (tier stats and action-category weights are defined in the Base Mechanics Standard)
-- Enemy count, formation, and target-shape opportunities
+
 - Ally team context and starting resources
 - Passive trigger opportunities
 - Ultimate-check timing
