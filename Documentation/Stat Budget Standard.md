@@ -1,7 +1,7 @@
 # Two-Tone Stat Budget Standard
 
 **Status:** Draft v0.1  
-**Scope:** Baseline stat allocation for all characters and enemies
+**Scope:** Baseline stat allocation for characters and Grunts; tier scaling for Elite and Boss enemies
 
 ## 1. Purpose
 
@@ -24,7 +24,7 @@ A baseline unit allocates 100 budget points to each stat:
 
 ## 3. Allocation rule
 
-Each unit definition must provide a nonnegative whole-number allocation for all five stats. The HP allocation must be at least 1; other stat allocations may be zero. The allocations must total exactly 500:
+Each character and Grunt definition must provide a nonnegative whole-number allocation for all five stats. The HP allocation must be at least 1; other stat allocations may be zero. The allocations must total exactly 500:
 
 `HP budget + Attack budget + Physical Defense budget + Magical Defense budget + Speed budget = 500`
 
@@ -42,7 +42,7 @@ Equivalent conversion rules:
 | Magical Defense | `round_nearest(4 × Magical Defense budget ÷ 100)` |
 | Speed | `round_nearest(20 × Speed budget ÷ 100)` |
 
-The allocation is stored in the unit definition. The simulator derives the base stats from it; designers should not enter a separate stat line that could disagree with the allocation.
+The allocation is stored in the character or Grunt definition. The simulator derives the base stats from it; designers should not enter a separate stat line that could disagree with the allocation. Elite and Boss definitions use the tier-scaled values in the Base Mechanics Standard.
 
 ## 4. Example allocation
 
@@ -76,15 +76,15 @@ A unit definition stores the allocation, not manually calculated base stats:
 }
 ```
 
-At initialization, the simulator validates the allocation and derives the base stats from the baseline table.
+At initialization, the simulator validates character and Grunt allocations and derives their base stats from the baseline table. Elite and Boss stats are derived using their tier multipliers.
 
 ## 6. Standardization rules
 
 - Apply the baseline values and conversion formula to characters and Grunts. Elite and Boss stats use their tier multipliers.
-- Require all five allocation fields.
-- Require every allocation to be a nonnegative integer.
-- Require the HP allocation to be at least 1.
-- Require the allocation sum to equal exactly 500.
+- For character and Grunt definitions, require all five allocation fields.
+- For character and Grunt definitions, require every allocation to be a nonnegative integer.
+- For character and Grunt definitions, require the HP allocation to be at least 1.
+- For character and Grunt definitions, require the allocation sum to equal exactly 500.
 - Store and use derived stats as whole numbers, using the Value Standard rounding rule.
 - Keep a unit's original allocation unchanged during battle.
 - Apply temporary buffs and debuffs as runtime modifiers to effective stats; they do not alter the original budget allocation.
@@ -92,7 +92,7 @@ At initialization, the simulator validates the allocation and derives the base s
 
 ## 7. Validation behavior
 
-The simulator must reject a unit definition if:
+The simulator must reject a character or Grunt definition if:
 
 - a stat allocation is missing;
 - an allocation is negative or not an integer; or
