@@ -1,7 +1,7 @@
 # Two-Tone Stat Budget Standard
 
 **Status:** Draft v0.1  
-**Scope:** Baseline stat allocation for characters and Grunts; tier scaling for Elite and Boss enemies
+**Scope:** 500-point stat allocation for characters and Grunts; tier scaling for Elite and Boss enemies
 
 ## 1. Purpose
 
@@ -11,7 +11,7 @@ The 500 points are **allocation points**, not the sum of the resulting in-battle
 
 ## 2. Baseline values
 
-A baseline unit allocates 100 budget points to each stat:
+The baseline profile allocates 100 budget points to each stat:
 
 | Stat | Actual stat at 100 budget points |
 |---|---:|
