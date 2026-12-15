@@ -5,7 +5,7 @@
 
 ## 1. Purpose
 
-Every character and enemy is built from the same five base stats. Each unit receives a fixed **500-point stat budget**. The budget is distributed across the stats to create different unit profiles.
+Characters use the same five base stats and a fixed **500-point stat budget**. Grunts use the baseline allocation of 100 points per stat. Elite and Boss enemies instead use the tier multipliers defined in the [Base Mechanics Standard](Base%20Mechanics%20Standard.md).
 
 The 500 points are **allocation points**, not the sum of the resulting in-battle stat values. Each stat has its own scale.
 
@@ -80,7 +80,7 @@ At initialization, the simulator validates the allocation and derives the base s
 
 ## 6. Standardization rules
 
-- Apply the same baseline values and conversion formula to characters and enemies.
+- Apply the baseline values and conversion formula to characters and Grunts. Elite and Boss stats use their tier multipliers.
 - Require all five allocation fields.
 - Require every allocation to be a nonnegative integer.
 - Require the HP allocation to be at least 1.
@@ -88,7 +88,7 @@ At initialization, the simulator validates the allocation and derives the base s
 - Store and use derived stats as whole numbers, using the Value Standard rounding rule.
 - Keep a unit's original allocation unchanged during battle.
 - Apply temporary buffs and debuffs as runtime modifiers to effective stats; they do not alter the original budget allocation.
-- In this version, the 500-point budget defines baseline stats before temporary battle effects.
+- For characters, the 500-point budget defines baseline stats before temporary battle effects. Enemy tier multipliers are applied to the baseline profile as defined in the Base Mechanics Standard.
 
 ## 7. Validation behavior
 
