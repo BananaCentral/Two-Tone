@@ -29,9 +29,9 @@ The 500-point budget is distributed across the five stats for character builds a
 | Skill | 1.5 | 1.25 | 1.0 |
 | Ultimate | 2.0 | 1.75 | 1.5 |
 
-For the Base Mechanics HPI quota, count one Passive budget contribution per turn taken by each reference character: `0.5 × Attack`. At baseline Attack 20, this is 10 raw damage-equivalent before defense and HP-loss caps. This is quota cadence, not an instruction to force every character's actual Passive to trigger each turn; actual passive effects follow their own conditions and are credited from recorded HP impact.
+For the Base Mechanics HPI quota, count one Passive budget contribution per turn taken by each reference character: `0.5 × Attack`. At baseline Attack 20, this is 10 face-value quota per turn. This is quota cadence, not an instruction to force every character's actual Passive to trigger each turn; actual passive effects follow their own conditions and are credited from recorded HP impact.
 
-These are multiplier budgets for damage. Target shape and full versus distributed damage follow the [Targeting and Damage Multiplier Standard](Targeting%20and%20Damage%20Multiplier%20Standard.md). Damage resolution follows the [Damage Type Standard](Damage%20Type%20Standard.md). Non-damaging effects use their own values.
+These are multiplier budgets for damage. For the HPI quota, calculate face value from Attack and the applicable multiplier before Defense, Vulnerability, and HP caps. Apply the ability's target shape and Full or Distributed mode when totaling face value. This quota calculation is damage-type-neutral, equivalent to True Damage for this calculation only; it does not change actual combat damage. Target shape and Full versus Distributed damage follow the [Targeting and Damage Multiplier Standard](Targeting%20and%20Damage%20Multiplier%20Standard.md). Damage resolution follows the [Damage Type Standard](Damage%20Type%20Standard.md). Non-damaging effects use their own values.
 
 ## 4. Enemy tiers
 
