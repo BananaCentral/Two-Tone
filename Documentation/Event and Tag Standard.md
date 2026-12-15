@@ -1,6 +1,6 @@
 # Two-Tone Event and Tag Standard
 
-**Status:** Draft v0.2  
+**Status:** Draft v0.3  
 **Scope:** Event records and mechanic tags for battle simulation
 
 ## 1. Purpose
@@ -90,7 +90,7 @@ Tags come from a fixed, versioned catalog:
 - `trigger.*` — `trigger.action`, `trigger.passive`, `trigger.turn_start`, `trigger.turn_end`, `trigger.cycle_start`, `trigger.cycle_end`, `trigger.status_tick`, `trigger.reaction`
 - `metric.*` — `metric.hp_loss`, `metric.hp_restored`, `metric.overheal_added`, `metric.damage_prevented`, `metric.units_knocked_out`, `metric.units_revived`, `metric.actions_denied`, `metric.turns_advanced`, `metric.turns_delayed`
 
-A Mark is tracked as a lasting effect using `effect.mark`; it is not a debuff and must not receive `effect.debuff`. Mark duration and tick timing use the standard duration fields. An Execute removes an enemy or downs an ally when its current HP reaches the mechanic's configured threshold; record the result with `effect.execute` and link it to the attack that caused the threshold check.
+A Mark is tracked as a lasting effect using `effect.mark`; the Mark itself is not a debuff and must not receive `effect.debuff`. A Mark may grant a separate debuff, such as Vulnerability; record the Mark and debuff as distinct linked effects with their own effect instance IDs. Vulnerability uses `effect.debuff`. Mark and debuff durations use the standard duration fields. An Execute removes an enemy or downs an ally when its current HP reaches the mechanic's configured threshold; record the result with `effect.execute` and link it to the attack that caused the threshold check.
 
 Every effect event must have one `domain.*` tag and one `effect.*` tag. A `health.damage` event must also have exactly one `damage.*` tag matching its `damage_type` field. Ability damage events must have matching target-shape and distribution tags for their `target_shape` and `damage_distribution` fields, and record the `multiplier_quarters` used. Target and trigger tags describe how this particular event occurred. Metric tags identify events that can contribute to performance analysis.
 
@@ -102,9 +102,14 @@ All stored, resolved, displayed, and event-recorded numeric values must be whole
 
 For damage, record:
 
-- `calculated`: damage after the attack’s power and defense calculations
-- `prevented`: damage absorbed or reduced before HP loss
+- `calculated`: damage after Attack and multiplier (and distributed splitting), before Defense
+- `after_defense`: whole-number damage after Defense; True damage has no Defense reduction
+- `vulnerability_percent`: the sum of active Vulnerability sources used
+- `final_before_hp_cap`: damage after Vulnerability and before the HP cap
+- `prevented`: nonnegative amount reduced by Defense
+- `vulnerability_bonus`: added damage from Vulnerability
 - `applied`: actual HP removed, capped at the target’s remaining HP
+- `overkill`: final damage in excess of remaining HP; it never carries over
 
 For healing, record:
 
@@ -129,7 +134,7 @@ Lasting effects use a duration object, for example:
 }
 ```
 
-Each lifecycle event for the same effect shares an `effect_instance_id`. The `caused_by` field links an effect back to its action and earlier events. For a damage-over-time tick, `actor_id` can identify the trigger while `credit_source_id` identifies the unit that applied the effect.
+Each lifecycle event for the same effect shares an `effect_instance_id`. The `caused_by` field links an effect back to its action and earlier events. For a damage-over-time tick, `actor_id` can identify the trigger while `credit_source_id` identifies the unit that applied the effect. Source-derived damage, such as Ricochet, records its source percentage and the actual HP loss used as its basis; overkill is excluded.
 
 ## 9. Example damage event
 
@@ -162,9 +167,17 @@ Each lifecycle event for the same effect shares an `effect_instance_id`. The `ca
   ],
   "caused_by": ["action_07"],
   "amount": {
-    "calculated": 24,
-    "prevented": 4,
+    "calculated": 25,
+    "prevented": 5,
+    "after_defense": 20,
+    "vulnerability_percent": 0,
+    "vulnerability_bonus": 0,
+    "final_before_hp_cap": 20,
     "applied": 20,
+    "overkill": 0,
+    "attacker_attack": 20,
+    "physical_defense": 4,
+    "defense_factor": {"numerator": 4, "denominator": 5},
     "unit": "HP"
   },
   "state_change": {
@@ -187,5 +200,7 @@ Each lifecycle event for the same effect shares an `effect_instance_id`. The `ca
 - Ability damage events have valid `target_shape`, `damage_distribution`, and `multiplier_quarters` values with matching tags.
 - Amounts and state changes must agree.
 - Persistent effects must declare a duration policy and an effect instance ID.
-- Mark lifecycle events use `effect.mark`, never `effect.debuff`; execution outcomes use `effect.execute`.
+- Mark lifecycle events use `effect.mark`; a Mark itself never receives `effect.debuff`. A debuff granted by a Mark is a separately linked `effect.debuff` instance.
+- Vulnerability sources are additive, separately tracked debuff instances; damage events record their combined percentage.
+- Execution outcomes use `effect.execute`.
 - Battle summaries and character ratings are derived from the event log, not separately maintained counters.
