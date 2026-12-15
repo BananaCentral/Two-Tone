@@ -14,9 +14,12 @@ The initial engine supports:
 - Exact speed-based turn readiness, fixed Cycle Value, Action Advance, and
   simultaneous ready-turn choices surfaced to the controller.
 - Basic Attacks, Soul's Enhance and Follow Up, Dawn's Sponsor and Investment,
-  Dylan's First Strike, Lethality, and Ambush, damage types, defense, hit
-  energy, Skill Point and Ultimate energy changes.
-- Mark lifecycle and threshold-based execution.
+  Dylan's First Strike, Lethality, and Ambush, and Luna's Ricochet, Exposed,
+  Vulnerability, and Meteor Shower.
+- Physical, Magical, Mixed, and True damage; percentage-based defense;
+  Vulnerability; hit energy; Skill Point and Ultimate energy changes.
+- Mark lifecycle, timed Vulnerability sources, threshold-based execution, and
+  charge-based automatic attacks.
 - HP damage, Heal, Overheal, Revive, Vitality, and Stun duration countdown.
 - Structured event records with mechanic IDs, tags, causal links, and resolved
   values.
@@ -34,10 +37,10 @@ one action. The assistant can use this interface to play; the user does not
 need to provide action commands.
 
 ```python
-from two_tone import Battle, Stats, dawn_spec, enemy_spec, soul_spec
+from two_tone import Battle, Stats, dawn_spec, enemy_spec, luna_spec, soul_spec
 
 enemy = enemy_spec("enemy_1", "Training Target", Stats(100, 20, 4, 4, 20))
-battle = Battle([soul_spec(), dawn_spec()], [enemy])
+battle = Battle([soul_spec(), dawn_spec(), luna_spec()], [enemy])
 
 ready = battle.ready_turns()
 if battle.start_turn("soul"):
