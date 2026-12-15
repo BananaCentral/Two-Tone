@@ -92,4 +92,4 @@ All stat values and resolved damage values are whole numbers and follow the [Val
 
 ## 9. Rating benchmark use
 
-The Base Mechanics profile is the reference for the HPI quota in the [Character Performance and HPI Rating Standard](Character%20Performance%20and%20HPI%20Rating%20Standard.md). Enemy tier stats and action-category probabilities are standardized here. The benchmark still needs to define enemy count and formation, enemy ability kits and target policy, ally team context, and the number of randomized trials and seeds.
+The Base Mechanics profile is the reference for the HPI quota in the [Character Performance and HPI Rating Standard](Character%20Performance%20and%20HPI%20Rating%20Standard.md). Enemy tier stats and action-category probabilities are standardized here. The initial rating suite uses 5 Grunts, 2 Elites and 1 Grunt, and 1 Boss and 2 Grunts. The benchmark still needs to define enemy formations and ability kits, ally team context, and the number of randomized trials and seeds.
