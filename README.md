@@ -26,7 +26,7 @@ The initial engine supports:
 
 Enemy tiers and weighted attack-category selection are documented in the
 [Base Mechanics Standard](Documentation/Base%20Mechanics%20Standard.md). The
-engine does not yet implement that enemy policy or define target selection; a
+engine does not yet implement the documented enemy action and target-selection policy; a
 controller chooses enemy actions through the same action interface.
 General status stacking, Speed Boost, Slow, Action Delay, Shields, and other
 mechanics can be added as their rules are defined.
