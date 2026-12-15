@@ -1,6 +1,6 @@
 # Two-Tone Character Performance and HPI Rating Standard
 
-**Status:** Draft v0.1  
+**Status:** Draft v0.2  
 **Scope:** Expected HPI quota, weighted test policies, and win-rate rating
 
 ## 1. Purpose
@@ -79,7 +79,15 @@ Overall_Rating = round_nearest((HPI_score + Win_Rate) / 2)
 
 Calculate Win Rate over the same benchmark encounters and weighted test policies used for HPI. Report the number of completed battles with the percentage.
 
-## 7. Benchmark configuration required
+## 7. Full-team tests and individual character ratings
+
+The test unit is a complete team composition, not an isolated character. Run each tested composition through the same three action profiles and benchmark encounter set. Attribute HPI to individual characters using the Event and Tag records, and record wins and losses for the full team.
+
+For each character, calculate their HPI and the team's Win Rate within every composition in which they appear. Average the composition-level results equally to produce that character's overall HPI and team-context Win Rate; do not let a composition receive extra weight solely because it has more battle repetitions. Then apply the HPI score and overall-rating formulas in this standard. This Win Rate describes the character's performance across the tested team contexts; it is not a causal estimate of that character's contribution to each win.
+
+Initially, test every legal four-character combination in the roster. If exhaustive testing becomes too large, use a fixed balanced sample that gives characters and pairings comparable representation. Record the roster, tested compositions, number of runs, random seeds, and coverage so later ratings can be compared fairly.
+
+## 8. Benchmark configuration required
 
 Numerical ratings are comparable only when Base Mechanics and character runs use the same:
 
@@ -91,7 +99,7 @@ Numerical ratings are comparable only when Base Mechanics and character runs use
 
 These benchmark details are not defined by this standard yet. The standard fixes the rating method; numerical quotas require a published benchmark configuration.
 
-## 8. Event reporting
+## 9. Event reporting
 
 A character rating report should include:
 
