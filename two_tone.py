@@ -1,5 +1,5 @@
-Warning: truncated output (original token count: 17445)
-Total output lines: 1269
+Warning: truncated output (original token count: 17487)
+Total output lines: 1272
 
 """Headless Two-Tone battle engine, using only the Python standard library.
 
@@ -616,7 +616,7 @@ class Battle:
             elif actor.spec.character == "dylan":
                 actions.append({"action": "ambush", "targets": self._living_ids("enemy")})
             elif actor.spec.character == "luna":
-                actions.append({"action": "met…1445 tokens truncated… if self.skill_points < 1:
+                actions.append({"action": "met…1487 tokens truncated… if self.skill_points < 1:
             raise ValueError("Not enough Skill Points")
         if target_id not in self._living_ids("enemy"):
             raise ValueError("First Strike requires a living enemy target")
