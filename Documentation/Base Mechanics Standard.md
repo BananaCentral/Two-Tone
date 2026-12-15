@@ -77,10 +77,19 @@ Only categories the enemy tier actually has are eligible; exclude unavailable ca
 
 The selected category is chance-based. A battle log should record the enemy, eligible categories and weights, selected category, and random seed or draw when available. This policy chooses the attack category only; it does not define target selection or a deterministic enemy strategy.
 
-## 7. Rounding and event records
+## 7. Enemy target selection
+
+- **Single:** choose uniformly at random from eligible living allies. Use the battle's recorded random seed.
+- **Blast with Full damage:** evaluate each eligible primary target and choose one whose Blast reaches the greatest number of eligible living allies. If multiple centers reach the same maximum number, choose uniformly at random among those centers using the battle's recorded random seed.
+- **Blast with Distributed damage:** the selection objective is still being decided.
+- **AoE:** target every eligible living ally.
+
+Blast adjacency follows the Targeting and Damage Multiplier Standard. Target selection is resolved before damage and other ability effects.
+
+## 8. Rounding and event records
 
 All stat values and resolved damage values are whole numbers and follow the [Value Standard](Value%20Standard.md). Enemy action selection should be recorded through the [Event and Tag Standard](Event%20and%20Tag%20Standard.md), including the selected ability category and its source weights.
 
-## 8. Rating benchmark use
+## 9. Rating benchmark use
 
 The Base Mechanics profile is the reference for the HPI quota in the [Character Performance and HPI Rating Standard](Character%20Performance%20and%20HPI%20Rating%20Standard.md). Enemy tier stats and action-category probabilities are standardized here. The benchmark still needs to define enemy count and formation, enemy ability kits and target policy, ally team context, and the number of randomized trials and seeds.
