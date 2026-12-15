@@ -1,0 +1,125 @@
+# Two-Tone Character Performance and HPI Rating Standard
+
+**Status:** Draft v0.1  
+**Scope:** Expected HPI quota, weighted test policies, and win-rate rating
+
+## 1. Purpose
+
+This standard defines a reproducible character rating from two sources:
+
+1. HP Influence (HPI)
+2. Win Rate
+
+Base stats and ability multipliers define the HPI reference quota; they are not added again as a separate rating source.
+
+## 2. Base Mechanics reference quota
+
+The HPI quota is calculated from the universal Base Mechanics profile, not from the character being rated.
+
+### Base stats
+
+| Stat | Base value |
+|---|---:|
+| HP | 100 |
+| Attack | 20 |
+| Physical Defense | 4 |
+| Magical Defense | 4 |
+| Speed | 20 |
+
+### Base ability multipliers
+
+| Ability | Single | Blast | AoE |
+|---|---:|---:|---:|
+| Passive | 0.5 | 0.5 | 0.5 |
+| Basic Attack | 1.0 | 0.75 | 0.5 |
+| Skill | 1.5 | 1.25 | 1.0 |
+| Ultimate | 2.0 | 1.75 | 1.5 |
+
+Use the Targeting and Damage Multiplier Standard for target shape and damage distribution, the Damage Type Standard for defense, and the Value Standard for rounding. The Base Mechanics reference runs under the same encounter and test conditions as the character being rated.
+
+## 3. Weighted test policies
+
+Each test battle continues until it concludes. Basic and Skill weights determine the normal action choice; Ultimate has a separate activation chance when it is available.
+
+| Test | Basic Attack weight | Skill weight | Ultimate activation weight |
+|---|---:|---:|---:|
+| Basic-focused | 75 | 25 | 25 |
+| Skill-focused | 25 | 75 | 75 |
+| Balanced | 50 | 50 | 50 |
+
+The three tests have equal weight in the final averages.
+
+This draft interprets weights as probabilities at legal action decisions. If Skill is unavailable, the actor cannot choose it. Ultimate activation does not consume the normal turn; a character can still use a Basic Attack or Skill on that turn. Exact Ultimate-check timing and random-trial count remain to be fixed in the benchmark configuration.
+
+## 4. HPI quota and HPI score
+
+For each test profile, run the Base Mechanics reference and record its attributed HPI:
+
+- (Q_1): Base Mechanics HPI in the Basic-focused test
+- (Q_2): Base Mechanics HPI in the Skill-focused test
+- (Q_3): Base Mechanics HPI in the Balanced test
+
+The quota is the arithmetic mean:
+
+```text
+HPI_quota = (Q1 + Q2 + Q3) / 3
+```
+
+Run the character being rated under the same three tests and encounter conditions. Let (A_1, A_2, A_3) be its attributed HPI results:
+
+```text
+Actual_HPI = (A1 + A2 + A3) / 3
+HPI_score = min(100, 50 × Actual_HPI / HPI_quota)
+```
+
+Meeting the Base Mechanics quota scores 50. Half the quota scores 25; 1.5 times the quota scores 75. A score is capped at 100 for averaging with Win Rate, while the raw HPI and quota ratio remain visible in the report. If the quota is zero, an HPI score is undefined and the benchmark must be revised before rating.
+
+If weights are randomized, average repeated trials within each test profile before averaging the three profiles. Use the same trial seeds and encounter set for the Base Mechanics reference and character runs.
+
+## 5. HPI attribution
+
+HPI is based on actual HP influence recorded by the Event and Tag system.
+
+- Direct damage uses actual HP removed (`applied`); overkill does not count.
+- Damage from Ricochet and other triggered mechanics counts when HP is actually removed.
+- Buffs, Vulnerability, Skill Points, energy, and Action Advance receive HPI credit only for HP impact they enable.
+- A resource gain with no downstream HP effect is recorded as unused or unconverted resource, not as a fixed HP amount.
+- Attribute each point of actual HP impact once. For example, if Sponsor raises Luna's attack from 12 actual HP damage to 24, the 24 damage is recorded; the extra 12 is the buff-enabled contribution, not additional damage on top of 24.
+- Use event causal links and counterfactual comparisons to measure enabled impact. Where several sources jointly change one HP outcome, the attribution method must divide that outcome without double-counting it.
+
+This draft's primary HPI total is enemy HP removed, including attributable damage enabled by effects. Ally HP restored or preserved should be reported separately until a common normalization for defensive HPI is approved.
+
+## 6. Win Rate and overall rating
+
+Win Rate is:
+
+```text
+Win_Rate = 100 × wins / completed battles
+Overall_Rating = (HPI_score + Win_Rate) / 2
+```
+
+Calculate Win Rate over the same benchmark encounters and weighted test policies used for HPI. Report the number of completed battles with the percentage.
+
+## 7. Benchmark configuration required
+
+Numerical ratings are comparable only when Base Mechanics and character runs use the same:
+
+- Enemy stats, HP, damage types, and enemy action policy
+- Enemy count, formation, and target-shape opportunities
+- Ally team context and starting resources
+- Passive trigger opportunities
+- Ultimate-check timing
+- Random-trial count and seeds, when weights are randomized
+
+These benchmark details are not defined by this standard yet. The standard fixes the rating method; numerical quotas require a published benchmark configuration.
+
+## 8. Event reporting
+
+A character rating report should include:
+
+- HPI quota and actual attributed HPI
+- HPI score and raw actual-to-quota ratio
+- Win Rate and completed battle count
+- Results for each of the three test profiles
+- Direct HP loss, enabled HP impact, unused resources, and any unscored defensive HP impact
+- Benchmark configuration and random-trial details
