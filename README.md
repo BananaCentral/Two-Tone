@@ -29,6 +29,10 @@ actions using the same action interface until enemy behavior is standardized.
 General status stacking, Speed Boost, Slow, Action Delay, Shields, and other
 mechanics can be added as their rules are defined.
 
+## Character rating
+
+The draft method for calculating HPI quotas, applying three weighted action tests, and combining HPI with Win Rate is documented in [Character Performance and HPI Rating Standard](Documentation/Character%20Performance%20and%20HPI%20Rating%20Standard.md). Its benchmark encounter configuration is still pending.
+
 ## Programmatic interface
 
 The engine uses only the Python standard library. A controller constructs a
