@@ -62,14 +62,14 @@ For each test profile, run the Base Mechanics reference and record its attribute
 The quota is the arithmetic mean:
 
 ```text
-HPI_quota = (Q1 + Q2 + Q3) / 3
+HPI_quota = round_nearest((Q1 + Q2 + Q3) / 3)
 ```
 
 Run the character being rated under the same three tests and encounter conditions. Let (A_1, A_2, A_3) be its attributed HPI results:
 
 ```text
-Actual_HPI = (A1 + A2 + A3) / 3
-HPI_score = min(100, 50 × Actual_HPI / HPI_quota)
+Actual_HPI = round_nearest((A1 + A2 + A3) / 3)
+HPI_score = round_nearest(min(100, 50 × Actual_HPI / HPI_quota))
 ```
 
 Meeting the Base Mechanics quota scores 50. Half the quota scores 25; 1.5 times the quota scores 75. A score is capped at 100 for averaging with Win Rate, while the raw HPI and quota ratio remain visible in the report. If the quota is zero, an HPI score is undefined and the benchmark must be revised before rating.
@@ -94,8 +94,8 @@ This draft's primary HPI total is enemy HP removed, including attributable damag
 Win Rate is:
 
 ```text
-Win_Rate = 100 × wins / completed battles
-Overall_Rating = (HPI_score + Win_Rate) / 2
+Win_Rate = round_nearest(100 × wins / completed battles)
+Overall_Rating = round_nearest((HPI_score + Win_Rate) / 2)
 ```
 
 Calculate Win Rate over the same benchmark encounters and weighted test policies used for HPI. Report the number of completed battles with the percentage.
