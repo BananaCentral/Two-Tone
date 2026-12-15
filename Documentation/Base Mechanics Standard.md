@@ -57,7 +57,7 @@ Enemy targeting and the specific effects of each enemy's abilities are defined b
 
 ## 6. Enemy action selection weights
 
-At each enemy action choice, select among its available attack categories using these weights:
+At each enemy action choice, select among its available attack categories using these integer weights:
 
 | Attack category | Weight |
 |---|---:|
