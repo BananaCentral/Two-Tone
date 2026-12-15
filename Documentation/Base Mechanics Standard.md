@@ -81,7 +81,7 @@ The selected category is chance-based. A battle log should record the enemy, eli
 
 - **Single:** choose uniformly at random from eligible living allies. Use the battle's recorded random seed.
 - **Blast with Full damage:** evaluate each eligible primary target and choose one whose Blast reaches the greatest number of eligible living allies. If multiple centers reach the same maximum number, choose uniformly at random among those centers using the battle's recorded random seed.
-- **Blast with Distributed damage:** the selection objective is still being decided.
+- **Blast with Distributed damage:** use the same maximum-target-count rule. The total damage is split among the targets after the center is selected.
 - **AoE:** target every eligible living ally.
 
 Blast adjacency follows the Targeting and Damage Multiplier Standard. Target selection is resolved before damage and other ability effects.
