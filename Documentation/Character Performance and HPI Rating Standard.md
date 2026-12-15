@@ -91,7 +91,7 @@ Initially, test every legal four-character combination in the roster. If exhaust
 
 Numerical ratings are comparable only when Base Mechanics and character runs use the same:
 
-- Enemy ability kits, damage types, target-selection policy, and enemy count/formation (tier stats and action-category weights are defined in the Base Mechanics Standard)
+- Enemy ability kits and damage types, enemy count/formation, and target-shape opportunities (tier stats, action-category weights, and target selection are defined in the Base Mechanics Standard)
 - Ally team context and starting resources
 - Passive trigger opportunities
 - Ultimate-check timing
