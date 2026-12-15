@@ -1,6 +1,6 @@
 # Two-Tone Targeting and Damage Multiplier Standard
 
-**Status:** Draft v0.1  
+**Status:** Draft v0.2  
 **Scope:** Target shapes, damage multiplier budgets, and multi-target damage distribution
 
 ## 1. Target side and shape
@@ -58,7 +58,10 @@ A damaging Passive has a fixed 0.5 multiplier budget. It deals full damage when 
 1. Calculate the multiplier damage: `round_nearest(Attack × multiplier)`.
 2. For distributed damage, split that whole-number total across the actual targets.
 3. Apply the relevant defense separately to each target according to the Damage Type Standard.
-4. Apply each target’s resulting HP loss according to the HP Standard.
+4. Apply the target's additive Vulnerability percentage after Defense.
+5. Cap HP loss at the target's current HP; record any excess as Overkill.
+
+Source-derived effects such as Luna's Ricochet use their own source percentage and actual HP loss basis instead of an Attack multiplier.
 
 Example: with 20 Attack, a Passive has a 0.5 multiplier budget and creates 10 total damage. If it affects three targets in distributed mode, they receive 4, 3, and 3 damage before Defense.
 
