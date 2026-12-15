@@ -49,15 +49,15 @@ Each test battle continues until it concludes. Basic and Skill weights determine
 
 The three tests have equal weight in the final averages.
 
-This draft interprets weights as probabilities at legal action decisions. If Skill is unavailable, the actor cannot choose it. Ultimate activation does not consume the normal turn; a character can still use a Basic Attack or Skill on that turn. Exact Ultimate-check timing and random-trial count remain to be fixed in the benchmark configuration.
+This draft interprets weights as probabilities at legal action decisions. If Skill is unavailable, it is omitted from the action choice; if Basic is the only legal normal action, Basic is selected. Ultimate activation does not consume the normal turn; a character can still use a Basic Attack or Skill on that turn. Exact Ultimate-check timing and random-trial count remain to be fixed in the benchmark configuration.
 
 ## 4. HPI quota and HPI score
 
 For each test profile, run the Base Mechanics reference and record its attributed HPI:
 
-- (Q_1): Base Mechanics HPI in the Basic-focused test
-- (Q_2): Base Mechanics HPI in the Skill-focused test
-- (Q_3): Base Mechanics HPI in the Balanced test
+- `Q1`: Base Mechanics HPI in the Basic-focused test
+- `Q2`: Base Mechanics HPI in the Skill-focused test
+- `Q3`: Base Mechanics HPI in the Balanced test
 
 The quota is the arithmetic mean:
 
@@ -65,14 +65,14 @@ The quota is the arithmetic mean:
 HPI_quota = round_nearest((Q1 + Q2 + Q3) / 3)
 ```
 
-Run the character being rated under the same three tests and encounter conditions. Let (A_1, A_2, A_3) be its attributed HPI results:
+Run the character being rated under the same three tests and encounter conditions. Let `A1`, `A2`, and `A3` be its attributed HPI results:
 
 ```text
 Actual_HPI = round_nearest((A1 + A2 + A3) / 3)
 HPI_score = round_nearest(min(100, 50 × Actual_HPI / HPI_quota))
 ```
 
-Meeting the Base Mechanics quota scores 50. Half the quota scores 25; 1.5 times the quota scores 75. A score is capped at 100 for averaging with Win Rate, while the raw HPI and quota ratio remain visible in the report. If the quota is zero, an HPI score is undefined and the benchmark must be revised before rating.
+Meeting the Base Mechanics quota scores 50. Half the quota scores 25; 1.5 times the quota scores 75. A score is capped at 100 for averaging with Win Rate, while the raw HPI and quota ratio remain visible in the report. Round HPI values and scores to whole numbers using the Value Standard; an exact .5 rounds up. If the quota is zero, an HPI score is undefined and the benchmark must be revised before rating.
 
 If weights are randomized, average repeated trials within each test profile before averaging the three profiles. Use the same trial seeds and encounter set for the Base Mechanics reference and character runs.
 
@@ -91,10 +91,10 @@ This draft's primary HPI total is enemy HP removed, including attributable damag
 
 ## 6. Win Rate and overall rating
 
-Win Rate is:
+For each test profile, calculate its Win Rate as `100 × wins / completed battles`. Average the three profile Win Rates equally, then round using the Value Standard:
 
 ```text
-Win_Rate = round_nearest(100 × wins / completed battles)
+Win_Rate = round_nearest((WR1 + WR2 + WR3) / 3)
 Overall_Rating = round_nearest((HPI_score + Win_Rate) / 2)
 ```
 
