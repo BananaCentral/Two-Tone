@@ -95,7 +95,7 @@ Initially, test every legal four-character combination in the roster. If exhaust
 
 ## 8. Benchmark configuration required
 
-Numerical ratings are comparable only when Base Mechanics and character runs use the same:
+Use the following initial encounter suite for every tested team composition:\n\n| Encounter | Enemy lineup |\n|---|---|\n| Grunt group | 5 Grunts |\n| Elite group | 2 Elites and 1 Grunt |\n| Boss group | 1 Boss and 2 Grunts |\n\nNumerical ratings are comparable only when Base Mechanics and character runs use the same:
 
 - Enemy ability kits and damage types, enemy count/formation, and target-shape opportunities (tier stats, action-category weights, and target selection are defined in the Base Mechanics Standard)
 - Ally team context and starting resources
