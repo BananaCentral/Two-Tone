@@ -28,7 +28,7 @@ Each test battle continues until it concludes. Basic and Skill weights determine
 
 The three tests have equal weight in the final averages.
 
-This draft interprets weights as probabilities at legal action decisions. If Skill is unavailable, it is omitted from the action choice; if Basic is the only legal normal action, Basic is selected. Ultimate activation does not consume the normal turn; a character can still use a Basic Attack or Skill on that turn. Exact Ultimate-check timing and random-trial count remain to be fixed in the benchmark configuration.
+This draft interprets weights as probabilities at legal action decisions. If Skill is unavailable, it is omitted from the action choice; if Basic is the only legal normal action, Basic is selected. At the start of each ally's turn, if that character's Ultimate is ready, roll once using that test's Ultimate activation weight. On success, activate the Ultimate, then continue to the normal Basic-or-Skill choice. On failure, do not retry until the character's next turn, even if the Ultimate becomes ready during the current turn. This is a benchmark-controller policy; the game rule still allows an Ultimate at any time. Random-trial count remains to be fixed in the benchmark configuration.
 
 ## 4. HPI quota and HPI score
 
