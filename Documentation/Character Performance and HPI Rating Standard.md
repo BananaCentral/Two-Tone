@@ -32,7 +32,7 @@ This draft interprets weights as probabilities at legal action decisions. If Ski
 
 ## 4. HPI quota and HPI score
 
-For each test profile, run the Base Mechanics reference and record its attributed HPI:
+For each test profile, run the Base Mechanics reference team and record its mean per-member face-value quota:
 
 - `Q1`: Base Mechanics face-value quota in the Basic-focused test
 - `Q2`: Base Mechanics face-value quota in the Skill-focused test
