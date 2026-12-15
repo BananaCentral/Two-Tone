@@ -24,14 +24,16 @@ The initial engine supports:
 - Structured event records with mechanic IDs, tags, causal links, and resolved
   values.
 
-The engine does not invent enemy decision rules. A controller chooses enemy
-actions using the same action interface until enemy behavior is standardized.
+Enemy tiers and weighted attack-category selection are documented in the
+[Base Mechanics Standard](Documentation/Base%20Mechanics%20Standard.md). The
+engine does not yet implement that enemy policy or define target selection; a
+controller chooses enemy actions through the same action interface.
 General status stacking, Speed Boost, Slow, Action Delay, Shields, and other
 mechanics can be added as their rules are defined.
 
 ## Character rating
 
-The draft method for calculating HPI quotas, applying three weighted action tests, and combining HPI with Win Rate is documented in [Character Performance and HPI Rating Standard](Documentation/Character%20Performance%20and%20HPI%20Rating%20Standard.md). Its benchmark encounter configuration is still pending.
+The draft method for calculating HPI quotas, applying three weighted action tests, and combining HPI with Win Rate is documented in [Character Performance and HPI Rating Standard](Documentation/Character%20Performance%20and%20HPI%20Rating%20Standard.md). The [Base Mechanics Standard](Documentation/Base%20Mechanics%20Standard.md) defines enemy tier stats and attack-category weights. Benchmark team, enemy target selection, and encounter details are still pending.
 
 ## Programmatic interface
 
