@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 17445)
+Total output lines: 1269
+
 """Headless Two-Tone battle engine, using only the Python standard library.
 
 The engine exposes legal actions and a structured event log so an external
@@ -57,6 +60,20 @@ class UnitSpec:
 
 
 @dataclass
+class ExposedStackState:
+    remaining_turns: int
+    mark_instance_id: str
+    vulnerability_instance_id: str
+
+
+@dataclass
+class VulnerabilityState:
+    percent: int
+    remaining_turns: int
+    instance_id: str
+
+
+@dataclass
 class UnitState:
     spec: UnitSpec
     current_hp: int
@@ -72,6 +89,14 @@ class UnitState:
     stun_instance_id: str | None = None
     marks: dict[str, int] = field(default_factory=dict)
     mark_instance_ids: dict[str, str] = field(default_factory=dict)
+    exposed_stacks: list[ExposedStackState] = field(default_factory=list)
+    vulnerability_effects: list[VulnerabilityState] = field(default_factory=list)
+    meteor_shower_charges: int = 0
+    meteor_shower_instance_id: str | None = None
+
+    @property
+    def vulnerability_percent(self) -> int:
+        return sum(effect.percent for effect in self.vulnerability_effects)
 
     @property
     def alive(self) -> bool:
@@ -93,6 +118,12 @@ def dawn_spec(unit_id: str = "dawn") -> UnitSpec:
 def dylan_spec(unit_id: str = "dylan") -> UnitSpec:
     return UnitSpec(unit_id, "Dylan", "ally", Stats(50, 35, 2, 2, 35),
                     character="dylan", basic_damage_type="physical",
+                    basic_multiplier_quarters=3)
+
+
+def luna_spec(unit_id: str = "luna") -> UnitSpec:
+    return UnitSpec(unit_id, "Luna", "ally", Stats(75, 20, 3, 3, 35),
+                    character="luna", basic_damage_type="mixed",
                     basic_multiplier_quarters=3)
 
 
@@ -217,6 +248,16 @@ class Battle:
                     "enhance_stacks": unit.enhance_stacks,
                     "follow_up_charges": unit.follow_up_charges,
                     "marks": dict(unit.marks),
+                    "mark_stacks": {"exposed": len(unit.exposed_stacks)},
+                    "exposed_mark_durations": [
+                        stack.remaining_turns for stack in unit.exposed_stacks],
+                    "vulnerability_percent": unit.vulnerability_percent,
+                    "vulnerability_sources": [
+                        {"percent": effect.percent,
+                         "remaining_turns": effect.remaining_turns,
+                         "effect_instance_id": effect.instance_id}
+                        for effect in unit.vulnerability_effects],
+                    "meteor_shower_charges": unit.meteor_shower_charges,
                 } for unit_id, unit in self.units.items()
             },
         }
@@ -245,6 +286,33 @@ class Battle:
                    duration={"value": turns, "unit": "target_turns",
                              "tick_at": "turn_start", "remaining": turns})
         target.stun_instance_id = instance_id
+
+    def apply_vulnerability(self, target_id: str, percent: int, turns: int,
+                            source_id: str, *, caused_by: list[str] | None = None,
+                            mechanic_id: str = "status.vulnerability") -> str:
+        """Add a timed Vulnerability source; percentages stack additively."""
+        if percent <= 0 or turns <= 0:
+            raise ValueError("Vulnerability percent and duration must be positive whole numbers")
+        target = self.units[target_id]
+        if not target.alive:
+            raise ValueError("Vulnerability requires a living target")
+        before = target.vulnerability_percent
+        instance_id = f"evt_{self.sequence + 1:05d}"
+        instance_id = self._emit(
+            "status.applied", mechanic_id, source_id, target_id,
+            ["domain.status", "effect.debuff",
+             "target.ally" if target.spec.side == "ally" else "target.enemy"],
+            amount={"vulnerability_percent": percent,
+                    "unit": "percentage_points"},
+            state_change={"field": "vulnerability_percent", "before": before,
+                          "after": before + percent},
+            caused_by=caused_by,
+            duration={"value": turns, "unit": "target_turns",
+                      "tick_at": "turn_start", "remaining": turns},
+            effect_instance_id=instance_id)
+        target.vulnerability_effects.append(VulnerabilityState(
+            percent=percent, remaining_turns=turns, instance_id=instance_id))
+        return instance_id
 
     def heal(self, target_id: str, percent: int, source_id: str) -> int:
         """Heal a living unit by a percent of max HP, capped at max HP."""
@@ -426,9 +494,15 @@ class Battle:
                 unit.stun_instance_id = None
             return False
         self.active_actor_id = unit_id
-        self._emit("turn.started", "system.turn", unit_id, unit_id,
-                   ["domain.turn_order", "trigger.turn_start"],
-                   amount={"action_progress": f"{unit.action_progress.numerator}/{unit.action_progress.denominator}"})
+        turn_started_id = self._emit(
+            "turn.started", "system.turn", unit_id, unit_id,
+            ["domain.turn_order", "trigger.turn_start"],
+            amount={"action_progress": f"{unit.action_progress.numerator}/{unit.action_progress.denominator}"})
+        if unit.spec.character == "luna" and unit.meteor_shower_charges > 0:
+            self._launch_meteor_shower_attack(
+                unit, caused_by=[event_id for event_id in
+                                 (unit.meteor_shower_instance_id, turn_started_id)
+                                 if event_id is not None])
         return True
 
     def _tick_marks(self, target: UnitState) -> None:
@@ -454,6 +528,50 @@ class Battle:
                            duration={"value": remaining, "unit": "target_turns",
                                      "tick_at": "turn_start", "remaining": 0},
                            effect_instance_id=instance_id)
+        for stack in list(target.exposed_stacks):
+            before = stack.remaining_turns
+            stack.remaining_turns -= 1
+            self._emit("status.ticked", "luna.exposed", target.spec.unit_id,
+                       target.spec.unit_id,
+                       ["domain.status", "effect.mark", "trigger.turn_start"],
+                       amount={"mark": "exposed", "remaining": stack.remaining_turns,
+                               "unit": "target_turns"},
+                       duration={"value": before, "unit": "target_turns",
+                                 "tick_at": "turn_start", "remaining": stack.remaining_turns},
+                       effect_instance_id=stack.mark_instance_id)
+            if stack.remaining_turns <= 0:
+                target.exposed_stacks.remove(stack)
+                self._emit("status.expired", "luna.exposed", target.spec.unit_id,
+                           target.spec.unit_id, ["domain.status", "effect.mark"],
+                           amount={"mark": "exposed", "reason": "duration_elapsed"},
+                           duration={"value": before, "unit": "target_turns",
+                                     "tick_at": "turn_start", "remaining": 0},
+                           effect_instance_id=stack.mark_instance_id)
+        for effect in list(target.vulnerability_effects):
+            before_vulnerability = target.vulnerability_percent
+            before = effect.remaining_turns
+            effect.remaining_turns -= 1
+            self._emit("status.ticked", "status.vulnerability", target.spec.unit_id,
+                       target.spec.unit_id,
+                       ["domain.status", "effect.debuff", "trigger.turn_start"],
+                       amount={"vulnerability_percent": effect.percent,
+                               "remaining": effect.remaining_turns,
+                               "unit": "target_turns"},
+                       duration={"value": before, "unit": "target_turns",
+                                 "tick_at": "turn_start", "remaining": effect.remaining_turns},
+                       effect_instance_id=effect.instance_id)
+            if effect.remaining_turns <= 0:
+                target.vulnerability_effects.remove(effect)
+                self._emit("status.expired", "status.vulnerability", target.spec.unit_id,
+                           target.spec.unit_id, ["domain.status", "effect.debuff"],
+                           amount={"vulnerability_percent": effect.percent,
+                                   "reason": "duration_elapsed"},
+                           state_change={"field": "vulnerability_percent",
+                                         "before": before_vulnerability,
+                                         "after": target.vulnerability_percent},
+                           duration={"value": before, "unit": "target_turns",
+                                     "tick_at": "turn_start", "remaining": 0},
+                           effect_instance_id=effect.instance_id)
 
     def end_turn(self) -> None:
         if self.active_actor_id is None:
@@ -486,6 +604,9 @@ class Battle:
             elif actor.spec.character == "dylan" and self.skill_points >= 1:
                 actions.append({"action": "first_strike", "skill_point_cost": 1,
                                 "targets": self._living_ids("enemy")})
+            elif actor.spec.character == "luna" and self.skill_points >= 1:
+                actions.append({"action": "exposed", "skill_point_cost": 1,
+                                "targets": self._living_ids("enemy")})
         if actor.energy >= actor.spec.ultimate_cost:
             if actor.spec.character == "soul":
                 actions.append({"action": "lethal_slash", "targets": self._living_ids("enemy")})
@@ -494,96 +615,8 @@ class Battle:
                                 "targets": self._living_ids("ally")})
             elif actor.spec.character == "dylan":
                 actions.append({"action": "ambush", "targets": self._living_ids("enemy")})
-        return actions
-
-    def act(self, actor_id: str, action: str, target_id: str | None = None) -> None:
-        actor = self.units[actor_id]
-        if action in {"lethal_slash", "investment_ultimate", "ambush"}:
-            self._ultimate(actor, target_id)
-            return
-        if self.active_actor_id != actor_id:
-            raise ValueError("This action requires the actor's active turn")
-        if not actor.alive or actor.stunned_turns:
-            raise ValueError("A downed or stunned unit cannot act")
-        if action == "basic":
-            self._basic(actor, target_id)
-            self.end_turn()
-        elif action == "enhance" and actor.spec.character == "soul":
-            self._enhance(actor)
-        elif action == "sponsor" and actor.spec.character == "dawn":
-            if target_id is None:
-                raise ValueError("Sponsor requires an ally target")
-            self._sponsor(actor, target_id)
-            self.end_turn()
-        elif action == "first_strike" and actor.spec.character == "dylan":
-            if target_id is None:
-                raise ValueError("First Strike requires an enemy target")
-            self._first_strike(actor, target_id)
-            self.end_turn()
-        else:
-            raise ValueError(f"Unknown or unavailable action: {action}")
-
-    def _basic(self, actor: UnitState, target_id: str | None) -> None:
-        if actor.spec.character == "soul":
-            n = actor.enhance_stacks
-            targets = self._soul_basic_targets(target_id)
-            bonus = actor.next_basic_bonus_percent
-            multiplier = Fraction(3, 4) * Fraction(100 + 100 * n + bonus, 100)
-            quarters = round_value(multiplier * 4)
-            self._attack(actor, targets, "true", quarters,
-                         mechanic_id="soul.basic_attack", distribution="full",
-                         target_shape="single" if n < 3 else "blast" if n < 5 else "aoe")
-            pending = actor.pending_enhance_energy
-            self._consume_basic_buff(actor)
-            if n:
-                self._emit("resource.changed", "soul.basic_attack", actor.spec.unit_id,
-                           actor.spec.unit_id, ["domain.resource", "effect.buff"],
-                           amount={"resource": "enhance_stacks", "spent": n},
-                           state_change={"field": "enhance_stacks", "before": n, "after": 0})
-            if pending:
-                self._emit("resource.changed", "soul.basic_attack", actor.spec.unit_id,
-                           actor.spec.unit_id, ["domain.resource"],
-                           amount={"resource": "pending_enhance_energy", "spent": pending},
-                           state_change={"field": "pending_enhance_energy",
-                                         "before": pending, "after": 0})
-            actor.enhance_stacks = 0
-            actor.pending_enhance_energy = 0
-            actor.next_basic_bonus_percent = 0
-            self._change_energy(actor, 10 + pending, "soul.basic_attack")
-            self._change_sp(1, "soul.basic_attack", actor.spec.unit_id)
-        elif actor.spec.character == "dawn":
-            target_ids = self._selected_targets(actor, "enemy", target_id)
-            multiplier = round_value(Fraction(4 * (100 + actor.next_basic_bonus_percent), 100))
-            self._attack(actor, target_ids, "magical", multiplier,
-                         mechanic_id="dawn.basic_attack", distribution="full",
-                         target_shape="single")
-            self._consume_basic_buff(actor)
-            self._change_energy(actor, 10, "dawn.basic_attack")
-            self._change_sp(1, "dawn.basic_attack", actor.spec.unit_id)
-        elif actor.spec.character == "dylan":
-            targets = self._blast_targets(target_id)
-            multiplier = round_value(Fraction(3 * (100 + actor.next_basic_bonus_percent), 100))
-            self._attack(actor, targets, "physical", multiplier,
-                         mechanic_id="dylan.basic_attack", distribution="full",
-                         target_shape="blast")
-            self._consume_basic_buff(actor)
-            self._change_energy(actor, 10, "dylan.basic_attack")
-            self._change_sp(1, "dylan.basic_attack", actor.spec.unit_id)
-        else:
-            target_ids = self._selected_targets(actor, self._opposing_side(actor), target_id)
-            multiplier = round_value(Fraction(actor.spec.basic_multiplier_quarters *
-                                              (100 + actor.next_basic_bonus_percent), 100))
-            self._attack(actor, target_ids, actor.spec.basic_damage_type,
-                         multiplier,
-                         mechanic_id=f"{actor.spec.character}.basic_attack",
-                         distribution="full", target_shape="single")
-            self._consume_basic_buff(actor)
-            self._change_energy(actor, 10, f"{actor.spec.character}.basic_attack")
-            if actor.spec.side == "ally":
-                self._change_sp(1, f"{actor.spec.character}.basic_attack", actor.spec.unit_id)
-
-    def _first_strike(self, actor: UnitState, target_id: str) -> None:
-        if self.skill_points < 1:
+            elif actor.spec.character == "luna":
+                actions.append({"action": "met…1445 tokens truncated… if self.skill_points < 1:
             raise ValueError("Not enough Skill Points")
         if target_id not in self._living_ids("enemy"):
             raise ValueError("First Strike requires a living enemy target")
@@ -594,6 +627,75 @@ class Battle:
                      mechanic_id="dylan.first_strike", distribution="full",
                      target_shape="single")
         self._change_energy(actor, 20, "dylan.first_strike")
+
+    def _luna_exposed(self, actor: UnitState) -> None:
+        if self.skill_points < 1:
+            raise ValueError("Not enough Skill Points")
+        targets = self._living_ids("enemy")
+        if not targets:
+            raise ValueError("Exposed requires at least one living enemy")
+        self._change_sp(-1, "luna.exposed", actor.spec.unit_id)
+        action_id = self._attack(actor, targets, "mixed", 4,
+                                 mechanic_id="luna.exposed", distribution="distributed",
+                                 target_shape="aoe")
+        for target_id in targets:
+            target = self.units[target_id]
+            if not target.alive:
+                continue
+            if len(target.exposed_stacks) < 2:
+                before_stacks = len(target.exposed_stacks)
+                mark_instance_id = f"evt_{self.sequence + 1:05d}"
+                mark_instance_id = self._emit(
+                    "status.applied", "luna.exposed", actor.spec.unit_id, target_id,
+                    ["domain.status", "effect.mark", "target.enemy"],
+                    amount={"mark": "exposed", "stack": before_stacks + 1,
+                            "maximum_stacks": 2},
+                    state_change={"field": "mark_stacks.exposed",
+                                  "before": before_stacks,
+                                  "after": before_stacks + 1},
+                    caused_by=[action_id],
+                    duration={"value": 2, "unit": "target_turns",
+                              "tick_at": "turn_start", "remaining": 2},
+                    effect_instance_id=mark_instance_id)
+                vulnerability_instance_id = self.apply_vulnerability(
+                    target_id, 15, 2, actor.spec.unit_id,
+                    caused_by=[mark_instance_id], mechanic_id="luna.exposed_vulnerability")
+                target.exposed_stacks.append(ExposedStackState(
+                    remaining_turns=2, mark_instance_id=mark_instance_id,
+                    vulnerability_instance_id=vulnerability_instance_id))
+            else:
+                for stack in target.exposed_stacks:
+                    before = stack.remaining_turns
+                    vulnerability_effect = next(
+                        effect for effect in target.vulnerability_effects
+                        if effect.instance_id == stack.vulnerability_instance_id)
+                    before_vulnerability_duration = vulnerability_effect.remaining_turns
+                    stack.remaining_turns = 2
+                    vulnerability_effect.remaining_turns = 2
+                    self._emit("status.refreshed", "luna.exposed", actor.spec.unit_id,
+                               target_id, ["domain.status", "effect.mark"],
+                               amount={"mark": "exposed", "remaining": 2,
+                                       "unit": "target_turns"},
+                               state_change={"field": "mark_duration",
+                                             "before": before, "after": 2},
+                               caused_by=[action_id],
+                               duration={"value": 2, "unit": "target_turns",
+                                         "tick_at": "turn_start", "remaining": 2},
+                               effect_instance_id=stack.mark_instance_id)
+                    self._emit("status.refreshed", "status.vulnerability",
+                               actor.spec.unit_id, target_id,
+                               ["domain.status", "effect.debuff"],
+                               amount={"vulnerability_percent": 15,
+                                       "remaining": 2,
+                                       "unit": "target_turns"},
+                               state_change={"field": "vulnerability_duration",
+                                             "before": before_vulnerability_duration,
+                                             "after": 2},
+                               caused_by=[action_id],
+                               duration={"value": 2, "unit": "target_turns",
+                                         "tick_at": "turn_start", "remaining": 2},
+                               effect_instance_id=stack.vulnerability_instance_id)
+        self._change_energy(actor, 20, "luna.exposed")
 
     def _consume_basic_buff(self, actor: UnitState) -> None:
         if actor.next_basic_bonus_percent:
@@ -712,8 +814,46 @@ class Battle:
                            ["domain.turn_order", "trigger.action_advance"],
                            amount={"action_progress": f"{actor.action_progress.numerator}/{actor.action_progress.denominator}"},
                            caused_by=[action_id])
+        elif actor.spec.character == "luna":
+            if not self._living_ids("enemy"):
+                raise ValueError("Meteor Shower requires at least one living enemy")
+            self._change_energy(actor, -actor.spec.ultimate_cost, "luna.meteor_shower")
+            before = actor.meteor_shower_charges
+            actor.meteor_shower_charges = 3
+            activation_id = self._emit(
+                "action.resolved", "luna.meteor_shower", actor.spec.unit_id,
+                actor.spec.unit_id,
+                ["domain.resource", "effect.buff", "trigger.action"],
+                amount={"outcome": "activated", "charges_refilled": 3,
+                        "immediate_launch_uses_charge": True},
+                state_change={"field": "meteor_shower_charges", "before": before,
+                              "after": actor.meteor_shower_charges})
+            actor.meteor_shower_instance_id = activation_id
+            self._launch_meteor_shower_attack(actor, caused_by=[activation_id])
         else:
             raise ValueError("This unit has no implemented Ultimate")
+
+    def _launch_meteor_shower_attack(self, actor: UnitState,
+                                     caused_by: list[str]) -> None:
+        if actor.meteor_shower_charges <= 0 or not actor.alive:
+            return
+        targets = self._living_ids("enemy")
+        if not targets:
+            return
+        before = actor.meteor_shower_charges
+        actor.meteor_shower_charges -= 1
+        charge_event = self._emit(
+            "resource.changed", "luna.meteor_shower", actor.spec.unit_id,
+            actor.spec.unit_id, ["domain.resource", "trigger.reaction"],
+            amount={"resource": "meteor_shower_charges", "spent": 1},
+            state_change={"field": "meteor_shower_charges", "before": before,
+                          "after": actor.meteor_shower_charges},
+            caused_by=caused_by)
+        self._attack(actor, targets, "mixed", 2,
+                     mechanic_id="luna.meteor_shower", distribution="distributed",
+                     target_shape="aoe", caused_by=[*caused_by, charge_event])
+        if actor.meteor_shower_charges == 0:
+            actor.meteor_shower_instance_id = None
 
     def _attack(self, actor: UnitState, target_ids: list[str], damage_type: str,
                 multiplier_quarters: int, *, mechanic_id: str,
@@ -732,6 +872,10 @@ class Battle:
         if target_shape is None:
             target_shape = "single" if len(targets) == 1 else "aoe"
         context_tags = [f"target.{target_shape}", f"distribution.{distribution}"]
+        ricochet_trigger = (
+            actor.spec.side == "ally" and
+            any(target.marks.get("ricochet", 0) > 0 for target in targets)
+        )
         action_id = self._emit("action.resolved", mechanic_id, actor.spec.unit_id, None,
                                ["trigger.action", f"damage.{damage_type}", *context_tags],
                                amount={"outcome": "hit", "target_ids": target_ids,
@@ -742,6 +886,7 @@ class Battle:
                                damage_distribution=distribution,
                                multiplier_quarters=multiplier_quarters)
         affected: list[str] = []
+        source_damage_applied: list[tuple[str, int]] = []
         for target, amount in zip(targets, amounts):
             had_lethality_mark = (
                 actor.spec.character == "dylan" and
@@ -750,7 +895,10 @@ class Battle:
             )
             after_defense, defense_factor = self._apply_defense(
                 actor, target, amount, damage_type)
-            applied = min(target.current_hp, after_defense)
+            vulnerability_percent = target.vulnerability_percent
+            after_vulnerability = round_value(
+                Fraction(after_defense * (100 + vulnerability_percent), 100))
+            applied = min(target.current_hp, after_vulnerability)
             before = target.current_hp
             target.current_hp -= applied
             if target.current_hp == 0:
@@ -767,14 +915,18 @@ class Battle:
                         "metric.hp_loss", f"target.{target.spec.side}", *context_tags],
                        amount={"calculated": amount,
                                "prevented": max(0, amount - after_defense),
-                               "bonus_damage": max(0, after_defense - amount),
+                               "after_defense": after_defense,
+                               "vulnerability_percent": vulnerability_percent,
+                               "vulnerability_bonus": after_vulnerability - after_defense,
+                               "final_before_hp_cap": after_vulnerability,
+                               "bonus_damage": max(0, after_vulnerability - amount),
                                "defense_factor": {
                                    "numerator": defense_factor.numerator,
                                    "denominator": defense_factor.denominator},
                                "attacker_attack": actor.spec.stats.attack,
                                "physical_defense": target.spec.stats.physical_defense,
                                "magical_defense": target.spec.stats.magical_defense,
-                               "overkill": after_defense - applied, "applied": applied,
+                               "overkill": after_vulnerability - applied, "applied": applied,
                                "damage_type": damage_type, "target_shape": target_shape,
                                "damage_distribution": distribution,
                                "multiplier_quarters": multiplier_quarters, "unit": "HP"},
@@ -789,11 +941,101 @@ class Battle:
             if actor.spec.character == "dylan" and target.spec.side == "enemy":
                 self._resolve_lethality(actor, target, had_lethality_mark, action_id)
             affected.append(target.spec.unit_id)
+            source_damage_applied.append((target.spec.unit_id, applied))
             if target.spec.side == "ally":
                 self._change_energy(target, 5, "trigger.hit", actor.spec.unit_id)
+        if actor.spec.character == "luna":
+            for target_id in affected:
+                target = self.units[target_id]
+                if target.alive and target.spec.side == "enemy":
+                    self._apply_ricochet_mark(actor, target, action_id)
+        if ricochet_trigger:
+            self._resolve_ricochet(actor, source_damage_applied, damage_type, action_id)
         if trigger_follow_up and actor.spec.side == "ally" and actor.spec.character != "soul":
             self._trigger_soul_follow_up(affected, action_id)
         return action_id
+
+    def _apply_ricochet_mark(self, actor: UnitState, target: UnitState,
+                             caused_by: str) -> None:
+        if target.marks.get("ricochet", 0) > 0:
+            return
+        instance_id = f"evt_{self.sequence + 1:05d}"
+        instance_id = self._emit(
+            "status.applied", "luna.ricochet", actor.spec.unit_id,
+            target.spec.unit_id,
+            ["domain.status", "effect.mark", "target.enemy"],
+            amount={"mark": "ricochet", "duration": 2,
+                    "unit": "target_turns", "refresh_on_reapplication": False},
+            state_change={"field": "marks.ricochet", "before": 0, "after": 2},
+            caused_by=[caused_by],
+            duration={"value": 2, "unit": "target_turns",
+                      "tick_at": "turn_start", "remaining": 2},
+            effect_instance_id=instance_id)
+        target.marks["ricochet"] = 2
+        target.mark_instance_ids["ricochet"] = instance_id
+
+    def _resolve_ricochet(self, actor: UnitState,
+                          source_damage: list[tuple[str, int]],
+                          damage_type: str, caused_by: str) -> None:
+        ricochet_amount = sum(
+            round_value(Fraction(applied, 10)) for _, applied in source_damage)
+        if ricochet_amount <= 0:
+            return
+        recipients = [self.units[uid] for uid in self._living_ids("enemy")
+                      if self.units[uid].marks.get("ricochet", 0) > 0]
+        if not recipients:
+            return
+        reaction_id = self._emit(
+            "action.resolved", "luna.ricochet", actor.spec.unit_id, None,
+            ["trigger.reaction", f"damage.{damage_type}", "target.aoe",
+             "distribution.full"],
+            amount={"outcome": "triggered", "source_damage_percent": 10,
+                    "source_damage_total": sum(value for _, value in source_damage),
+                    "source_targets": [uid for uid, _ in source_damage]},
+            caused_by=[caused_by], damage_type=damage_type,
+            target_shape="aoe", damage_distribution="full")
+        for target in recipients:
+            before = target.current_hp
+            vulnerability_percent = target.vulnerability_percent
+            final_amount = round_value(Fraction(
+                ricochet_amount * (100 + vulnerability_percent), 100))
+            applied = min(before, final_amount)
+            target.current_hp -= applied
+            if target.current_hp == 0:
+                if target.spec.side == "ally":
+                    target.downed = True
+                    knockout = "unit.knocked_out"
+                else:
+                    target.removed = True
+                    knockout = "unit.removed"
+            else:
+                knockout = None
+            self._emit(
+                "health.damage", "luna.ricochet", actor.spec.unit_id,
+                target.spec.unit_id,
+                ["domain.health", "effect.damage", f"damage.{damage_type}",
+                 "metric.hp_loss", f"target.{target.spec.side}", "target.aoe",
+                 "distribution.full", "trigger.reaction"],
+                amount={"calculated": ricochet_amount,
+                        "after_defense": ricochet_amount,
+                        "defense_ignored": True,
+                        "vulnerability_percent": vulnerability_percent,
+                        "final_before_hp_cap": final_amount,
+                        "prevented": 0,
+                        "overkill": final_amount - applied,
+                        "applied": applied,
+                        "source_damage_percent": 10,
+                        "source_damage_total": sum(value for _, value in source_damage),
+                        "unit": "HP"},
+                state_change={"field": "current_hp", "before": before,
+                              "after": target.current_hp},
+                caused_by=[reaction_id], damage_type=damage_type,
+                target_shape="aoe", damage_distribution="full")
+            if knockout:
+                self._emit(knockout, "luna.ricochet", actor.spec.unit_id,
+                           target.spec.unit_id,
+                           ["domain.health", "effect.knockout"],
+                           caused_by=[reaction_id])
 
     def _resolve_lethality(self, actor: UnitState, target: UnitState,
                            was_marked: bool, caused_by: str) -> None:
