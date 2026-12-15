@@ -1,0 +1,86 @@
+# Two-Tone Base Mechanics Standard
+
+**Status:** Draft v0.1  
+**Scope:** Universal baseline stats, damaging ability multipliers, and enemy tiers
+
+## 1. Purpose
+
+This document defines the shared Base Mechanics reference used to build units and evaluate character performance. Characters and Grunts use the baseline stat template. Elite and Boss enemy stats scale that template by their tier multiplier.
+
+## 2. Baseline stat template
+
+| Stat | Base value | Stat budget allocation |
+|---|---:|---:|
+| HP | 100 | 100 |
+| Attack | 20 | 100 |
+| Physical Defense | 4 | 100 |
+| Magical Defense | 4 | 100 |
+| Speed | 20 | 100 |
+| **Total allocation** | — | **500** |
+
+The 500-point budget is distributed across the five stats for character builds according to the [Stat Budget Standard](Stat%20Budget%20Standard.md). The baseline profile allocates 100 points to each stat.
+
+## 3. Base damaging ability multipliers
+
+| Ability type | Single | Blast | AoE |
+|---|---:|---:|---:|
+| Passive | 0.5 | 0.5 | 0.5 |
+| Basic Attack | 1.0 | 0.75 | 0.5 |
+| Skill | 1.5 | 1.25 | 1.0 |
+| Ultimate | 2.0 | 1.75 | 1.5 |
+
+These are multiplier budgets for damage. Target shape and full versus distributed damage follow the [Targeting and Damage Multiplier Standard](Targeting%20and%20Damage%20Multiplier%20Standard.md). Damage resolution follows the [Damage Type Standard](Damage%20Type%20Standard.md). Non-damaging effects use their own values.
+
+## 4. Enemy tiers
+
+All enemy tiers use the same baseline stat template, scaled by the tier multiplier.
+
+| Enemy tier | Stat multiplier | HP | Attack | Physical Defense | Magical Defense | Speed | Ability set |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Grunt | 1× | 100 | 20 | 4 | 4 | 20 | Passive, Basic Attack |
+| Elite | 2× | 200 | 40 | 8 | 8 | 40 | Passive, Basic Attack, Special Attack |
+| Boss | 3× | 300 | 60 | 12 | 12 | 60 | Passive, Basic Attack, Special Attack, Ultimate Attack |
+
+Enemy tier scaling is applied to the baseline stat values. Elite and Boss scaling is an enemy tier rule; it does not represent a 500-point character stat-budget allocation.
+
+Every enemy has a Passive and Basic Attack. Elites and Bosses also have a Special Attack. Bosses additionally have an Ultimate Attack.
+
+## 5. Enemy ability equivalencies
+
+- **Basic Attack** uses the Basic Attack ability category.
+- **Special Attack** is the enemy equivalent of a Skill and uses the Skill multiplier budget for its target shape.
+- **Ultimate Attack** is the enemy equivalent of an Ultimate and uses the Ultimate multiplier budget for its target shape.
+- Enemy Special Attacks do not spend Skill Points.
+- Enemy Ultimate Attacks do not require or spend Energy.
+
+Enemy targeting and the specific effects of each enemy's abilities are defined by that enemy's kit. This standard defines the tier's available ability categories and their selection weights.
+
+## 6. Enemy action selection weights
+
+At each enemy action choice, select among its available attack categories using these weights:
+
+| Attack category | Weight |
+|---|---:|
+| Basic Attack | 60 |
+| Special Attack | 30 |
+| Ultimate Attack | 10 |
+
+Only categories the enemy tier actually has are eligible. Remove unavailable categories and renormalize the remaining weights to probabilities totaling 100%.
+
+This gives the following default probabilities:
+
+| Enemy tier | Basic Attack | Special Attack | Ultimate Attack |
+|---|---:|---:|---:|
+| Grunt | 100% | — | — |
+| Elite | 66⅔% | 33⅓% | — |
+| Boss | 60% | 30% | 10% |
+
+The selected category is chance-based. A battle log should record the enemy, eligible categories and weights, selected category, and random seed or draw when available. This policy chooses the attack category only; it does not define target selection or a deterministic enemy strategy.
+
+## 7. Rounding and event records
+
+All stat values and resolved damage values are whole numbers and follow the [Value Standard](Value%20Standard.md). Enemy action selection should be recorded through the [Event and Tag Standard](Event%20and%20Tag%20Standard.md), including the selected ability category and its source weights.
+
+## 8. Rating benchmark use
+
+The Base Mechanics profile is the reference for the HPI quota in the [Character Performance and HPI Rating Standard](Character%20Performance%20and%20HPI%20Rating%20Standard.md). Enemy tier stats and action-category probabilities are standardized here. The benchmark still needs to define enemy count and formation, enemy ability kits and target policy, ally team context, and the number of randomized trials and seeds.
