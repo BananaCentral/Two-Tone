@@ -65,15 +65,13 @@ At each enemy action choice, select among its available attack categories using 
 | Special Attack | 30 |
 | Ultimate Attack | 10 |
 
-Only categories the enemy tier actually has are eligible. Remove unavailable categories and renormalize the remaining weights to probabilities totaling 100%.
+Only categories the enemy tier actually has are eligible; exclude unavailable categories without changing the other weights. Draw an integer uniformly from 1 through the sum of eligible weights, then select the category whose cumulative weight interval contains the draw. This preserves the intended chance ratios without storing fractional percentages.
 
-This gives the following default probabilities:
-
-| Enemy tier | Basic Attack | Special Attack | Ultimate Attack |
-|---|---:|---:|---:|
-| Grunt | 100% | — | — |
-| Elite | 66⅔% | 33⅓% | — |
-| Boss | 60% | 30% | 10% |
+| Enemy tier | Eligible weight ratio (Basic : Special : Ultimate) | Total eligible weight |
+|---|---|---:|
+| Grunt | 60 : — : — | 60 |
+| Elite | 60 : 30 : — (2 : 1) | 90 |
+| Boss | 60 : 30 : 10 (6 : 3 : 1) | 100 |
 
 The selected category is chance-based. A battle log should record the enemy, eligible categories and weights, selected category, and random seed or draw when available. This policy chooses the attack category only; it does not define target selection or a deterministic enemy strategy.
 
