@@ -80,6 +80,8 @@ The approved design rules for Recoil, Attack Boost, Fortified, and Bleed are in 
 
 ## Rune system
 
-The approved [Rune System Standard](Documentation/Rune%20System%20Standard.md) defines Rune stat bonuses, equipment restrictions, and one-, two-, and three-Rune set abilities. [runes.py](runes.py) validates equipment and calculates stat bonuses and set strengths. Individual set effects remain to be designed.
+The approved [Rune System Standard](Documentation/Rune%20System%20Standard.md) defines four Rune slots, two 25% stats per Rune, and two- and four-Rune set abilities. [runes.py](runes.py) validates equipment and calculates stat bonuses and set strengths. Individual set effects remain to be designed.
 
-Run `python rune_benchmark.py` for the stat-only Phase 1 comparison. Results are in [rune-stat-benchmark.json](Reports/rune-stat-benchmark.json).
+Run `python rune_benchmark.py` for the stat-only Phase 1 comparison. Results are in [rune-four-stat-benchmark.json](Reports/rune-four-stat-benchmark.json).
+
+The earlier three-Rune results remain in [rune-stat-benchmark.json](Reports/rune-stat-benchmark.json) as a historical comparison.
