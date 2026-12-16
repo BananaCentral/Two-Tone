@@ -1,7 +1,7 @@
 # Two-Tone Phase 1 Mechanics Standard
 
 **Status** — Approved design standard  
-**Scope** — Recoil, Attack Boost, Fortified, Bleed, and Echo
+**Scope** — Recoil, Attack Boost, Fortified, Bleed, Echo, and Amplification
 
 ## 1. Shared rules
 
@@ -71,7 +71,21 @@ For whole-number distribution, divide the pool evenly and assign remaining point
 
 The source that grants Echo defines its trigger and percentage. No Phase 1 character is assigned Echo by default.
 
-## 7. Event tracking
+## 7. Amplification
+
+Amplification increases damage after applicable additive damage-percentage increases have been combined. Multiple applicable Amplification sources add their percentages together. The combined Amplification is applied as a separate multiplier.
+
+```text
+damage after increases = base damage × (100 + sum of damage increases) / 100
+damage after amplification = round_nearest(
+    damage after increases × (100 + sum of Amplification) / 100)
+```
+
+For example, 100 base damage with a 20% damage increase and 50% Amplification becomes 180 damage. Adding another 25% Amplification gives 210 damage. The two Amplification sources total 75%.
+
+A source defines which damage it amplifies and how long it applies. Record the applicable damage increases and Amplification sources separately so their contributions can be traced for HPI. Use the [Value Standard](Value%20Standard.md) when a calculated result becomes a whole-number gameplay value.
+
+## 8. Event tracking
 
 | Mechanic | Category | Record |
 |---|---|---|
@@ -80,11 +94,12 @@ The source that grants Echo defines its trigger and percentage. No Phase 1 chara
 | Fortified | Buff | Source, target, percentage, combined capped reduction, damage prevented, duration |
 | Bleed | DoT | Source, target, stack count before and after, maximum HP, tick damage |
 | Echo | Damage mechanic | Source, original damage event IDs, combined actual HP loss, percentage, pool, recipient shares and actual HP lost |
+| Amplification | Damage modifier | Source, affected damage, individual and combined percentages, damage before and after amplification |
 
 Track separate sources and causal links so the [HPI rating standard](Character%20Performance%20and%20HPI%20Rating%20Standard.md) can attribute effects. Record actual HP loss after applicable reductions and HP caps. Bleed ticks consume one stack even when rounding produces zero damage.
 
-## 8. Implementation scope
+## 9. Implementation scope
 
-The simulator implements these mechanics. Effect durations for individual sources and the ordering of simultaneous start-of-turn effects remain to be specified where needed.
+The simulator implements Recoil, Attack Boost, Fortified, Bleed, and Echo. Amplification is documented here and awaits combat integration. Effect durations for individual sources and the ordering of simultaneous start-of-turn effects remain to be specified where needed.
 
 Echo is available through `Battle.apply_echo` or the optional `echo_percent` argument to the attack resolver. Its damage and upstream HP loss are linked in the event log and included in HPI attribution. The source mechanic must explicitly invoke Echo.
