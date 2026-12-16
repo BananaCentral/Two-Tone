@@ -390,9 +390,9 @@
           "win_rate_percent": 70.89
         },
         "boss": {
-          "wins": 284,
+          "wins": 283,
           "battles": 450,
-          "win_rate_percent": 63.11
+          "win_rate_percent": 62.89
         }
       },
       "lineups": {
@@ -490,7 +490,7 @@
             "battles": 50
           },
           "balanced": {
-            "wins": 35,
+            "wins": 34,
             "battles": 50
           }
         },
@@ -704,9 +704,9 @@
           "win_rate_percent": 5.78
         },
         "boss": {
-          "wins": 40,
+          "wins": 39,
           "battles": 450,
-          "win_rate_percent": 8.89
+          "win_rate_percent": 8.67
         }
       },
       "lineups": {
@@ -814,7 +814,7 @@
             "battles": 50
           },
           "skill_focused": {
-            "wins": 10,
+            "wins": 9,
             "battles": 50
           },
           "balanced": {
