@@ -8,6 +8,7 @@ import json
 from math import sqrt
 from typing import Any, Iterable
 
+from battle_executor import BattleExecutor, default_workers
 from rating_runner import DEFAULT_SEEDS, TEST_PROFILES, run_grunt_suite
 from reference_quota import run_reference_grunt_suite
 from two_tone import UnitSpec, dawn_spec, dylan_spec, luna_spec, round_value, soul_spec
@@ -52,7 +53,14 @@ def _paired_interval(values: list[Fraction]) -> list[float] | None:
 
 
 def evaluate_team(allies: Iterable[UnitSpec], lineups: dict[str, tuple[str, ...]],
-                  seeds: Iterable[int] = DEFAULT_SEEDS) -> dict[str, Any]:
+                  seeds: Iterable[int] = DEFAULT_SEEDS, *, workers: int = 1) -> dict[str, Any]:
+    """Evaluate a team with deterministic serial or parallel execution."""
+    with BattleExecutor(workers) as executor:
+        return _evaluate_team(allies, lineups, seeds, executor=executor)
+
+
+def _evaluate_team(allies: Iterable[UnitSpec], lineups: dict[str, tuple[str, ...]],
+                   seeds: Iterable[int], *, executor) -> dict[str, Any]:
     """Evaluate one complete team, weighting lineups and profiles equally."""
     team, seed_list = list(allies), list(seeds)
     if len(team) != 4 or len({u.unit_id for u in team}) != 4:
@@ -68,9 +76,9 @@ def evaluate_team(allies: Iterable[UnitSpec], lineups: dict[str, tuple[str, ...]
     paired_hpi = {uid: [Fraction(0) for _ in seed_list] for uid in ids}
     paired_wins = [Fraction(0) for _ in seed_list]
     for label, kinds in lineups.items():
-        reference = run_reference_grunt_suite(kinds, seed_list)
+        reference = run_reference_grunt_suite(kinds, seed_list, executor=executor)
         quotas.append(reference["hpi_quota"])
-        suite = run_grunt_suite(team, kinds, seed_list, include_trials=True)
+        suite = run_grunt_suite(team, kinds, seed_list, include_trials=True, executor=executor)
         profile_details = {}
         for profile in TEST_PROFILES:
             row = suite["profiles"][profile]
@@ -156,18 +164,23 @@ def aggregate_team_ratings(teams: Iterable[dict[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def run_phase1(seeds: Iterable[int] = DEFAULT_SEEDS) -> dict[str, Any]:
-    return evaluate_team([factory() for factory in PHASE1_ROSTER], PHASE1_LINEUPS, seeds)
+def run_phase1(seeds: Iterable[int] = DEFAULT_SEEDS, *, workers: int = 1) -> dict[str, Any]:
+    return evaluate_team([factory() for factory in PHASE1_ROSTER], PHASE1_LINEUPS, seeds,
+                         workers=workers)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed-count", type=int, default=len(DEFAULT_SEEDS))
     parser.add_argument("--start-seed", type=int, default=0)
+    parser.add_argument("--workers", type=int, default=default_workers(),
+                        help="process workers (1 for serial)")
     args = parser.parse_args()
+    if args.workers < 1:
+        parser.error("--workers must be positive")
     if args.seed_count < 1:
         parser.error("--seed-count must be positive")
-    print(json.dumps(run_phase1(range(args.start_seed, args.start_seed + args.seed_count)),
+    print(json.dumps(run_phase1(range(args.start_seed, args.start_seed + args.seed_count), workers=args.workers),
                      indent=2))
 
 
