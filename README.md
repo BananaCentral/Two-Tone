@@ -80,4 +80,4 @@ The approved design rules for Recoil, Attack Boost, Fortified, and Bleed are in 
 
 ## Rune system
 
-The approved [Rune System Standard](Documentation/Rune%20System%20Standard.md) defines Rune stat bonuses, equipment restrictions, and two-piece and four-piece set abilities. Individual sets and simulator integration remain separate work.
+The approved [Rune System Standard](Documentation/Rune%20System%20Standard.md) defines Rune stat bonuses, equipment restrictions, and one-, two-, and three-Rune set abilities. Individual sets and simulator integration remain separate work.
