@@ -1,6 +1,6 @@
 # Two-Tone Event and Tag Standard
 
-**Status:** Draft v0.3  
+**Status:** Draft v0.4
 **Scope:** Event records and mechanic tags for battle simulation
 
 ## 1. Purpose
@@ -89,6 +89,8 @@ Tags come from a fixed, versioned catalog:
 - `distribution.*` — `distribution.full`, `distribution.distributed`
 - `trigger.*` — `trigger.action`, `trigger.passive`, `trigger.turn_start`, `trigger.turn_end`, `trigger.cycle_start`, `trigger.cycle_end`, `trigger.status_tick`, `trigger.reaction`
 - `metric.*` — `metric.hp_loss`, `metric.hp_restored`, `metric.overheal_added`, `metric.damage_prevented`, `metric.units_knocked_out`, `metric.units_revived`, `metric.actions_denied`, `metric.turns_advanced`, `metric.turns_delayed`
+
+Phase 1 also uses `effect.dot` for Damage over Time, `effect.fortified` and `effect.attack_boost` for the corresponding Buffs, and `toll.recoil` as the Recoil mechanic ID. DoT events link to the source stack and record the actual HP loss. Fortified is a Buff and is capped at 50% combined reduction.
 
 A Mark is tracked as a lasting effect using `effect.mark`; the Mark itself is not a debuff and must not receive `effect.debuff`. A Mark may grant a separate debuff, such as Vulnerability; record the Mark and debuff as distinct linked effects with their own effect instance IDs. Vulnerability uses `effect.debuff`. Mark and debuff durations use the standard duration fields. An Execute removes an enemy or downs an ally when its current HP reaches the mechanic's configured threshold; record the result with `effect.execute` and link it to the attack that caused the threshold check.
 
