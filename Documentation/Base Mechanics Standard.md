@@ -90,6 +90,10 @@ Blast adjacency follows the Targeting and Damage Multiplier Standard. Target sel
 
 All stat values and resolved damage values are whole numbers and follow the [Value Standard](Value%20Standard.md). Enemy action selection should be recorded through the [Event and Tag Standard](Event%20and%20Tag%20Standard.md), including the selected ability category and its source weights.
 
-## 9. Rating benchmark use
+## 9. Phase 1 enemy roster
 
-The Base Mechanics profile is the reference for the HPI quota in the [Character Performance and HPI Rating Standard](Character%20Performance%20and%20HPI%20Rating%20Standard.md). Enemy tier stats and action-category probabilities are standardized here. The initial rating suite uses 5 Grunts, 2 Elites and 1 Grunt, and 1 Boss and 2 Grunts. The benchmark still needs to define enemy formations and ability kits, ally team context, and the number of randomized trials and seeds.
+Monkey, Goblin, and Slime are Phase 1 Grunt templates. Their stats, Passives, and Basic Attacks are defined in the [Phase 1 Enemy Sheets](Phase%201%20Enemy%20Sheets.md). Each has only a Basic Attack available, so the Grunt action weights select Basic Attack every time.
+
+## 10. Rating benchmark use
+
+The Base Mechanics profile is the reference for the HPI quota in the [Character Performance and HPI Rating Standard](Character%20Performance%20and%20HPI%20Rating%20Standard.md). Enemy tier stats and action-category probabilities are standardized here. The initial rating suite uses 5 Grunts, 2 Elites and 1 Grunt, and 1 Boss and 2 Grunts. The benchmark still needs to define enemy formations, Elite and Boss kits, ally team context, and the number of randomized trials and seeds.
