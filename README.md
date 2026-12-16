@@ -68,3 +68,7 @@ controller selects one of them, leaving the unresolved tie-break rule explicit.
 ## Tests
 
 Run `python -m unittest -v` to verify reference quotas and HPI attribution.
+
+## Phase 1 ratings
+
+Run `python rating_report.py` to calculate final HPI and win-rate ratings. See [Phase 1 Character Ratings](Documentation/Phase%201%20Character%20Ratings.md) for the provisional results and benchmark limitations.
