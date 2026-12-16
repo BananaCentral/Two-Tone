@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
+import random
 from typing import Any, Iterable
 from rune_combat import RuneCombatMixin
 
@@ -85,6 +86,21 @@ class VulnerabilityState:
 
 
 @dataclass
+class ShieldState:
+    amount: int
+    source_id: str
+    instance_id: str
+
+
+@dataclass
+class TauntState:
+    source_id: str
+    percent: int
+    remaining_turns: int
+    instance_id: str
+
+
+@dataclass
 class UnitState:
     spec: UnitSpec
     current_hp: int
@@ -106,6 +122,14 @@ class UnitState:
     vulnerability_effects: list[VulnerabilityState] = field(default_factory=list)
     meteor_shower_charges: int = 0
     meteor_shower_instance_id: str | None = None
+    shields: list[ShieldState] = field(default_factory=list)
+    taunts: list[TauntState] = field(default_factory=list)
+    blood_vitality_stacks: int = 0
+    blood_vitality_turns: int = 0
+    blood_vitality_base: int = 0
+    blood_vitality_hp: int = 0
+    blood_vitality_applied_turn: int = -1
+
     attack_boost_percent: int = 0
     speed_boost_percent: int = 0
     fortified_percent: int = 0
@@ -152,6 +176,12 @@ def luna_spec(unit_id: str = "luna") -> UnitSpec:
                     basic_multiplier_quarters=3)
 
 
+def logan_spec(unit_id: str = "logan") -> UnitSpec:
+    return UnitSpec(unit_id, "Logan", "ally", Stats(100, 10, 4, 4, 30),
+                    character="logan", basic_damage_type="magical",
+                    basic_multiplier_quarters=2)
+
+
 def enemy_spec(unit_id: str, name: str, stats: Stats, *,
                damage_type: str = "physical", multiplier: Fraction = Fraction(1)) -> UnitSpec:
     quarters = round_value(Fraction(multiplier) * 4)
@@ -169,6 +199,7 @@ class _BattleCore:
     """
 
     def __init__(self, allies: Iterable[UnitSpec], enemies: Iterable[UnitSpec]):
+        self.target_random = random.Random(0)
         specs = list(allies) + list(enemies)
         if not specs:
             raise ValueError("A battle requires at least one unit")
@@ -224,6 +255,12 @@ class _BattleCore:
         self._emit("cycle.started", "system.cycle", None, None,
                    ["domain.turn_order", "trigger.cycle_start"],
                    amount={"cycle_number": 1})
+        for spec in ally_specs:
+            if spec.character == "logan":
+                for uid in self.formation["ally"]:
+                    self._emit("status.applied", "logan.blood_pact", spec.unit_id, uid,
+                               ["domain.status", "effect.buff", "effect.siphon"],
+                               amount={"percent": 20, "permanent": True})
 
     def _emit(self, event_type: str, mechanic_id: str, actor_id: str | None,
               target_id: str | None, tags: list[str], *,
@@ -302,6 +339,11 @@ class _BattleCore:
                          "effect_instance_id": effect.instance_id}
                         for effect in unit.vulnerability_effects],
                     "meteor_shower_charges": unit.meteor_shower_charges,
+                    "shield": sum(shield.amount for shield in unit.shields),
+                    "shield_sources": [vars(shield).copy() for shield in unit.shields],
+                    "taunts": [vars(taunt).copy() for taunt in unit.taunts],
+                    "blood_vitality_stacks": unit.blood_vitality_stacks,
+                    "blood_vitality_turns": unit.blood_vitality_turns,
                 } for unit_id, unit in self.units.items()
             },
         }
@@ -330,6 +372,137 @@ class _BattleCore:
                    duration={"value": turns, "unit": "target_turns",
                              "tick_at": "turn_start", "remaining": turns})
         target.stun_instance_id = instance_id
+
+    def grant_shield(self, target_id: str, amount: int, source_id: str,
+                     *, caused_by: list[str] | None = None) -> int:
+        if amount < 0:
+            raise ValueError("Shield cannot be negative")
+        target = self.units[target_id]
+        if not target.alive:
+            raise ValueError("Shield requires a living target")
+        if not amount:
+            return 0
+        before = sum(s.amount for s in target.shields)
+        instance = self._emit(
+            "shield.granted", "logan.blood_shield", source_id, target_id,
+            ["domain.health", "effect.shield"],
+            amount={"granted": amount, "unit": "HP"},
+            state_change={"field": "shield", "before": before, "after": before + amount},
+            caused_by=caused_by, duration={"unit": "until_depleted"})
+        target.shields.append(ShieldState(amount, source_id, instance))
+        return amount
+
+    def _absorb_shields(self, target: UnitState, damage: int,
+                        caused_by: str) -> int:
+        # Consume older pools first while retaining each source for attribution.
+        remaining = damage
+        for shield in list(target.shields):
+            if remaining <= 0:
+                break
+            absorbed = min(shield.amount, remaining)
+            before = shield.amount
+            shield.amount -= absorbed
+            remaining -= absorbed
+            self._emit("shield.absorbed", "status.shield", shield.source_id,
+                       target.spec.unit_id, ["domain.health", "effect.shield"],
+                       amount={"absorbed": absorbed, "unit": "HP"},
+                       state_change={"field": "shield_pool", "before": before,
+                                     "after": shield.amount},
+                       caused_by=[caused_by, shield.instance_id],
+                       effect_instance_id=shield.instance_id)
+            if shield.amount == 0:
+                target.shields.remove(shield)
+        return remaining
+
+    def apply_taunt(self, target_id: str, percent: int, turns: int,
+                    source_id: str, *, refresh: bool = False,
+                    caused_by: list[str] | None = None) -> None:
+        target, source = self.units[target_id], self.units[source_id]
+        if not 0 < percent <= 100 or turns <= 0:
+            raise ValueError("Taunt requires a chance from 1 to 100 and positive duration")
+        if not target.alive or not source.alive or target.spec.side == source.spec.side:
+            raise ValueError("Taunt requires living opponents")
+        existing = next((t for t in target.taunts if t.source_id == source_id), None)
+        if refresh and existing:
+            before = existing.remaining_turns
+            existing.remaining_turns = turns
+            existing.percent = percent
+            self._emit("status.refreshed", "status.taunt", source_id, target_id,
+                       ["domain.status", "effect.debuff", "effect.taunt"],
+                       amount={"chance_percent": percent, "remaining": turns},
+                       state_change={"field": "taunt_duration", "before": before,
+                                     "after": turns}, caused_by=caused_by,
+                       effect_instance_id=existing.instance_id,
+                       duration={"value": turns, "unit": "target_turns",
+                                 "remaining": turns})
+            return
+        instance = self._emit("status.applied", "status.taunt", source_id, target_id,
+                              ["domain.status", "effect.debuff", "effect.taunt"],
+                              amount={"chance_percent": percent, "duration": turns,
+                                      "refresh_on_reapplication": refresh},
+                              caused_by=caused_by,
+                              duration={"value": turns, "unit": "target_turns",
+                                        "remaining": turns})
+        target.taunts.append(TauntState(source_id, percent, turns, instance))
+
+    def resolve_taunt(self, actor_id: str, normal_target: str | None,
+                      shape: str = "single") -> str | None:
+        """Override a primary target in application order; AoE has no primary."""
+        actor = self.units[actor_id]
+        if shape == "aoe":
+            return normal_target
+        rng = getattr(self, "rng", self.target_random)
+        for taunt in list(actor.taunts):
+            source = self.units.get(taunt.source_id)
+            if source is not None and source.downed:
+                continue
+            if source is None or source.removed:
+                actor.taunts.remove(taunt)
+                self._emit("status.expired", "status.taunt", taunt.source_id, actor_id,
+                           ["domain.status", "effect.debuff", "effect.taunt"],
+                           amount={"reason": "source_unavailable"},
+                           effect_instance_id=taunt.instance_id)
+                continue
+            roll = rng.randint(1, 100)
+            self._emit("chance.rolled", "status.taunt", taunt.source_id, actor_id,
+                       ["domain.random", "domain.targeting", "effect.taunt"],
+                       amount={"roll": roll, "chance_percent": taunt.percent,
+                               "success": roll <= taunt.percent},
+                       effect_instance_id=taunt.instance_id)
+            if roll <= taunt.percent:
+                return taunt.source_id
+        return normal_target
+
+    def _tick_taunts(self, target: UnitState) -> None:
+        for taunt in list(target.taunts):
+            taunt.remaining_turns -= 1
+            if taunt.remaining_turns <= 0 or self.units[taunt.source_id].removed:
+                target.taunts.remove(taunt)
+                self._emit("status.expired", "status.taunt", taunt.source_id,
+                           target.spec.unit_id, ["domain.status", "effect.debuff", "effect.taunt"],
+                           amount={"reason": "duration_elapsed" if taunt.remaining_turns <= 0
+                                   else "source_unavailable"},
+                           effect_instance_id=taunt.instance_id)
+
+    def _siphon(self, actor: UnitState, hp_lost: int, cause: str) -> None:
+        if actor.spec.side != "ally" or not actor.alive or hp_lost <= 0:
+            return
+        sources = [uid for uid in self.formation["ally"]
+                   if self.units[uid].spec.character == "logan"]
+        if not sources:
+            return
+        percent = 20 * len(sources)
+        requested = round_value(Fraction(hp_lost * percent, 100))
+        before = actor.current_hp
+        applied = min(requested, max(0, actor.spec.stats.hp - before))
+        actor.current_hp += applied
+        self._emit("health.heal", "logan.blood_pact", sources[0], actor.spec.unit_id,
+                   ["domain.health", "effect.siphon", "effect.heal", "metric.hp_restored"],
+                   amount={"source_hp_lost": hp_lost, "percent": percent,
+                           "source_ids": sources, "requested": requested,
+                           "applied": applied, "unapplied": requested - applied, "unit": "HP"},
+                   state_change={"field": "current_hp", "before": before,
+                                 "after": actor.current_hp}, caused_by=[cause])
 
     def apply_vulnerability(self, target_id: str, percent: int, turns: int,
                             source_id: str, *, caused_by: list[str] | None = None,
@@ -399,7 +572,9 @@ class _BattleCore:
         fortified = min(50, target.fortified_percent)
         final = round_value(Fraction(after_vulnerability * (100 - fortified), 100))
         before = target.current_hp
-        applied = min(before, final)
+        shield_before = sum(shield.amount for shield in target.shields)
+        remaining = self._absorb_shields(target, final, (caused_by or ["system"])[0])
+        applied = min(before, remaining)
         target.current_hp -= applied
         if not target.current_hp:
             if target.spec.side == "ally":
@@ -411,10 +586,12 @@ class _BattleCore:
                    ["domain.health", "effect.damage", "damage.true", "metric.hp_loss",
                     f"target.{target.spec.side}", *context],
                    amount={"calculated": amount, "after_defense": amount, "applied": applied,
-                           "final_before_hp_cap": final, "overkill": final - applied,
+                           "final_before_hp_cap": final, "overkill": remaining - applied,
+                           "shield_absorbed": final - remaining,
                            "fortified_percent": fortified, "unit": "HP",
                            "hpi_replay": {"kind": "fixed_after_defense", "amount": amount,
                                "hp_before": before, "fortified_percent": fortified,
+                               "shield_before": shield_before,
                                "vulnerability_sources": [
                                    {"source_id": e.source_id, "percent": e.percent,
                                     "instance_id": e.instance_id} for e in target.vulnerability_effects],
@@ -426,6 +603,8 @@ class _BattleCore:
         if not target.current_hp:
             self._emit("unit.knocked_out" if target.downed else "unit.removed", mechanic_id,
                        source_id, target.spec.unit_id, ["domain.health", "effect.knockout"])
+            if target.removed:
+                self._remove_source_taunts(target)
         return applied
 
     def apply_echo(self, source_id: str, damage_event_ids: list[str], percent: int) -> None:
@@ -471,9 +650,10 @@ class _BattleCore:
             caused_by=damage_event_ids, damage_type="true", target_shape="aoe",
             damage_distribution="distributed")
         base, remainder = divmod(total_echo, len(recipients))
+        echo_lost = 0
         for index, target in enumerate(recipients):
             share = base + (index < remainder)
-            self._fixed_hp_damage(
+            echo_lost += self._fixed_hp_damage(
                 target, share, source_id, "mechanic.echo", caused_by=[echo_id],
                 distributed=True,
                 replay_extra={"source_damage_event_ids": damage_event_ids,
@@ -481,6 +661,7 @@ class _BattleCore:
                               "echo_target_count": len(recipients)},
                 amount_extra={"echo_percent": percent, "source_hp_lost": total_lost,
                               "echo_pool": total_echo})
+        self._siphon(source, echo_lost, echo_id)
 
     def apply_recoil(self, target_id: str, percent: int, source_id: str,
                      *, caused_by: list[str] | None = None) -> int:
@@ -501,7 +682,10 @@ class _BattleCore:
                           state_change={"field": "bleed_stacks", "before": before, "after": before - 1},
                           caused_by=[stack["instance_id"]])
         amount = round_value(Fraction(target.spec.stats.hp * 2, 100))
-        self._fixed_hp_damage(target, amount, stack["source_id"], "status.bleed", caused_by=[tick])
+        lost = self._fixed_hp_damage(target, amount, stack["source_id"], "status.bleed", caused_by=[tick])
+        source = self.units.get(stack["source_id"])
+        if source is not None:
+            self._siphon(source, lost, tick)
 
     def heal_flat(self, target_id: str, amount: int, source_id: str, mechanic_id: str,
                   *, caused_by: list[str] | None = None) -> int:
@@ -598,8 +782,15 @@ class _BattleCore:
             raise ValueError("Removed enemies cannot receive Vitality")
         old_max = target.spec.stats.hp
         new_max = round_value(Fraction(old_max * (100 + percent), 100))
+        return self._set_max_hp(target, new_max, source_id, percent)
+
+    def _set_max_hp(self, target: UnitState, new_max: int, source_id: str,
+                    percent: int) -> tuple[int, int]:
+        old_max = target.spec.stats.hp
+        target_id = target.spec.unit_id
         if new_max <= old_max:
-            return old_max, target.current_hp
+            if new_max == old_max:
+                return old_max, target.current_hp
         before_current = target.current_hp
         new_current = (0 if target.downed else
                        round_value(Fraction(before_current * new_max, old_max)))
@@ -616,6 +807,45 @@ class _BattleCore:
                    state_change={"field": "current_hp", "before": before_current,
                                  "after": new_current}, caused_by=[event_id])
         return new_max, new_current
+
+    def _blood_vitality(self, actor: UnitState) -> None:
+        before = actor.blood_vitality_stacks
+        if before == 0:
+            actor.blood_vitality_base = actor.spec.stats.hp
+        actor.blood_vitality_stacks = min(5, before + 1)
+        new_bonus = round_value(Fraction(
+            actor.blood_vitality_base * 10 * actor.blood_vitality_stacks, 100))
+        new_max = actor.spec.stats.hp - actor.blood_vitality_hp + new_bonus
+        actor.blood_vitality_hp = new_bonus
+        actor.blood_vitality_turns = 2
+        actor.blood_vitality_applied_turn = (
+            self.turn_counter if self.active_actor_id == actor.spec.unit_id else -1)
+        self._set_max_hp(actor, new_max, actor.spec.unit_id, 10 * actor.blood_vitality_stacks)
+        self._emit("status.refreshed" if before else "status.applied",
+                   "logan.blood_thirst", actor.spec.unit_id, actor.spec.unit_id,
+                   ["domain.status", "effect.buff", "effect.vitality"],
+                   amount={"stacks": actor.blood_vitality_stacks, "duration": 2},
+                   state_change={"field": "blood_vitality_stacks", "before": before,
+                                 "after": actor.blood_vitality_stacks},
+                   duration={"value": 2, "unit": "owner_turns", "remaining": 2})
+
+    def _end_blood_effects(self, unit: UnitState) -> None:
+        self._tick_taunts(unit)
+        if not unit.blood_vitality_turns or unit.blood_vitality_applied_turn == self.turn_counter:
+            return
+        unit.blood_vitality_turns -= 1
+        if unit.blood_vitality_turns == 0:
+            before = unit.blood_vitality_stacks
+            self._set_max_hp(unit, max(1, unit.spec.stats.hp - unit.blood_vitality_hp),
+                             unit.spec.unit_id, 0)
+            unit.blood_vitality_stacks = 0
+            unit.blood_vitality_hp = 0
+            unit.blood_vitality_base = 0
+            self._emit("status.expired", "logan.blood_thirst", unit.spec.unit_id,
+                       unit.spec.unit_id, ["domain.status", "effect.vitality"],
+                       amount={"reason": "duration_elapsed"},
+                       state_change={"field": "blood_vitality_stacks",
+                                     "before": before, "after": 0})
 
     def ready_turns(self) -> list[str]:
         """Advance the exact speed timeline and return all tied ready units."""
@@ -698,6 +928,7 @@ class _BattleCore:
                            duration={"value": before, "unit": "target_turns", "remaining": 0},
                            effect_instance_id=unit.stun_instance_id)
                 unit.stun_instance_id = None
+            self._end_blood_effects(unit)
             return False
         self.active_actor_id = unit_id
         turn_started_id = self._emit(
@@ -788,6 +1019,7 @@ class _BattleCore:
         unit = self.units[unit_id]
         before = unit.action_progress
         unit.action_progress -= 1
+        self._end_blood_effects(unit)
         self.active_actor_id = None
         self._emit("turn.ended", "system.turn", unit_id, unit_id,
                    ["domain.turn_order", "trigger.turn_end"],
@@ -815,6 +1047,9 @@ class _BattleCore:
             elif actor.spec.character == "luna" and self.skill_points >= 1:
                 actions.append({"action": "exposed", "skill_point_cost": 1,
                                 "targets": self._living_ids("enemy")})
+            elif actor.spec.character == "logan" and self.skill_points >= 1 and self._can_blood_shield(actor):
+                actions.append({"action": "blood_shield", "skill_point_cost": 1,
+                                "hp_cost": round_value(Fraction(actor.spec.stats.hp, 5))})
         if actor.energy >= actor.spec.ultimate_cost:
             if actor.spec.character == "soul":
                 actions.append({"action": "lethal_slash", "targets": self._living_ids("enemy")})
@@ -826,11 +1061,19 @@ class _BattleCore:
             elif actor.spec.character == "luna":
                 actions.append({"action": "meteor_shower",
                                 "targets": self._living_ids("enemy")})
+            elif actor.spec.character == "logan":
+                actions.append({"action": "blood_thirst",
+                                "targets": self._living_ids("enemy")})
         return actions
 
     def act(self, actor_id: str, action: str, target_id: str | None = None) -> None:
         actor = self.units[actor_id]
-        if action in {"lethal_slash", "investment_ultimate", "ambush", "meteor_shower"}:
+        if action in {"lethal_slash", "investment_ultimate", "ambush", "meteor_shower", "blood_thirst"}:
+            expected = {"soul": "lethal_slash", "dawn": "investment_ultimate",
+                        "dylan": "ambush", "luna": "meteor_shower",
+                        "logan": "blood_thirst"}.get(actor.spec.character)
+            if action != expected:
+                raise ValueError("Ultimate does not belong to this unit")
             self._ultimate(actor, target_id)
             return
         if self.active_actor_id != actor_id:
@@ -838,6 +1081,8 @@ class _BattleCore:
         if not actor.alive or actor.stunned_turns:
             raise ValueError("A downed or stunned unit cannot act")
         if action == "basic":
+            if actor.spec.side == "enemy":
+                target_id = self.resolve_taunt(actor_id, target_id)
             self._basic(actor, target_id)
             self.end_turn()
         elif action == "enhance" and actor.spec.character == "soul":
@@ -854,6 +1099,9 @@ class _BattleCore:
             self.end_turn()
         elif action == "exposed" and actor.spec.character == "luna":
             self._luna_exposed(actor)
+            self.end_turn()
+        elif action == "blood_shield" and actor.spec.character == "logan":
+            self._blood_shield(actor)
             self.end_turn()
         else:
             raise ValueError(f"Unknown or unavailable action: {action}")
@@ -902,6 +1150,14 @@ class _BattleCore:
             self._consume_basic_buff(actor)
             self._change_energy(actor, 10, "dylan.basic_attack")
             self._change_sp(1, "dylan.basic_attack", actor.spec.unit_id)
+        elif actor.spec.character == "logan":
+            targets = self._blast_targets(target_id)
+            self._attack(actor, targets, "magical", 2,
+                         mechanic_id="logan.basic_attack", distribution="full",
+                         target_shape="blast")
+            self._consume_basic_buff(actor)
+            self._change_energy(actor, 10, "logan.basic_attack")
+            self._change_sp(1, "logan.basic_attack", actor.spec.unit_id)
         elif actor.spec.character == "luna":
             targets = self._living_ids("enemy")
             multiplier = 3
@@ -1071,6 +1327,28 @@ class _BattleCore:
         self._change_energy(actor, 20, "dawn.sponsor")
         self._change_sp(1, "dawn.sponsor", actor.spec.unit_id)
 
+    def _can_blood_shield(self, actor: UnitState) -> bool:
+        return actor.alive and actor.current_hp > round_value(Fraction(actor.spec.stats.hp, 5))
+
+    def _blood_shield(self, actor: UnitState) -> None:
+        if self.skill_points < 1 or not self._can_blood_shield(actor):
+            raise ValueError("Blood Shield requires 1 SP and enough HP to survive Drain")
+        cost = round_value(Fraction(actor.spec.stats.hp, 5))
+        activation = self._emit("action.resolved", "logan.blood_shield", actor.spec.unit_id,
+                                None, ["trigger.action", "target.allies", "effect.shield"],
+                                amount={"outcome": "activated"})
+        self._change_sp(-1, "logan.blood_shield", actor.spec.unit_id)
+        before = actor.current_hp
+        actor.current_hp -= cost
+        drain = self._emit("health.drain", "logan.blood_shield", actor.spec.unit_id,
+                           actor.spec.unit_id, ["domain.health", "effect.toll", "effect.drain"],
+                           amount={"percent": 20, "maximum_hp": actor.spec.stats.hp,
+                                   "paid": cost, "unit": "HP"},
+                           state_change={"field": "current_hp", "before": before,
+                                         "after": actor.current_hp}, caused_by=[activation])
+        for uid in self._living_ids("ally"):
+            self.grant_shield(uid, cost, actor.spec.unit_id, caused_by=[drain])
+
     def _ultimate(self, actor: UnitState, target_id: str | None) -> None:
         if not actor.alive or actor.stunned_turns:
             raise ValueError("A downed or stunned unit cannot use an Ultimate")
@@ -1140,6 +1418,19 @@ class _BattleCore:
                            ["domain.turn_order", "trigger.action_advance"],
                            amount={"action_progress": f"{actor.action_progress.numerator}/{actor.action_progress.denominator}"},
                            caused_by=[action_id])
+        elif actor.spec.character == "logan":
+            targets = self._living_ids("enemy")
+            if not targets:
+                raise ValueError("Blood Thirst requires at least one living enemy")
+            self._change_energy(actor, -actor.spec.ultimate_cost, "logan.blood_thirst")
+            action = self._attack(actor, targets, "magical", 5,
+                                  mechanic_id="logan.blood_thirst", distribution="full",
+                                  target_shape="aoe")
+            if actor.alive:
+                self._blood_vitality(actor)
+                for uid in self._living_ids("enemy"):
+                    self.apply_taunt(uid, 25, 3, actor.spec.unit_id, refresh=True,
+                                     caused_by=[action])
         elif actor.spec.character == "luna":
             if not self._living_ids("enemy"):
                 raise ValueError("Meteor Shower requires at least one living enemy")
@@ -1239,7 +1530,9 @@ class _BattleCore:
                 Fraction(after_defense * (100 + vulnerability_percent), 100))
             fortified = min(50, target.fortified_percent)
             final_damage = round_value(Fraction(after_vulnerability * (100 - fortified), 100))
-            applied = min(target.current_hp, final_damage)
+            shield_before = sum(shield.amount for shield in target.shields)
+            remaining_damage = self._absorb_shields(target, final_damage, action_id)
+            applied = min(target.current_hp, remaining_damage)
             before = target.current_hp
             replay = {
                 "kind": "attack", "attack": actor.effective_attack,
@@ -1255,6 +1548,7 @@ class _BattleCore:
                 "defense_factor": {"numerator": defense_factor.numerator,
                                    "denominator": defense_factor.denominator},
                 "hp_before": before, "fortified_percent": fortified,
+                "shield_before": shield_before,
             }
             target.current_hp -= applied
             if target.current_hp == 0:
@@ -1287,7 +1581,8 @@ class _BattleCore:
                                "attacker_attack": actor.effective_attack,
                                "physical_defense": target.spec.stats.physical_defense,
                                "magical_defense": target.spec.stats.magical_defense,
-                               "overkill": final_damage - applied, "applied": applied,
+                               "shield_absorbed": final_damage - remaining_damage,
+                               "overkill": remaining_damage - applied, "applied": applied,
                                "damage_type": damage_type, "target_shape": target_shape,
                                "damage_distribution": distribution,
                                "multiplier_quarters": multiplier_quarters, "unit": "HP",
@@ -1301,12 +1596,15 @@ class _BattleCore:
             if knockout:
                 self._emit(knockout, mechanic_id, actor.spec.unit_id, target.spec.unit_id,
                            ["domain.health", "effect.knockout"], caused_by=[action_id])
+                if target.removed:
+                    self._remove_source_taunts(target)
             if actor.spec.character == "dylan" and target.spec.side == "enemy":
                 self._resolve_lethality(actor, target, had_lethality_mark, action_id)
             affected.append(target.spec.unit_id)
             source_damage_applied.append((target.spec.unit_id, applied))
             if target.spec.side == "ally":
                 self._change_energy(target, 5, "trigger.hit", actor.spec.unit_id)
+        self._siphon(actor, sum(value for _, value in source_damage_applied), action_id)
         if actor.spec.character == "luna":
             for target_id in affected:
                 target = self.units[target_id]
@@ -1320,6 +1618,16 @@ class _BattleCore:
         if trigger_follow_up and actor.spec.side == "ally" and actor.spec.character != "soul":
             self._trigger_soul_follow_up(affected, action_id)
         return action_id
+
+    def _remove_source_taunts(self, source: UnitState) -> None:
+        for unit in self.units.values():
+            for taunt in list(unit.taunts):
+                if taunt.source_id == source.spec.unit_id:
+                    unit.taunts.remove(taunt)
+                    self._emit("status.expired", "status.taunt", taunt.source_id,
+                               unit.spec.unit_id, ["domain.status", "effect.debuff", "effect.taunt"],
+                               amount={"reason": "source_unavailable"},
+                               effect_instance_id=taunt.instance_id)
 
     def _apply_ricochet_mark(self, actor: UnitState, target: UnitState,
                              caused_by: str) -> None:
@@ -1373,13 +1681,17 @@ class _BattleCore:
                     "source_targets": [uid for uid, _ in source_damage]},
             caused_by=[caused_by], damage_type=damage_type,
             target_shape="aoe", damage_distribution="full")
+        total_hp_lost = 0
         for target in recipients:
             before = target.current_hp
             vulnerability_percent = target.vulnerability_percent
             final_amount = round_value(Fraction(
                 ricochet_amount * (100 + vulnerability_percent), 100))
             final_amount = round_value(Fraction(final_amount * (100 - min(50, target.fortified_percent)), 100))
-            applied = min(before, final_amount)
+            shield_before = sum(shield.amount for shield in target.shields)
+            remaining_damage = self._absorb_shields(target, final_amount, reaction_id)
+            applied = min(before, remaining_damage)
+            total_hp_lost += applied
             target.current_hp -= applied
             if target.current_hp == 0:
                 if target.spec.side == "ally":
@@ -1402,7 +1714,8 @@ class _BattleCore:
                         "vulnerability_percent": vulnerability_percent,
                         "final_before_hp_cap": final_amount,
                         "prevented": 0,
-                        "overkill": final_amount - applied,
+                        "shield_absorbed": final_amount - remaining_damage,
+                        "overkill": remaining_damage - applied,
                         "applied": applied,
                         "source_damage_percent": 10,
                         "source_damage_total": sum(value for _, value in source_damage),
@@ -1411,7 +1724,8 @@ class _BattleCore:
                             "kind": "fixed_after_defense", "amount": ricochet_amount,
                             "fortified_percent": min(50, target.fortified_percent),
                             "source_damage_event_ids": damage_events,
-                            "hp_before": before, "vulnerability_sources": [
+                            "hp_before": before, "shield_before": shield_before,
+                            "vulnerability_sources": [
                                 {"source_id": effect.source_id, "percent": effect.percent,
                                  "instance_id": effect.instance_id}
                                 for effect in target.vulnerability_effects]}},
@@ -1424,6 +1738,9 @@ class _BattleCore:
                            target.spec.unit_id,
                            ["domain.health", "effect.knockout"],
                            caused_by=[reaction_id])
+                if target.removed:
+                    self._remove_source_taunts(target)
+        self._siphon(actor, total_hp_lost, reaction_id)
 
     def _resolve_lethality(self, actor: UnitState, target: UnitState,
                            was_marked: bool, caused_by: str) -> None:
@@ -1441,6 +1758,7 @@ class _BattleCore:
                            amount={"threshold_percent": 10, "reason": "execute"},
                            state_change={"field": "current_hp", "before": before,
                                          "after": 0}, caused_by=[caused_by])
+                self._remove_source_taunts(target)
             return
 
         instance_id = self._emit(
