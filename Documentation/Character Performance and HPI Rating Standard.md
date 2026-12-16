@@ -113,13 +113,15 @@ Use the following initial encounter suite for every tested team composition:
 | Elite group | 2 Elites and 1 Grunt |
 | Boss group | 1 Boss and 2 Grunts |
 
+For the Phase 1 Grunt pilot, evaluate three separate five-enemy lineups: five Monkeys, five Goblins, and five Slimes. This covers each defined Grunt kit without assuming an unapproved mixed formation. Run 1,000 paired trials per action profile using seeds 0 through 999. Use the same seed set across profiles and report a Wilson 95% confidence interval for Win Rate; report approximate 95% intervals for sampled HP impact.
+
 Numerical ratings are comparable only when Base Mechanics and character runs use the same:
 
 - Enemy formations, ability kits and damage types, and target-shape opportunities (tier stats, encounter lineups, action-category weights, and target selection are defined in the Base Mechanics Standard)
 - Ally team context and starting resources
 - Passive trigger opportunities
 - Ultimate-check timing
-- Random-trial count and seeds, when weights are randomized
+- The fixed pilot seed set and trial count; later benchmark changes must record a new seed set or version
 
 These benchmark details are not defined by this standard yet. The standard fixes the rating method; numerical quotas require a published benchmark configuration.
 
