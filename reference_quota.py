@@ -110,7 +110,7 @@ def run_reference_battle(grunt_kinds: Iterable[str], profile_name: str, *,
 
 
 def run_reference_grunt_suite(grunt_kinds: Iterable[str],
-                              seeds: Iterable[int] = DEFAULT_SEEDS) -> dict[str, Any]:
+                              seeds: Iterable[int] = DEFAULT_SEEDS, *, executor=None) -> dict[str, Any]:
     """Average the reference team's face-value quota across paired profiles."""
     kinds, seed_list = list(grunt_kinds), list(seeds)
     if not seed_list or len(seed_list) != len(set(seed_list)):
@@ -120,8 +120,9 @@ def run_reference_grunt_suite(grunt_kinds: Iterable[str],
     for name in TEST_PROFILES:
         total = 0
         uses = {category: 0 for category in QUOTA_MULTIPLIER_QUARTERS}
-        for seed in seed_list:
-            result = run_reference_battle(kinds, name, seed=seed)
+        results = (executor.reference(kinds, name, seed_list) if executor else
+                   (run_reference_battle(kinds, name, seed=seed) for seed in seed_list))
+        for seed, result in zip(seed_list, results):
             if result["outcome"] == "turn_limit":
                 raise RuntimeError(f"Reference battle exceeded turn limit at {name}, seed {seed}")
             total += sum(result["quota_by_member"].values())
