@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 17487)
-Total output lines: 1272
-
 """Headless Two-Tone battle engine, using only the Python standard library.
 
 The engine exposes legal actions and a structured event log so an external
@@ -616,7 +613,111 @@ class Battle:
             elif actor.spec.character == "dylan":
                 actions.append({"action": "ambush", "targets": self._living_ids("enemy")})
             elif actor.spec.character == "luna":
-                actions.append({"action": "met…1487 tokens truncated… if self.skill_points < 1:
+                actions.append({"action": "meteor_shower",
+                                "targets": self._living_ids("enemy")})
+        return actions
+
+    def act(self, actor_id: str, action: str, target_id: str | None = None) -> None:
+        actor = self.units[actor_id]
+        if action in {"lethal_slash", "investment_ultimate", "ambush", "meteor_shower"}:
+            self._ultimate(actor, target_id)
+            return
+        if self.active_actor_id != actor_id:
+            raise ValueError("This action requires the actor's active turn")
+        if not actor.alive or actor.stunned_turns:
+            raise ValueError("A downed or stunned unit cannot act")
+        if action == "basic":
+            self._basic(actor, target_id)
+            self.end_turn()
+        elif action == "enhance" and actor.spec.character == "soul":
+            self._enhance(actor)
+        elif action == "sponsor" and actor.spec.character == "dawn":
+            if target_id is None:
+                raise ValueError("Sponsor requires an ally target")
+            self._sponsor(actor, target_id)
+            self.end_turn()
+        elif action == "first_strike" and actor.spec.character == "dylan":
+            if target_id is None:
+                raise ValueError("First Strike requires an enemy target")
+            self._first_strike(actor, target_id)
+            self.end_turn()
+        elif action == "exposed" and actor.spec.character == "luna":
+            self._luna_exposed(actor)
+            self.end_turn()
+        else:
+            raise ValueError(f"Unknown or unavailable action: {action}")
+
+    def _basic(self, actor: UnitState, target_id: str | None) -> None:
+        if actor.spec.character == "soul":
+            n = actor.enhance_stacks
+            targets = self._soul_basic_targets(target_id)
+            bonus = actor.next_basic_bonus_percent
+            multiplier = Fraction(3, 4) * Fraction(100 + 100 * n + bonus, 100)
+            quarters = round_value(multiplier * 4)
+            self._attack(actor, targets, "true", quarters,
+                         mechanic_id="soul.basic_attack", distribution="full",
+                         target_shape="single" if n < 3 else "blast" if n < 5 else "aoe")
+            pending = actor.pending_enhance_energy
+            self._consume_basic_buff(actor)
+            if n:
+                self._emit("resource.changed", "soul.basic_attack", actor.spec.unit_id,
+                           actor.spec.unit_id, ["domain.resource", "effect.buff"],
+                           amount={"resource": "enhance_stacks", "spent": n},
+                           state_change={"field": "enhance_stacks", "before": n, "after": 0})
+            if pending:
+                self._emit("resource.changed", "soul.basic_attack", actor.spec.unit_id,
+                           actor.spec.unit_id, ["domain.resource"],
+                           amount={"resource": "pending_enhance_energy", "spent": pending},
+                           state_change={"field": "pending_enhance_energy",
+                                         "before": pending, "after": 0})
+            actor.enhance_stacks = 0
+            actor.pending_enhance_energy = 0
+            actor.next_basic_bonus_percent = 0
+            self._change_energy(actor, 10 + pending, "soul.basic_attack")
+            self._change_sp(1, "soul.basic_attack", actor.spec.unit_id)
+        elif actor.spec.character == "dawn":
+            target_ids = self._selected_targets(actor, "enemy", target_id)
+            multiplier = round_value(Fraction(4 * (100 + actor.next_basic_bonus_percent), 100))
+            self._attack(actor, target_ids, "magical", multiplier,
+                         mechanic_id="dawn.basic_attack", distribution="full",
+                         target_shape="single")
+            self._consume_basic_buff(actor)
+            self._change_energy(actor, 10, "dawn.basic_attack")
+            self._change_sp(1, "dawn.basic_attack", actor.spec.unit_id)
+        elif actor.spec.character == "dylan":
+            targets = self._blast_targets(target_id)
+            multiplier = round_value(Fraction(3 * (100 + actor.next_basic_bonus_percent), 100))
+            self._attack(actor, targets, "physical", multiplier,
+                         mechanic_id="dylan.basic_attack", distribution="full",
+                         target_shape="blast")
+            self._consume_basic_buff(actor)
+            self._change_energy(actor, 10, "dylan.basic_attack")
+            self._change_sp(1, "dylan.basic_attack", actor.spec.unit_id)
+        elif actor.spec.character == "luna":
+            targets = self._living_ids("enemy")
+            multiplier = round_value(Fraction(
+                3 * (100 + actor.next_basic_bonus_percent), 100))
+            self._attack(actor, targets, "mixed", multiplier,
+                         mechanic_id="luna.basic_attack", distribution="distributed",
+                         target_shape="aoe")
+            self._consume_basic_buff(actor)
+            self._change_energy(actor, 10, "luna.basic_attack")
+            self._change_sp(1, "luna.basic_attack", actor.spec.unit_id)
+        else:
+            target_ids = self._selected_targets(actor, self._opposing_side(actor), target_id)
+            multiplier = round_value(Fraction(actor.spec.basic_multiplier_quarters *
+                                              (100 + actor.next_basic_bonus_percent), 100))
+            self._attack(actor, target_ids, actor.spec.basic_damage_type,
+                         multiplier,
+                         mechanic_id=f"{actor.spec.character}.basic_attack",
+                         distribution="full", target_shape="single")
+            self._consume_basic_buff(actor)
+            self._change_energy(actor, 10, f"{actor.spec.character}.basic_attack")
+            if actor.spec.side == "ally":
+                self._change_sp(1, f"{actor.spec.character}.basic_attack", actor.spec.unit_id)
+
+    def _first_strike(self, actor: UnitState, target_id: str) -> None:
+        if self.skill_points < 1:
             raise ValueError("Not enough Skill Points")
         if target_id not in self._living_ids("enemy"):
             raise ValueError("First Strike requires a living enemy target")
