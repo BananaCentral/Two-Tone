@@ -3,7 +3,7 @@ from fractions import Fraction
 
 from battle_executor import BattleExecutor
 from rating_report import evaluate_team
-from rating_runner import run_weighted_battle
+from rating_runner import DEFAULT_SEEDS, run_weighted_battle
 from rune_benchmark import run_rune_benchmark
 from two_tone import dawn_spec, dylan_spec, luna_spec, soul_spec, round_ratio, round_value
 
@@ -42,6 +42,9 @@ class BattleExecutorTests(unittest.TestCase):
                          evaluate_team(team, lineups, range(2), workers=2))
         self.assertEqual(run_rune_benchmark(range(1), workers=1),
                          run_rune_benchmark(range(1), workers=2))
+
+    def test_default_seed_standard(self):
+        self.assertEqual(DEFAULT_SEEDS, tuple(range(50)))
 
     def test_invalid_workers(self):
         with self.assertRaises(ValueError):
