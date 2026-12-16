@@ -68,6 +68,7 @@ class VulnerabilityState:
     percent: int
     remaining_turns: int
     instance_id: str
+    source_id: str
 
 
 @dataclass
@@ -83,6 +84,8 @@ class UnitState:
     pending_enhance_energy: int = 0
     follow_up_charges: int = 0
     next_basic_bonus_percent: int = 0
+    basic_bonus_sources: list[dict[str, Any]] = field(default_factory=list)
+    ricochet_owner_id: str | None = None
     stun_instance_id: str | None = None
     marks: dict[str, int] = field(default_factory=dict)
     mark_instance_ids: dict[str, str] = field(default_factory=dict)
@@ -180,7 +183,17 @@ class Battle:
                    [],
                    amount={"cycle_value": self.cycle_value,
                            "skill_points": self.skill_points,
-                           "maximum_skill_points": self.max_skill_points})
+                           "maximum_skill_points": self.max_skill_points,
+                           "starting_sp_sources": {
+                               spec.unit_id: 2 for spec in ally_specs
+                               if spec.character == "dawn"},
+                           "ultimate_costs": {
+                               uid: unit.spec.ultimate_cost for uid, unit in self.units.items()},
+                           "starting_energy": {
+                               uid: unit.energy for uid, unit in self.units.items()},
+                           "rotation_values": {
+                               uid: str(Fraction(unit.spec.stats.speed, self.cycle_value))
+                               for uid, unit in self.units.items()}})
         self._emit("cycle.started", "system.cycle", None, None,
                    ["domain.turn_order", "trigger.cycle_start"],
                    amount={"cycle_number": 1})
@@ -211,6 +224,7 @@ class Battle:
             "turn_id": f"turn_{self.turn_counter:05d}" if self.turn_counter else None,
             "cycle_id": f"cycle_{cycle_number:05d}",
             "cycle_number": cycle_number,
+            "elapsed_cycles_exact": str(self.elapsed_cycles),
             "event_type": event_type, "mechanic_id": mechanic_id,
             "actor_id": actor_id, "target_id": target_id,
             "tags": list(dict.fromkeys(tags)), "amount": amount or {},
@@ -308,7 +322,8 @@ class Battle:
                       "tick_at": "turn_start", "remaining": turns},
             effect_instance_id=instance_id)
         target.vulnerability_effects.append(VulnerabilityState(
-            percent=percent, remaining_turns=turns, instance_id=instance_id))
+            percent=percent, remaining_turns=turns, instance_id=instance_id,
+            source_id=source_id))
         return instance_id
 
     def heal(self, target_id: str, percent: int, source_id: str) -> int:
@@ -519,6 +534,8 @@ class Battle:
             if after <= 0:
                 del target.marks[mark_id]
                 target.mark_instance_ids.pop(mark_id, None)
+                if mark_id == "ricochet":
+                    target.ricochet_owner_id = None
                 self._emit("status.expired", f"status.{mark_id}", target.spec.unit_id,
                            target.spec.unit_id, ["domain.status", "effect.mark"],
                            amount={"reason": "duration_elapsed"},
@@ -802,6 +819,7 @@ class Battle:
         if actor.next_basic_bonus_percent:
             before = actor.next_basic_bonus_percent
             actor.next_basic_bonus_percent = 0
+            actor.basic_bonus_sources.clear()
             self._emit("status.removed", "dawn.sponsor", actor.spec.unit_id,
                        actor.spec.unit_id, ["domain.status", "effect.buff"],
                        amount={"reason": "next_basic_attack_used"},
@@ -837,12 +855,14 @@ class Battle:
                                amount={"outcome": "applied"})
         before = target.next_basic_bonus_percent
         target.next_basic_bonus_percent += 100
-        self._emit("status.applied", "dawn.sponsor", actor.spec.unit_id, target_id,
+        effect_id = self._emit("status.applied", "dawn.sponsor", actor.spec.unit_id, target_id,
                    ["domain.status", "effect.buff", "target.ally"],
                    amount={"basic_damage_percent": 100, "uses": 1},
                    state_change={"field": "next_basic_bonus_percent", "before": before,
                                  "after": target.next_basic_bonus_percent},
                    caused_by=[action_id])
+        target.basic_bonus_sources.append({"source_id": actor.spec.unit_id,
+                                          "percent": 100, "instance_id": effect_id})
         self._change_energy(actor, 20, "dawn.sponsor")
         self._change_sp(1, "dawn.sponsor", actor.spec.unit_id)
 
@@ -988,7 +1008,8 @@ class Battle:
                                multiplier_quarters=multiplier_quarters)
         affected: list[str] = []
         source_damage_applied: list[tuple[str, int]] = []
-        for target, amount in zip(targets, amounts):
+        source_damage_events: list[str] = []
+        for target_index, (target, amount) in enumerate(zip(targets, amounts)):
             had_lethality_mark = (
                 actor.spec.character == "dylan" and
                 target.spec.side == "enemy" and
@@ -1001,6 +1022,30 @@ class Battle:
                 Fraction(after_defense * (100 + vulnerability_percent), 100))
             applied = min(target.current_hp, after_vulnerability)
             before = target.current_hp
+            sponsor_sources = (list(actor.basic_bonus_sources)
+                               if mechanic_id.endswith(".basic_attack") else [])
+            if sponsor_sources:
+                base_quarters = (3 * (1 + actor.enhance_stacks)
+                                 if actor.spec.character == "soul"
+                                 else actor.spec.basic_multiplier_quarters)
+            else:
+                base_quarters = multiplier_quarters
+            replay = {
+                "kind": "attack", "attack": actor.spec.stats.attack,
+                "base_multiplier_quarters": base_quarters,
+                "sponsor_quarters_per_100": (3 if actor.spec.character == "soul"
+                                            else actor.spec.basic_multiplier_quarters),
+                "sponsor_sources": sponsor_sources,
+                "vulnerability_sources": [
+                    {"source_id": effect.source_id, "percent": effect.percent,
+                     "instance_id": effect.instance_id}
+                    for effect in target.vulnerability_effects],
+                "target_index": target_index, "target_count": len(targets),
+                "distribution": distribution,
+                "defense_factor": {"numerator": defense_factor.numerator,
+                                   "denominator": defense_factor.denominator},
+                "hp_before": before,
+            }
             target.current_hp -= applied
             if target.current_hp == 0:
                 if target.spec.side == "ally":
@@ -1011,7 +1056,7 @@ class Battle:
                     knockout = "unit.removed"
             else:
                 knockout = None
-            self._emit("health.damage", mechanic_id, actor.spec.unit_id, target.spec.unit_id,
+            damage_event_id = self._emit("health.damage", mechanic_id, actor.spec.unit_id, target.spec.unit_id,
                        ["domain.health", "effect.damage", f"damage.{damage_type}",
                         "metric.hp_loss", f"target.{target.spec.side}", *context_tags],
                        amount={"calculated": amount,
@@ -1030,12 +1075,14 @@ class Battle:
                                "overkill": after_vulnerability - applied, "applied": applied,
                                "damage_type": damage_type, "target_shape": target_shape,
                                "damage_distribution": distribution,
-                               "multiplier_quarters": multiplier_quarters, "unit": "HP"},
+                               "multiplier_quarters": multiplier_quarters, "unit": "HP",
+                               "hpi_replay": replay},
                        state_change={"field": "current_hp", "before": before,
                                      "after": target.current_hp}, caused_by=[action_id],
                        damage_type=damage_type, target_shape=target_shape,
                        damage_distribution=distribution,
                        multiplier_quarters=multiplier_quarters)
+            source_damage_events.append(damage_event_id)
             if knockout:
                 self._emit(knockout, mechanic_id, actor.spec.unit_id, target.spec.unit_id,
                            ["domain.health", "effect.knockout"], caused_by=[action_id])
@@ -1051,7 +1098,8 @@ class Battle:
                 if target.alive and target.spec.side == "enemy":
                     self._apply_ricochet_mark(actor, target, action_id)
         if ricochet_trigger:
-            self._resolve_ricochet(actor, source_damage_applied, damage_type, action_id)
+            self._resolve_ricochet(actor, source_damage_applied, damage_type, action_id,
+                                   source_damage_events)
         if trigger_follow_up and actor.spec.side == "ally" and actor.spec.character != "soul":
             self._trigger_soul_follow_up(affected, action_id)
         return action_id
@@ -1074,16 +1122,29 @@ class Battle:
             effect_instance_id=instance_id)
         target.marks["ricochet"] = 2
         target.mark_instance_ids["ricochet"] = instance_id
+        target.ricochet_owner_id = actor.spec.unit_id
 
     def _resolve_ricochet(self, actor: UnitState,
                           source_damage: list[tuple[str, int]],
-                          damage_type: str, caused_by: str) -> None:
+                          damage_type: str, caused_by: str,
+                          damage_events: list[str]) -> None:
+        owners = {self.units[uid].ricochet_owner_id for uid, _ in source_damage
+                  if self.units[uid].marks.get("ricochet", 0) > 0}
+        for owner_id in sorted(owner for owner in owners if owner is not None):
+            self._resolve_owned_ricochet(self.units[owner_id], source_damage,
+                                        damage_type, caused_by, damage_events)
+
+    def _resolve_owned_ricochet(self, actor: UnitState,
+                               source_damage: list[tuple[str, int]],
+                               damage_type: str, caused_by: str,
+                               damage_events: list[str]) -> None:
         ricochet_amount = sum(
             round_value(Fraction(applied, 10)) for _, applied in source_damage)
         if ricochet_amount <= 0:
             return
         recipients = [self.units[uid] for uid in self._living_ids("enemy")
-                      if self.units[uid].marks.get("ricochet", 0) > 0]
+                      if self.units[uid].marks.get("ricochet", 0) > 0
+                      and self.units[uid].ricochet_owner_id == actor.spec.unit_id]
         if not recipients:
             return
         reaction_id = self._emit(
@@ -1127,7 +1188,14 @@ class Battle:
                         "applied": applied,
                         "source_damage_percent": 10,
                         "source_damage_total": sum(value for _, value in source_damage),
-                        "unit": "HP"},
+                        "unit": "HP",
+                        "hpi_replay": {
+                            "kind": "fixed_after_defense", "amount": ricochet_amount,
+                            "source_damage_event_ids": damage_events,
+                            "hp_before": before, "vulnerability_sources": [
+                                {"source_id": effect.source_id, "percent": effect.percent,
+                                 "instance_id": effect.instance_id}
+                                for effect in target.vulnerability_effects]}},
                 state_change={"field": "current_hp", "before": before,
                               "after": target.current_hp},
                 caused_by=[reaction_id], damage_type=damage_type,
