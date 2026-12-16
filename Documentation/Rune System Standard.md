@@ -4,23 +4,23 @@
 
 ## 1. Equipment
 
-Each character can equip up to three Runes. Every Rune belongs to one Rune Set. Runes from the same set are interchangeable for set bonuses. A character may equip multiple Runes from the same set or mix sets.
+Each character can equip up to four Runes. Every Rune belongs to one Rune Set. Runes from the same set are interchangeable for set bonuses. Mixed sets and multiple Runes from the same set are allowed.
 
-Each Rune has one Main Stat and two Sub Stats. Players select the stats independently for each Rune.
+Each Rune has two distinct selectable stats. There is no Main Stat or Sub Stat. Players select stats independently for each Rune, and different Runes may select the same stats.
 
 ## 2. Stat values
 
-Rune bonuses use the Base Mechanics stat values. The Main Stat grants 50% of the listed value and each Sub Stat grants 25%.
+Each selected stat grants 25% of its Base Mechanics value.
 
-| Stat | Base value | Main Stat | Sub Stat |
-|---|---:|---:|---:|
-| HP | 100 | +50 | +25 |
-| Attack | 20 | +10 | +5 |
-| Physical Defense | 4 | +2 | +1 |
-| Magical Defense | 4 | +2 | +1 |
-| Speed | 20 | +10 | +5 |
+| Stat | Base value | Rune contribution |
+|---|---:|---:|
+| HP | 100 | +25 |
+| Attack | 20 | +5 |
+| Physical Defense | 4 | +1 |
+| Magical Defense | 4 | +1 |
+| Speed | 20 | +5 |
 
-All three selected stats must be different within a Rune. A Main Stat cannot also be a Sub Stat, and the two Sub Stats cannot match. Different Runes may use the same stat selections.
+A Rune cannot select the same stat twice.
 
 ## 3. Equipped base stats
 
@@ -30,64 +30,57 @@ Rune bonuses add directly to the character's base stats. Percentage-based combat
 Equipped base stat = character base stat + sum of equipped Rune bonuses
 ```
 
-For example, three Runes with Attack as Main and HP and Speed as Sub Stats grant +30 Attack, +75 HP and +15 Speed. A character with 20 base Attack therefore has 50 equipped base Attack. A 50% Attack Boost raises that to 75.
+Four Runes with HP and Attack grant +100 HP and +20 Attack. A character with 20 base Attack has 40 equipped base Attack. A 50% Attack Boost raises it to 60.
 
 ## 4. Rune Set abilities
 
-Each set has its own special ability. Count matching Runes separately for each set and activate only the highest strength reached by that set.
-
-| Matching Runes | Ability strength |
-|---|---:|
-| 1 | 25% |
-| 2 | 50% |
-| 3 | 100% |
+Each set has its own special ability. Two matching Runes activate it at 50% strength. Four matching Runes activate it at 100% strength. One matching Rune grants no ability. A four-piece set does not also grant its half-strength ability.
 
 | Equipped sets | Active abilities |
 |---|---|
-| A + A + A | A at 100% |
-| A + A + B | A at 50%, B at 25% |
-| A + B + C | A at 25%, B at 25%, C at 25% |
-| A + A | A at 50% |
-| A | A at 25% |
+| 4 A | A at 100% |
+| 3 A + 1 B | A at 50% |
+| 2 A + 2 B | A at 50%, B at 50% |
+| 2 A + 1 B + 1 C | A at 50% |
+| 1 A + 1 B + 1 C + 1 D | None |
 
-Every equipped Rune grants its full individual stat bonuses regardless of set configuration.
+The same thresholds apply with fewer than four equipped Runes. All equipped Runes grant their stat bonuses regardless of set configuration.
 
 ## 5. Ability scaling
 
-Scale each numerical effect by the set's activated strength. Apply the [Value Standard](Value%20Standard.md) when a calculated value becomes a whole-number gameplay value.
+For a numerical effect, a half-strength ability grants half its full-strength value. Apply the [Value Standard](Value%20Standard.md) when a calculated value becomes a whole-number gameplay value.
 
 These examples illustrate scaling and do not define actual Rune Sets.
 
-| Effect | Full strength | 50% strength | 25% strength |
-|---|---:|---:|---:|
-| Starting Skill Points | +2 | +1 | +1 after rounding |
-| Maximum Skill Points | +2 | +1 | +1 after rounding |
-| Action Advance | 50% | 25% | 13% after rounding |
-| Attack Boost | 40% | 20% | 10% |
-| Fortified | 20% | 10% | 5% |
+| Effect | Full strength | Half strength |
+|---|---:|---:|
+| Starting Skill Points | +2 | +1 |
+| Maximum Skill Points | +2 | +1 |
+| Action Advance | 50% | 25% |
+| Attack Boost | 40% | 20% |
+| Fortified | 20% | 10% |
 
-Each set's ability definition must specify how its effects work at each strength, including any triggers, duration, limits or effects that cannot simply be scaled. Whole-number rounding can make different strengths produce the same result for small integer effects.
+Each set's ability definition must specify how its effects work at both strengths, including triggers, duration, limits and effects that cannot simply be halved.
 
 ## 6. Stat value budget
 
-Each Main Stat contributes 50 stat value and each Sub Stat contributes 25.
+Each selected stat contributes 25 stat value.
 
 | Component | Stat value |
 |---|---:|
-| Main Stat | 50 |
-| Sub Stat 1 | 25 |
-| Sub Stat 2 | 25 |
-| One Rune | 100 |
-| Three Runes | 300 |
+| Stat 1 | 25 |
+| Stat 2 | 25 |
+| One Rune | 50 |
+| Four Runes | 200 |
 | Character base budget | 500 |
-| Fully equipped budget | 800 |
+| Fully equipped budget | 700 |
 
 Set abilities do not change the Rune's stat value budget. Their effects are tracked separately during combat.
 
 ## 7. Implementation scope
 
-The simulator's [runes.py](../runes.py) validates equipment, adds stat bonuses and calculates active set strengths. Individual Rune Set abilities remain to be designed and integrated into combat. Combat effects should use the [Event and Tag Standard](Event%20and%20Tag%20Standard.md) for source and effect tracking.
+[Rune equipment](../runes.py) validates stat choices, adds stat bonuses and calculates active set strengths. Individual Rune Set abilities remain to be designed and integrated into combat. Combat effects should use the [Event and Tag Standard](Event%20and%20Tag%20Standard.md) for source and effect tracking.
 
 ## 8. Stat-only benchmark
 
-Run `python rune_benchmark.py` to compare legal three-Rune stat builds against the expanded Phase 1 roster. The benchmark uses 100 paired seeds per profile and excludes set effects until those abilities are defined. See [rune-stat-benchmark.json](../Reports/rune-stat-benchmark.json) for the initial results.
+Run `python rune_benchmark.py` to compare four-Rune builds against the expanded Phase 1 roster. The benchmark uses 100 paired seeds per profile and excludes set effects until those abilities are defined. See [rune-four-stat-benchmark.json](../Reports/rune-four-stat-benchmark.json) for results. The earlier three-Rune benchmark is a historical comparison.
