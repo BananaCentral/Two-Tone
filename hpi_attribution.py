@@ -44,6 +44,7 @@ def replay_damage(snapshot: dict[str, Any],
                         if item["source_id"] not in removed_sources
                         and not removed_sources.intersection(item.get("enabled_by", [])))
     final = round_value(Fraction(after_defense * (100 + vulnerability), 100))
+    final = round_value(Fraction(final * (100 - snapshot.get("fortified_percent", 0)), 100))
     return min(snapshot["hp_before"], final)
 
 
