@@ -1,6 +1,6 @@
 # Two-Tone Character Performance and HPI Rating Standard
 
-**Status:** Draft v0.2  
+**Status:** Draft v0.3  
 **Scope:** Expected HPI quota, weighted test policies, and win-rate rating
 
 ## 1. Purpose
@@ -15,6 +15,14 @@ Base stats and ability multipliers define the HPI reference quota; they are not 
 ## 2. Base Mechanics reference quota
 
 The HPI quota is calculated from a four-member reference team of identical Base Mechanics profiles, not from the character being rated. Stat values, enemy tiers, and ability multiplier budgets are defined in the [Base Mechanics Standard](Base%20Mechanics%20Standard.md). For each test profile, record the reference team's mean face-value quota per member as Q; this is the per-character quota for comparisons across full-team compositions. Calculate quota before Defense, Vulnerability, and HP caps, without assigning a damage type. This is equivalent to True Damage only for quota calculation. Actual HPI uses HP actually removed after the ability's declared damage type, Defense, Vulnerability, and HP caps. For quota calculations, average the Single, Blast, and AoE multipliers equally within each ability category: Passive 0.5, Basic Attack 0.75, Skill 1.25, and Ultimate 1.75. Multiply Attack by that shape-averaged value before rounding. This quota scalar does not multiply by target count or depend on Full versus Distributed mode. Use the Value Standard for rounding. The Base Mechanics reference uses the same action profile, turn opportunities, and encounter conditions as the character being rated. Enemy action-category and target selection follow the Base Mechanics Standard; encounter composition, enemy kits, and target shapes are fixed by the benchmark configuration.
+
+### Reference simulation implementation
+
+[reference_quota.py](../reference_quota.py) runs the four identical reference members against each Phase 1 Grunt lineup. Each non-stunned turn first checks Ultimate availability and its activation weight, then contributes one Passive quota, then chooses Basic or Skill if the battle is still active. A started turn earns Passive quota even if its Ultimate ends the battle. Reference Passive and other actions use their shape-averaged scalar as single-target True Damage to advance the battle timeline. Quota is the face value before HP caps, including overkill. This is a reference modeling choice and does not define a playable Passive or target shape.
+
+The runner averages unrounded per-member totals within each profile, then averages the three profiles and rounds once for the published quota. The seed set is shared across profiles. Reference and rated runs should use matching encounters and seeds.
+
+Run `python reference_quota.py --grunts monkey monkey monkey monkey monkey` from the repository root. Use `--seed-count` and `--start-seed` for development runs. The default is 100 seeds starting at 0.
 
 ## 3. Weighted test policies
 
@@ -38,7 +46,7 @@ For automated rating runs, choose each allied single-target attack's target usin
 
 Draw uniformly from 1 through 100 and select by the cumulative weights. If the chosen HP strategy has multiple tied targets, choose uniformly among those ties using the battle seed. For Allied Blast attacks, the current runner selects a center that reaches the most living enemies and breaks ties with the seed. AoE attacks target every living enemy. Enemy target selection is defined separately in the [Base Mechanics Standard](Base%20Mechanics%20Standard.md).
 
-This draft interprets action weights as probabilities at legal action decisions. If Skill is unavailable, it is omitted from the action choice; if Basic is the only legal normal action, Basic is selected. At the start of each ally's turn, if that character's Ultimate is ready, roll once using that test's Ultimate activation weight. On success, activate the Ultimate, then continue to the normal Basic-or-Skill choice. On failure, do not retry until the character's next turn, even if the Ultimate becomes ready during the current turn. This is a benchmark-controller policy; the game rule still allows an Ultimate at any time. Random-trial count remains to be fixed in the benchmark configuration.
+This draft interprets action weights as probabilities at legal action decisions. If Skill is unavailable, it is omitted from the action choice; if Basic is the only legal normal action, Basic is selected. At the start of each ally's turn, if that character's Ultimate is ready, roll once using that test's Ultimate activation weight. On success, activate the Ultimate, then continue to the normal Basic-or-Skill choice. On failure, do not retry until the character's next turn, even if the Ultimate becomes ready during the current turn. This is a benchmark-controller policy; the game rule still allows an Ultimate at any time. The Phase 1 pilot uses 100 paired seeds per profile.
 
 ## 4. HPI quota and HPI score
 
