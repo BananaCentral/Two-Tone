@@ -1,7 +1,7 @@
 # Two-Tone Phase 1 Mechanics Standard
 
 **Status** — Approved design standard  
-**Scope** — Recoil, Attack Boost, Fortified, Bleed, Echo, Amplification, Siphon, Drain, and Taunt
+**Scope** — Recoil, Attack Boost, Fortified, Bleed, Echo, Amplification, Siphon, Drain, Taunt, and Shield
 
 ## 1. Shared rules
 
@@ -147,6 +147,14 @@ For example, a 25% Taunt followed by a 50% Taunt gives the first source a 25% ch
 
 Record the source, affected enemy, chance, duration, application order, reapplication behavior, targeting rolls and selected target for event tracking.
 
-## 13. Implementation status
+## 13. Shield
 
-Siphon, Drain, and Taunt are approved design rules. Their simulator hooks and tests remain pending.
+A Shield provides a pool of protection that absorbs incoming damage. By default it lasts until depleted. A source may specify a duration or different stacking behavior.
+
+Shields add together by default. For example, an ally with 20 Shield who receives 15 more has 35 Shield. Track each source and its remaining amount and duration so protection can be attributed for HPI.
+
+Record Shield granted, absorbed damage, remaining Shield and source. Detailed interaction and consumption order for multiple timed Shields remain to be specified when needed.
+
+## 14. Implementation status
+
+Siphon, Drain, Taunt, and the default Shield rules are approved design rules. Their simulator hooks and tests remain pending.
