@@ -27,15 +27,25 @@ def replay_damage(snapshot: dict[str, Any],
         else:
             after_defense = snapshot["amount"]
     elif snapshot["kind"] == "attack":
-        bonus = sum(item["percent"] for item in snapshot["sponsor_sources"]
-                    if item["source_id"] not in removed_sources
-                    and not removed_sources.intersection(item.get("enabled_by", [])))
         missing_enhance = sum(count for source, count in
                               snapshot.get("enhance_sources", {}).items()
                               if source in removed_sources)
-        quarters = max(0, snapshot["base_multiplier_quarters"] - 3 * missing_enhance) + round_value(Fraction(
-            snapshot["sponsor_quarters_per_100"] * bonus, 100))
-        total = round_value(Fraction(snapshot["attack"] * quarters, 4))
+        if "amplification_sources" in snapshot:
+            quarters = max(0, snapshot["base_multiplier_quarters"] - 3 * missing_enhance)
+            total = round_value(Fraction(snapshot["attack"] * quarters, 4))
+            total = round_value(Fraction(total * (100 + snapshot.get("damage_increase_percent", 0)), 100))
+            amplification = sum(item["percent"] for item in snapshot["amplification_sources"]
+                                if item["source_id"] not in removed_sources
+                                and not removed_sources.intersection(item.get("enabled_by", [])))
+            total = round_value(Fraction(total * (100 + amplification), 100))
+        else:
+            # Historical snapshots encoded Sponsor as an additive multiplier.
+            bonus = sum(item["percent"] for item in snapshot["sponsor_sources"]
+                        if item["source_id"] not in removed_sources
+                        and not removed_sources.intersection(item.get("enabled_by", [])))
+            quarters = max(0, snapshot["base_multiplier_quarters"] - 3 * missing_enhance) + round_value(Fraction(
+                snapshot["sponsor_quarters_per_100"] * bonus, 100))
+            total = round_value(Fraction(snapshot["attack"] * quarters, 4))
         count = snapshot["target_count"]
         if snapshot["distribution"] == "distributed" and count > 1:
             base, remainder = divmod(total, count)
@@ -70,7 +80,7 @@ def _allocate(amount: int, marginals: dict[str, int]) -> tuple[dict[str, int], i
 
 def _snapshot_sources(snapshot: dict[str, Any]) -> set[str]:
     sources = set(snapshot.get("enhance_sources", {}))
-    for field in ("sponsor_sources", "vulnerability_sources"):
+    for field in ("sponsor_sources", "amplification_sources", "vulnerability_sources"):
         for item in snapshot.get(field, []):
             sources.add(item["source_id"])
             sources.update(item.get("enabled_by", []))
@@ -279,7 +289,7 @@ def attribute_hpi(events: Iterable[dict[str, Any]],
             dependencies.pending.add("missing_damage_snapshot")
             continue
         snapshot = dict(snapshot)
-        for field in ("sponsor_sources", "vulnerability_sources"):
+        for field in ("sponsor_sources", "amplification_sources", "vulnerability_sources"):
             snapshot[field] = [
                 dict(item, enabled_by=sorted(dependencies.effect_gates.get(
                     item["instance_id"], set())))
