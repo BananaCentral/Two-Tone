@@ -1,6 +1,6 @@
 # Two-Tone Character Performance and HPI Rating Standard
 
-**Status:** Draft v0.3  
+**Status:** Draft v0.4  
 **Scope:** Expected HPI quota, weighted test policies, and win-rate rating
 
 ## 1. Purpose
@@ -91,6 +91,16 @@ Triggered attacks such as Follow Up and Ricochet are direct damage events owned 
 A resource gain with no downstream HP effect is recorded as unused or unconverted resource, not as a fixed HP amount. For example, if Sponsor increases Luna's applied damage from 12 to 24, Luna receives 12 HPI for her baseline contribution and Dawn receives 12 enabled HPI.
 
 This draft's primary HPI total is enemy HP removed, including enabled HP impact. Ally HP restored or preserved should be reported separately until a common normalization for defensive HPI is approved.
+
+### Phase 1 implementation
+
+[hpi_attribution.py](../hpi_attribution.py) replays damage snapshots with external Sponsor and Vulnerability sources removed. It includes overkill caps, Execute HP removal, and the ownership of triggered attacks. Ricochet replays its source damage before calculating its own damage.
+
+The runner also maintains one fixed-path shadow per allied source. It removes that source's shared SP contributions, external energy grants and action advances, then checks which observed actions or turns remain affordable or ready. Dawn's starting SP and SP cap are included. Missing Soul Enhances reduce the multiplier on the observed targets. The shadow preserves observed targets and does not invent replacement actions. A turn or action unavailable in the shadow is credited as enabled HPI, with overlapping sources allocated using the marginal rule above. Resource gains from skipped actions are excluded from the corresponding shadow.
+
+This is a fixed-path estimate. Changes to enemy deaths, targeting, random choices, and alternate actions are not simulated in the shadow. In particular, target-shape changes from missing Enhance stacks retain the observed targets. Defensive HPI and overall quota-based ratings remain separate work. Reports flag missing replay data or unsupported cases in `pending_mechanisms`.
+
+The Phase 1 runner exposes `hpi_attribution` for each battle and `mean_attributed_hpi_by_actor` for each profile. Set `include_events=True` to retain per-event attribution records and the event trace. Verify with `python -m unittest -v`.
 
 ## 6. Win Rate and overall rating
 
