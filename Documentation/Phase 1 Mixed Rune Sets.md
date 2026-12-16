@@ -12,14 +12,16 @@ The score is the team win rate averaged equally across Elite and Boss encounters
 
 | Wearer | Best full | Win rate | Best mixed | Win rate | Mixed − full |
 |---|---|---:|---|---:|---:|
-| Soul | Amplify | 73.56% | Amplify + Recycle | 74.22% | +0.67 pp |
-| Dawn | Recycle | 70.89% | Recycle + Unity | 70.44% | -0.44 pp |
-| Dylan | Recycle | 70.78% | Amplify + Recycle | 71.00% | +0.22 pp |
-| Luna | Recycle | 72.78% | Recycle + Dark Matter | 72.22% | -0.56 pp |
+| Soul | Amplify | 39.00% | Amplify + Dark Matter | 38.67% | -0.33 pp |
+| Dawn | Unity | 40.33% | Recycle + Unity | 37.11% | -3.22 pp |
+| Dylan | Recycle | 36.22% | Amplify + Aftermath | 34.67% | -1.55 pp |
+| Luna | Dark Matter | 39.67% | Recycle + Dark Matter | 35.33% | -4.33 pp |
 
 ## Interpretation
 
-Soul’s Amplify + Recycle leads the tested builds by this measure. Its advantage over full Amplify is small and the paired approximate 95% interval is −0.56 to +1.90 percentage points. The best mixed versus best full comparisons for all four wearers have intervals crossing zero. Results are exploratory and do not establish a universal winner.
+The controller rerolls Basic versus Skill after each Soul Enhance. Full sets lead the best mixed builds in these samples for all four wearers. The best mixed Dylan build is not paired against his best full set in the report's interval table, which compares constituent sets only.
+
+These are exploratory selections across builds. Paired intervals are unadjusted for multiple comparisons. They do not establish a universal winner.
 
 The report includes mean HPI by actor and tier, individual lineup results, and paired comparisons of each mixed build against each constituent full set. Intervals use seed-level paired differences and are unadjusted for selecting among many builds. HPI uses fixed-path attribution and does not fully value defensive delay.
 
