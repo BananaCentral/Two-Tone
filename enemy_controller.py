@@ -132,6 +132,7 @@ class Phase1Battle(Battle):
 
     def enemy_special(self, actor: UnitState, target_id: str) -> None:
         kind = actor.spec.character
+        target_id = self.resolve_taunt(actor.spec.unit_id, target_id, "blast")
         targets = self._enemy_blast_targets(target_id)
         damage_type = "magical" if kind == "unicorn" else "physical"
         start = len(self.events)
