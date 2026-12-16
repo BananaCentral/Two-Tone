@@ -1,7 +1,7 @@
 # Two-Tone Phase 1 Mechanics Standard
 
 **Status** — Approved design standard  
-**Scope** — Recoil, Attack Boost, Fortified, Bleed, Echo, and Amplification
+**Scope** — Recoil, Attack Boost, Fortified, Bleed, Echo, Amplification, Siphon, and Drain
 
 ## 1. Shared rules
 
@@ -104,38 +104,32 @@ The simulator implements Recoil, Attack Boost, Fortified, Bleed, Echo, and Ampli
 
 Echo is available through `Battle.apply_echo` or the optional `echo_percent` argument to the attack resolver. Its damage and upstream HP loss are linked in the event log and included in HPI attribution. The source mechanic must explicitly invoke Echo.
 
-## 10. Siphon (draft for review)
+## 10. Siphon
 
-Siphon heals an entity based on damage it deals. The source specifies the Siphon percentage.
+Siphon heals an entity based on the actual HP its attack removes across all targets. The source specifies the percentage. Exclude overkill and use HP lost after damage reduction. Resolve Siphon once per attack.
 
 ```text
-Siphon healing = round_nearest(damage dealt × Siphon percent / 100)
+Siphon healing = round_nearest(sum of actual HP lost × Siphon percent / 100)
 ```
 
-For example, 100 damage with 20% Siphon restores 20 HP before normal healing rules are applied.
-
-Proposed resolution: use actual HP lost after damage reduction, excluding overkill. Sum HP loss across targets of one attack and resolve Siphon once. Apply normal Heal rules, including the restriction on healing downed entities.
+For example, 100 HP lost with 20% Siphon restores 20 HP before normal Heal rules. Siphon cannot heal a downed entity.
 
 Record the source, recipient, contributing damage events, percentage, calculated healing and actual HP restored for HPI attribution.
 
-## 11. Drain (draft for review)
+## 11. Drain
 
-Drain is a Toll that costs HP to activate an ability. The source specifies the percentage of the user's maximum HP to spend.
+Drain is a Toll that spends HP to activate an ability. The source specifies the percentage of the user's maximum HP to spend.
 
 ```text
 Drain cost = round_nearest(maximum HP × Drain percent / 100)
 ```
 
-For example, an entity with 200 maximum HP pays 40 HP for a 20% Drain.
+An entity with 200 maximum HP pays 40 HP for a 20% Drain. Pay once per activation before the ability resolves. Drain is direct HP expenditure and bypasses defense and damage modifiers, including Fortified.
 
-Proposed resolution: charge the cost once per ability activation before the ability resolves. Treat the payment as direct HP expenditure, with no defense or damage modifiers. Whether an ability can be activated if the cost would down the user remains open.
+An ability cannot be activated if its Drain cost would reduce the user to zero HP or below. The failed activation pays no HP.
 
 Record the source, user, maximum HP, percentage, calculated cost, actual HP paid and linked ability activation for HPI attribution.
 
-## 12. Decisions pending
+## 12. Implementation status
 
-- Does Siphon use actual HP lost across all targets of an attack, excluding overkill?
-- Can Drain down its user, or must the user have enough HP to survive the cost?
-- Should Drain bypass damage modifiers and be paid before the ability resolves?
-
-Siphon and Drain are draft definitions. Their proposed resolution rules and simulator implementation remain pending approval.
+Siphon and Drain are approved design rules. Their simulator hooks and tests remain pending.
