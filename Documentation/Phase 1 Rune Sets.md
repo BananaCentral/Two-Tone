@@ -1,6 +1,6 @@
 # Two-Tone Phase 1 Rune Sets
 
-**Status** — Draft for approval
+**Status** — Draft with trigger and cooldown rulings recorded
 
 ## 1. Equipment and strength
 
@@ -26,7 +26,7 @@ The bonus applies to the next Basic Attack as a whole. The draft treats a landed
 
 ## 3. Recycle
 
-When the wearer uses a Skill, restore two shared Skill Points. After restoring Skill Points, Recycle enters its two-turn cooldown.
+When the wearer uses a Skill, restore two shared Skill Points. Soul’s Enhance counts as a Skill and triggers Recycle when it is ready, even though Enhance does not consume a turn. After restoring Skill Points, Recycle enters its two-turn cooldown.
 
 Restoration respects the party's maximum Skill Points. The draft assumes the cooldown starts only if at least one point is actually restored.
 
@@ -38,23 +38,19 @@ Echo captures actual HP lost from the Skill across its targets, excludes overkil
 
 ## 5. Unity
 
-When an ally targets another ally with a Skill, Action Advance all living allies, including the user, by 25%. Unity then enters its one-turn cooldown.
-
-The draft reads the trigger as any allied unit using a Skill on a different allied unit. Confirm whether only the wearer should be able to trigger Unity.
+When the wearer targets another ally with a Skill, Action Advance all living allies, including the wearer, by 25%. Unity then enters its one-turn cooldown. Other allies using Skills do not activate the wearer’s Unity.
 
 ## 6. Dark Matter
 
-When an ally uses an Ultimate, Action Delay all living enemies by 100%. Dark Matter then enters its one-turn cooldown.
-
-The draft reads the trigger as any allied unit using an Ultimate. Confirm whether only the wearer should be able to trigger Dark Matter.
+When the wearer uses an Ultimate, Action Delay all living enemies by 100%. Dark Matter then enters its one-turn cooldown. Other allies using Ultimates do not activate the wearer’s Dark Matter.
 
 ## 7. Cooldowns and timing
 
-These timing rules are proposed for consistent implementation and need approval.
+Each Rune Set can be activated only by its wearer unless the set explicitly states otherwise. Cooldowns count the wearer’s turns. The remaining timing details below are proposed for implementation.
 
 - Each equipped set has its own cooldown on its wearer. Different wearers track their own copies.
 - Sets begin ready at battle start.
-- Cooldowns count the wearer's turns, including turns lost to Stun.
+- Cooldowns count the wearer's turns. The draft proposes counting turns lost to Stun.
 - A cooldown begins after its trigger resolves. The turn in which it activates does not consume a cooldown turn.
 - A one-turn cooldown blocks the next full wearer turn and becomes ready afterward. A two-turn cooldown blocks the next two full wearer turns.
 - Action Advance and Action Delay use the [Turn and Cycle Standard](Turn%20and%20Cycle%20Standard.md). They change progress by the specified fraction of one full turn.
@@ -67,10 +63,12 @@ Track actual SP restored, HP damage from Echo, and progress changes from Action 
 
 ## 9. Decisions before implementation
 
-- Confirm whether Unity and Dark Matter trigger from any ally or only the wearer.
-- Confirm the cooldown timing in section 7 and whether multiple wearers can trigger from the same action.
-- Confirm whether Soul's non-turn-consuming Enhance counts as a Skill for Recycle. Aftermath requires a damaging Skill.
-- Confirm whether an Aftermath activation with zero captured damage starts cooldown, and whether an Amplify bonus remains available if the Basic Attack removes no HP.
-- Confirm the proposed 13% half-strength Unity rounding.
+The wearer-only trigger rule, wearer-turn cooldowns, and Soul’s Enhance triggering Recycle are confirmed.
+
+Remaining proposed details for review
+
+- Confirm the exact cooldown boundary in section 7, including turns lost to Stun.
+- Confirm whether an Aftermath activation with zero captured damage starts cooldown and whether Amplify is consumed by a Basic Attack that removes no HP.
+- Confirm the 13% half-strength Unity rounding and the proposed unchanged cooldown lengths at half strength.
 
 No combat hooks or benchmark changes are included in this documentation draft.
