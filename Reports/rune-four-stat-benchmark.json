@@ -50,57 +50,7 @@
     46,
     47,
     48,
-    49,
-    50,
-    51,
-    52,
-    53,
-    54,
-    55,
-    56,
-    57,
-    58,
-    59,
-    60,
-    61,
-    62,
-    63,
-    64,
-    65,
-    66,
-    67,
-    68,
-    69,
-    70,
-    71,
-    72,
-    73,
-    74,
-    75,
-    76,
-    77,
-    78,
-    79,
-    80,
-    81,
-    82,
-    83,
-    84,
-    85,
-    86,
-    87,
-    88,
-    89,
-    90,
-    91,
-    92,
-    93,
-    94,
-    95,
-    96,
-    97,
-    98,
-    99
+    49
   ],
   "set_effects_applied": false,
   "note": "All four characters use the same stat build. Set abilities are undefined.",
@@ -116,146 +66,146 @@
       "set_strengths_per_character": {},
       "tiers": {
         "grunt": {
-          "wins": 809,
-          "battles": 900,
-          "win_rate_percent": 89.89
+          "wins": 407,
+          "battles": 450,
+          "win_rate_percent": 90.44
         },
         "elite": {
           "wins": 0,
-          "battles": 900,
+          "battles": 450,
           "win_rate_percent": 0.0
         },
         "boss": {
           "wins": 0,
-          "battles": 900,
+          "battles": 450,
           "win_rate_percent": 0.0
         }
       },
       "lineups": {
         "monkeys": {
           "basic_focused": {
-            "wins": 94,
-            "battles": 100
+            "wins": 47,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "balanced": {
-            "wins": 98,
-            "battles": 100
+            "wins": 49,
+            "battles": 50
           }
         },
         "goblins": {
           "basic_focused": {
-            "wins": 48,
-            "battles": 100
+            "wins": 27,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 90,
-            "battles": 100
+            "wins": 47,
+            "battles": 50
           },
           "balanced": {
-            "wins": 79,
-            "battles": 100
+            "wins": 37,
+            "battles": 50
           }
         },
         "slimes": {
           "basic_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "balanced": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           }
         },
         "tiger_unicorn_monkey": {
           "basic_focused": {
             "wins": 0,
-            "battles": 100
+            "battles": 50
           },
           "skill_focused": {
             "wins": 0,
-            "battles": 100
+            "battles": 50
           },
           "balanced": {
             "wins": 0,
-            "battles": 100
+            "battles": 50
           }
         },
         "tiger_unicorn_goblin": {
           "basic_focused": {
             "wins": 0,
-            "battles": 100
+            "battles": 50
           },
           "skill_focused": {
             "wins": 0,
-            "battles": 100
+            "battles": 50
           },
           "balanced": {
             "wins": 0,
-            "battles": 100
+            "battles": 50
           }
         },
         "tiger_unicorn_slime": {
           "basic_focused": {
             "wins": 0,
-            "battles": 100
+            "battles": 50
           },
           "skill_focused": {
             "wins": 0,
-            "battles": 100
+            "battles": 50
           },
           "balanced": {
             "wins": 0,
-            "battles": 100
+            "battles": 50
           }
         },
         "bear_monkey_goblin": {
           "basic_focused": {
             "wins": 0,
-            "battles": 100
+            "battles": 50
           },
           "skill_focused": {
             "wins": 0,
-            "battles": 100
+            "battles": 50
           },
           "balanced": {
             "wins": 0,
-            "battles": 100
+            "battles": 50
           }
         },
         "bear_goblin_slime": {
           "basic_focused": {
             "wins": 0,
-            "battles": 100
+            "battles": 50
           },
           "skill_focused": {
             "wins": 0,
-            "battles": 100
+            "battles": 50
           },
           "balanced": {
             "wins": 0,
-            "battles": 100
+            "battles": 50
           }
         },
         "bear_slime_monkey": {
           "basic_focused": {
             "wins": 0,
-            "battles": 100
+            "battles": 50
           },
           "skill_focused": {
             "wins": 0,
-            "battles": 100
+            "battles": 50
           },
           "balanced": {
             "wins": 0,
-            "battles": 100
+            "battles": 50
           }
         }
       }
@@ -273,146 +223,146 @@
       },
       "tiers": {
         "grunt": {
-          "wins": 900,
-          "battles": 900,
+          "wins": 450,
+          "battles": 450,
           "win_rate_percent": 100.0
         },
         "elite": {
-          "wins": 376,
-          "battles": 900,
-          "win_rate_percent": 41.78
+          "wins": 200,
+          "battles": 450,
+          "win_rate_percent": 44.44
         },
         "boss": {
-          "wins": 484,
-          "battles": 900,
-          "win_rate_percent": 53.78
+          "wins": 229,
+          "battles": 450,
+          "win_rate_percent": 50.89
         }
       },
       "lineups": {
         "monkeys": {
           "basic_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "balanced": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           }
         },
         "goblins": {
           "basic_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "balanced": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           }
         },
         "slimes": {
           "basic_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "balanced": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           }
         },
         "tiger_unicorn_monkey": {
           "basic_focused": {
-            "wins": 18,
-            "battles": 100
+            "wins": 12,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 63,
-            "battles": 100
+            "wins": 31,
+            "battles": 50
           },
           "balanced": {
-            "wins": 41,
-            "battles": 100
+            "wins": 21,
+            "battles": 50
           }
         },
         "tiger_unicorn_goblin": {
           "basic_focused": {
-            "wins": 19,
-            "battles": 100
+            "wins": 12,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 65,
-            "battles": 100
+            "wins": 32,
+            "battles": 50
           },
           "balanced": {
-            "wins": 41,
-            "battles": 100
+            "wins": 21,
+            "battles": 50
           }
         },
         "tiger_unicorn_slime": {
           "basic_focused": {
-            "wins": 18,
-            "battles": 100
+            "wins": 13,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 66,
-            "battles": 100
+            "wins": 33,
+            "battles": 50
           },
           "balanced": {
-            "wins": 45,
-            "battles": 100
+            "wins": 25,
+            "battles": 50
           }
         },
         "bear_monkey_goblin": {
           "basic_focused": {
-            "wins": 30,
-            "battles": 100
+            "wins": 13,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 73,
-            "battles": 100
+            "wins": 35,
+            "battles": 50
           },
           "balanced": {
-            "wins": 59,
-            "battles": 100
+            "wins": 30,
+            "battles": 50
           }
         },
         "bear_goblin_slime": {
           "basic_focused": {
-            "wins": 37,
-            "battles": 100
+            "wins": 21,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 69,
-            "battles": 100
+            "wins": 31,
+            "battles": 50
           },
           "balanced": {
-            "wins": 55,
-            "battles": 100
+            "wins": 25,
+            "battles": 50
           }
         },
         "bear_slime_monkey": {
           "basic_focused": {
-            "wins": 37,
-            "battles": 100
+            "wins": 20,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 70,
-            "battles": 100
+            "wins": 30,
+            "battles": 50
           },
           "balanced": {
-            "wins": 54,
-            "battles": 100
+            "wins": 24,
+            "battles": 50
           }
         }
       }
@@ -430,146 +380,146 @@
       },
       "tiers": {
         "grunt": {
-          "wins": 900,
-          "battles": 900,
+          "wins": 450,
+          "battles": 450,
           "win_rate_percent": 100.0
         },
         "elite": {
-          "wins": 626,
-          "battles": 900,
-          "win_rate_percent": 69.56
+          "wins": 319,
+          "battles": 450,
+          "win_rate_percent": 70.89
         },
         "boss": {
-          "wins": 522,
-          "battles": 900,
-          "win_rate_percent": 58.0
+          "wins": 284,
+          "battles": 450,
+          "win_rate_percent": 63.11
         }
       },
       "lineups": {
         "monkeys": {
           "basic_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "balanced": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           }
         },
         "goblins": {
           "basic_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "balanced": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           }
         },
         "slimes": {
           "basic_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "balanced": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           }
         },
         "tiger_unicorn_monkey": {
           "basic_focused": {
-            "wins": 47,
-            "battles": 100
+            "wins": 25,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 84,
-            "battles": 100
+            "wins": 41,
+            "battles": 50
           },
           "balanced": {
-            "wins": 76,
-            "battles": 100
+            "wins": 40,
+            "battles": 50
           }
         },
         "tiger_unicorn_goblin": {
           "basic_focused": {
-            "wins": 46,
-            "battles": 100
+            "wins": 25,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 84,
-            "battles": 100
+            "wins": 41,
+            "battles": 50
           },
           "balanced": {
-            "wins": 76,
-            "battles": 100
+            "wins": 40,
+            "battles": 50
           }
         },
         "tiger_unicorn_slime": {
           "basic_focused": {
-            "wins": 48,
-            "battles": 100
+            "wins": 26,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 87,
-            "battles": 100
+            "wins": 41,
+            "battles": 50
           },
           "balanced": {
-            "wins": 78,
-            "battles": 100
+            "wins": 40,
+            "battles": 50
           }
         },
         "bear_monkey_goblin": {
           "basic_focused": {
-            "wins": 38,
-            "battles": 100
+            "wins": 25,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 73,
-            "battles": 100
+            "wins": 37,
+            "battles": 50
           },
           "balanced": {
-            "wins": 62,
-            "battles": 100
+            "wins": 35,
+            "battles": 50
           }
         },
         "bear_goblin_slime": {
           "basic_focused": {
-            "wins": 39,
-            "battles": 100
+            "wins": 22,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 73,
-            "battles": 100
+            "wins": 38,
+            "battles": 50
           },
           "balanced": {
-            "wins": 65,
-            "battles": 100
+            "wins": 35,
+            "battles": 50
           }
         },
         "bear_slime_monkey": {
           "basic_focused": {
-            "wins": 38,
-            "battles": 100
+            "wins": 21,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 72,
-            "battles": 100
+            "wins": 37,
+            "battles": 50
           },
           "balanced": {
-            "wins": 62,
-            "battles": 100
+            "wins": 34,
+            "battles": 50
           }
         }
       }
@@ -587,146 +537,146 @@
       },
       "tiers": {
         "grunt": {
-          "wins": 900,
-          "battles": 900,
+          "wins": 450,
+          "battles": 450,
           "win_rate_percent": 100.0
         },
         "elite": {
-          "wins": 515,
-          "battles": 900,
-          "win_rate_percent": 57.22
+          "wins": 260,
+          "battles": 450,
+          "win_rate_percent": 57.78
         },
         "boss": {
-          "wins": 388,
-          "battles": 900,
-          "win_rate_percent": 43.11
+          "wins": 216,
+          "battles": 450,
+          "win_rate_percent": 48.0
         }
       },
       "lineups": {
         "monkeys": {
           "basic_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "balanced": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           }
         },
         "goblins": {
           "basic_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "balanced": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           }
         },
         "slimes": {
           "basic_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "balanced": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           }
         },
         "tiger_unicorn_monkey": {
           "basic_focused": {
-            "wins": 32,
-            "battles": 100
+            "wins": 12,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 80,
-            "battles": 100
+            "wins": 41,
+            "battles": 50
           },
           "balanced": {
-            "wins": 54,
-            "battles": 100
+            "wins": 30,
+            "battles": 50
           }
         },
         "tiger_unicorn_goblin": {
           "basic_focused": {
-            "wins": 33,
-            "battles": 100
+            "wins": 13,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 80,
-            "battles": 100
+            "wins": 41,
+            "battles": 50
           },
           "balanced": {
-            "wins": 55,
-            "battles": 100
+            "wins": 31,
+            "battles": 50
           }
         },
         "tiger_unicorn_slime": {
           "basic_focused": {
-            "wins": 39,
-            "battles": 100
+            "wins": 17,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 81,
-            "battles": 100
+            "wins": 41,
+            "battles": 50
           },
           "balanced": {
-            "wins": 61,
-            "battles": 100
+            "wins": 34,
+            "battles": 50
           }
         },
         "bear_monkey_goblin": {
           "basic_focused": {
-            "wins": 30,
-            "battles": 100
+            "wins": 20,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 56,
-            "battles": 100
+            "wins": 27,
+            "battles": 50
           },
           "balanced": {
-            "wins": 41,
-            "battles": 100
+            "wins": 25,
+            "battles": 50
           }
         },
         "bear_goblin_slime": {
           "basic_focused": {
-            "wins": 30,
-            "battles": 100
+            "wins": 19,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 55,
-            "battles": 100
+            "wins": 27,
+            "battles": 50
           },
           "balanced": {
-            "wins": 42,
-            "battles": 100
+            "wins": 25,
+            "battles": 50
           }
         },
         "bear_slime_monkey": {
           "basic_focused": {
-            "wins": 31,
-            "battles": 100
+            "wins": 20,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 58,
-            "battles": 100
+            "wins": 27,
+            "battles": 50
           },
           "balanced": {
-            "wins": 45,
-            "battles": 100
+            "wins": 26,
+            "battles": 50
           }
         }
       }
@@ -744,146 +694,146 @@
       },
       "tiers": {
         "grunt": {
-          "wins": 900,
-          "battles": 900,
+          "wins": 450,
+          "battles": 450,
           "win_rate_percent": 100.0
         },
         "elite": {
-          "wins": 41,
-          "battles": 900,
-          "win_rate_percent": 4.56
+          "wins": 26,
+          "battles": 450,
+          "win_rate_percent": 5.78
         },
         "boss": {
-          "wins": 95,
-          "battles": 900,
-          "win_rate_percent": 10.56
+          "wins": 40,
+          "battles": 450,
+          "win_rate_percent": 8.89
         }
       },
       "lineups": {
         "monkeys": {
           "basic_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "balanced": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           }
         },
         "goblins": {
           "basic_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "balanced": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           }
         },
         "slimes": {
           "basic_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "balanced": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           }
         },
         "tiger_unicorn_monkey": {
           "basic_focused": {
             "wins": 3,
-            "battles": 100
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 5,
-            "battles": 100
+            "wins": 2,
+            "battles": 50
           },
           "balanced": {
-            "wins": 8,
-            "battles": 100
+            "wins": 5,
+            "battles": 50
           }
         },
         "tiger_unicorn_goblin": {
           "basic_focused": {
             "wins": 3,
-            "battles": 100
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 5,
-            "battles": 100
+            "wins": 2,
+            "battles": 50
           },
           "balanced": {
-            "wins": 8,
-            "battles": 100
+            "wins": 5,
+            "battles": 50
           }
         },
         "tiger_unicorn_slime": {
           "basic_focused": {
             "wins": 2,
-            "battles": 100
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 2,
-            "battles": 100
+            "wins": 1,
+            "battles": 50
           },
           "balanced": {
-            "wins": 5,
-            "battles": 100
+            "wins": 3,
+            "battles": 50
           }
         },
         "bear_monkey_goblin": {
           "basic_focused": {
-            "wins": 6,
-            "battles": 100
+            "wins": 2,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 16,
-            "battles": 100
+            "wins": 3,
+            "battles": 50
           },
           "balanced": {
-            "wins": 8,
-            "battles": 100
+            "wins": 2,
+            "battles": 50
           }
         },
         "bear_goblin_slime": {
           "basic_focused": {
-            "wins": 4,
-            "battles": 100
+            "wins": 2,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 19,
-            "battles": 100
+            "wins": 10,
+            "battles": 50
           },
           "balanced": {
-            "wins": 12,
-            "battles": 100
+            "wins": 6,
+            "battles": 50
           }
         },
         "bear_slime_monkey": {
           "basic_focused": {
-            "wins": 4,
-            "battles": 100
+            "wins": 2,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 15,
-            "battles": 100
+            "wins": 7,
+            "battles": 50
           },
           "balanced": {
-            "wins": 11,
-            "battles": 100
+            "wins": 6,
+            "battles": 50
           }
         }
       }
@@ -901,146 +851,146 @@
       },
       "tiers": {
         "grunt": {
-          "wins": 900,
-          "battles": 900,
+          "wins": 450,
+          "battles": 450,
           "win_rate_percent": 100.0
         },
         "elite": {
-          "wins": 601,
-          "battles": 900,
-          "win_rate_percent": 66.78
+          "wins": 304,
+          "battles": 450,
+          "win_rate_percent": 67.56
         },
         "boss": {
-          "wins": 558,
-          "battles": 900,
-          "win_rate_percent": 62.0
+          "wins": 277,
+          "battles": 450,
+          "win_rate_percent": 61.56
         }
       },
       "lineups": {
         "monkeys": {
           "basic_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "balanced": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           }
         },
         "goblins": {
           "basic_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "balanced": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           }
         },
         "slimes": {
           "basic_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           },
           "balanced": {
-            "wins": 100,
-            "battles": 100
+            "wins": 50,
+            "battles": 50
           }
         },
         "tiger_unicorn_monkey": {
           "basic_focused": {
-            "wins": 41,
-            "battles": 100
+            "wins": 22,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 84,
-            "battles": 100
+            "wins": 41,
+            "battles": 50
           },
           "balanced": {
-            "wins": 72,
-            "battles": 100
+            "wins": 35,
+            "battles": 50
           }
         },
         "tiger_unicorn_goblin": {
           "basic_focused": {
-            "wins": 43,
-            "battles": 100
+            "wins": 24,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 83,
-            "battles": 100
+            "wins": 41,
+            "battles": 50
           },
           "balanced": {
-            "wins": 73,
-            "battles": 100
+            "wins": 36,
+            "battles": 50
           }
         },
         "tiger_unicorn_slime": {
           "basic_focused": {
-            "wins": 46,
-            "battles": 100
+            "wins": 25,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 85,
-            "battles": 100
+            "wins": 43,
+            "battles": 50
           },
           "balanced": {
-            "wins": 74,
-            "battles": 100
+            "wins": 37,
+            "battles": 50
           }
         },
         "bear_monkey_goblin": {
           "basic_focused": {
-            "wins": 47,
-            "battles": 100
+            "wins": 24,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 76,
-            "battles": 100
+            "wins": 36,
+            "battles": 50
           },
           "balanced": {
-            "wins": 63,
-            "battles": 100
+            "wins": 33,
+            "battles": 50
           }
         },
         "bear_goblin_slime": {
           "basic_focused": {
-            "wins": 49,
-            "battles": 100
+            "wins": 24,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 74,
-            "battles": 100
+            "wins": 36,
+            "battles": 50
           },
           "balanced": {
-            "wins": 67,
-            "battles": 100
+            "wins": 33,
+            "battles": 50
           }
         },
         "bear_slime_monkey": {
           "basic_focused": {
-            "wins": 44,
-            "battles": 100
+            "wins": 22,
+            "battles": 50
           },
           "skill_focused": {
-            "wins": 75,
-            "battles": 100
+            "wins": 37,
+            "battles": 50
           },
           "balanced": {
-            "wins": 63,
-            "battles": 100
+            "wins": 32,
+            "battles": 50
           }
         }
       }
