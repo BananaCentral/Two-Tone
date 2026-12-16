@@ -15,6 +15,9 @@ TEST_PROFILES = {
     "skill_focused": {"basic": 25, "skill": 75, "ultimate": 75},
     "balanced": {"basic": 50, "skill": 50, "ultimate": 50},
 }
+# 1,000 paired trials gives a worst-case Wilson 95% win-rate margin of about
+# 3.1 percentage points while keeping the initial Grunt sweep practical.
+DEFAULT_SEEDS = tuple(range(1000))
 
 SINGLE_TARGET_WEIGHTS = {"lowest_hp": 50, "highest_hp": 30, "random": 20}
 
@@ -267,7 +270,8 @@ def _wilson_interval(wins: int, trials: int) -> tuple[float, float] | None:
 
 
 def run_grunt_suite(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
-                    seeds: Iterable[int], *, include_trials: bool = False,
+                    seeds: Iterable[int] = DEFAULT_SEEDS, *,
+                    include_trials: bool = False,
                     include_events: bool = False) -> dict[str, Any]:
     """Run profiles on paired seeds and return compact aggregates.
 
@@ -302,6 +306,29 @@ def run_grunt_suite(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
             for actor_id in actor_ids
         }
         win_rate = 100 * wins / count if count else 0.0
+        hpi_mean = sum(hpi_values) / count if count else 0.0
+        hpi_se = (sqrt(sum((value - hpi_mean) ** 2 for value in hpi_values)
+                       / (count - 1) / count)
+                  if count > 1 else None)
+        hpi_ci = ([max(0.0, hpi_mean - 1.96 * hpi_se),
+                   hpi_mean + 1.96 * hpi_se]
+                  if hpi_se is not None else None)
+        actor_hpi_stats = {}
+        for actor_id in actor_ids:
+            values = [row["direct_hp_loss_by_actor"].get(actor_id, 0)
+                      for row in completed]
+            mean = sum(values) / count if count else 0.0
+            se = (sqrt(sum((value - mean) ** 2 for value in values)
+                       / (count - 1) / count)
+                  if count > 1 else None)
+            actor_hpi_stats[actor_id] = {
+                "mean": round(mean, 2),
+                "standard_error": round(se, 2) if se is not None else None,
+                "approx_95_percent_interval": (
+                    [round(max(0.0, mean - 1.96 * se), 2),
+                     round(mean + 1.96 * se, 2)]
+                    if se is not None else None),
+            }
         profiles[profile_name] = {
             "completed_battles": count,
             "incomplete_battles": len(trials) - count,
@@ -312,10 +339,14 @@ def run_grunt_suite(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
                 [round(value, 2) for value in interval]
                 if (interval := _wilson_interval(wins, count)) is not None
                 else None),
-            "mean_enemy_hp_removed": round(
-                sum(hpi_values) / count, 2) if count else 0.0,
+            "mean_enemy_hp_removed": round(hpi_mean, 2),
+            "enemy_hp_removed_standard_error": (
+                round(hpi_se, 2) if hpi_se is not None else None),
+            "enemy_hp_removed_approx_95_percent_interval": (
+                [round(value, 2) for value in hpi_ci] if hpi_ci else None),
             "mean_direct_hp_loss_by_actor": {
                 actor_id: round(value, 2) for actor_id, value in means.items()},
+            "direct_hp_loss_uncertainty_by_actor": actor_hpi_stats,
             "mean_turns": round(
                 sum(row["completed_turns"] for row in completed) / count, 2)
                 if count else 0.0,
