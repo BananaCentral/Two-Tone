@@ -10,6 +10,7 @@ from collections import Counter
 import json
 from typing import Iterable
 
+from battle_executor import BattleExecutor, default_workers
 from rating_report import PHASE1_LINEUPS, PHASE1_ROSTER
 from rating_runner import DEFAULT_SEEDS, TEST_PROFILES, run_weighted_battle
 from runes import Rune, equip_runes
@@ -31,7 +32,12 @@ def encounter_tier(kinds: tuple[str, ...]) -> str:
         "tiger" in kinds or "unicorn" in kinds) else "grunt"
 
 
-def run_rune_benchmark(seeds: Iterable[int] = DEFAULT_SEEDS) -> dict:
+def run_rune_benchmark(seeds: Iterable[int] = DEFAULT_SEEDS, *, workers: int = 1) -> dict:
+    with BattleExecutor(workers) as executor:
+        return _run_rune_benchmark(seeds, executor)
+
+
+def _run_rune_benchmark(seeds: Iterable[int], executor) -> dict:
     seeds = list(seeds)
     if not seeds or len(set(seeds)) != len(seeds):
         raise ValueError("Provide nonempty, unique seeds")
@@ -46,10 +52,9 @@ def run_rune_benchmark(seeds: Iterable[int] = DEFAULT_SEEDS) -> dict:
             profiles = {}
             for profile in TEST_PROFILES:
                 wins = 0
-                for seed in seeds:
-                    row = run_weighted_battle(team, enemies, profile, seed=seed)
+                for row in executor.weighted(team, enemies, profile, seeds):
                     if row["outcome"] not in ("ally_victory", "enemy_victory"):
-                        raise RuntimeError(f"Incomplete battle: {label}, {profile}, {seed}")
+                        raise RuntimeError(f"Incomplete battle: {label}, {profile}, {row['seed']}")
                     wins += row["outcome"] == "ally_victory"
                 profiles[profile] = {"wins": wins, "battles": len(seeds)}
                 totals[tier]["wins"] += wins
@@ -74,10 +79,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed-count", type=int, default=len(DEFAULT_SEEDS))
     parser.add_argument("--start-seed", type=int, default=0)
+    parser.add_argument("--workers", type=int, default=default_workers(),
+                        help="process workers (1 for serial)")
     args = parser.parse_args()
+    if args.workers < 1:
+        parser.error("--workers must be positive")
     if args.seed_count < 1:
         parser.error("--seed-count must be positive")
-    print(json.dumps(run_rune_benchmark(range(args.start_seed, args.start_seed + args.seed_count)),
+    print(json.dumps(run_rune_benchmark(range(args.start_seed, args.start_seed + args.seed_count), workers=args.workers),
                      indent=2))
 
 
