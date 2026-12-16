@@ -384,7 +384,10 @@ class Battle:
         return True
 
     def _fixed_hp_damage(self, target: UnitState, amount: int, source_id: str,
-                         mechanic_id: str, *, caused_by: list[str] | None = None) -> int:
+                         mechanic_id: str, *, caused_by: list[str] | None = None,
+                         replay_extra: dict[str, Any] | None = None,
+                         amount_extra: dict[str, Any] | None = None,
+                         distributed: bool = False) -> int:
         """Resolve fixed True damage, including Vulnerability and Fortified."""
         if not target.alive:
             return 0
@@ -399,9 +402,10 @@ class Battle:
                 target.downed = True
             else:
                 target.removed = True
+        context = ["target.aoe", "distribution.distributed", "trigger.reaction"] if distributed else []
         self._emit("health.damage", mechanic_id, source_id, target.spec.unit_id,
                    ["domain.health", "effect.damage", "damage.true", "metric.hp_loss",
-                    f"target.{target.spec.side}"],
+                    f"target.{target.spec.side}", *context],
                    amount={"calculated": amount, "after_defense": amount, "applied": applied,
                            "final_before_hp_cap": final, "overkill": final - applied,
                            "fortified_percent": fortified, "unit": "HP",
@@ -409,13 +413,70 @@ class Battle:
                                "hp_before": before, "fortified_percent": fortified,
                                "vulnerability_sources": [
                                    {"source_id": e.source_id, "percent": e.percent,
-                                    "instance_id": e.instance_id} for e in target.vulnerability_effects]}},
+                                    "instance_id": e.instance_id} for e in target.vulnerability_effects],
+                               **(replay_extra or {})}, **(amount_extra or {})},
                    state_change={"field": "current_hp", "before": before, "after": target.current_hp},
-                   caused_by=caused_by, damage_type="true")
+                   caused_by=caused_by, damage_type="true",
+                   target_shape="aoe" if distributed else None,
+                   damage_distribution="distributed" if distributed else None)
         if not target.current_hp:
             self._emit("unit.knocked_out" if target.downed else "unit.removed", mechanic_id,
                        source_id, target.spec.unit_id, ["domain.health", "effect.knockout"])
         return applied
+
+    def apply_echo(self, source_id: str, damage_event_ids: list[str], percent: int) -> None:
+        """Echo one completed attack's actual HP loss to all living opponents."""
+        if not isinstance(percent, int) or percent < 0:
+            raise ValueError("Echo percentage must be a nonnegative whole number")
+        source = self.units[source_id]
+        if not damage_event_ids or len(set(damage_event_ids)) != len(damage_event_ids):
+            raise ValueError("Echo requires unique damage events from one attack")
+        events = {event["event_id"]: event for event in self.events}
+        hits = [events.get(uid) for uid in damage_event_ids]
+        opposing_side = "enemy" if source.spec.side == "ally" else "ally"
+        if any(hit is None or hit["event_type"] != "health.damage"
+               or hit["target_id"] not in self.units
+               or self.units[hit["target_id"]].spec.side != opposing_side
+               or "trigger.reaction" in hit["tags"]
+               or not hit["caused_by"] for hit in hits):
+            raise ValueError("Echo requires original attack damage against opponents")
+        if len({hit["caused_by"][0] for hit in hits}) != 1:
+            raise ValueError("Echo damage events must belong to one attack")
+        action = events.get(hits[0]["caused_by"][0])
+        if action is None or action["event_type"] != "action.resolved":
+            raise ValueError("Echo requires damage from a resolved attack")
+        action_id = action["event_id"]
+        all_hits = {event["event_id"] for event in self.events
+                    if event["event_type"] == "health.damage"
+                    and event["caused_by"] == [action_id]
+                    and event["target_id"] in self.units
+                    and self.units[event["target_id"]].spec.side == opposing_side
+                    and "trigger.reaction" not in event["tags"]}
+        if set(damage_event_ids) != all_hits:
+            raise ValueError("Echo requires all opposing targets from the attack")
+        total_lost = sum(hit["amount"]["applied"] for hit in hits)
+        total_echo = round_ratio(total_lost * percent, 100)
+        recipients = [self.units[uid] for uid in self._living_ids(opposing_side)]
+        if not recipients or total_echo == 0:
+            return
+        echo_id = self._emit(
+            "action.resolved", "mechanic.echo", source_id, None,
+            ["trigger.reaction", "damage.true", "target.aoe", "distribution.distributed"],
+            amount={"outcome": "triggered", "echo_percent": percent,
+                    "source_hp_lost": total_lost, "echo_pool": total_echo},
+            caused_by=damage_event_ids, damage_type="true", target_shape="aoe",
+            damage_distribution="distributed")
+        base, remainder = divmod(total_echo, len(recipients))
+        for index, target in enumerate(recipients):
+            share = base + (index < remainder)
+            self._fixed_hp_damage(
+                target, share, source_id, "mechanic.echo", caused_by=[echo_id],
+                distributed=True,
+                replay_extra={"source_damage_event_ids": damage_event_ids,
+                              "echo_percent": percent, "echo_target_index": index,
+                              "echo_target_count": len(recipients)},
+                amount_extra={"echo_percent": percent, "source_hp_lost": total_lost,
+                              "echo_pool": total_echo})
 
     def apply_recoil(self, target_id: str, percent: int, source_id: str,
                      *, caused_by: list[str] | None = None) -> int:
@@ -1117,6 +1178,8 @@ class Battle:
                 multiplier_quarters: int, *, mechanic_id: str,
                 distribution: str, target_shape: str | None = None,
                 trigger_follow_up: bool = True,
+                echo_percent: int | None = None,
+                echo_source_id: str | None = None,
                 caused_by: list[str] | None = None) -> str:
         targets = [self.units[uid] for uid in target_ids if self.units[uid].alive]
         if not targets:
@@ -1241,6 +1304,8 @@ class Battle:
         if ricochet_trigger:
             self._resolve_ricochet(actor, source_damage_applied, damage_type, action_id,
                                    source_damage_events)
+        if echo_percent is not None:
+            self.apply_echo(echo_source_id or actor.spec.unit_id, source_damage_events, echo_percent)
         if trigger_follow_up and actor.spec.side == "ally" and actor.spec.character != "soul":
             self._trigger_soul_follow_up(affected, action_id)
         return action_id
