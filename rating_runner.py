@@ -179,16 +179,11 @@ def _perform_ally_turn(battle: Phase1Battle, actor_id: str,
     choice = _weighted_action(battle, actor_id, profile)
     character = actor.spec.character
 
-    if choice == "skill" and character == "soul":
-        # Enhance is free and repeatable within the turn; use available SP,
-        # then make the Basic Attack that consumes the enhancement.
-        while battle.skill_points > 0:
-            battle.act(actor_id, "enhance")
-        target_id = None
-        if actor.enhance_stacks < 5:
-            target_id = choose_blast_center(battle, actor_id) if actor.enhance_stacks >= 3 else choose_single_enemy_target(battle, actor_id)
-        battle.act(actor_id, "basic", target_id=target_id)
-        return
+    # Enhance does not consume a turn. Roll again at each legal decision,
+    # using the same profile until Basic ends the turn or Skill is unavailable.
+    while choice == "skill" and character == "soul":
+        battle.act(actor_id, "enhance")
+        choice = _weighted_action(battle, actor_id, profile)
 
     if choice == "skill" and character == "dawn":
         target_id = _highest_attack_ally(battle, actor_id)
