@@ -77,3 +77,7 @@ The approved design rules for Recoil, Attack Boost, Fortified, and Bleed are in 
 ## Expanded Phase 1 roster
 
 [Phase 1 Enemy Sheets](Documentation/Phase%201%20Enemy%20Sheets.md) defines Monkey, Goblin, Slime, Tiger, Unicorn and Bear. Use `phase1_enemies` with `Phase1Battle` and `run_enemy_turn` to simulate any formation. Bleed uses True Damage. Previous Grunt rating results predate the updated enemy passives.
+
+## Rune system
+
+The approved [Rune System Standard](Documentation/Rune%20System%20Standard.md) defines Rune stat bonuses, equipment restrictions, and two-piece and four-piece set abilities. Individual sets and simulator integration remain separate work.
