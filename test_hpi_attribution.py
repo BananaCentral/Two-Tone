@@ -30,6 +30,31 @@ class HPIAttributionTests(unittest.TestCase):
         self.assertEqual(result["enabled_by_actor"]["dawn"], 5)
         self.assertEqual(result["enemy_hp_removed"], 20)
 
+    def test_amplification_stacks_after_damage_increases(self):
+        battle = make_battle([soul_spec(), dawn_spec(), dawn_spec("dawn2")])
+        battle.apply_basic_amplification("soul", 50, "dawn")
+        battle.apply_basic_amplification("soul", 25, "dawn2")
+        battle._attack(battle.units["soul"], ["enemy"], "true", 20,
+                       mechanic_id="soul.basic_attack", distribution="full",
+                       damage_increase_percent=20, trigger_follow_up=False)
+        result = report(battle)
+        self.assertEqual(result["enemy_hp_removed"], 210)
+        self.assertEqual(result["direct_by_actor"]["soul"], 120)
+        self.assertEqual(sum(result["enabled_by_actor"].values()), 90)
+
+    def test_sponsor_multiplies_soul_enhance(self):
+        battle = make_battle([soul_spec(), dawn_spec()])
+        begin(battle, "dawn")
+        battle.act("dawn", "sponsor", target_id="soul")
+        begin(battle, "soul")
+        battle.act("soul", "enhance")
+        battle.act("soul", "basic", target_id="enemy")
+        result = report(battle)
+        self.assertEqual(result["enemy_hp_removed"], 60)
+        self.assertEqual(result["direct_by_actor"]["soul"], 30)
+        self.assertEqual(result["enabled_by_actor"]["dawn"], 30)
+        self.assertEqual(battle.units["soul"].next_basic_amplification_percent, 0)
+
     def test_vulnerability_is_credited_to_source(self):
         battle = make_battle([soul_spec(), luna_spec()])
         battle.apply_vulnerability("enemy", 100, 2, "luna")
