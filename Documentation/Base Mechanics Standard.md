@@ -35,7 +35,7 @@ These are multiplier budgets for damage. For the Base Mechanics HPI quota, first
 
 ## 4. Enemy tiers
 
-All enemy tiers use the same baseline stat template, scaled by the tier multiplier.
+The generic tier template scales the baseline stats by tier. Phase 1 enemies use the explicit stats in the [Phase 1 Enemy Sheets](Phase%201%20Enemy%20Sheets.md), which take precedence over this template.
 
 | Enemy tier | Stat multiplier | HP | Attack | Physical Defense | Magical Defense | Speed | Ability set |
 |---|---:|---:|---:|---:|---:|---:|---|
@@ -92,7 +92,7 @@ All stat values and resolved damage values are whole numbers and follow the [Val
 
 ## 9. Phase 1 enemy roster
 
-Monkey, Goblin, and Slime are Phase 1 Grunt templates. Their stats, Passives, and Basic Attacks are defined in the [Phase 1 Enemy Sheets](Phase%201%20Enemy%20Sheets.md). Each has only a Basic Attack available, so the Grunt action weights select Basic Attack every time.
+Monkey, Goblin, and Slime are Grunts. Tiger and Unicorn are Elites. Bear is a Boss. The [Phase 1 Enemy Sheets](Phase%201%20Enemy%20Sheets.md) define their stats, abilities and tier-specific exceptions to generic stat scaling.
 
 ## 10. Rating benchmark use
 
