@@ -94,7 +94,7 @@ This draft's primary HPI total is enemy HP removed, including enabled HP impact.
 
 ### Phase 1 implementation
 
-[hpi_attribution.py](../hpi_attribution.py) replays damage snapshots with external Sponsor and Vulnerability sources removed. It includes overkill caps, Execute HP removal, and the ownership of triggered attacks. Ricochet replays its source damage before calculating its own damage.
+[hpi_attribution.py](../hpi_attribution.py) replays damage snapshots with external Amplification and Vulnerability sources removed. Sponsor grants Amplification to the next Basic Attack. It includes overkill caps, Execute HP removal, and the ownership of triggered attacks. Ricochet replays its source damage before calculating its own damage.
 
 The runner also maintains one fixed-path shadow per allied source. It removes that source's shared SP contributions, external energy grants and action advances, then checks which observed actions or turns remain affordable or ready. Dawn's starting SP and SP cap are included. Missing Soul Enhances reduce the multiplier on the observed targets. The shadow preserves observed targets and does not invent replacement actions. A turn or action unavailable in the shadow is credited as enabled HPI, with overlapping sources allocated using the marginal rule above. Resource gains from skipped actions are excluded from the corresponding shadow.
 
