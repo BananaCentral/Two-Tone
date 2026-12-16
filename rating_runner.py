@@ -8,6 +8,7 @@ import random
 from typing import Any, Iterable
 
 from enemy_controller import Phase1Battle, phase1_grunts, run_enemy_turn
+from hpi_attribution import attribute_hpi
 from two_tone import UnitSpec, round_value
 
 
@@ -216,9 +217,8 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
                         include_state: bool = False) -> dict[str, Any]:
     """Run one Phase 1 battle under one approved weighted action profile.
 
-    Returns raw HP-loss attribution by damaging actor and the event trace.
-    Support attribution and quota scoring are deliberately left to the
-    counterfactual HPI layer.
+    Returns direct HP loss and fixed-path HPI attribution alongside the
+    optional event trace.
     """
     if profile_name not in TEST_PROFILES:
         raise ValueError(f"Unknown test profile: {profile_name}")
@@ -250,6 +250,7 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
         completed_turns += 1
 
     enemy_ids = set(battle.formation["enemy"])
+    attribution = attribute_hpi(battle.events, battle.formation["ally"], enemy_ids)
     hp_loss_by_actor: dict[str, int] = {}
     enemy_hp_removed = 0
     for event in battle.events:
@@ -268,6 +269,8 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
         "completed_turns": completed_turns,
         "enemy_hp_removed": enemy_hp_removed,
         "direct_hp_loss_by_actor": hp_loss_by_actor,
+        "hpi_attribution": {key: value for key, value in attribution.items()
+                            if key != "records" or include_events},
         "state": battle.state() if include_state else None,
         "events": battle.events if include_events else None,
     }
@@ -348,6 +351,10 @@ def run_grunt_suite(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
                      round(mean + 1.96 * se, 2)]
                     if se is not None else None),
             }
+        attributed_means = {
+            actor_id: (sum(row["hpi_attribution"]["hpi_by_actor"].get(actor_id, 0)
+                           for row in completed) / count if count else 0.0)
+            for actor_id in actor_ids}
         profiles[profile_name] = {
             "completed_battles": count,
             "incomplete_battles": len(trials) - count,
@@ -365,6 +372,11 @@ def run_grunt_suite(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
                 [round(value, 2) for value in hpi_ci] if hpi_ci else None),
             "mean_direct_hp_loss_by_actor": {
                 actor_id: round(value, 2) for actor_id, value in means.items()},
+            "mean_attributed_hpi_by_actor": {
+                actor_id: round(value, 2) for actor_id, value in attributed_means.items()},
+            "pending_hpi_mechanisms": sorted({
+                mechanism for row in completed
+                for mechanism in row["hpi_attribution"]["pending_mechanisms"]}),
             "direct_hp_loss_uncertainty_by_actor": actor_hpi_stats,
             "mean_turns": round(
                 sum(row["completed_turns"] for row in completed) / count, 2)
@@ -377,5 +389,5 @@ def run_grunt_suite(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
         "seed_set": seed_list,
         "paired_profiles": True,
         "profiles": profiles,
-        "rating_status": "raw benchmark results; HPI attribution and quota scoring not applied",
+        "rating_status": "fixed-path HPI attribution applied; quota scoring not applied",
     }
