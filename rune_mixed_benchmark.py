@@ -1,0 +1,124 @@
+"""Compare four-piece and two-plus-two Rune Sets with paired battles."""
+
+import argparse
+from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor
+from itertools import combinations
+import json
+from statistics import mean, stdev
+
+from battle_executor import default_workers
+from rating_report import PHASE1_LINEUPS, PHASE1_ROSTER
+from rating_runner import DEFAULT_SEEDS, TEST_PROFILES, run_weighted_battle
+from rune_benchmark import encounter_tier
+from rune_set_benchmark import ELIGIBLE
+from runes import Rune, equip_runes
+
+
+def configurations():
+    yield ("control", "none", ())
+    for wearer in ("soul", "dawn", "dylan", "luna"):
+        eligible = [name for name, wearers in ELIGIBLE.items() if wearer in wearers]
+        for name in eligible:
+            yield (f"{wearer}.{name}", wearer, (name,) * 4)
+        for first, second in combinations(eligible, 2):
+            yield (f"{wearer}.{first}+{second}", wearer, (first, first, second, second))
+
+
+def _group(job):
+    config, label, enemies, profile, seeds = job
+    key, wearer, sets = config
+    team = []
+    for factory in PHASE1_ROSTER:
+        unit = factory()
+        ids = sets if unit.unit_id == wearer else ("blank_0", "blank_1", "blank_2", "blank_3")
+        team.append(equip_runes(unit, [Rune(name, ("hp", "speed")) for name in ids]).unit)
+    outcomes = []
+    hpi = defaultdict(int)
+    for seed in seeds:
+        result = run_weighted_battle(team, enemies, profile, seed=seed)
+        if result["outcome"] not in ("ally_victory", "enemy_victory"):
+            raise RuntimeError(f"Incomplete battle {key} {label} {profile} {seed}")
+        outcomes.append(result["outcome"] == "ally_victory")
+        for uid, value in result["hpi_attribution"]["hpi_by_actor"].items():
+            hpi[uid] += value
+    return key, label, encounter_tier(enemies), profile, outcomes, dict(hpi)
+
+
+def run_mixed_benchmark(seeds=DEFAULT_SEEDS, workers=1):
+    seeds = tuple(seeds)
+    if not seeds or len(set(seeds)) != len(seeds) or workers < 1:
+        raise ValueError("Provide unique seeds and a positive worker count")
+    configs = list(configurations())
+    results = {key: {"wearer": wearer, "sets": list(sets), "tiers": {},
+                     "lineups": {}, "score_by_seed": [0] * len(seeds)}
+               for key, wearer, sets in configs}
+    jobs = [(config, label, enemies, profile, seeds)
+            for config in configs for label, enemies in PHASE1_LINEUPS.items()
+            for profile in TEST_PROFILES]
+
+    def collect(rows):
+        for key, label, tier, profile, outcomes, hpi in rows:
+            result = results[key]
+            result["lineups"].setdefault(label, {})[profile] = {
+                "wins": sum(outcomes), "battles": len(seeds)}
+            row = result["tiers"].setdefault(tier, {"wins": 0, "battles": 0, "hpi_sum": {}})
+            row["wins"] += sum(outcomes)
+            row["battles"] += len(seeds)
+            for uid, value in hpi.items():
+                row["hpi_sum"][uid] = row["hpi_sum"].get(uid, 0) + value
+            if tier in ("elite", "boss"):
+                for i, win in enumerate(outcomes):
+                    result["score_by_seed"][i] += int(win)
+
+    if workers == 1:
+        collect(map(_group, jobs))
+    else:
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            collect(pool.map(_group, jobs))
+    opportunities = sum(1 for enemies in PHASE1_LINEUPS.values()
+                        if encounter_tier(enemies) in ("elite", "boss")) * len(TEST_PROFILES)
+    for result in results.values():
+        result["score_by_seed"] = [100 * wins / opportunities for wins in result["score_by_seed"]]
+        result["elite_boss_win_percent"] = round(mean(result["score_by_seed"]), 2)
+        for row in result["tiers"].values():
+            count = row["battles"]
+            row["win_rate_percent"] = round(100 * row["wins"] / count, 2)
+            row["mean_hpi_by_actor"] = {uid: round(value / count, 2)
+                                        for uid, value in row.pop("hpi_sum").items()}
+    comparisons = []
+    for key, wearer, sets in configs:
+        if len(set(sets)) != 2:
+            continue
+        for name in sorted(set(sets)):
+            full = f"{wearer}.{name}"
+            differences = [a - b for a, b in zip(results[key]["score_by_seed"],
+                                                  results[full]["score_by_seed"])]
+            delta = mean(differences)
+            margin = 1.96 * stdev(differences) / len(seeds) ** 0.5 if len(seeds) > 1 else None
+            comparisons.append({"mixed": key, "full": full, "difference_pp": round(delta, 2),
+                                "paired_approx_95_interval_pp": (
+                                    [round(delta - margin, 2), round(delta + margin, 2)]
+                                    if margin is not None else None)})
+    for result in results.values():
+        del result["score_by_seed"]
+    return {"seeds": seeds, "stats": "All allies equip four HP + Speed Runes",
+            "method": "One wearer at a time; HPI enabled; equal Elite and Boss lineup weights",
+            "interval_note": "Exploratory paired seed intervals, unadjusted for multiple comparisons",
+            "configurations": results, "comparisons": comparisons}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--seed-count", type=int, default=len(DEFAULT_SEEDS))
+    parser.add_argument("--start-seed", type=int, default=0)
+    parser.add_argument("--workers", type=int, default=default_workers())
+    args = parser.parse_args()
+    if args.seed_count < 1 or args.workers < 1:
+        parser.error("Seed count and workers must be positive")
+    print(json.dumps(run_mixed_benchmark(range(args.start_seed, args.start_seed + args.seed_count),
+                                         args.workers), indent=2))
+
+
+if __name__ == "__main__":
+    main()
