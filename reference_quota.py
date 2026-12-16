@@ -8,7 +8,7 @@ import json
 import random
 from typing import Any, Iterable
 
-from enemy_controller import Phase1Battle, phase1_grunts, run_enemy_turn
+from enemy_controller import Phase1Battle, phase1_enemies, run_enemy_turn
 from rating_runner import (
     DEFAULT_SEEDS,
     QUOTA_MULTIPLIER_QUARTERS,
@@ -55,7 +55,7 @@ def run_reference_battle(grunt_kinds: Iterable[str], profile_name: str, *,
         raise ValueError(f"Unknown test profile: {profile_name}")
     profile = TEST_PROFILES[profile_name]
     team = reference_team()
-    battle = Phase1Battle(team, phase1_grunts(grunt_kinds), seed=seed)
+    battle = Phase1Battle(team, phase1_enemies(grunt_kinds), seed=seed)
     battle.action_rng = random.Random(seed + 1_000_003)
     battle.target_rng = random.Random(seed + 2_000_033)
     battle.tie_rng = random.Random(seed + 3_000_091)
@@ -143,8 +143,8 @@ def run_reference_grunt_suite(grunt_kinds: Iterable[str],
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--grunts", nargs="+", required=True,
-                        choices=("monkey", "goblin", "slime"))
+    parser.add_argument("--grunts", "--enemies", dest="grunts", nargs="+", required=True,
+                        choices=("monkey", "goblin", "slime", "tiger", "unicorn", "bear"))
     parser.add_argument("--seed-count", type=int, default=len(DEFAULT_SEEDS))
     parser.add_argument("--start-seed", type=int, default=0)
     args = parser.parse_args()
