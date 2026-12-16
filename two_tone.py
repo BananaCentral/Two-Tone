@@ -94,8 +94,8 @@ class UnitState:
     enhance_stacks: int = 0
     pending_enhance_energy: int = 0
     follow_up_charges: int = 0
-    next_basic_bonus_percent: int = 0
-    basic_bonus_sources: list[dict[str, Any]] = field(default_factory=list)
+    next_basic_amplification_percent: int = 0
+    basic_amplification_sources: list[dict[str, Any]] = field(default_factory=list)
     ricochet_owner_id: str | None = None
     stun_instance_id: str | None = None
     marks: dict[str, int] = field(default_factory=dict)
@@ -286,6 +286,7 @@ class Battle:
                     "downed": unit.downed, "removed": unit.removed,
                     "stunned_turns": unit.stunned_turns,
                     "enhance_stacks": unit.enhance_stacks,
+                    "next_basic_amplification_percent": unit.next_basic_amplification_percent,
                     "follow_up_charges": unit.follow_up_charges,
                     "marks": dict(unit.marks),
                     "mark_stacks": {"exposed": len(unit.exposed_stacks)},
@@ -866,9 +867,7 @@ class Battle:
         if actor.spec.character == "soul":
             n = actor.enhance_stacks
             targets = self._soul_basic_targets(target_id)
-            bonus = actor.next_basic_bonus_percent
-            multiplier = Fraction(3, 4) * Fraction(100 + 100 * n + bonus, 100)
-            quarters = round_value(multiplier * 4)
+            quarters = 3 * (1 + n)
             self._attack(actor, targets, "true", quarters,
                          mechanic_id="soul.basic_attack", distribution="full",
                          target_shape="single" if n < 3 else "blast" if n < 5 else "aoe")
@@ -887,12 +886,12 @@ class Battle:
                                          "before": pending, "after": 0})
             actor.enhance_stacks = 0
             actor.pending_enhance_energy = 0
-            actor.next_basic_bonus_percent = 0
+            actor.next_basic_amplification_percent = 0
             self._change_energy(actor, 10 + pending, "soul.basic_attack")
             self._change_sp(1, "soul.basic_attack", actor.spec.unit_id)
         elif actor.spec.character == "dawn":
             target_ids = self._selected_targets(actor, "enemy", target_id)
-            multiplier = round_value(Fraction(4 * (100 + actor.next_basic_bonus_percent), 100))
+            multiplier = 4
             self._attack(actor, target_ids, "magical", multiplier,
                          mechanic_id="dawn.basic_attack", distribution="full",
                          target_shape="single")
@@ -901,7 +900,7 @@ class Battle:
             self._change_sp(1, "dawn.basic_attack", actor.spec.unit_id)
         elif actor.spec.character == "dylan":
             targets = self._blast_targets(target_id)
-            multiplier = round_value(Fraction(3 * (100 + actor.next_basic_bonus_percent), 100))
+            multiplier = 3
             self._attack(actor, targets, "physical", multiplier,
                          mechanic_id="dylan.basic_attack", distribution="full",
                          target_shape="blast")
@@ -910,8 +909,7 @@ class Battle:
             self._change_sp(1, "dylan.basic_attack", actor.spec.unit_id)
         elif actor.spec.character == "luna":
             targets = self._living_ids("enemy")
-            multiplier = round_value(Fraction(
-                3 * (100 + actor.next_basic_bonus_percent), 100))
+            multiplier = 3
             self._attack(actor, targets, "mixed", multiplier,
                          mechanic_id="luna.basic_attack", distribution="distributed",
                          target_shape="aoe")
@@ -920,8 +918,7 @@ class Battle:
             self._change_sp(1, "luna.basic_attack", actor.spec.unit_id)
         else:
             target_ids = self._selected_targets(actor, self._opposing_side(actor), target_id)
-            multiplier = round_value(Fraction(actor.spec.basic_multiplier_quarters *
-                                              (100 + actor.next_basic_bonus_percent), 100))
+            multiplier = actor.spec.basic_multiplier_quarters
             self._attack(actor, target_ids, actor.spec.basic_damage_type,
                          multiplier,
                          mechanic_id=f"{actor.spec.character}.basic_attack",
@@ -1013,16 +1010,39 @@ class Battle:
                                effect_instance_id=stack.vulnerability_instance_id)
         self._change_energy(actor, 20, "luna.exposed")
 
+    def apply_basic_amplification(self, target_id: str, percent: int, source_id: str,
+                                  *, mechanic_id: str = "effect.amplification",
+                                  caused_by: list[str] | None = None) -> None:
+        """Add a source of Amplification to the target's next Basic Attack."""
+        if not isinstance(percent, int) or percent < 0:
+            raise ValueError("Amplification must be a nonnegative whole percentage")
+        target = self.units[target_id]
+        if not target.alive:
+            raise ValueError("Amplification requires a living target")
+        before = target.next_basic_amplification_percent
+        target.next_basic_amplification_percent += percent
+        effect_id = self._emit(
+            "status.applied", mechanic_id, source_id, target_id,
+            ["domain.status", "effect.buff", "effect.amplification"],
+            amount={"amplification_percent": percent, "uses": 1},
+            state_change={"field": "next_basic_amplification_percent", "before": before,
+                          "after": target.next_basic_amplification_percent},
+            caused_by=caused_by)
+        target.basic_amplification_sources.append(
+            {"source_id": source_id, "percent": percent, "instance_id": effect_id})
+
     def _consume_basic_buff(self, actor: UnitState) -> None:
-        if actor.next_basic_bonus_percent:
-            before = actor.next_basic_bonus_percent
-            actor.next_basic_bonus_percent = 0
-            actor.basic_bonus_sources.clear()
-            self._emit("status.removed", "dawn.sponsor", actor.spec.unit_id,
-                       actor.spec.unit_id, ["domain.status", "effect.buff"],
+        if actor.basic_amplification_sources:
+            before = actor.next_basic_amplification_percent
+            sources = list(actor.basic_amplification_sources)
+            actor.next_basic_amplification_percent = 0
+            actor.basic_amplification_sources.clear()
+            self._emit("status.removed", "system.basic_amplification", actor.spec.unit_id,
+                       actor.spec.unit_id, ["domain.status", "effect.buff", "effect.amplification"],
                        amount={"reason": "next_basic_attack_used"},
-                       state_change={"field": "next_basic_bonus_percent", "before": before,
-                                     "after": 0})
+                       state_change={"field": "next_basic_amplification_percent", "before": before,
+                                     "after": 0},
+                       caused_by=[source["instance_id"] for source in sources])
 
     def _enhance(self, actor: UnitState) -> None:
         if self.skill_points < 1:
@@ -1051,16 +1071,8 @@ class Battle:
         action_id = self._emit("action.resolved", "dawn.sponsor", actor.spec.unit_id,
                                target_id, ["domain.status", "effect.buff", "trigger.action"],
                                amount={"outcome": "applied"})
-        before = target.next_basic_bonus_percent
-        target.next_basic_bonus_percent += 100
-        effect_id = self._emit("status.applied", "dawn.sponsor", actor.spec.unit_id, target_id,
-                   ["domain.status", "effect.buff", "target.ally"],
-                   amount={"basic_damage_percent": 100, "uses": 1},
-                   state_change={"field": "next_basic_bonus_percent", "before": before,
-                                 "after": target.next_basic_bonus_percent},
-                   caused_by=[action_id])
-        target.basic_bonus_sources.append({"source_id": actor.spec.unit_id,
-                                          "percent": 100, "instance_id": effect_id})
+        self.apply_basic_amplification(target_id, 100, actor.spec.unit_id,
+                                       mechanic_id="dawn.sponsor", caused_by=[action_id])
         self._change_energy(actor, 20, "dawn.sponsor")
         self._change_sp(1, "dawn.sponsor", actor.spec.unit_id)
 
@@ -1180,11 +1192,21 @@ class Battle:
                 trigger_follow_up: bool = True,
                 echo_percent: int | None = None,
                 echo_source_id: str | None = None,
+                damage_increase_percent: int = 0,
+                amplification_sources: list[dict[str, Any]] | None = None,
                 caused_by: list[str] | None = None) -> str:
         targets = [self.units[uid] for uid in target_ids if self.units[uid].alive]
         if not targets:
             raise ValueError("Attack requires at least one living target")
-        total = round_value(Fraction(actor.effective_attack * multiplier_quarters, 4))
+        sources = list(amplification_sources or [])
+        if mechanic_id.endswith(".basic_attack"):
+            sources.extend(actor.basic_amplification_sources)
+        if damage_increase_percent < 0:
+            raise ValueError("Damage increase cannot be negative")
+        base = round_value(Fraction(actor.effective_attack * multiplier_quarters, 4))
+        increased = round_ratio(base * (100 + damage_increase_percent), 100)
+        amplification = sum(source["percent"] for source in sources)
+        total = round_ratio(increased * (100 + amplification), 100)
         if distribution == "distributed" and len(targets) > 1:
             base, remainder = divmod(total, len(targets))
             amounts = [base + (1 if i < remainder else 0) for i in range(len(targets))]
@@ -1224,20 +1246,11 @@ class Battle:
             final_damage = round_value(Fraction(after_vulnerability * (100 - fortified), 100))
             applied = min(target.current_hp, final_damage)
             before = target.current_hp
-            sponsor_sources = (list(actor.basic_bonus_sources)
-                               if mechanic_id.endswith(".basic_attack") else [])
-            if sponsor_sources:
-                base_quarters = (3 * (1 + actor.enhance_stacks)
-                                 if actor.spec.character == "soul"
-                                 else actor.spec.basic_multiplier_quarters)
-            else:
-                base_quarters = multiplier_quarters
             replay = {
                 "kind": "attack", "attack": actor.effective_attack,
-                "base_multiplier_quarters": base_quarters,
-                "sponsor_quarters_per_100": (3 if actor.spec.character == "soul"
-                                            else actor.spec.basic_multiplier_quarters),
-                "sponsor_sources": sponsor_sources,
+                "base_multiplier_quarters": multiplier_quarters,
+                "damage_increase_percent": damage_increase_percent,
+                "amplification_sources": sources,
                 "vulnerability_sources": [
                     {"source_id": effect.source_id, "percent": effect.percent,
                      "instance_id": effect.instance_id}
@@ -1262,6 +1275,9 @@ class Battle:
                        ["domain.health", "effect.damage", f"damage.{damage_type}",
                         "metric.hp_loss", f"target.{target.spec.side}", *context_tags],
                        amount={"calculated": amount,
+                               "damage_increase_percent": damage_increase_percent,
+                               "amplification_percent": amplification,
+                               "damage_before_amplification": increased,
                                "prevented": max(0, amount - after_defense),
                                "after_defense": after_defense,
                                "vulnerability_percent": vulnerability_percent,
