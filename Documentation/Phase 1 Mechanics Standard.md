@@ -1,7 +1,7 @@
 # Two-Tone Phase 1 Mechanics Standard
 
 **Status** — Approved design standard  
-**Scope** — Recoil, Attack Boost, Fortified, Bleed, Echo, Amplification, Siphon, and Drain
+**Scope** — Recoil, Attack Boost, Fortified, Bleed, Echo, Amplification, Siphon, Drain, and Taunt
 
 ## 1. Shared rules
 
@@ -130,6 +130,23 @@ An ability cannot be activated if its Drain cost would reduce the user to zero H
 
 Record the source, user, maximum HP, percentage, calculated cost, actual HP paid and linked ability activation for HPI attribution.
 
-## 12. Implementation status
+## 12. Taunt
 
-Siphon and Drain are approved design rules. Their simulator hooks and tests remain pending.
+
+
+Taunt is a Debuff that influences an enemy's target selection. Each source specifies its chance and duration.
+
+When an enemy selects a target, check active Taunts in application order. Roll each source's chance independently. On the first success, select that Taunt's source as the primary target. If all rolls fail, use the enemy's normal targeting rules.
+
+For example, a 25% Taunt followed by a 50% Taunt gives the first source a 25% chance, the second a 37.5% chance, and normal targeting a 37.5% chance.
+
+- Blast changes the primary target on a successful Taunt. Adjacent targets are affected normally.
+- AoE targeting is unaffected.
+- Remove the Taunt if its source is removed from the field.
+- Reapplication depends on the source's mechanic. It may refresh the existing Taunt or add another stack. Stacked Taunts retain their application order for targeting rolls.
+
+Record the source, affected enemy, chance, duration, application order, reapplication behavior, targeting rolls and selected target for event tracking.
+
+## 13. Implementation status
+
+Siphon, Drain, and Taunt are approved design rules. Their simulator hooks and tests remain pending.
