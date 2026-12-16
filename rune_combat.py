@@ -1,0 +1,145 @@
+"""Phase 1 Rune Set combat hooks.
+
+Cooldowns block the next N full turns of the wearer, including stunned turns.
+These timing conventions follow the proposed Phase 1 Rune Sets draft.
+"""
+from fractions import Fraction
+
+
+COOLDOWNS = {"amplify": 1, "recycle": 2, "aftermath": 1,
+             "unity": 1, "dark_matter": 1}
+
+
+class RuneCombatMixin:
+    def __init__(self, *args, **kwargs):
+        self.rune_turns = {}
+        self.rune_ready_at = {}
+        super().__init__(*args, **kwargs)
+        for uid, unit in self.units.items():
+            self.rune_turns[uid] = 0
+            self.rune_ready_at[uid] = {}
+
+    def rune_state(self, uid):
+        """Return equipped strengths and remaining wearer-turn cooldowns."""
+        unit = self.units[uid]
+        return {name: {"strength": strength,
+                       "cooldown": min(COOLDOWNS[name], max(0, self.rune_ready_at[uid].get(name, 0)
+                                                           - self.rune_turns[uid]))}
+                for name, strength in unit.spec.rune_set_strengths if name in COOLDOWNS}
+
+    def _rune_strength(self, actor, name):
+        return dict(actor.spec.rune_set_strengths).get(name, 0)
+
+    def _rune_ready(self, actor, name):
+        uid = actor.spec.unit_id
+        return (self._rune_strength(actor, name) in (50, 100)
+                and self.rune_turns[uid] >= self.rune_ready_at[uid].get(name, 0))
+
+    def _rune_cooldown(self, actor, name, caused_by=None):
+        uid = actor.spec.unit_id
+        turns = COOLDOWNS[name]
+        self.rune_ready_at[uid][name] = self.rune_turns[uid] + turns + 1
+        self._emit("resource.changed", f"rune.{name}", uid, uid,
+                   ["domain.resource", "trigger.reaction"],
+                   amount={"resource": "rune_cooldown", "set": name,
+                           "strength": self._rune_strength(actor, name),
+                           "turns": turns, "ready_at_owner_turn": self.rune_ready_at[uid][name]},
+                   caused_by=caused_by)
+
+    def start_turn(self, unit_id):
+        if unit_id not in self.ready_turns():
+            return super().start_turn(unit_id)
+        self.rune_turns[unit_id] += 1
+        for name, ready_at in list(self.rune_ready_at[unit_id].items()):
+            if ready_at == self.rune_turns[unit_id]:
+                self._emit("resource.changed", f"rune.{name}", unit_id, unit_id,
+                           ["domain.resource", "trigger.turn_start"],
+                           amount={"resource": "rune_cooldown", "set": name,
+                                   "turns": 0, "ready": True})
+        return super().start_turn(unit_id)
+
+    def _rune_recycle(self, actor):
+        if not self._rune_ready(actor, "recycle"):
+            return
+        points = self._rune_strength(actor, "recycle") // 50
+        before = self.skill_points
+        self._change_sp(points, "rune.recycle", actor.spec.unit_id)
+        if self.skill_points > before:
+            self._rune_cooldown(actor, "recycle")
+
+    def _rune_progress(self, actor, target, name, percent, sign):
+        before = target.action_progress
+        target.action_progress += sign * Fraction(percent, 100)
+        uid = target.spec.unit_id
+        event = self._emit("turn.progress_changed", f"rune.{name}", actor.spec.unit_id, uid,
+                           ["domain.turn_order",
+                            "effect.action_advance" if sign > 0 else "effect.action_delay",
+                            "trigger.reaction", f"target.{target.spec.side}"],
+                           amount={"action_advance_percent" if sign > 0 else "action_delay_percent": percent},
+                           state_change={"field": "action_progress", "before": str(before),
+                                         "after": str(target.action_progress)})
+        if before < 1 <= target.action_progress:
+            self._emit("turn.ready", f"rune.{name}", uid, uid,
+                       ["domain.turn_order", "trigger.reaction"], caused_by=[event])
+        return event
+
+    def _basic(self, actor, target_id):
+        active = self._rune_ready(actor, "amplify")
+        if active:
+            self.apply_basic_amplification(actor.spec.unit_id,
+                                           self._rune_strength(actor, "amplify") // 2,
+                                           actor.spec.unit_id, mechanic_id="rune.amplify")
+        start = len(self.events)
+        result = super()._basic(actor, target_id)
+        if active and any(e["event_type"] == "health.damage"
+                          and e["actor_id"] == actor.spec.unit_id
+                          and e["mechanic_id"].endswith(".basic_attack")
+                          and e["amount"]["applied"] > 0 for e in self.events[start:]):
+            self._rune_cooldown(actor, "amplify")
+        return result
+
+    def _enhance(self, actor):
+        result = super()._enhance(actor)
+        self._rune_recycle(actor)
+        return result
+
+    def _sponsor(self, actor, target_id):
+        result = super()._sponsor(actor, target_id)
+        self._rune_recycle(actor)
+        if target_id != actor.spec.unit_id and self._rune_ready(actor, "unity"):
+            percent = 25 if self._rune_strength(actor, "unity") == 100 else 13
+            events = [self._rune_progress(actor, self.units[uid], "unity", percent, 1)
+                      for uid in self._living_ids(actor.spec.side)]
+            self._rune_cooldown(actor, "unity", events)
+        return result
+
+    def _first_strike(self, actor, target_id):
+        result = super()._first_strike(actor, target_id)
+        self._rune_recycle(actor)
+        return result
+
+    def _luna_exposed(self, actor):
+        result = super()._luna_exposed(actor)
+        self._rune_recycle(actor)
+        return result
+
+    def _attack(self, actor, target_ids, damage_type, multiplier_quarters, *, mechanic_id, **kwargs):
+        active = (mechanic_id in {"dylan.first_strike", "luna.exposed"}
+                  and self._rune_ready(actor, "aftermath"))
+        if active:
+            kwargs["echo_percent"] = self._rune_strength(actor, "aftermath") // 2
+            kwargs["echo_source_id"] = actor.spec.unit_id
+        result = super()._attack(actor, target_ids, damage_type, multiplier_quarters,
+                                 mechanic_id=mechanic_id, **kwargs)
+        if active:
+            self._rune_cooldown(actor, "aftermath", [result])
+        return result
+
+    def _ultimate(self, actor, target_id):
+        result = super()._ultimate(actor, target_id)
+        if self._rune_ready(actor, "dark_matter"):
+            percent = self._rune_strength(actor, "dark_matter")
+            events = [self._rune_progress(actor, self.units[uid], "dark_matter", percent, -1)
+                      for uid in self._living_ids(self._opposing_side(actor))]
+            self._rune_cooldown(actor, "dark_matter", events)
+        return result
