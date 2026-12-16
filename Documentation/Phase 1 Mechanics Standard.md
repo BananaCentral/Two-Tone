@@ -44,7 +44,7 @@ For 100 incoming damage, 20% Fortified reduces damage to 80. Sources of 20% and 
 
 ## 5. Bleed
 
-Bleed belongs to the Damage over Time (DoT) category. It is neither a Mark nor a Debuff.
+Bleed belongs to the Damage over Time (DoT) category. It deals True Damage and is neither a Mark nor a Debuff.
 
 All DoTs activate at the start of the affected entity's turn. Bleed consumes one stack per turn and deals 2% of the affected entity's maximum HP per consumed stack. Bleed can stack up to 10 times unless a source states otherwise.
 
@@ -67,4 +67,4 @@ Track separate sources and causal links so the [HPI rating standard](Character%2
 
 ## 7. Implementation scope
 
-This document establishes design rules. The simulator implementation and tests for these mechanics are separate work. Bleed's damage type, effect durations for individual sources, and the ordering of simultaneous start-of-turn effects remain to be specified where needed.
+The simulator implements these mechanics. Effect durations for individual sources and the ordering of simultaneous start-of-turn effects remain to be specified where needed.
