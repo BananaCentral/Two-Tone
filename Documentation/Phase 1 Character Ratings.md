@@ -1,6 +1,6 @@
 # Phase 1 Character Ratings
 
-**Status** — Provisional Grunt benchmark
+**Status** — Historical Grunt benchmark, before the revised Phase 1 enemy passives
 
 ## Results
 
