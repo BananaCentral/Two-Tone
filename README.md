@@ -13,6 +13,7 @@ The initial engine supports:
   Skill Points, including Dawn's Passive.
 - Exact speed-based turn readiness, fixed Cycle Value, Action Advance, and
   simultaneous ready-turn choices surfaced to the controller.
+- Phase 1 Grunt enemies Monkey, Goblin, and Slime, with Banana Peel, Pursuit, and Residue.
 - Basic Attacks, Soul's Enhance and Follow Up, Dawn's Sponsor and Investment,
   Dylan's First Strike, Lethality, and Ambush, and Luna's Ricochet, Exposed,
   Vulnerability, and Meteor Shower.
@@ -25,7 +26,8 @@ The initial engine supports:
   values.
 
 Enemy tiers and weighted attack-category selection are documented in the
-[Base Mechanics Standard](Documentation/Base%20Mechanics%20Standard.md). The
+[Base Mechanics Standard](Documentation/Base%20Mechanics%20Standard.md), and Phase 1 Grunt kits are in the
+[Phase 1 Enemy Sheets](Documentation/Phase%201%20Enemy%20Sheets.md). The
 engine does not yet implement the documented enemy action and target-selection policy; a
 controller chooses enemy actions through the same action interface.
 General status stacking, Speed Boost, Slow, Action Delay, Shields, and other
