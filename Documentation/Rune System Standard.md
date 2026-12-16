@@ -86,4 +86,8 @@ Set abilities do not change the Rune's stat value budget. Their effects are trac
 
 ## 7. Implementation scope
 
-This standard defines equipment, stat values and set activation. Individual Rune Set abilities and simulator integration remain separate work. Combat effects should use the [Event and Tag Standard](Event%20and%20Tag%20Standard.md) for source and effect tracking.
+The simulator's [runes.py](../runes.py) validates equipment, adds stat bonuses and calculates active set strengths. Individual Rune Set abilities remain to be designed and integrated into combat. Combat effects should use the [Event and Tag Standard](Event%20and%20Tag%20Standard.md) for source and effect tracking.
+
+## 8. Stat-only benchmark
+
+Run `python rune_benchmark.py` to compare legal three-Rune stat builds against the expanded Phase 1 roster. The benchmark uses 100 paired seeds per profile and excludes set effects until those abilities are defined. See [rune-stat-benchmark.json](../Reports/rune-stat-benchmark.json) for the initial results.
