@@ -83,4 +83,4 @@ Set abilities do not change the Rune's stat value budget. Their effects are trac
 
 ## 8. Stat-only benchmark
 
-Run `python rune_benchmark.py` to compare four-Rune builds against the expanded Phase 1 roster. The benchmark uses 100 paired seeds per profile and excludes set effects until those abilities are defined. See [rune-four-stat-benchmark.json](../Reports/rune-four-stat-benchmark.json) for results. The earlier three-Rune benchmark is a historical comparison.
+Run `python rune_benchmark.py` to compare four-Rune builds against the expanded Phase 1 roster. The benchmark uses 50 paired seeds per profile and excludes set effects until those abilities are defined. See [rune-four-stat-benchmark.json](../Reports/rune-four-stat-benchmark.json) for results. The earlier three-Rune benchmark is a historical comparison.
