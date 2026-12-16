@@ -22,7 +22,7 @@ The HPI quota is calculated from a four-member reference team of identical Base 
 
 The runner averages unrounded per-member totals within each profile, then averages the three profiles and rounds once for the published quota. The seed set is shared across profiles. Reference and rated runs should use matching encounters and seeds.
 
-Run `python reference_quota.py --grunts monkey monkey monkey monkey monkey` from the repository root. Use `--seed-count` and `--start-seed` for development runs. The default is 100 seeds starting at 0.
+Run `python reference_quota.py --grunts monkey monkey monkey monkey monkey` from the repository root. Use `--seed-count` and `--start-seed` for development runs. The default is 50 seeds starting at 0.
 
 ## 3. Weighted test policies
 
@@ -46,7 +46,7 @@ For automated rating runs, choose each allied single-target attack's target usin
 
 Draw uniformly from 1 through 100 and select by the cumulative weights. If the chosen HP strategy has multiple tied targets, choose uniformly among those ties using the battle seed. For Allied Blast attacks, the current runner selects a center that reaches the most living enemies and breaks ties with the seed. AoE attacks target every living enemy. Enemy target selection is defined separately in the [Base Mechanics Standard](Base%20Mechanics%20Standard.md).
 
-This draft interprets action weights as probabilities at legal action decisions. If Skill is unavailable, it is omitted from the action choice; if Basic is the only legal normal action, Basic is selected. At the start of each ally's turn, if that character's Ultimate is ready, roll once using that test's Ultimate activation weight. On success, activate the Ultimate, then continue to the normal Basic-or-Skill choice. On failure, do not retry until the character's next turn, even if the Ultimate becomes ready during the current turn. This is a benchmark-controller policy; the game rule still allows an Ultimate at any time. The Phase 1 pilot uses 100 paired seeds per profile.
+This draft interprets action weights as probabilities at legal action decisions. If Skill is unavailable, it is omitted from the action choice; if Basic is the only legal normal action, Basic is selected. At the start of each ally's turn, if that character's Ultimate is ready, roll once using that test's Ultimate activation weight. On success, activate the Ultimate, then continue to the normal Basic-or-Skill choice. On failure, do not retry until the character's next turn, even if the Ultimate becomes ready during the current turn. This is a benchmark-controller policy; the game rule still allows an Ultimate at any time. The Phase 1 default uses 50 paired seeds per profile.
 
 ## 4. HPI quota and HPI score
 
@@ -137,7 +137,7 @@ Use the following initial encounter suite for every tested team composition:
 | Elite group | 2 Elites and 1 Grunt |
 | Boss group | 1 Boss and 2 Grunts |
 
-For the Phase 1 Grunt pilot, evaluate three separate five-enemy lineups: five Monkeys, five Goblins, and five Slimes. This covers each defined Grunt kit without assuming an unapproved mixed formation. Run 100 paired trials per action profile using seeds 0 through 99. Use the same seed set across profiles and report a Wilson 95% confidence interval for Win Rate; report approximate 95% intervals for sampled HP impact.
+For the Phase 1 Grunt pilot, evaluate three separate five-enemy lineups: five Monkeys, five Goblins, and five Slimes. This covers each defined Grunt kit without assuming an unapproved mixed formation. Run 50 paired trials per action profile using seeds 0 through 49. Use the same seed set across profiles and report a Wilson 95% confidence interval for Win Rate; report approximate 95% intervals for sampled HP impact.
 
 Numerical ratings are comparable only when Base Mechanics and character runs use the same:
 
@@ -147,7 +147,7 @@ Numerical ratings are comparable only when Base Mechanics and character runs use
 - Ultimate-check timing
 - The fixed pilot seed set and trial count; later benchmark changes must record a new seed set or version
 
-The expanded Phase 1 configuration uses three lineups per tier and 100 paired seeds per profile. The Grunt lineups contain five identical Grunts. Each Elite lineup contains Tiger, Unicorn and one Grunt. Each Boss lineup contains Bear and two different Grunts. See [Phase 1 Character Ratings](Phase%201%20Character%20Ratings.md) for the exact formations and results. All nine lineups have equal weight.
+The expanded Phase 1 configuration uses three lineups per tier and 50 paired seeds per profile. The Grunt lineups contain five identical Grunts. Each Elite lineup contains Tiger, Unicorn and one Grunt. Each Boss lineup contains Bear and two different Grunts. See [Phase 1 Character Ratings](Phase%201%20Character%20Ratings.md) for the exact formations and results. All nine lineups have equal weight.
 
 ## 9. Event reporting
 
