@@ -36,7 +36,7 @@ mechanics can be added as their rules are defined.
 
 ## Character rating
 
-The draft method for testing full team compositions, averaging individual character ratings across teams, calculating HPI quotas, applying three weighted action tests, and combining HPI with Win Rate is documented in [Character Performance and HPI Rating Standard](Documentation/Character%20Performance%20and%20HPI%20Rating%20Standard.md). The [rating_runner.py](rating_runner.py) runs Phase 1 Grunt battles under the three weighted action profiles. It uses the standardized allied single-target weights, paired seeds, independent random streams, compact aggregates, and a Wilson interval for Win Rate. Detailed event traces are optional. The Phase 1 pilot uses 100 paired seeds (0–99) per profile. The [reference_quota.py](reference_quota.py) runner calculates Base Mechanics face-value quotas using 100 paired seeds per profile. Run `python reference_quota.py --grunts monkey monkey monkey monkey monkey` to inspect the result. It models reference actions as single-target True Damage using shape-averaged multipliers. Final character ratings still need counterfactual HPI attribution and a complete benchmark configuration. Elite and Boss kits remain undefined.
+The draft method for testing full team compositions, averaging individual character ratings across teams, calculating HPI quotas, applying three weighted action tests, and combining HPI with Win Rate is documented in [Character Performance and HPI Rating Standard](Documentation/Character%20Performance%20and%20HPI%20Rating%20Standard.md). The [rating_runner.py](rating_runner.py) runs Phase 1 Grunt battles under the three weighted action profiles. It uses the standardized allied single-target weights, paired seeds, independent random streams, compact aggregates, and a Wilson interval for Win Rate. Detailed event traces are optional. The Phase 1 pilot uses 100 paired seeds (0–99) per profile. The [reference_quota.py](reference_quota.py) runner calculates Base Mechanics face-value quotas using 100 paired seeds per profile. Run `python reference_quota.py --grunts monkey monkey monkey monkey monkey` to inspect the result. It models reference actions as single-target True Damage using shape-averaged multipliers. The [hpi_attribution.py](hpi_attribution.py) layer attributes observed HP loss to direct damage and enabling sources using fixed-path replays. It covers Sponsor, Vulnerability, shared SP, energy, and action advances. It preserves observed targets and does not simulate alternative actions. Final character ratings still need quota scoring and a complete benchmark configuration. Elite and Boss kits remain undefined.
 
 ## Programmatic interface
 
@@ -64,3 +64,7 @@ events = battle.events
 
 `ready_turns()` returns every unit tied at the earliest action time. The
 controller selects one of them, leaving the unresolved tie-break rule explicit.
+
+## Tests
+
+Run `python -m unittest -v` to verify reference quotas and HPI attribution.
