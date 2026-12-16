@@ -248,9 +248,9 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
     }
 
 
-def _wilson_interval(wins: int, trials: int) -> tuple[float, float]:
+def _wilson_interval(wins: int, trials: int) -> tuple[float, float] | None:
     if trials == 0:
-        return (0.0, 0.0)
+        return None
     z = 1.959963984540054
     proportion = wins / trials
     denominator = 1 + z * z / trials
@@ -305,8 +305,10 @@ def run_grunt_suite(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
             "wins": wins,
             "losses": count - wins,
             "win_rate_percent": round(win_rate, 2),
-            "win_rate_95_percent_wilson_interval": [
-                round(value, 2) for value in _wilson_interval(wins, count)],
+            "win_rate_95_percent_wilson_interval": (
+                [round(value, 2) for value in interval]
+                if (interval := _wilson_interval(wins, count)) is not None
+                else None),
             "mean_enemy_hp_removed": round(
                 sum(hpi_values) / count, 2) if count else 0.0,
             "mean_direct_hp_loss_by_actor": {
