@@ -4,10 +4,10 @@
       "actual_hpi": 83,
       "hpi_quota": 50,
       "mean_hpi": 83.05,
-      "mean_hpi_exact": "22423/270",
+      "mean_hpi_exact": "56059/675",
       "paired_seed_hpi_approx_95_interval": [
         73.59,
-        92.5
+        92.51
       ],
       "hpi_score": 83,
       "win_rate": 30,
@@ -16,11 +16,11 @@
     "dawn": {
       "actual_hpi": 49,
       "hpi_quota": 50,
-      "mean_hpi": 49.2,
-      "mean_hpi_exact": "33211/675",
+      "mean_hpi": 49.09,
+      "mean_hpi_exact": "13253/270",
       "paired_seed_hpi_approx_95_interval": [
-        42.16,
-        56.24
+        42.05,
+        56.12
       ],
       "hpi_score": 49,
       "win_rate": 30,
@@ -29,11 +29,11 @@
     "dylan": {
       "actual_hpi": 57,
       "hpi_quota": 50,
-      "mean_hpi": 57.11,
-      "mean_hpi_exact": "77093/1350",
+      "mean_hpi": 57.13,
+      "mean_hpi_exact": "38561/675",
       "paired_seed_hpi_approx_95_interval": [
-        50.87,
-        63.34
+        50.89,
+        63.37
       ],
       "hpi_score": 57,
       "win_rate": 30,
@@ -42,11 +42,11 @@
     "luna": {
       "actual_hpi": 67,
       "hpi_quota": 50,
-      "mean_hpi": 67.38,
-      "mean_hpi_exact": "45479/675",
+      "mean_hpi": 67.46,
+      "mean_hpi_exact": "45536/675",
       "paired_seed_hpi_approx_95_interval": [
-        61.45,
-        73.3
+        61.53,
+        73.39
       ],
       "hpi_score": 67,
       "win_rate": 30,
@@ -74,9 +74,9 @@
           ],
           "mean_hpi_by_actor": {
             "soul": 125.92,
-            "dawn": 58.06,
-            "dylan": 167.74,
-            "luna": 135.94
+            "dawn": 57.7,
+            "dylan": 168.04,
+            "luna": 136.0
           }
         },
         "skill_focused": {
@@ -88,10 +88,10 @@
             100.0
           ],
           "mean_hpi_by_actor": {
-            "soul": 132.32,
-            "dawn": 125.88,
-            "dylan": 103.92,
-            "luna": 135.24
+            "soul": 132.04,
+            "dawn": 125.14,
+            "dylan": 103.62,
+            "luna": 136.56
           }
         },
         "balanced": {
@@ -103,10 +103,10 @@
             99.65
           ],
           "mean_hpi_by_actor": {
-            "soul": 136.74,
-            "dawn": 82.78,
-            "dylan": 134.26,
-            "luna": 131.6
+            "soul": 136.8,
+            "dawn": 82.48,
+            "dylan": 134.34,
+            "luna": 131.76
           }
         }
       }
@@ -131,8 +131,8 @@
           ],
           "mean_hpi_by_actor": {
             "soul": 130.56,
-            "dawn": 37.94,
-            "dylan": 122.6,
+            "dawn": 37.92,
+            "dylan": 122.62,
             "luna": 103.04
           }
         },
@@ -145,10 +145,10 @@
             97.94
           ],
           "mean_hpi_by_actor": {
-            "soul": 143.32,
-            "dawn": 124.84,
-            "dylan": 86.82,
-            "luna": 135.08
+            "soul": 143.34,
+            "dawn": 124.72,
+            "dylan": 86.84,
+            "luna": 135.14
           }
         },
         "balanced": {
@@ -160,10 +160,10 @@
             84.13
           ],
           "mean_hpi_by_actor": {
-            "soul": 153.9,
-            "dawn": 75.74,
-            "dylan": 105.98,
-            "luna": 109.18
+            "soul": 153.94,
+            "dawn": 75.58,
+            "dylan": 106.0,
+            "luna": 109.2
           }
         }
       }
@@ -188,9 +188,9 @@
           ],
           "mean_hpi_by_actor": {
             "soul": 103.96,
-            "dawn": 50.42,
-            "dylan": 195.56,
-            "luna": 144.88
+            "dawn": 50.06,
+            "dylan": 195.38,
+            "luna": 145.42
           }
         },
         "skill_focused": {
@@ -202,10 +202,10 @@
             100.0
           ],
           "mean_hpi_by_actor": {
-            "soul": 126.84,
-            "dawn": 113.64,
+            "soul": 126.92,
+            "dawn": 113.3,
             "dylan": 116.78,
-            "luna": 138.42
+            "luna": 138.68
           }
         },
         "balanced": {
@@ -217,10 +217,10 @@
             100.0
           ],
           "mean_hpi_by_actor": {
-            "soul": 127.04,
-            "dawn": 87.96,
-            "dylan": 145.32,
-            "luna": 132.84
+            "soul": 127.18,
+            "dawn": 87.44,
+            "dylan": 145.78,
+            "luna": 132.76
           }
         }
       }
@@ -408,8 +408,8 @@
           ],
           "mean_hpi_by_actor": {
             "soul": 56.26,
-            "dawn": 24.72,
-            "dylan": 42.1,
+            "dawn": 24.68,
+            "dylan": 42.12,
             "luna": 39.08
           }
         },
@@ -438,7 +438,7 @@
           ],
           "mean_hpi_by_actor": {
             "soul": 88.2,
-            "dawn": 41.2,
+            "dawn": 41.18,
             "dylan": 40.2,
             "luna": 48.86
           }
@@ -463,9 +463,9 @@
           ],
           "mean_hpi_by_actor": {
             "soul": 57.46,
-            "dawn": 22.92,
-            "dylan": 48.14,
-            "luna": 40.06
+            "dawn": 22.86,
+            "dylan": 48.22,
+            "luna": 40.04
           }
         },
         "skill_focused": {
@@ -493,8 +493,8 @@
           ],
           "mean_hpi_by_actor": {
             "soul": 76.3,
-            "dawn": 35.84,
-            "dylan": 42.6,
+            "dawn": 35.82,
+            "dylan": 42.62,
             "luna": 49.54
           }
         }
@@ -518,9 +518,9 @@
           ],
           "mean_hpi_by_actor": {
             "soul": 61.6,
-            "dawn": 24.5,
-            "dylan": 46.78,
-            "luna": 39.94
+            "dawn": 24.44,
+            "dylan": 46.82,
+            "luna": 39.92
           }
         },
         "skill_focused": {
@@ -548,9 +548,9 @@
           ],
           "mean_hpi_by_actor": {
             "soul": 83.14,
-            "dawn": 41.4,
+            "dawn": 41.38,
             "dylan": 41.78,
-            "luna": 49.42
+            "luna": 49.4
           }
         }
       }
