@@ -1,6 +1,6 @@
 # Two-Tone Character Performance and HPI Rating Standard
 
-**Status:** Draft v0.4  
+**Status:** Draft v0.5  
 **Scope:** Expected HPI quota, weighted test policies, and win-rate rating
 
 ## 1. Purpose
@@ -112,6 +112,12 @@ Overall_Rating = round_nearest((HPI_score + Win_Rate) / 2)
 ```
 
 Calculate Win Rate over the same benchmark encounters and weighted test policies used for HPI. Report the number of completed battles with the percentage.
+
+### Phase 1 scoring implementation
+
+[Rating report](../rating_report.py) calculates the documented scores from completed battles. It averages the published, rounded reference quotas equally across the three Phase 1 lineups, and averages unrounded actual HPI and win rates equally across lineups and profiles before rounding. It rejects incomplete battles or pending HPI mechanisms and reports unassigned HPI without assigning it arbitrarily.
+
+The `aggregate_team_ratings` helper averages each character's results equally across distinct team compositions using a common benchmark and quota. The current four-character roster supplies one four-character composition. See [Phase 1 Character Ratings](Phase%201%20Character%20Ratings.md) for results and limitations.
 
 ## 7. Full-team tests and individual character ratings
 
