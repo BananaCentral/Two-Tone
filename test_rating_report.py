@@ -1,11 +1,17 @@
 import unittest
 from fractions import Fraction
 
-from rating_report import aggregate_team_ratings, evaluate_team, score_rating
+from rating_report import PHASE1_LINEUPS, aggregate_team_ratings, evaluate_team, score_rating
 from two_tone import dawn_spec, dylan_spec, luna_spec, soul_spec
 
 
 class RatingReportTests(unittest.TestCase):
+    def test_expanded_lineup_coverage(self):
+        self.assertEqual(len(PHASE1_LINEUPS), 9)
+        self.assertEqual(sum(len(v) == 5 for v in PHASE1_LINEUPS.values()), 3)
+        self.assertEqual(sum("tiger" in v and "unicorn" in v for v in PHASE1_LINEUPS.values()), 3)
+        self.assertEqual(sum("bear" in v for v in PHASE1_LINEUPS.values()), 3)
+
     def test_score_rounding_and_cap(self):
         self.assertEqual(score_rating(100, 100, 80),
                          {"hpi_score": 50, "win_rate": 80, "overall_rating": 65})
