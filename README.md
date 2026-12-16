@@ -107,3 +107,5 @@ enable parallel execution.
 ## Phase 1 Rune Set performance
 
 Run `python rune_set_benchmark.py --workers 4` to compare active sets at fixed stats. See [Phase 1 Rune Set Performance](Documentation/Phase%201%20Rune%20Set%20Performance.md) for results and timing assumptions.
+
+Compare four-piece and two-plus-two sets with `python rune_mixed_benchmark.py --workers 4`. See [Phase 1 Mixed Rune Sets](Documentation/Phase%201%20Mixed%20Rune%20Sets.md).
