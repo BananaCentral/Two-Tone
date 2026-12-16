@@ -44,6 +44,9 @@ class UnitSpec:
     ultimate_cost: int = 100
     basic_damage_type: str = "physical"
     basic_multiplier_quarters: int = 4
+    starting_speed_boost_percent: int = 0
+    starting_fortified_percent: int = 0
+    defense_ignore_percent: int = 0
 
     def __post_init__(self) -> None:
         if self.side not in {"ally", "enemy"}:
@@ -93,6 +96,18 @@ class UnitState:
     vulnerability_effects: list[VulnerabilityState] = field(default_factory=list)
     meteor_shower_charges: int = 0
     meteor_shower_instance_id: str | None = None
+    attack_boost_percent: int = 0
+    speed_boost_percent: int = 0
+    fortified_percent: int = 0
+    bleed_stacks: list[dict[str, Any]] = field(default_factory=list)
+
+    @property
+    def effective_attack(self) -> int:
+        return round_value(Fraction(self.spec.stats.attack * (100 + self.attack_boost_percent), 100))
+
+    @property
+    def effective_speed(self) -> int:
+        return round_value(Fraction(self.spec.stats.speed * (100 + self.speed_boost_percent), 100))
 
     @property
     def vulnerability_percent(self) -> int:
@@ -173,7 +188,9 @@ class Battle:
                       if spec.side == "ally" else 0)
             self.units[spec.unit_id] = UnitState(
                 spec=spec, current_hp=spec.stats.hp, energy=energy,
-                follow_up_charges=5 if spec.character == "soul" else 0)
+                follow_up_charges=5 if spec.character == "soul" else 0,
+                speed_boost_percent=spec.starting_speed_boost_percent,
+                fortified_percent=spec.starting_fortified_percent)
         self.events: list[dict[str, Any]] = []
         self.sequence = 0
         self.elapsed_cycles = Fraction(0)
@@ -192,7 +209,7 @@ class Battle:
                            "starting_energy": {
                                uid: unit.energy for uid, unit in self.units.items()},
                            "rotation_values": {
-                               uid: str(Fraction(unit.spec.stats.speed, self.cycle_value))
+                               uid: str(Fraction(unit.effective_speed, self.cycle_value))
                                for uid, unit in self.units.items()}})
         self._emit("cycle.started", "system.cycle", None, None,
                    ["domain.turn_order", "trigger.cycle_start"],
@@ -215,7 +232,7 @@ class Battle:
         cycle_number = (cycle_number if cycle_number is not None else
                         self.elapsed_cycles.numerator // self.elapsed_cycles.denominator + 1)
         actor = self.units.get(actor_id) if actor_id else None
-        rotation = (Fraction(actor.spec.stats.speed, self.cycle_value)
+        rotation = (Fraction(actor.effective_speed, self.cycle_value)
                     if actor else None)
         event = {
             "schema_version": "1.0", "event_id": event_id,
@@ -253,6 +270,10 @@ class Battle:
                     "name": unit.spec.name, "side": unit.spec.side,
                     "hp": unit.current_hp, "max_hp": unit.spec.stats.hp,
                     "energy": unit.energy, "ultimate_cost": unit.spec.ultimate_cost,
+                    "attack": unit.effective_attack, "speed": unit.effective_speed,
+                    "attack_boost_percent": unit.attack_boost_percent,
+                    "fortified_percent": min(50, unit.fortified_percent),
+                    "bleed_stacks": len(unit.bleed_stacks),
                     "action_progress": f"{unit.action_progress.numerator}/{unit.action_progress.denominator}",
                     "downed": unit.downed, "removed": unit.removed,
                     "stunned_turns": unit.stunned_turns,
@@ -325,6 +346,107 @@ class Battle:
             percent=percent, remaining_turns=turns, instance_id=instance_id,
             source_id=source_id))
         return instance_id
+
+    def apply_attack_boost(self, target_id: str, percent: int, source_id: str,
+                           *, maximum_stacks: int = 5) -> None:
+        target = self.units[target_id]
+        if percent <= 0 or maximum_stacks < 1 or not target.alive:
+            raise ValueError("Attack Boost requires a living target and positive values")
+        before = target.attack_boost_percent
+        target.attack_boost_percent = min(percent * maximum_stacks, before + percent)
+        self._emit("status.applied", "status.attack_boost", source_id, target_id,
+                   ["domain.status", "effect.buff", "effect.attack_boost"],
+                   amount={"percent": percent, "total_percent": target.attack_boost_percent,
+                           "permanent": True, "maximum_stacks": maximum_stacks},
+                   state_change={"field": "attack_boost_percent", "before": before,
+                                 "after": target.attack_boost_percent})
+
+    def apply_bleed(self, target_id: str, source_id: str, *, maximum_stacks: int = 10) -> bool:
+        target = self.units[target_id]
+        if maximum_stacks < 1:
+            raise ValueError("Bleed stack cap must be positive")
+        if not target.alive or len(target.bleed_stacks) >= maximum_stacks:
+            return False
+        before = len(target.bleed_stacks)
+        instance = self._emit("status.applied", "status.bleed", source_id, target_id,
+                              ["domain.status", "effect.dot"],
+                              amount={"percent": 2, "stacks": before + 1},
+                              state_change={"field": "bleed_stacks", "before": before, "after": before + 1})
+        target.bleed_stacks.append({"source_id": source_id, "instance_id": instance})
+        return True
+
+    def _fixed_hp_damage(self, target: UnitState, amount: int, source_id: str,
+                         mechanic_id: str, *, caused_by: list[str] | None = None) -> int:
+        """Resolve fixed True damage, including Vulnerability and Fortified."""
+        if not target.alive:
+            return 0
+        after_vulnerability = round_value(Fraction(amount * (100 + target.vulnerability_percent), 100))
+        fortified = min(50, target.fortified_percent)
+        final = round_value(Fraction(after_vulnerability * (100 - fortified), 100))
+        before = target.current_hp
+        applied = min(before, final)
+        target.current_hp -= applied
+        if not target.current_hp:
+            if target.spec.side == "ally":
+                target.downed = True
+            else:
+                target.removed = True
+        self._emit("health.damage", mechanic_id, source_id, target.spec.unit_id,
+                   ["domain.health", "effect.damage", "damage.true", "metric.hp_loss",
+                    f"target.{target.spec.side}"],
+                   amount={"calculated": amount, "after_defense": amount, "applied": applied,
+                           "final_before_hp_cap": final, "overkill": final - applied,
+                           "fortified_percent": fortified, "unit": "HP",
+                           "hpi_replay": {"kind": "fixed_after_defense", "amount": amount,
+                               "hp_before": before, "fortified_percent": fortified,
+                               "vulnerability_sources": [
+                                   {"source_id": e.source_id, "percent": e.percent,
+                                    "instance_id": e.instance_id} for e in target.vulnerability_effects]}},
+                   state_change={"field": "current_hp", "before": before, "after": target.current_hp},
+                   caused_by=caused_by, damage_type="true")
+        if not target.current_hp:
+            self._emit("unit.knocked_out" if target.downed else "unit.removed", mechanic_id,
+                       source_id, target.spec.unit_id, ["domain.health", "effect.knockout"])
+        return applied
+
+    def apply_recoil(self, target_id: str, percent: int, source_id: str,
+                     *, caused_by: list[str] | None = None) -> int:
+        if percent < 0:
+            raise ValueError("Recoil percentage cannot be negative")
+        target = self.units[target_id]
+        amount = round_value(Fraction(target.spec.stats.hp * percent, 100))
+        return self._fixed_hp_damage(target, amount, source_id, "toll.recoil", caused_by=caused_by)
+
+    def _tick_bleed(self, target: UnitState) -> None:
+        if not target.bleed_stacks:
+            return
+        before = len(target.bleed_stacks)
+        stack = target.bleed_stacks.pop(0)
+        tick = self._emit("status.ticked", "status.bleed", target.spec.unit_id, target.spec.unit_id,
+                          ["domain.status", "effect.dot", "trigger.turn_start"],
+                          amount={"remaining": before - 1, "percent": 2},
+                          state_change={"field": "bleed_stacks", "before": before, "after": before - 1},
+                          caused_by=[stack["instance_id"]])
+        amount = round_value(Fraction(target.spec.stats.hp * 2, 100))
+        self._fixed_hp_damage(target, amount, stack["source_id"], "status.bleed", caused_by=[tick])
+
+    def heal_flat(self, target_id: str, amount: int, source_id: str, mechanic_id: str,
+                  *, caused_by: list[str] | None = None) -> int:
+        if amount < 0:
+            raise ValueError("Healing cannot be negative")
+        target = self.units[target_id]
+        if not target.alive:
+            return 0
+        before = target.current_hp
+        applied = min(amount, max(0, target.spec.stats.hp - before))
+        target.current_hp += applied
+        self._emit("health.heal", mechanic_id, source_id, target_id,
+                   ["domain.health", "effect.heal", "metric.hp_restored"],
+                   amount={"requested": amount, "applied": applied,
+                           "unapplied": amount - applied, "unit": "HP"},
+                   state_change={"field": "current_hp", "before": before,
+                                 "after": target.current_hp}, caused_by=caused_by)
+        return applied
 
     def heal(self, target_id: str, percent: int, source_id: str) -> int:
         """Heal a living unit by a percent of max HP, capped at max HP."""
@@ -440,8 +562,8 @@ class Battle:
             if ready:
                 return ready
             rates = {
-                uid: Fraction(unit.spec.stats.speed, self.cycle_value)
-                for uid, unit in self.units.items() if unit.alive and unit.spec.stats.speed > 0
+                uid: Fraction(unit.effective_speed, self.cycle_value)
+                for uid, unit in self.units.items() if unit.alive and unit.effective_speed > 0
             }
             if not rates:
                 raise RuntimeError("No active unit has positive Speed")
@@ -480,6 +602,13 @@ class Battle:
         unit = self.units[unit_id]
         self.turn_counter += 1
         self._tick_marks(unit)
+        self._tick_bleed(unit)
+        if not unit.alive:
+            unit.action_progress -= 1
+            self._emit("turn.ended", "status.bleed", unit_id, unit_id,
+                       ["domain.turn_order", "trigger.turn_start"],
+                       amount={"skipped": 1, "reason": "defeated_by_dot"})
+            return False
         if unit.stunned_turns:
             before = unit.stunned_turns
             unit.stunned_turns -= 1
@@ -984,7 +1113,7 @@ class Battle:
         targets = [self.units[uid] for uid in target_ids if self.units[uid].alive]
         if not targets:
             raise ValueError("Attack requires at least one living target")
-        total = round_value(Fraction(actor.spec.stats.attack * multiplier_quarters, 4))
+        total = round_value(Fraction(actor.effective_attack * multiplier_quarters, 4))
         if distribution == "distributed" and len(targets) > 1:
             base, remainder = divmod(total, len(targets))
             amounts = [base + (1 if i < remainder else 0) for i in range(len(targets))]
@@ -1020,7 +1149,9 @@ class Battle:
             vulnerability_percent = target.vulnerability_percent
             after_vulnerability = round_value(
                 Fraction(after_defense * (100 + vulnerability_percent), 100))
-            applied = min(target.current_hp, after_vulnerability)
+            fortified = min(50, target.fortified_percent)
+            final_damage = round_value(Fraction(after_vulnerability * (100 - fortified), 100))
+            applied = min(target.current_hp, final_damage)
             before = target.current_hp
             sponsor_sources = (list(actor.basic_bonus_sources)
                                if mechanic_id.endswith(".basic_attack") else [])
@@ -1031,7 +1162,7 @@ class Battle:
             else:
                 base_quarters = multiplier_quarters
             replay = {
-                "kind": "attack", "attack": actor.spec.stats.attack,
+                "kind": "attack", "attack": actor.effective_attack,
                 "base_multiplier_quarters": base_quarters,
                 "sponsor_quarters_per_100": (3 if actor.spec.character == "soul"
                                             else actor.spec.basic_multiplier_quarters),
@@ -1044,7 +1175,7 @@ class Battle:
                 "distribution": distribution,
                 "defense_factor": {"numerator": defense_factor.numerator,
                                    "denominator": defense_factor.denominator},
-                "hp_before": before,
+                "hp_before": before, "fortified_percent": fortified,
             }
             target.current_hp -= applied
             if target.current_hp == 0:
@@ -1064,15 +1195,17 @@ class Battle:
                                "after_defense": after_defense,
                                "vulnerability_percent": vulnerability_percent,
                                "vulnerability_bonus": after_vulnerability - after_defense,
-                               "final_before_hp_cap": after_vulnerability,
+                               "final_before_hp_cap": final_damage,
+                               "fortified_percent": fortified,
+                               "fortified_prevented": after_vulnerability - final_damage,
                                "bonus_damage": max(0, after_vulnerability - amount),
                                "defense_factor": {
                                    "numerator": defense_factor.numerator,
                                    "denominator": defense_factor.denominator},
-                               "attacker_attack": actor.spec.stats.attack,
+                               "attacker_attack": actor.effective_attack,
                                "physical_defense": target.spec.stats.physical_defense,
                                "magical_defense": target.spec.stats.magical_defense,
-                               "overkill": after_vulnerability - applied, "applied": applied,
+                               "overkill": final_damage - applied, "applied": applied,
                                "damage_type": damage_type, "target_shape": target_shape,
                                "damage_distribution": distribution,
                                "multiplier_quarters": multiplier_quarters, "unit": "HP",
@@ -1161,6 +1294,7 @@ class Battle:
             vulnerability_percent = target.vulnerability_percent
             final_amount = round_value(Fraction(
                 ricochet_amount * (100 + vulnerability_percent), 100))
+            final_amount = round_value(Fraction(final_amount * (100 - min(50, target.fortified_percent)), 100))
             applied = min(before, final_amount)
             target.current_hp -= applied
             if target.current_hp == 0:
@@ -1191,6 +1325,7 @@ class Battle:
                         "unit": "HP",
                         "hpi_replay": {
                             "kind": "fixed_after_defense", "amount": ricochet_amount,
+                            "fortified_percent": min(50, target.fortified_percent),
                             "source_damage_event_ids": damage_events,
                             "hp_before": before, "vulnerability_sources": [
                                 {"source_id": effect.source_id, "percent": effect.percent,
@@ -1283,7 +1418,7 @@ class Battle:
         Negative defense therefore produces a damage factor above one. HP
         damage is rounded only after applying the full rational factor.
         """
-        attack = attacker.spec.stats.attack
+        attack = attacker.effective_attack
         if damage_type == "true" or attack == 0:
             return raw_damage, Fraction(1)
 
@@ -1298,6 +1433,7 @@ class Battle:
         else:
             raise ValueError(f"Unknown damage type: {damage_type}")
 
+        defense *= Fraction(100 - attacker.spec.defense_ignore_percent, 100)
         factor = max(Fraction(0), (Fraction(attack) - defense) / attack)
         return round_value(raw_damage * factor), factor
 
