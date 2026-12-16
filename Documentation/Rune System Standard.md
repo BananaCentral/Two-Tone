@@ -79,8 +79,8 @@ Set abilities do not change the Rune's stat value budget. Their effects are trac
 
 ## 7. Implementation scope
 
-[Rune equipment](../runes.py) validates stat choices, adds stat bonuses and calculates active set strengths. The five proposed abilities are defined in [Phase 1 Rune Sets](Phase%201%20Rune%20Sets.md). Their combat integration remains pending approval of the draft timing rules. Combat effects should use the [Event and Tag Standard](Event%20and%20Tag%20Standard.md) for source and effect tracking.
+[Rune equipment](../runes.py) validates stat choices, adds stat bonuses and calculates active set strengths. The five proposed abilities are defined in [Phase 1 Rune Sets](Phase%201%20Rune%20Sets.md). The combat hooks implement the draft timing rules; see [Phase 1 Rune Set Performance](Phase%201%20Rune%20Set%20Performance.md) for the test assumptions and results. Combat effects should use the [Event and Tag Standard](Event%20and%20Tag%20Standard.md) for source and effect tracking.
 
 ## 8. Stat-only benchmark
 
-Run `python rune_benchmark.py` to compare four-Rune builds against the expanded Phase 1 roster. The benchmark uses 50 paired seeds per profile and excludes set effects. The proposed abilities are documented separately and are not yet integrated into combat. See [rune-four-stat-benchmark.json](../Reports/rune-four-stat-benchmark.json) for results. The earlier three-Rune benchmark is a historical comparison.
+Run `python rune_benchmark.py` to compare four-Rune builds against the expanded Phase 1 roster. The benchmark uses 50 paired seeds per profile and excludes set effects. Use `python rune_set_benchmark.py` to test the implemented set effects separately. See [rune-four-stat-benchmark.json](../Reports/rune-four-stat-benchmark.json) for results. The earlier three-Rune benchmark is a historical comparison.
