@@ -28,7 +28,17 @@ Each test battle continues until it concludes. Basic and Skill weights determine
 
 The three tests have equal weight in the final averages.
 
-This draft interprets weights as probabilities at legal action decisions. If Skill is unavailable, it is omitted from the action choice; if Basic is the only legal normal action, Basic is selected. At the start of each ally's turn, if that character's Ultimate is ready, roll once using that test's Ultimate activation weight. On success, activate the Ultimate, then continue to the normal Basic-or-Skill choice. On failure, do not retry until the character's next turn, even if the Ultimate becomes ready during the current turn. This is a benchmark-controller policy; the game rule still allows an Ultimate at any time. Random-trial count remains to be fixed in the benchmark configuration.
+For automated rating runs, choose each allied single-target attack's target using these weights:
+
+| Target strategy | Weight |
+|---|---:|
+| Lowest current HP | 50 |
+| Highest current HP | 30 |
+| Random living enemy | 20 |
+
+Draw uniformly from 1 through 100 and select by the cumulative weights. If the chosen HP strategy has multiple tied targets, choose uniformly among those ties using the battle seed. For Allied Blast attacks, the current runner selects a center that reaches the most living enemies and breaks ties with the seed. AoE attacks target every living enemy. Enemy target selection is defined separately in the [Base Mechanics Standard](Base%20Mechanics%20Standard.md).
+
+This draft interprets action weights as probabilities at legal action decisions. If Skill is unavailable, it is omitted from the action choice; if Basic is the only legal normal action, Basic is selected. At the start of each ally's turn, if that character's Ultimate is ready, roll once using that test's Ultimate activation weight. On success, activate the Ultimate, then continue to the normal Basic-or-Skill choice. On failure, do not retry until the character's next turn, even if the Ultimate becomes ready during the current turn. This is a benchmark-controller policy; the game rule still allows an Ultimate at any time. Random-trial count remains to be fixed in the benchmark configuration.
 
 ## 4. HPI quota and HPI score
 
