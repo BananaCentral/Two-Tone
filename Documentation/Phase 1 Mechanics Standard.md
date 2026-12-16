@@ -1,7 +1,7 @@
 # Two-Tone Phase 1 Mechanics Standard
 
 **Status** — Approved design standard  
-**Scope** — Recoil, Attack Boost, Fortified, and Bleed
+**Scope** — Recoil, Attack Boost, Fortified, Bleed, and Echo
 
 ## 1. Shared rules
 
@@ -54,7 +54,24 @@ Bleed damage per turn = round_nearest(maximum HP × 2 / 100)
 
 An entity with 100 maximum HP and three Bleed stacks takes 2 damage on each of its next three turns, consuming one stack each turn. The total is 6 HP before any other applicable effects.
 
-## 6. Event tracking
+## 6. Echo
+
+Echo captures a source-specified percentage of the actual HP lost from one attack across all its targets. Overkill is excluded. It distributes the resulting pool evenly among all living opponents of the Echo source, including original targets that remain alive.
+
+```text
+source HP lost = sum(actual HP lost from the original attack)
+Echo pool = round_nearest(source HP lost × Echo percent / 100)
+```
+
+If an attack removes 100 HP from each of three enemies and Echo is 20%, the pool is 60. With three living enemies, each receives 20 True Damage.
+
+True Damage ignores Physical and Magical Defense. Vulnerability and Fortified still apply to each recipient under the normal damage rules. The pool is calculated once before applying Echo damage.
+
+For whole-number distribution, divide the pool evenly and assign remaining points in field formation order. For example, 20 across three enemies gives 7, 7, and 6. No Echo damage is applied if no opponents remain. Echo cannot capture another Echo or other reaction damage.
+
+The source that grants Echo defines its trigger and percentage. No Phase 1 character is assigned Echo by default.
+
+## 7. Event tracking
 
 | Mechanic | Category | Record |
 |---|---|---|
@@ -62,9 +79,12 @@ An entity with 100 maximum HP and three Bleed stacks takes 2 damage on each of i
 | Attack Boost | Buff | Source, target, percentage, base Attack, effective Attack, duration |
 | Fortified | Buff | Source, target, percentage, combined capped reduction, damage prevented, duration |
 | Bleed | DoT | Source, target, stack count before and after, maximum HP, tick damage |
+| Echo | Damage mechanic | Source, original damage event IDs, combined actual HP loss, percentage, pool, recipient shares and actual HP lost |
 
 Track separate sources and causal links so the [HPI rating standard](Character%20Performance%20and%20HPI%20Rating%20Standard.md) can attribute effects. Record actual HP loss after applicable reductions and HP caps. Bleed ticks consume one stack even when rounding produces zero damage.
 
-## 7. Implementation scope
+## 8. Implementation scope
 
 The simulator implements these mechanics. Effect durations for individual sources and the ordering of simultaneous start-of-turn effects remain to be specified where needed.
+
+Echo is available through `Battle.apply_echo` or the optional `echo_percent` argument to the attack resolver. Its damage and upstream HP loss are linked in the event log and included in HPI attribution. The source mechanic must explicitly invoke Echo.
