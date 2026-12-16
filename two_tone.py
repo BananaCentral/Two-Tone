@@ -6,9 +6,10 @@ player (including an AI player) can inspect state and choose actions.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from typing import Any, Iterable
+from rune_combat import RuneCombatMixin
 
 
 def round_ratio(numerator: int, denominator: int) -> int:
@@ -55,6 +56,7 @@ class UnitSpec:
     starting_speed_boost_percent: int = 0
     starting_fortified_percent: int = 0
     defense_ignore_percent: int = 0
+    rune_set_strengths: tuple[tuple[str, int], ...] = ()
 
     def __post_init__(self) -> None:
         if self.side not in {"ally", "enemy"}:
@@ -157,7 +159,7 @@ def enemy_spec(unit_id: str, name: str, stats: Stats, *,
                     basic_multiplier_quarters=quarters)
 
 
-class Battle:
+class _BattleCore:
     """Battle state and deterministic action resolver.
 
     The caller controls the player: inspect ``ready_turns`` and
@@ -287,6 +289,7 @@ class Battle:
                     "stunned_turns": unit.stunned_turns,
                     "enhance_stacks": unit.enhance_stacks,
                     "next_basic_amplification_percent": unit.next_basic_amplification_percent,
+                    "rune_sets": self.rune_state(unit_id),
                     "follow_up_charges": unit.follow_up_charges,
                     "marks": dict(unit.marks),
                     "mark_stacks": {"exposed": len(unit.exposed_stacks)},
@@ -600,15 +603,7 @@ class Battle:
         before_current = target.current_hp
         new_current = (0 if target.downed else
                        round_value(Fraction(before_current * new_max, old_max)))
-        target.spec = UnitSpec(
-            unit_id=target.spec.unit_id, name=target.spec.name, side=target.spec.side,
-            stats=Stats(new_max, target.spec.stats.attack,
-                        target.spec.stats.physical_defense,
-                        target.spec.stats.magical_defense,
-                        target.spec.stats.speed),
-            character=target.spec.character, ultimate_cost=target.spec.ultimate_cost,
-            basic_damage_type=target.spec.basic_damage_type,
-            basic_multiplier_quarters=target.spec.basic_multiplier_quarters)
+        target.spec = replace(target.spec, stats=replace(target.spec.stats, hp=new_max))
         target.current_hp = new_current
         event_id = self._emit("health.max_changed", source_id, source_id, target_id,
                               ["domain.health", "effect.vitality"],
@@ -1563,3 +1558,7 @@ class Battle:
     @staticmethod
     def _opposing_side(actor: UnitState) -> str:
         return "enemy" if actor.spec.side == "ally" else "ally"
+
+
+class Battle(RuneCombatMixin, _BattleCore):
+    """Combat resolver with Phase 1 Rune Set hooks."""
