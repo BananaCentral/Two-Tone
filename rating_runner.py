@@ -17,9 +17,9 @@ TEST_PROFILES = {
     "skill_focused": {"basic": 25, "skill": 75, "ultimate": 75},
     "balanced": {"basic": 50, "skill": 50, "ultimate": 50},
 }
-# 100 paired trials gives a worst-case Wilson 95% win-rate margin of about
-# 9.6 percentage points for the initial Grunt pilot.
-DEFAULT_SEEDS = tuple(range(100))
+# 50 paired trials gives a worst-case Wilson 95% win-rate margin of about
+# 13.4 percentage points per profile and encounter.
+DEFAULT_SEEDS = tuple(range(50))
 
 SINGLE_TARGET_WEIGHTS = {"lowest_hp": 50, "highest_hp": 30, "random": 20}
 
