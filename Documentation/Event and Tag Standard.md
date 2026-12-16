@@ -206,3 +206,7 @@ Each lifecycle event for the same effect shares an `effect_instance_id`. The `ca
 - Vulnerability sources are additive, separately tracked debuff instances; damage events record their combined percentage.
 - Execution outcomes use `effect.execute`.
 - Battle summaries and character ratings are derived from the event log, not separately maintained counters.
+
+## Phase 1 Echo
+
+Echo uses `mechanic.echo` with `trigger.reaction`, `target.aoe`, and `distribution.distributed`. Its damage events use `damage.true`. Record the source damage event IDs, combined actual HP loss, Echo percentage, pool, and each target’s share. Echo cannot trigger itself.
