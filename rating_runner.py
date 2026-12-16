@@ -150,6 +150,9 @@ def _perform_ally_turn(battle: Phase1Battle, actor_id: str,
         return
     actor = battle.units[actor_id]
     _use_ultimate(battle, actor_id, profile)
+    if battle.outcome is not None:
+        battle.end_turn()
+        return
     choice = _weighted_action(battle, actor_id, profile)
     character = actor.spec.character
 
