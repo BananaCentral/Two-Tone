@@ -18,7 +18,7 @@ The HPI quota is calculated from a four-member reference team of identical Base 
 
 ### Reference simulation implementation
 
-[reference_quota.py](../reference_quota.py) runs the four identical reference members against each Phase 1 Grunt lineup. Each non-stunned turn first checks Ultimate availability and its activation weight, then contributes one Passive quota, then chooses Basic or Skill if the battle is still active. A started turn earns Passive quota even if its Ultimate ends the battle. Reference Passive and other actions use their shape-averaged scalar as single-target True Damage to advance the battle timeline. Quota is the face value before HP caps, including overkill. This is a reference modeling choice and does not define a playable Passive or target shape.
+[reference_quota.py](../reference_quota.py) runs the four identical reference members against each Phase 1 lineup. Each non-stunned turn first checks Ultimate availability and its activation weight, then contributes one Passive quota, then chooses Basic or Skill if the battle is still active. A started turn earns Passive quota even if its Ultimate ends the battle. Reference Passive and other actions use their shape-averaged scalar as single-target True Damage to advance the battle timeline. Quota is the face value before HP caps, including overkill. This is a reference modeling choice and does not define a playable Passive or target shape.
 
 The runner averages unrounded per-member totals within each profile, then averages the three profiles and rounds once for the published quota. The seed set is shared across profiles. Reference and rated runs should use matching encounters and seeds.
 
@@ -147,7 +147,7 @@ Numerical ratings are comparable only when Base Mechanics and character runs use
 - Ultimate-check timing
 - The fixed pilot seed set and trial count; later benchmark changes must record a new seed set or version
 
-These benchmark details are not defined by this standard yet. The standard fixes the rating method; numerical quotas require a published benchmark configuration.
+The expanded Phase 1 configuration uses three lineups per tier and 100 paired seeds per profile. The Grunt lineups contain five identical Grunts. Each Elite lineup contains Tiger, Unicorn and one Grunt. Each Boss lineup contains Bear and two different Grunts. See [Phase 1 Character Ratings](Phase%201%20Character%20Ratings.md) for the exact formations and results. All nine lineups have equal weight.
 
 ## 9. Event reporting
 
