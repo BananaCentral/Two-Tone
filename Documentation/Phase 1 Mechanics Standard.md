@@ -100,6 +100,6 @@ Track separate sources and causal links so the [HPI rating standard](Character%2
 
 ## 9. Implementation scope
 
-The simulator implements Recoil, Attack Boost, Fortified, Bleed, and Echo. Amplification is documented here and awaits combat integration. Effect durations for individual sources and the ordering of simultaneous start-of-turn effects remain to be specified where needed.
+The simulator implements Recoil, Attack Boost, Fortified, Bleed, Echo, and Amplification. Sponsor applies Amplification to the next Basic Attack. Effect durations for individual sources and the ordering of simultaneous start-of-turn effects remain to be specified where needed.
 
 Echo is available through `Battle.apply_echo` or the optional `echo_percent` argument to the attack resolver. Its damage and upstream HP loss are linked in the event log and included in HPI attribution. The source mechanic must explicitly invoke Echo.
