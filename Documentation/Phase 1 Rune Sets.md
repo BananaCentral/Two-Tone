@@ -1,0 +1,76 @@
+# Two-Tone Phase 1 Rune Sets
+
+**Status** — Draft for approval
+
+## 1. Equipment and strength
+
+The [Rune System Standard](Rune%20System%20Standard.md) defines four equipment slots and two distinct 25% stats per Rune. Two matching Runes activate a set at 50% strength. Four matching Runes activate it at 100% strength. A single Rune grants no set ability.
+
+The following values follow the existing half-strength rule. Cooldown lengths remain unchanged at both strengths in this draft.
+
+| Set | 100% strength | 50% strength | Cooldown |
+|---|---|---|---|
+| Amplify | +50% next Basic Attack damage | +25% | 1 turn |
+| Recycle | Restore 2 shared Skill Points | Restore 1 | 2 turns |
+| Aftermath | 50% Echo | 25% Echo | 1 turn |
+| Unity | 25% Action Advance | 13% Action Advance | 1 turn |
+| Dark Matter | 100% Action Delay | 50% Action Delay | 1 turn |
+
+Unity's half-strength value is 12.5% before rounding. The [Value Standard](Value%20Standard.md) rounds it to 13%.
+
+## 2. Amplify
+
+Increase the wearer's next Basic Attack damage by 50%. After the wearer lands a Basic Attack, Amplify enters its one-turn cooldown.
+
+The bonus applies to the next Basic Attack as a whole. The draft treats a landed attack as one activation even if it hits multiple targets.
+
+## 3. Recycle
+
+When the wearer uses a Skill, restore two shared Skill Points. After restoring Skill Points, Recycle enters its two-turn cooldown.
+
+Restoration respects the party's maximum Skill Points. The draft assumes the cooldown starts only if at least one point is actually restored.
+
+## 4. Aftermath
+
+When the wearer attacks with a Skill, apply 50% [Echo](Phase%201%20Mechanics%20Standard.md#6-echo). After Echo is applied, Aftermath enters its one-turn cooldown.
+
+Echo captures actual HP lost from the Skill across its targets, excludes overkill, and distributes the resulting pool among all living enemies as True Damage. A multi-hit Skill is treated as one source for this draft.
+
+## 5. Unity
+
+When an ally targets another ally with a Skill, Action Advance all living allies, including the user, by 25%. Unity then enters its one-turn cooldown.
+
+The draft reads the trigger as any allied unit using a Skill on a different allied unit. Confirm whether only the wearer should be able to trigger Unity.
+
+## 6. Dark Matter
+
+When an ally uses an Ultimate, Action Delay all living enemies by 100%. Dark Matter then enters its one-turn cooldown.
+
+The draft reads the trigger as any allied unit using an Ultimate. Confirm whether only the wearer should be able to trigger Dark Matter.
+
+## 7. Cooldowns and timing
+
+These timing rules are proposed for consistent implementation and need approval.
+
+- Each equipped set has its own cooldown on its wearer. Different wearers track their own copies.
+- Sets begin ready at battle start.
+- Cooldowns count the wearer's turns, including turns lost to Stun.
+- A cooldown begins after its trigger resolves. The turn in which it activates does not consume a cooldown turn.
+- A one-turn cooldown blocks the next full wearer turn and becomes ready afterward. A two-turn cooldown blocks the next two full wearer turns.
+- Action Advance and Action Delay use the [Turn and Cycle Standard](Turn%20and%20Cycle%20Standard.md). They change progress by the specified fraction of one full turn.
+
+## 8. Events and HPI
+
+Record the set ID, wearer, triggering action, strength, effect amount, affected units, and cooldown before and after each activation or tick. Link effect events to the triggering action using the [Event and Tag Standard](Event%20and%20Tag%20Standard.md).
+
+Track actual SP restored, HP damage from Echo, and progress changes from Action Advance or Action Delay. HPI attribution should preserve causal links to the Rune source.
+
+## 9. Decisions before implementation
+
+- Confirm whether Unity and Dark Matter trigger from any ally or only the wearer.
+- Confirm the cooldown timing in section 7 and whether multiple wearers can trigger from the same action.
+- Confirm whether Soul's non-turn-consuming Enhance counts as a Skill for Recycle. Aftermath requires a damaging Skill.
+- Confirm whether an Aftermath activation with zero captured damage starts cooldown, and whether an Amplify bonus remains available if the Basic Attack removes no HP.
+- Confirm the proposed 13% half-strength Unity rounding.
+
+No combat hooks or benchmark changes are included in this documentation draft.
