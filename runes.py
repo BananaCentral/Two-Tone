@@ -42,7 +42,7 @@ class EquippedRunes:
 def equip_runes(unit: UnitSpec, runes: Iterable[Rune]) -> EquippedRunes:
     """Add Rune stats to a fresh spec and report active set strengths.
 
-    Individual set effects are resolved by the caller once defined.
+    Active set strengths are attached to the equipped unit for combat resolution.
     """
     runes = list(runes)
     if len(runes) > 4:
@@ -56,7 +56,9 @@ def equip_runes(unit: UnitSpec, runes: Iterable[Rune]) -> EquippedRunes:
     strengths = {key: (100 if count == 4 else 50)
                  for key, count in counts.items() if count >= 2}
     stats = Stats(*(getattr(unit.stats, stat) + bonuses[stat] for stat in STAT_NAMES))
-    return EquippedRunes(replace(unit, stats=stats), bonuses, strengths)
+    normalized = {key.strip().lower().replace(" ", "_"): value for key, value in strengths.items()}
+    return EquippedRunes(replace(unit, stats=stats, rune_set_strengths=tuple(sorted(normalized.items()))),
+                         bonuses, strengths)
 
 
 def scale_effect(value: int, strength_percent: int) -> int:
