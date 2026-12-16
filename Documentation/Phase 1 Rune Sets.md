@@ -10,7 +10,7 @@ The following values follow the existing half-strength rule. Cooldown lengths re
 
 | Set | 100% strength | 50% strength | Cooldown |
 |---|---|---|---|
-| Amplify | +50% next Basic Attack damage | +25% | 1 turn |
+| Amplify | 50% next Basic Attack Amplification | 25% | 1 turn |
 | Recycle | Restore 2 shared Skill Points | Restore 1 | 2 turns |
 | Aftermath | 50% Echo | 25% Echo | 1 turn |
 | Unity | 25% Action Advance | 13% Action Advance | 1 turn |
@@ -20,7 +20,7 @@ Unity's half-strength value is 12.5% before rounding. The [Value Standard](Value
 
 ## 2. Amplify
 
-Increase the wearer's next Basic Attack damage by 50%. After the wearer lands a Basic Attack, Amplify enters its one-turn cooldown.
+Apply 50% [Amplification](Phase%201%20Mechanics%20Standard.md#7-amplification) to the wearer's next Basic Attack. After the wearer lands a Basic Attack, the Amplify Rune Set enters its one-turn cooldown. At half strength, it grants 25% Amplification.
 
 The bonus applies to the next Basic Attack as a whole. The draft treats a landed attack as one activation even if it hits multiple targets.
 
