@@ -47,12 +47,14 @@ SKILL_ACTIONS = {
     "dawn": "sponsor",
     "dylan": "first_strike",
     "luna": "exposed",
+    "logan": "blood_shield",
 }
 ULTIMATE_ACTIONS = {
     "soul": "lethal_slash",
     "dawn": "investment_ultimate",
     "dylan": "ambush",
     "luna": "meteor_shower",
+    "logan": "blood_thirst",
 }
 
 
@@ -116,6 +118,8 @@ def _weighted_action(battle: Phase1Battle, actor_id: str,
     can_skill = battle.skill_points > 0 and actor_id in battle.units
     character = battle.units[actor_id].spec.character
     can_skill = can_skill and character in SKILL_ACTIONS
+    if character == "logan":
+        can_skill = can_skill and battle._can_blood_shield(battle.units[actor_id])
     eligible = [("basic", profile["basic"])]
     if can_skill:
         eligible.append(("skill", profile["skill"]))
@@ -222,8 +226,11 @@ def _perform_ally_turn(battle: Phase1Battle, actor_id: str,
     if choice == "skill" and character == "luna":
         battle.act(actor_id, "exposed")
         return
+    if choice == "skill" and character == "logan":
+        battle.act(actor_id, "blood_shield")
+        return
 
-    if character == "dylan":
+    if character in {"dylan", "logan"}:
         target_id = choose_blast_center(battle, actor_id)
     elif character in {"soul", "dawn"}:
         target_id = choose_single_enemy_target(battle, actor_id)
