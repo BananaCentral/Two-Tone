@@ -24,25 +24,27 @@ The initial engine supports:
 - HP damage, Heal, Overheal, Revive, Vitality, and Stun duration countdown.
 - Structured event records with mechanic IDs, tags, causal links, and resolved
   values.
+- Seeded Phase 1 Grunt action selection and single-target selection through
+  [enemy_controller.py](enemy_controller.py).
 
-Enemy tiers and weighted attack-category selection are documented in the
-[Base Mechanics Standard](Documentation/Base%20Mechanics%20Standard.md), and Phase 1 Grunt kits are in the
-[Phase 1 Enemy Sheets](Documentation/Phase%201%20Enemy%20Sheets.md). The
-engine does not yet implement the documented enemy action and target-selection policy; a
-controller chooses enemy actions through the same action interface.
+The enemy controller applies Monkey, Goblin, and Slime Passives after attacks
+and selects a random living ally for each single-target Grunt attack. Grunts
+have only a Basic Attack, so the documented 60/30/10 category weights reduce
+to Basic every time. Elite and Boss behavior is not implemented yet.
 General status stacking, Speed Boost, Slow, Action Delay, Shields, and other
 mechanics can be added as their rules are defined.
 
 ## Character rating
 
-The draft method for testing full team compositions, averaging individual character ratings across teams, calculating HPI quotas, applying three weighted action tests, and combining HPI with Win Rate is documented in [Character Performance and HPI Rating Standard](Documentation/Character%20Performance%20and%20HPI%20Rating%20Standard.md). The [Base Mechanics Standard](Documentation/Base%20Mechanics%20Standard.md) defines enemy tier stats and attack-category weights. Benchmark team, enemy target selection, and encounter details are still pending.
+The draft method for testing full team compositions, averaging individual character ratings across teams, calculating HPI quotas, applying three weighted action tests, and combining HPI with Win Rate is documented in [Character Performance and HPI Rating Standard](Documentation/Character%20Performance%20and%20HPI%20Rating%20Standard.md). The HPI and Win Rate rating runner is not implemented yet. It still needs a standardized ally target policy, Elite and Boss kits, a complete benchmark configuration, and a chosen randomized trial count and seed set.
 
 ## Programmatic interface
 
 The engine uses only the Python standard library. A controller constructs a
 battle, asks which units are ready, inspects available actions, then submits
-one action. The assistant can use this interface to play; the user does not
-need to provide action commands.
+one ally action. Use `Phase1Battle` and `run_enemy_turn()` to resolve Grunt
+turns with seeded decisions. The assistant can use this interface to play; the
+user does not need to provide action commands.
 
 ```python
 from two_tone import Battle, Stats, dawn_spec, enemy_spec, luna_spec, soul_spec
