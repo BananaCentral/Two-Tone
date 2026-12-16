@@ -85,3 +85,21 @@ The approved [Rune System Standard](Documentation/Rune%20System%20Standard.md) d
 Run `python rune_benchmark.py` for the stat-only Phase 1 comparison. Results are in [rune-four-stat-benchmark.json](Reports/rune-four-stat-benchmark.json).
 
 The earlier three-Rune results remain in [rune-stat-benchmark.json](Reports/rune-stat-benchmark.json) as a historical comparison.
+
+## Benchmark performance
+
+Both benchmark commands run independent seeded battles in a process pool by
+default, using up to four workers. Set the worker count explicitly as needed.
+
+```sh
+python rating_report.py --workers 4
+python rune_benchmark.py --workers 4
+python rating_report.py --workers 1  # serial execution
+```
+
+The pool preserves seed order and uses the same battle engine, HPI attribution,
+and reference quotas as serial execution. Exact integer ratio rounding avoids
+floating-point differences. Runtime depends on available CPU capacity and
+process startup overhead. The Python APIs default to one worker; pass
+`workers=4` to `evaluate_team`, `run_phase1`, or `run_rune_benchmark` to
+enable parallel execution.
