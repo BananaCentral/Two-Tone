@@ -7,7 +7,7 @@ from math import sqrt
 import random
 from typing import Any, Iterable
 
-from enemy_controller import Phase1Battle, phase1_grunts, run_enemy_turn
+from enemy_controller import Phase1Battle, phase1_enemies, run_enemy_turn
 from hpi_attribution import attribute_hpi
 from two_tone import UnitSpec, round_value
 
@@ -223,7 +223,7 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
     if profile_name not in TEST_PROFILES:
         raise ValueError(f"Unknown test profile: {profile_name}")
     profile = TEST_PROFILES[profile_name]
-    battle = Phase1Battle(allies, phase1_grunts(grunt_kinds), seed=seed)
+    battle = Phase1Battle(allies, phase1_enemies(grunt_kinds), seed=seed)
     # Independent streams keep action-policy draws from shifting enemy and
     # target draws. The same seed set can be paired across the three profiles.
     battle.action_rng = random.Random(seed + 1_000_003)
