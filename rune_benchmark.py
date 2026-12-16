@@ -1,6 +1,6 @@
 """Compare four-Rune, two-stat builds against Phase 1 encounters.
 
-Set effects are excluded until individual Rune Set abilities are defined.
+This stat-only benchmark excludes set effects. Use rune_set_benchmark.py for active sets.
 """
 
 from __future__ import annotations
@@ -71,7 +71,7 @@ def _run_rune_benchmark(seeds: Iterable[int], executor) -> dict:
         }
     return {"rune_system": "four slots, two 25% stats per Rune",
             "seeds": seeds, "set_effects_applied": False,
-            "note": "All four characters use the same stat build. Set abilities are undefined.",
+            "note": "All four characters use the same stat build. Set effects are excluded in this stat-only benchmark.",
             "builds": results}
 
 
