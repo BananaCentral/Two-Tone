@@ -103,3 +103,7 @@ floating-point differences. Runtime depends on available CPU capacity and
 process startup overhead. The Python APIs default to one worker; pass
 `workers=4` to `evaluate_team`, `run_phase1`, or `run_rune_benchmark` to
 enable parallel execution.
+
+## Phase 1 Rune Set performance
+
+Run `python rune_set_benchmark.py --workers 4` to compare active sets at fixed stats. See [Phase 1 Rune Set Performance](Documentation/Phase%201%20Rune%20Set%20Performance.md) for results and timing assumptions.
