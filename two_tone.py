@@ -11,12 +11,20 @@ from fractions import Fraction
 from typing import Any, Iterable
 
 
+def round_ratio(numerator: int, denominator: int) -> int:
+    """Round an exact ratio to nearest integer, with halves away from zero."""
+    if denominator <= 0:
+        raise ValueError("Denominator must be positive")
+    if numerator < 0:
+        return -((-2 * numerator + denominator) // (2 * denominator))
+    return (2 * numerator + denominator) // (2 * denominator)
+
+
 def round_value(value: Fraction | int) -> int:
-    """Round to nearest whole number; exact halves round up."""
-    value = Fraction(value)
-    if value >= 0:
-        return (2 * value.numerator + value.denominator) // (2 * value.denominator)
-    return -round_value(-value)
+    """Round to nearest whole number; exact halves round away from zero."""
+    if isinstance(value, int):
+        return value
+    return round_ratio(value.numerator, value.denominator)
 
 
 @dataclass(frozen=True)
@@ -103,11 +111,11 @@ class UnitState:
 
     @property
     def effective_attack(self) -> int:
-        return round_value(Fraction(self.spec.stats.attack * (100 + self.attack_boost_percent), 100))
+        return round_ratio(self.spec.stats.attack * (100 + self.attack_boost_percent), 100)
 
     @property
     def effective_speed(self) -> int:
-        return round_value(Fraction(self.spec.stats.speed * (100 + self.speed_boost_percent), 100))
+        return round_ratio(self.spec.stats.speed * (100 + self.speed_boost_percent), 100)
 
     @property
     def vulnerability_percent(self) -> int:
