@@ -16,6 +16,12 @@ PHASE1_LINEUPS = {
     "monkeys": ("monkey",) * 5,
     "goblins": ("goblin",) * 5,
     "slimes": ("slime",) * 5,
+    "tiger_unicorn_monkey": ("tiger", "unicorn", "monkey"),
+    "tiger_unicorn_goblin": ("tiger", "unicorn", "goblin"),
+    "tiger_unicorn_slime": ("tiger", "unicorn", "slime"),
+    "bear_monkey_goblin": ("bear", "monkey", "goblin"),
+    "bear_goblin_slime": ("bear", "goblin", "slime"),
+    "bear_slime_monkey": ("bear", "slime", "monkey"),
 }
 PHASE1_ROSTER = (soul_spec, dawn_spec, dylan_spec, luna_spec)
 
