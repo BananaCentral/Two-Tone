@@ -98,14 +98,20 @@ class Phase1Battle(Battle):
 
         for target_id in target_ids:
             target = self.units[target_id]
-            if not target.alive:
-                continue
             if actor.spec.character == "monkey":
                 roll_event = self._passive_roll(actor, target, "monkey.banana_peel",
                                                 action_id, chance=20)
                 roll = self.events[-1]["amount"]["roll"]
                 if roll <= 20:
-                    if target.stunned_turns:
+                    if not target.alive:
+                        self._emit(
+                            "status.application_skipped", "monkey.banana_peel",
+                            actor.spec.unit_id, target_id,
+                            ["domain.status", "effect.debuff", "effect.control"],
+                            amount={"reason": "target_no_longer_living",
+                                    "duration": 1, "unit": "target_turns"},
+                            caused_by=[roll_event])
+                    elif target.stunned_turns:
                         self._emit(
                             "status.application_skipped", "monkey.banana_peel",
                             actor.spec.unit_id, target_id,
@@ -133,9 +139,19 @@ class Phase1Battle(Battle):
                                       "after": self._fraction_text(actor.action_progress)},
                         caused_by=[roll_event])
             elif actor.spec.character == "slime":
-                self.apply_vulnerability(
-                    target_id, 20, 2, actor.spec.unit_id,
-                    caused_by=[action_id], mechanic_id="slime.residue")
+                if target.alive:
+                    self.apply_vulnerability(
+                        target_id, 20, 2, actor.spec.unit_id,
+                        caused_by=[action_id], mechanic_id="slime.residue")
+                else:
+                    self._emit(
+                        "status.application_skipped", "slime.residue",
+                        actor.spec.unit_id, target_id,
+                        ["domain.status", "effect.debuff"],
+                        amount={"reason": "target_no_longer_living",
+                                "vulnerability_percent": 20,
+                                "duration": 2, "unit": "target_turns"},
+                        caused_by=[action_id])
         return action_id
 
     def _passive_roll(self, actor: UnitState, target: UnitState, mechanic_id: str,
