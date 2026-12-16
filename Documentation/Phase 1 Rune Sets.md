@@ -71,4 +71,4 @@ Remaining proposed details for review
 - Confirm whether an Aftermath activation with zero captured damage starts cooldown and whether Amplify is consumed by a Basic Attack that removes no HP.
 - Confirm the 13% half-strength Unity rounding and the proposed unchanged cooldown lengths at half strength.
 
-No combat hooks or benchmark changes are included in this documentation draft.
+The combat hooks are implemented in [rune_combat.py](../rune_combat.py). The timing assumptions above are used by the [Phase 1 Rune Set benchmark](Phase%201%20Rune%20Set%20Performance.md) pending final approval.
