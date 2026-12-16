@@ -22,6 +22,7 @@ TEST_PROFILES = {
 DEFAULT_SEEDS = tuple(range(50))
 
 SINGLE_TARGET_WEIGHTS = {"lowest_hp": 50, "highest_hp": 30, "random": 20}
+SOUL_ENHANCE_WEIGHTS = {1: 40, 3: 30, 5: 20, 7: 10}
 
 # Arithmetic mean of each category's Single, Blast, and AoE multiplier.
 QUOTA_MULTIPLIER_QUARTERS = {
@@ -134,6 +135,30 @@ def _weighted_action(battle: Phase1Battle, actor_id: str,
     return selected
 
 
+
+def _weighted_soul_enhances(battle: Phase1Battle, actor_id: str) -> int:
+    """Roll only affordable counts, retaining each option's original weight."""
+    eligible = {count: weight for count, weight in SOUL_ENHANCE_WEIGHTS.items()
+                if count <= battle.skill_points}
+    if not eligible:
+        raise ValueError("Soul needs at least one Skill Point to select Skill")
+    total = sum(eligible.values())
+    draw = battle.action_rng.randint(1, total)
+    boundary = 0
+    selected = next(iter(eligible))
+    for count, weight in eligible.items():
+        boundary += weight
+        if draw <= boundary:
+            selected = count
+            break
+    battle._emit("action.policy_selected", "system.soul_enhance_count", actor_id, None,
+                 ["domain.turn_order", "domain.random"],
+                 amount={"weights": {str(k): v for k, v in eligible.items()},
+                         "draw": draw, "draw_range": [1, total], "selected": selected,
+                         "available_sp": battle.skill_points})
+    return selected
+
+
 def _use_ultimate(battle: Phase1Battle, actor_id: str,
                   profile: dict[str, int]) -> None:
     actor = battle.units[actor_id]
@@ -179,11 +204,12 @@ def _perform_ally_turn(battle: Phase1Battle, actor_id: str,
     choice = _weighted_action(battle, actor_id, profile)
     character = actor.spec.character
 
-    # Enhance does not consume a turn. Roll again at each legal decision,
-    # using the same profile until Basic ends the turn or Skill is unavailable.
-    while choice == "skill" and character == "soul":
-        battle.act(actor_id, "enhance")
-        choice = _weighted_action(battle, actor_id, profile)
+    # Roll once among affordable counts using their original weights.
+    # Recycle may restore SP during the chosen sequence.
+    if choice == "skill" and character == "soul":
+        count = _weighted_soul_enhances(battle, actor_id)
+        for _ in range(count):
+            battle.act(actor_id, "enhance")
 
     if choice == "skill" and character == "dawn":
         target_id = _highest_attack_ally(battle, actor_id)
