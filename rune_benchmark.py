@@ -1,0 +1,81 @@
+"""Compare legal Rune stat builds in the Phase 1 benchmark.
+
+Set abilities are excluded until individual Rune Sets have been designed.
+"""
+
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+import json
+from typing import Iterable
+
+from rating_report import PHASE1_LINEUPS, PHASE1_ROSTER
+from rating_runner import DEFAULT_SEEDS, TEST_PROFILES, run_weighted_battle
+from runes import Rune, equip_runes
+
+BUILD_RUNES = {
+    "unequipped": (),
+    "attack_main": (Rune("A", "attack", ("hp", "speed")),) * 3,
+    "hp_main": (Rune("A", "hp", ("attack", "speed")),) * 3,
+    "speed_main": (Rune("A", "speed", ("hp", "attack")),) * 3,
+    "hp_defense": (Rune("A", "hp", ("physical_defense", "magical_defense")),) * 3,
+}
+
+
+def encounter_tier(kinds: tuple[str, ...]) -> str:
+    return "boss" if "bear" in kinds else "elite" if (
+        "tiger" in kinds or "unicorn" in kinds) else "grunt"
+
+
+def run_rune_benchmark(seeds: Iterable[int] = DEFAULT_SEEDS) -> dict:
+    seeds = list(seeds)
+    if not seeds or len(set(seeds)) != len(seeds):
+        raise ValueError("Provide nonempty, unique seeds")
+    results = {}
+    for name, runes in BUILD_RUNES.items():
+        equipped = [equip_runes(factory(), runes) for factory in PHASE1_ROSTER]
+        team = [entry.unit for entry in equipped]
+        totals = {tier: Counter() for tier in ("grunt", "elite", "boss")}
+        lineups = {}
+        for label, enemies in PHASE1_LINEUPS.items():
+            tier = encounter_tier(enemies)
+            profiles = {}
+            for profile in TEST_PROFILES:
+                wins = 0
+                for seed in seeds:
+                    row = run_weighted_battle(team, enemies, profile, seed=seed)
+                    if row["outcome"] not in ("ally_victory", "enemy_victory"):
+                        raise RuntimeError(f"Incomplete battle: {label}, {profile}, {seed}")
+                    wins += row["outcome"] == "ally_victory"
+                profiles[profile] = {"wins": wins, "battles": len(seeds)}
+                totals[tier]["wins"] += wins
+                totals[tier]["battles"] += len(seeds)
+            lineups[label] = profiles
+        results[name] = {
+            "bonuses_per_character": equipped[0].bonuses,
+            "set_strengths_per_character": equipped[0].set_strengths,
+            "tiers": {
+                tier: {**dict(counts), "win_rate_percent": round(
+                    100 * counts["wins"] / counts["battles"], 2)}
+                for tier, counts in totals.items()},
+            "lineups": lineups,
+        }
+    return {"seeds": seeds, "set_effects_applied": False,
+            "note": "All four characters use the same stat build. Set abilities are undefined.",
+            "builds": results}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--seed-count", type=int, default=len(DEFAULT_SEEDS))
+    parser.add_argument("--start-seed", type=int, default=0)
+    args = parser.parse_args()
+    if args.seed_count < 1:
+        parser.error("--seed-count must be positive")
+    print(json.dumps(run_rune_benchmark(range(args.start_seed, args.start_seed + args.seed_count)),
+                     indent=2))
+
+
+if __name__ == "__main__":
+    main()
