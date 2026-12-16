@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from fractions import Fraction
 from math import sqrt
 import random
 from typing import Any, Iterable
 
 from enemy_controller import Phase1Battle, phase1_grunts, run_enemy_turn
-from two_tone import UnitSpec
+from two_tone import UnitSpec, round_value
 
 
 TEST_PROFILES = {
@@ -20,6 +21,24 @@ TEST_PROFILES = {
 DEFAULT_SEEDS = tuple(range(100))
 
 SINGLE_TARGET_WEIGHTS = {"lowest_hp": 50, "highest_hp": 30, "random": 20}
+
+# Arithmetic mean of each category's Single, Blast, and AoE multiplier.
+QUOTA_MULTIPLIER_QUARTERS = {
+    "passive": 2,
+    "basic": 3,
+    "skill": 5,
+    "ultimate": 7,
+}
+
+
+def quota_face_value(attack: int, ability_category: str) -> int:
+    """Return one action's shape-averaged face-value quota contribution."""
+    try:
+        quarters = QUOTA_MULTIPLIER_QUARTERS[ability_category]
+    except KeyError as exc:
+        raise ValueError(f"Unknown ability category: {ability_category}") from exc
+    return round_value(Fraction(attack * quarters, 4))
+
 
 SKILL_ACTIONS = {
     "soul": "enhance",
