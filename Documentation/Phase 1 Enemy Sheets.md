@@ -70,4 +70,4 @@ These explicit enemy stats take precedence over generic tier scaling. Each enemy
 
 Enemy action category weights are 60 Basic, 30 Special and 10 Ultimate, restricted to the categories available to the tier. Enemies spend no Skill Points or Energy. Single targets are selected uniformly among living allies. Blast chooses a center reaching the most living allies, with seeded random ties. AoE targets all living allies.
 
-See the [Phase 1 Mechanics Standard](Phase%201%20Mechanics%20Standard.md) for Bleed, Recoil, Attack Boost and Fortified. Bleed damage type remains a design decision. The current implementation provisionally resolves Bleed as fixed True Damage, subject to Vulnerability and Fortified.
+See the [Phase 1 Mechanics Standard](Phase%201%20Mechanics%20Standard.md) for Bleed, Recoil, Attack Boost and Fortified. Bleed deals True Damage, subject to Vulnerability and Fortified.
