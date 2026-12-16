@@ -157,4 +157,4 @@ Record Shield granted, absorbed damage, remaining Shield and source. Detailed in
 
 ## 14. Implementation status
 
-Siphon, Drain, Taunt, and the default Shield rules are approved design rules. Their simulator hooks and tests remain pending.
+Siphon, Drain, Taunt, and default stacking Shields are implemented in combat, including Logan's abilities and event records. Combat regression tests cover these hooks. HPI credit for sustain, protection, and Taunt-driven targeting remains pending. Rating reports reject unresolved attribution.
