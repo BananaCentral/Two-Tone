@@ -54,4 +54,4 @@ Record Siphon healing, Drain paid, Shields granted and absorbed, Vitality stack 
 
 ## Implementation status
 
-This sheet records the approved design. Simulator integration and tests for Logan and the new mechanics remain pending.
+Logan's combat hooks and regression tests are implemented. HPI credit for healing, shielding, and Taunt-driven targeting remains pending, so the rating report rejects Logan teams until that attribution is standardized and implemented.
