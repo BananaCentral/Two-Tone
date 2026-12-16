@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from math import sqrt
+import random
 from typing import Any, Iterable
 
-from enemy_controller import Phase1Battle, phase1_grunts
+from enemy_controller import Phase1Battle, phase1_grunts, run_enemy_turn
 from two_tone import UnitSpec
 
 
@@ -14,7 +16,7 @@ TEST_PROFILES = {
     "balanced": {"basic": 50, "skill": 50, "ultimate": 50},
 }
 
-SINGLE_TARGET_WEIGHTS = {"random": 25, "lowest_hp": 50, "highest_hp": 50}
+SINGLE_TARGET_WEIGHTS = {"lowest_hp": 50, "highest_hp": 30, "random": 20}
 
 SKILL_ACTIONS = {
     "soul": "enhance",
@@ -46,19 +48,19 @@ def choose_single_enemy_target(battle: Phase1Battle, actor_id: str) -> str:
     living = battle._living_ids("enemy")
     if not living:
         raise ValueError("There is no living enemy to target")
-    rng = battle.rng
-    draw = rng.randint(1, sum(SINGLE_TARGET_WEIGHTS.values()))
-    if draw <= 25:
-        strategy = "random"
-        tied = living
-    elif draw <= 75:
+    rng = battle.target_rng
+    draw = rng.randint(1, 100)
+    if draw <= 50:
         strategy = "lowest_hp"
         minimum = min(battle.units[uid].current_hp for uid in living)
         tied = [uid for uid in living if battle.units[uid].current_hp == minimum]
-    else:
+    elif draw <= 80:
         strategy = "highest_hp"
         maximum = max(battle.units[uid].current_hp for uid in living)
         tied = [uid for uid in living if battle.units[uid].current_hp == maximum]
+    else:
+        strategy = "random"
+        tied = living
     chosen = rng.choice(tied)
     _log_choice(battle, actor_id, chosen, strategy,
                 weights=SINGLE_TARGET_WEIGHTS, draw=draw,
@@ -79,7 +81,7 @@ def choose_blast_center(battle: Phase1Battle, actor_id: str) -> str:
         scores[center] = sum(uid in living for uid in covered)
     maximum = max(scores.values())
     tied = [uid for uid in living if scores[uid] == maximum]
-    chosen = battle.rng.choice(tied)
+    chosen = battle.target_rng.choice(tied)
     _log_choice(battle, actor_id, chosen, "blast_max_targets",
                 target_counts=scores, tied_candidates=tied)
     return chosen
@@ -94,7 +96,7 @@ def _weighted_action(battle: Phase1Battle, actor_id: str,
     if can_skill:
         eligible.append(("skill", profile["skill"]))
     total = sum(weight for _, weight in eligible)
-    draw = battle.rng.randint(1, total)
+    draw = battle.action_rng.randint(1, total)
     boundary = 0
     selected = eligible[-1][0]
     for action, weight in eligible:
@@ -115,7 +117,7 @@ def _use_ultimate(battle: Phase1Battle, actor_id: str,
     action = ULTIMATE_ACTIONS.get(actor.spec.character)
     if action is None or actor.energy < actor.spec.ultimate_cost:
         return
-    roll = battle.rng.randint(1, 100)
+    roll = battle.action_rng.randint(1, 100)
     use = roll <= profile["ultimate"]
     battle._emit("ultimate.check", "system.rating_policy", actor_id, None,
                  ["domain.resource", "domain.random"],
@@ -135,7 +137,7 @@ def _highest_attack_ally(battle: Phase1Battle, actor_id: str) -> str:
     living = battle._living_ids("ally")
     highest = max(battle.units[uid].spec.stats.attack for uid in living)
     tied = [uid for uid in living if battle.units[uid].spec.stats.attack == highest]
-    target = battle.rng.choice(tied)
+    target = battle.target_rng.choice(tied)
     battle._emit("target.selected", "system.ally_support_target", actor_id, target,
                  ["domain.targeting", "target.ally"],
                  amount={"selection": "highest_attack", "tied_candidates": tied})
@@ -185,7 +187,8 @@ def _perform_ally_turn(battle: Phase1Battle, actor_id: str,
 
 def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
                         profile_name: str, *, seed: int,
-                        max_turns: int = 10000) -> dict[str, Any]:
+                        max_turns: int = 10000, include_events: bool = False,
+                        include_state: bool = False) -> dict[str, Any]:
     """Run one Phase 1 battle under one approved weighted action profile.
 
     Returns raw HP-loss attribution by damaging actor and the event trace.
@@ -196,6 +199,11 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
         raise ValueError(f"Unknown test profile: {profile_name}")
     profile = TEST_PROFILES[profile_name]
     battle = Phase1Battle(allies, phase1_grunts(grunt_kinds), seed=seed)
+    # Independent streams keep action-policy draws from shifting enemy and
+    # target draws. The same seed set can be paired across the three profiles.
+    battle.action_rng = random.Random(seed + 1_000_003)
+    battle.target_rng = random.Random(seed + 2_000_033)
+    battle.tie_rng = random.Random(seed + 3_000_091)
     completed_turns = 0
 
     while battle.outcome is None and completed_turns < max_turns:
@@ -205,7 +213,7 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
         if len(ready) == 1:
             actor_id = ready[0]
         else:
-            actor_id = battle.rng.choice(ready)
+            actor_id = battle.tie_rng.choice(ready)
             battle._emit("turn.actor_selected", "system.turn_tiebreak",
                          actor_id, actor_id,
                          ["domain.turn_order", "domain.random"],
@@ -235,21 +243,84 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
         "completed_turns": completed_turns,
         "enemy_hp_removed": enemy_hp_removed,
         "direct_hp_loss_by_actor": hp_loss_by_actor,
-        "state": battle.state(),
-        "events": battle.events,
+        "state": battle.state() if include_state else None,
+        "events": battle.events if include_events else None,
     }
 
 
+def _wilson_interval(wins: int, trials: int) -> tuple[float, float]:
+    if trials == 0:
+        return (0.0, 0.0)
+    z = 1.959963984540054
+    proportion = wins / trials
+    denominator = 1 + z * z / trials
+    center = (proportion + z * z / (2 * trials)) / denominator
+    margin = z * sqrt(
+        proportion * (1 - proportion) / trials
+        + z * z / (4 * trials * trials)
+    ) / denominator
+    return (max(0.0, center - margin) * 100,
+            min(1.0, center + margin) * 100)
+
+
 def run_grunt_suite(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
-                    seeds: Iterable[int]) -> list[dict[str, Any]]:
-    """Run all three approved action profiles over a caller-supplied seed set."""
+                    seeds: Iterable[int], *, include_trials: bool = False,
+                    include_events: bool = False) -> dict[str, Any]:
+    """Run profiles on paired seeds and return compact aggregates.
+
+    The seed set and team are held constant across profiles. By default, the
+    suite discards per-battle state and event traces after accumulating metrics.
+    """
     roster = list(allies)
     kinds = list(grunt_kinds)
     seed_list = list(seeds)
     if not seed_list:
         raise ValueError("Provide at least one seed for repeated trials")
-    return [
-        run_weighted_battle(roster, kinds, profile_name, seed=seed)
-        for profile_name in TEST_PROFILES
-        for seed in seed_list
-    ]
+    if len(set(seed_list)) != len(seed_list):
+        raise ValueError("Trial seeds must be unique")
+
+    profiles: dict[str, Any] = {}
+    for profile_name in TEST_PROFILES:
+        trials = [
+            run_weighted_battle(
+                roster, kinds, profile_name, seed=seed,
+                include_events=include_events, include_state=False)
+            for seed in seed_list
+        ]
+        completed = [row for row in trials
+                     if row["outcome"] in {"ally_victory", "enemy_victory"}]
+        wins = sum(row["outcome"] == "ally_victory" for row in completed)
+        count = len(completed)
+        hpi_values = [row["enemy_hp_removed"] for row in completed]
+        actor_ids = [unit.unit_id for unit in roster]
+        means = {
+            actor_id: (sum(row["direct_hp_loss_by_actor"].get(actor_id, 0)
+                           for row in completed) / count if count else 0.0)
+            for actor_id in actor_ids
+        }
+        win_rate = 100 * wins / count if count else 0.0
+        profiles[profile_name] = {
+            "completed_battles": count,
+            "incomplete_battles": len(trials) - count,
+            "wins": wins,
+            "losses": count - wins,
+            "win_rate_percent": round(win_rate, 2),
+            "win_rate_95_percent_wilson_interval": [
+                round(value, 2) for value in _wilson_interval(wins, count)],
+            "mean_enemy_hp_removed": round(
+                sum(hpi_values) / count, 2) if count else 0.0,
+            "mean_direct_hp_loss_by_actor": {
+                actor_id: round(value, 2) for actor_id, value in means.items()},
+            "mean_turns": round(
+                sum(row["completed_turns"] for row in completed) / count, 2)
+                if count else 0.0,
+        }
+        if include_trials:
+            profiles[profile_name]["trials"] = trials
+
+    return {
+        "seed_set": seed_list,
+        "paired_profiles": True,
+        "profiles": profiles,
+        "rating_status": "raw benchmark results; HPI attribution and quota scoring not applied",
+    }
