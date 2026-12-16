@@ -294,7 +294,7 @@ def _wilson_interval(wins: int, trials: int) -> tuple[float, float] | None:
 def run_grunt_suite(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
                     seeds: Iterable[int] = DEFAULT_SEEDS, *,
                     include_trials: bool = False,
-                    include_events: bool = False) -> dict[str, Any]:
+                    include_events: bool = False, executor=None) -> dict[str, Any]:
     """Run profiles on paired seeds and return compact aggregates.
 
     The seed set and team are held constant across profiles. By default, the
@@ -310,12 +310,13 @@ def run_grunt_suite(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
 
     profiles: dict[str, Any] = {}
     for profile_name in TEST_PROFILES:
-        trials = [
+        trials = (executor.weighted(roster, kinds, profile_name, seed_list,
+                                    include_events=include_events) if executor else [
             run_weighted_battle(
                 roster, kinds, profile_name, seed=seed,
                 include_events=include_events, include_state=False)
             for seed in seed_list
-        ]
+        ])
         completed = [row for row in trials
                      if row["outcome"] in {"ally_victory", "enemy_victory"}]
         wins = sum(row["outcome"] == "ally_victory" for row in completed)
