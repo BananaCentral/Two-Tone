@@ -72,3 +72,7 @@ Run `python -m unittest -v` to verify reference quotas and HPI attribution.
 ## Phase 1 ratings
 
 Run `python rating_report.py` to calculate final HPI and win-rate ratings. See [Phase 1 Character Ratings](Documentation/Phase%201%20Character%20Ratings.md) for the provisional results and benchmark limitations.
+
+## Phase 1 mechanics
+
+The approved design rules for Recoil, Attack Boost, Fortified, and Bleed are in [Phase 1 Mechanics Standard](Documentation/Phase%201%20Mechanics%20Standard.md). These rules await engine implementation.
