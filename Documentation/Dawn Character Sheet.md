@@ -1,6 +1,6 @@
 # Dawn — Character Sheet
 
-**Status:** Approved v1.0  
+**Status:** Approved v1.1  
 **Scope:** Dawn's base stats, Passive, Basic Attack, Skill, and Ultimate
 
 ## Character overview
@@ -43,11 +43,11 @@ The Basic Attack restores 10 Ultimate energy and grants 1 shared Skill Point by 
 
 **Mechanic ID:** `dawn.sponsor`
 
-Buffs one ally's next Basic Attack, increasing that attack's damage by 100%. The buff applies to the target's next Basic Attack and is consumed by that attack.
+Grants one ally 100% [Amplification](Phase%201%20Mechanics%20Standard.md#7-amplification) for their next Basic Attack. The effect is consumed by that attack.
 
 When Sponsor grants the buff, Dawn gains 20 Ultimate energy and recovers 1 shared Skill Point. The default Skill cost is 1 Skill Point, so a successful Sponsor use has a net Skill Point cost of 0.
 
-Percentage increases apply according to the Value Standard. For example, a +100% damage buff doubles the affected Basic Attack's damage before its damage type's defense calculation.
+Amplification adds with other applicable Amplification sources and multiplies damage after additive damage increases. With no other Amplification, Sponsor doubles the damage after those increases. For example, 100 base damage with a 20% damage increase becomes 120, then Sponsor raises it to 240 before Defense.
 
 ## Ultimate — Investment
 
