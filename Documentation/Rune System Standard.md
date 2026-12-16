@@ -4,7 +4,7 @@
 
 ## 1. Equipment
 
-Each character can equip up to four Runes. Every Rune belongs to one Rune Set. Runes from the same set are interchangeable for set bonuses. A character may equip multiple Runes from the same set.
+Each character can equip up to three Runes. Every Rune belongs to one Rune Set. Runes from the same set are interchangeable for set bonuses. A character may equip multiple Runes from the same set or mix sets.
 
 Each Rune has one Main Stat and two Sub Stats. Players select the stats independently for each Rune.
 
@@ -30,37 +30,43 @@ Rune bonuses add directly to the character's base stats. Percentage-based combat
 Equipped base stat = character base stat + sum of equipped Rune bonuses
 ```
 
-For example, four Runes with Attack as Main and HP and Speed as Sub Stats grant +40 Attack, +100 HP and +20 Speed. A character with 20 base Attack therefore has 60 equipped base Attack. A 50% Attack Boost raises that to 90.
+For example, three Runes with Attack as Main and HP and Speed as Sub Stats grant +30 Attack, +75 HP and +15 Speed. A character with 20 base Attack therefore has 50 equipped base Attack. A 50% Attack Boost raises that to 75.
 
 ## 4. Rune Set abilities
 
-Each set has its own special ability. Two matching Runes activate the ability at 50% strength. Four matching Runes activate it at 100% strength. A four-piece set does not also grant its half-strength ability.
+Each set has its own special ability. Count matching Runes separately for each set and activate only the highest strength reached by that set.
+
+| Matching Runes | Ability strength |
+|---|---:|
+| 1 | 25% |
+| 2 | 50% |
+| 3 | 100% |
 
 | Equipped sets | Active abilities |
 |---|---|
-| 4 A | A at 100% |
-| 3 A + 1 B | A at 50% |
-| 2 A + 2 B | A at 50%, B at 50% |
-| 2 A + 1 B + 1 C | A at 50% |
-| 1 A + 1 B + 1 C + 1 D | None |
+| A + A + A | A at 100% |
+| A + A + B | A at 50%, B at 25% |
+| A + B + C | A at 25%, B at 25%, C at 25% |
+| A + A | A at 50% |
+| A | A at 25% |
 
-The same matching thresholds apply when fewer than four Runes are equipped. Unmatched Runes still grant their stat bonuses.
+Every equipped Rune grants its full individual stat bonuses regardless of set configuration.
 
 ## 5. Ability scaling
 
-For a numerical effect, a half-strength ability grants half its full-strength value. Apply the [Value Standard](Value%20Standard.md) when a calculated value becomes a whole-number gameplay value.
+Scale each numerical effect by the set's activated strength. Apply the [Value Standard](Value%20Standard.md) when a calculated value becomes a whole-number gameplay value.
 
 These examples illustrate scaling and do not define actual Rune Sets.
 
-| Effect | Full strength | Half strength |
-|---|---:|---:|
-| Starting Skill Points | +2 | +1 |
-| Maximum Skill Points | +2 | +1 |
-| Action Advance | 50% | 25% |
-| Attack Boost | 40% | 20% |
-| Fortified | 20% | 10% |
+| Effect | Full strength | 50% strength | 25% strength |
+|---|---:|---:|---:|
+| Starting Skill Points | +2 | +1 | +1 after rounding |
+| Maximum Skill Points | +2 | +1 | +1 after rounding |
+| Action Advance | 50% | 25% | 13% after rounding |
+| Attack Boost | 40% | 20% | 10% |
+| Fortified | 20% | 10% | 5% |
 
-Each set's ability definition must specify how its effects work at both strengths, including any triggers, duration, limits or effects that cannot simply be halved.
+Each set's ability definition must specify how its effects work at each strength, including any triggers, duration, limits or effects that cannot simply be scaled. Whole-number rounding can make different strengths produce the same result for small integer effects.
 
 ## 6. Stat value budget
 
@@ -72,9 +78,9 @@ Each Main Stat contributes 50 stat value and each Sub Stat contributes 25.
 | Sub Stat 1 | 25 |
 | Sub Stat 2 | 25 |
 | One Rune | 100 |
-| Four Runes | 400 |
+| Three Runes | 300 |
 | Character base budget | 500 |
-| Fully equipped budget | 900 |
+| Fully equipped budget | 800 |
 
 Set abilities do not change the Rune's stat value budget. Their effects are tracked separately during combat.
 
