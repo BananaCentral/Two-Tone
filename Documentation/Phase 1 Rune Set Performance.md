@@ -12,12 +12,12 @@ For each set, the row shows the eligible wearer with the highest average Elite/B
 
 | Set | Wearer | Grunts | Elites | Bosses |
 |---|---|---:|---:|---:|
-| No set | — | 100.00% | 70.89% | 62.89% |
-| Amplify | Soul | 100.00% | 77.78% | 69.33% |
-| Recycle | Luna | 100.00% | 78.00% | 67.56% |
-| Aftermath | Dylan | 100.00% | 74.22% | 64.44% |
-| Unity | Dawn | 100.00% | 75.11% | 65.11% |
-| Dark Matter | Soul | 100.00% | 72.22% | 67.11% |
+| No set | — | 100.00% | 25.33% | 37.78% |
+| Amplify | Soul | 100.00% | 35.78% | 42.22% |
+| Recycle | Luna | 100.00% | 33.56% | 41.11% |
+| Aftermath | Dylan | 100.00% | 29.56% | 42.22% |
+| Unity | Dawn | 100.00% | 36.44% | 44.22% |
+| Dark Matter | Luna | 100.00% | 31.78% | 47.56% |
 
 ## Interpretation
 
