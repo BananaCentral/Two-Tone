@@ -1,6 +1,6 @@
-"""Compare legal Rune stat builds in the Phase 1 benchmark.
+"""Compare four-Rune, two-stat builds against Phase 1 encounters.
 
-Set abilities are excluded until individual Rune Sets have been designed.
+Set effects are excluded until individual Rune Set abilities are defined.
 """
 
 from __future__ import annotations
@@ -16,10 +16,13 @@ from runes import Rune, equip_runes
 
 BUILD_RUNES = {
     "unequipped": (),
-    "attack_main": (Rune("A", "attack", ("hp", "speed")),) * 3,
-    "hp_main": (Rune("A", "hp", ("attack", "speed")),) * 3,
-    "speed_main": (Rune("A", "speed", ("hp", "attack")),) * 3,
-    "hp_defense": (Rune("A", "hp", ("physical_defense", "magical_defense")),) * 3,
+    "hp_attack": (Rune("A", ("hp", "attack")),) * 4,
+    "hp_speed": (Rune("A", ("hp", "speed")),) * 4,
+    "attack_speed": (Rune("A", ("attack", "speed")),) * 4,
+    "hp_defense": (Rune("A", ("hp", "physical_defense")),) * 2
+                  + (Rune("A", ("hp", "magical_defense")),) * 2,
+    "hp_attack_speed": (Rune("A", ("hp", "attack")),) * 2
+                       + (Rune("A", ("hp", "speed")),) * 2,
 }
 
 
@@ -61,7 +64,8 @@ def run_rune_benchmark(seeds: Iterable[int] = DEFAULT_SEEDS) -> dict:
                 for tier, counts in totals.items()},
             "lineups": lineups,
         }
-    return {"seeds": seeds, "set_effects_applied": False,
+    return {"rune_system": "four slots, two 25% stats per Rune",
+            "seeds": seeds, "set_effects_applied": False,
             "note": "All four characters use the same stat build. Set abilities are undefined.",
             "builds": results}
 
