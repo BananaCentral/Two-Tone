@@ -27,16 +27,13 @@ The initial engine supports:
 - Seeded Phase 1 Grunt action selection and single-target selection through
   [enemy_controller.py](enemy_controller.py).
 
-The enemy controller applies Monkey, Goblin, and Slime Passives after attacks
-and selects a random living ally for each single-target Grunt attack. Grunts
-have only a Basic Attack, so the documented 60/30/10 category weights reduce
-to Basic every time. Elite and Boss behavior is not implemented yet.
-General status stacking, Speed Boost, Slow, Action Delay, Shields, and other
-mechanics can be added as their rules are defined.
+The enemy controller supports the expanded Phase 1 roster, including Tiger,
+Unicorn and Bear. Enemy action categories use the tier's eligible 60/30/10
+weights. General Slow, Action Delay and Shields remain future work.
 
 ## Character rating
 
-The draft method for testing full team compositions, averaging individual character ratings across teams, calculating HPI quotas, applying three weighted action tests, and combining HPI with Win Rate is documented in [Character Performance and HPI Rating Standard](Documentation/Character%20Performance%20and%20HPI%20Rating%20Standard.md). The [rating_runner.py](rating_runner.py) runs Phase 1 Grunt battles under the three weighted action profiles. It uses the standardized allied single-target weights, paired seeds, independent random streams, compact aggregates, and a Wilson interval for Win Rate. Detailed event traces are optional. The Phase 1 pilot uses 100 paired seeds (0–99) per profile. The [reference_quota.py](reference_quota.py) runner calculates Base Mechanics face-value quotas using 100 paired seeds per profile. Run `python reference_quota.py --grunts monkey monkey monkey monkey monkey` to inspect the result. It models reference actions as single-target True Damage using shape-averaged multipliers. The [hpi_attribution.py](hpi_attribution.py) layer attributes observed HP loss to direct damage and enabling sources using fixed-path replays. It covers Sponsor, Vulnerability, shared SP, energy, and action advances. It preserves observed targets and does not simulate alternative actions. Final character ratings still need quota scoring and a complete benchmark configuration. Elite and Boss kits remain undefined.
+The draft method for testing full team compositions, averaging individual character ratings across teams, calculating HPI quotas, applying three weighted action tests, and combining HPI with Win Rate is documented in [Character Performance and HPI Rating Standard](Documentation/Character%20Performance%20and%20HPI%20Rating%20Standard.md). The [rating_runner.py](rating_runner.py) runs Phase 1 Grunt battles under the three weighted action profiles. It uses the standardized allied single-target weights, paired seeds, independent random streams, compact aggregates, and a Wilson interval for Win Rate. Detailed event traces are optional. The Phase 1 pilot uses 100 paired seeds (0–99) per profile. The [reference_quota.py](reference_quota.py) runner calculates Base Mechanics face-value quotas using 100 paired seeds per profile. Run `python reference_quota.py --grunts monkey monkey monkey monkey monkey` to inspect the result. It models reference actions as single-target True Damage using shape-averaged multipliers. The [hpi_attribution.py](hpi_attribution.py) layer attributes observed HP loss to direct damage and enabling sources using fixed-path replays. It covers Sponsor, Vulnerability, shared SP, energy, and action advances. It preserves observed targets and does not simulate alternative actions. Phase 1 scoring is available through `rating_report.py`. Its published Grunt results predate the revised enemy roster and should be rerun before comparison.
 
 ## Programmatic interface
 
@@ -76,3 +73,7 @@ Run `python rating_report.py` to calculate final HPI and win-rate ratings. See [
 ## Phase 1 mechanics
 
 The approved design rules for Recoil, Attack Boost, Fortified, and Bleed are in [Phase 1 Mechanics Standard](Documentation/Phase%201%20Mechanics%20Standard.md). These rules await engine implementation.
+
+## Expanded Phase 1 roster
+
+[Phase 1 Enemy Sheets](Documentation/Phase%201%20Enemy%20Sheets.md) defines Monkey, Goblin, Slime, Tiger, Unicorn and Bear. Use `phase1_enemies` with `Phase1Battle` and `run_enemy_turn` to simulate any formation. Bleed provisionally uses fixed True Damage pending a damage-type decision. Previous Grunt rating results predate the updated enemy passives.
