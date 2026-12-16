@@ -113,7 +113,7 @@ Use the following initial encounter suite for every tested team composition:
 | Elite group | 2 Elites and 1 Grunt |
 | Boss group | 1 Boss and 2 Grunts |
 
-For the Phase 1 Grunt pilot, evaluate three separate five-enemy lineups: five Monkeys, five Goblins, and five Slimes. This covers each defined Grunt kit without assuming an unapproved mixed formation. Run 1,000 paired trials per action profile using seeds 0 through 999. Use the same seed set across profiles and report a Wilson 95% confidence interval for Win Rate; report approximate 95% intervals for sampled HP impact.
+For the Phase 1 Grunt pilot, evaluate three separate five-enemy lineups: five Monkeys, five Goblins, and five Slimes. This covers each defined Grunt kit without assuming an unapproved mixed formation. Run 100 paired trials per action profile using seeds 0 through 99. Use the same seed set across profiles and report a Wilson 95% confidence interval for Win Rate; report approximate 95% intervals for sampled HP impact.
 
 Numerical ratings are comparable only when Base Mechanics and character runs use the same:
 
