@@ -62,7 +62,7 @@ def replay_damage(snapshot: dict[str, Any],
                         and not removed_sources.intersection(item.get("enabled_by", [])))
     final = round_value(Fraction(after_defense * (100 + vulnerability), 100))
     final = round_value(Fraction(final * (100 - snapshot.get("fortified_percent", 0)), 100))
-    return min(snapshot["hp_before"], final)
+    return min(snapshot["hp_before"], max(0, final - snapshot.get("shield_before", 0)))
 
 
 def _allocate(amount: int, marginals: dict[str, int]) -> tuple[dict[str, int], int]:
@@ -262,6 +262,8 @@ def attribute_hpi(events: Iterable[dict[str, Any]],
     dependencies = _Dependencies(allies)
     for event in events:
         dependencies.observe(event)
+        if event["mechanic_id"].startswith("logan.") or "effect.taunt" in event["tags"]:
+            dependencies.pending.add("logan_sustain_and_targeting_credit")
         actor = event["actor_id"]
         if event["target_id"] not in enemies or actor not in allies:
             continue
