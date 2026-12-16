@@ -12,16 +12,14 @@ The score is the team win rate averaged equally across Elite and Boss encounters
 
 | Wearer | Best full | Win rate | Best mixed | Win rate | Mixed − full |
 |---|---|---:|---|---:|---:|
-| Soul | Amplify | 39.00% | Amplify + Dark Matter | 38.67% | -0.33 pp |
-| Dawn | Unity | 40.33% | Recycle + Unity | 37.11% | -3.22 pp |
-| Dylan | Recycle | 36.22% | Amplify + Aftermath | 34.67% | -1.55 pp |
-| Luna | Dark Matter | 39.67% | Recycle + Dark Matter | 35.33% | -4.33 pp |
+| Soul | Amplify | 43.00% | Amplify + Dark Matter | 41.78% | -1.22 pp |
+| Dawn | Unity | 42.44% | Recycle + Unity | 42.33% | -0.11 pp |
+| Dylan | Aftermath | 38.89% | Amplify + Aftermath | 37.78% | -1.11 pp |
+| Luna | Dark Matter | 41.56% | Aftermath + Dark Matter | 38.11% | -3.44 pp |
 
 ## Interpretation
 
-The controller rerolls Basic versus Skill after each Soul Enhance. Full sets lead the best mixed builds in these samples for all four wearers. The best mixed Dylan build is not paired against his best full set in the report's interval table, which compares constituent sets only.
-
-These are exploratory selections across builds. Paired intervals are unadjusted for multiple comparisons. They do not establish a universal winner.
+Soul rolls affordable Enhance counts with weights 40/30/20/10 for 1/3/5/7. Full sets lead the best mixed builds in this sample for each wearer. Results are exploratory and sensitive to the controller and fixed HP + Speed stats. Paired intervals are unadjusted for selecting among many builds.
 
 The report includes mean HPI by actor and tier, individual lineup results, and paired comparisons of each mixed build against each constituent full set. Intervals use seed-level paired differences and are unadjusted for selecting among many builds. HPI uses fixed-path attribution and does not fully value defensive delay.
 
