@@ -12,7 +12,14 @@ def replay_damage(snapshot: dict[str, Any],
                   removed_sources: frozenset[str] = frozenset()) -> int:
     """Replay one target's damage with selected external modifiers removed."""
     if snapshot["kind"] == "fixed_after_defense":
-        if "upstream" in snapshot:
+        if "upstream" in snapshot and "echo_percent" in snapshot:
+            source_loss = sum(0 if removed_sources.intersection(item["gates"])
+                              else replay_damage(item["snapshot"], removed_sources)
+                              for item in snapshot["upstream"])
+            pool = round_value(Fraction(source_loss * snapshot["echo_percent"], 100))
+            base, remainder = divmod(pool, snapshot["echo_target_count"])
+            after_defense = base + (snapshot["echo_target_index"] < remainder)
+        elif "upstream" in snapshot:
             after_defense = sum(round_value(Fraction(
                 0 if removed_sources.intersection(item["gates"])
                 else replay_damage(item["snapshot"], removed_sources), 10))
@@ -286,7 +293,7 @@ def attribute_hpi(events: Iterable[dict[str, Any]],
             snapshot["upstream"] = [replays[uid] for uid in snapshot["source_damage_event_ids"]
                                     if uid in replays]
             if len(snapshot["upstream"]) != len(snapshot["source_damage_event_ids"]):
-                dependencies.pending.add("missing_ricochet_source")
+                dependencies.pending.add("missing_upstream_damage_source")
                 snapshot.pop("upstream")
         if replay_damage(snapshot) != applied:
             raise ValueError(f"HPI replay mismatch for {event['event_id']}")
