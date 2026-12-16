@@ -44,7 +44,7 @@ def _log_choice(battle: Phase1Battle, actor_id: str, target_id: str,
 
 
 def choose_single_enemy_target(battle: Phase1Battle, actor_id: str) -> str:
-    """Apply the rating policy: 25/50/50 relative weights for target strategy."""
+    """Apply the rating policy: 50 lowest HP, 30 highest HP, 20 random."""
     living = battle._living_ids("enemy")
     if not living:
         raise ValueError("There is no living enemy to target")
