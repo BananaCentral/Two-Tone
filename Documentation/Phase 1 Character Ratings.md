@@ -4,38 +4,38 @@
 
 ## Results
 
-The team of Soul, Dawn, Dylan and Luna completed 2,700 battles. The Base Mechanics reference team completed another 2,700. Each lineup used three action profiles and 100 paired seeds (0–99) per profile. The full output is in [phase1-expanded-ratings.json](../Reports/phase1-expanded-ratings.json).
+The team of Soul, Dawn, Dylan and Luna completed 1,350 battles. The Base Mechanics reference team completed another 1,350. Each lineup used three action profiles and 50 paired seeds (0–49) per profile. The full output is in [phase1-expanded-ratings.json](../Reports/phase1-expanded-ratings.json).
 
 | Character | Actual HPI | HPI quota | HPI score | Team win rate | Overall rating |
 |---|---:|---:|---:|---:|---:|
-| Soul | 81 | 50 | 81 | 30% | 56 |
-| Luna | 69 | 50 | 69 | 30% | 50 |
-| Dylan | 56 | 50 | 56 | 30% | 43 |
-| Dawn | 47 | 50 | 47 | 30% | 39 |
+| Soul | 83 | 50 | 83 | 30% | 57 |
+| Luna | 67 | 50 | 67 | 30% | 49 |
+| Dylan | 57 | 50 | 57 | 30% | 44 |
+| Dawn | 49 | 50 | 49 | 30% | 40 |
 
 ## Encounter results
 
-Each row contains 300 battles across the three profiles.
+Each row contains 150 battles across the three profiles.
 
 | Lineup | Wins | Reference HPI quota |
 |---|---:|---:|
-| 5 Monkeys | 292 | 135 |
-| 5 Goblins | 217 | 74 |
-| 5 Slimes | 300 | 135 |
-| Tiger, Unicorn, Monkey | 0 | 8 |
+| 5 Monkeys | 146 | 136 |
+| 5 Goblins | 111 | 74 |
+| 5 Slimes | 150 | 135 |
+| Tiger, Unicorn, Monkey | 0 | 9 |
 | Tiger, Unicorn, Goblin | 0 | 8 |
 | Tiger, Unicorn, Slime | 0 | 10 |
 | Bear, Monkey, Goblin | 0 | 25 |
 | Bear, Goblin, Slime | 0 | 26 |
 | Bear, Slime, Monkey | 0 | 27 |
 
-The team won 809 of 2,700 battles. The approximate paired-seed 95% interval for the aggregate win rate is 29.20%–30.72%.
+The team won 407 of 1,350 battles. The approximate paired-seed 95% interval for the aggregate win rate is 29.05%–31.25%.
 
 ## Method
 
 The benchmark uses three lineups per tier, giving Grunts, Elites and Bosses equal weight. These are benchmark formations selected for coverage, with the listed order also determining Blast adjacency. The reference quota is the rounded mean of the nine lineup quotas. Actual HPI and win rates are averaged equally across lineups and profiles before rounding. The HPI score is `min(100, 50 × Actual HPI / quota)`. The overall rating averages the rounded HPI score and rounded win rate.
 
-Mean unassigned HPI was 2.22 per battle. The attribution standard leaves credit unassigned when no individual source has a positive marginal.
+Mean unassigned HPI was 2.51 per battle. The attribution standard leaves credit unassigned when no individual source has a positive marginal.
 
 ## Interpretation
 
