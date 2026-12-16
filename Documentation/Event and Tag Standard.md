@@ -210,3 +210,7 @@ Each lifecycle event for the same effect shares an `effect_instance_id`. The `ca
 ## Phase 1 Echo
 
 Echo uses `mechanic.echo` with `trigger.reaction`, `target.aoe`, and `distribution.distributed`. Its damage events use `damage.true`. Record the source damage event IDs, combined actual HP loss, Echo percentage, pool, and each target’s share. Echo cannot trigger itself.
+
+## Phase 1 Amplification
+
+Use `effect.amplification` on Amplification application and removal events. Record each source and percentage. Damage events retain the combined Amplification percentage and the damage before Amplification for HPI replay.
