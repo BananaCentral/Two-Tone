@@ -1,0 +1,478 @@
+{
+  "ratings": {
+    "soul": {
+      "actual_hpi": 133,
+      "hpi_quota": 112,
+      "mean_hpi": 132.58,
+      "mean_hpi_exact": "1591/12",
+      "paired_seed_hpi_approx_95_interval": [
+        121.71,
+        143.46
+      ],
+      "hpi_score": 59,
+      "win_rate": 88,
+      "overall_rating": 74
+    },
+    "dawn": {
+      "actual_hpi": 82,
+      "hpi_quota": 112,
+      "mean_hpi": 81.75,
+      "mean_hpi_exact": "73571/900",
+      "paired_seed_hpi_approx_95_interval": [
+        75.84,
+        87.65
+      ],
+      "hpi_score": 37,
+      "win_rate": 88,
+      "overall_rating": 63
+    },
+    "dylan": {
+      "actual_hpi": 127,
+      "hpi_quota": 112,
+      "mean_hpi": 126.53,
+      "mean_hpi_exact": "28469/225",
+      "paired_seed_hpi_approx_95_interval": [
+        119.73,
+        133.32
+      ],
+      "hpi_score": 57,
+      "win_rate": 88,
+      "overall_rating": 73
+    },
+    "luna": {
+      "actual_hpi": 129,
+      "hpi_quota": 112,
+      "mean_hpi": 129.15,
+      "mean_hpi_exact": "58117/450",
+      "paired_seed_hpi_approx_95_interval": [
+        122.02,
+        136.27
+      ],
+      "hpi_score": 58,
+      "win_rate": 88,
+      "overall_rating": 73
+    }
+  },
+  "lineups": {
+    "monkeys": {
+      "enemies": [
+        "monkey",
+        "monkey",
+        "monkey",
+        "monkey",
+        "monkey"
+      ],
+      "hpi_quota": 135,
+      "profiles": {
+        "basic_focused": {
+          "completed_battles": 100,
+          "wins": 94,
+          "mean_unassigned_hpi": 2.34,
+          "win_rate_95_percent_wilson_interval": [
+            87.52,
+            97.22
+          ],
+          "mean_hpi_by_actor": {
+            "soul": 115.34,
+            "dawn": 63.22,
+            "dylan": 167.5,
+            "luna": 141.27
+          }
+        },
+        "skill_focused": {
+          "completed_battles": 100,
+          "wins": 100,
+          "mean_unassigned_hpi": 5.11,
+          "win_rate_95_percent_wilson_interval": [
+            96.3,
+            100.0
+          ],
+          "mean_hpi_by_actor": {
+            "soul": 135.95,
+            "dawn": 118.01,
+            "dylan": 102.58,
+            "luna": 138.35
+          }
+        },
+        "balanced": {
+          "completed_battles": 100,
+          "wins": 98,
+          "mean_unassigned_hpi": 8.16,
+          "win_rate_95_percent_wilson_interval": [
+            93.0,
+            99.45
+          ],
+          "mean_hpi_by_actor": {
+            "soul": 153.32,
+            "dawn": 80.18,
+            "dylan": 125.97,
+            "luna": 130.34
+          }
+        }
+      }
+    },
+    "goblins": {
+      "enemies": [
+        "goblin",
+        "goblin",
+        "goblin",
+        "goblin",
+        "goblin"
+      ],
+      "hpi_quota": 66,
+      "profiles": {
+        "basic_focused": {
+          "completed_battles": 100,
+          "wins": 46,
+          "mean_unassigned_hpi": 4.59,
+          "win_rate_95_percent_wilson_interval": [
+            36.56,
+            55.74
+          ],
+          "mean_hpi_by_actor": {
+            "soul": 120.73,
+            "dawn": 39.59,
+            "dylan": 110.73,
+            "luna": 100.42
+          }
+        },
+        "skill_focused": {
+          "completed_battles": 100,
+          "wins": 79,
+          "mean_unassigned_hpi": 2.96,
+          "win_rate_95_percent_wilson_interval": [
+            70.02,
+            85.83
+          ],
+          "mean_hpi_by_actor": {
+            "soul": 143.3,
+            "dawn": 111.11,
+            "dylan": 84.59,
+            "luna": 123.57
+          }
+        },
+        "balanced": {
+          "completed_battles": 100,
+          "wins": 75,
+          "mean_unassigned_hpi": 9.42,
+          "win_rate_95_percent_wilson_interval": [
+            65.7,
+            82.45
+          ],
+          "mean_hpi_by_actor": {
+            "soul": 159.92,
+            "dawn": 73.5,
+            "dylan": 98.95,
+            "luna": 105.37
+          }
+        }
+      }
+    },
+    "slimes": {
+      "enemies": [
+        "slime",
+        "slime",
+        "slime",
+        "slime",
+        "slime"
+      ],
+      "hpi_quota": 135,
+      "profiles": {
+        "basic_focused": {
+          "completed_battles": 100,
+          "wins": 100,
+          "mean_unassigned_hpi": 3.54,
+          "win_rate_95_percent_wilson_interval": [
+            96.3,
+            100.0
+          ],
+          "mean_hpi_by_actor": {
+            "soul": 99.15,
+            "dawn": 54.82,
+            "dylan": 192.19,
+            "luna": 150.3
+          }
+        },
+        "skill_focused": {
+          "completed_battles": 100,
+          "wins": 100,
+          "mean_unassigned_hpi": 3.73,
+          "win_rate_95_percent_wilson_interval": [
+            96.3,
+            100.0
+          ],
+          "mean_hpi_by_actor": {
+            "soul": 132.75,
+            "dawn": 112.42,
+            "dylan": 112.05,
+            "luna": 139.05
+          }
+        },
+        "balanced": {
+          "completed_battles": 100,
+          "wins": 100,
+          "mean_unassigned_hpi": 6.48,
+          "win_rate_95_percent_wilson_interval": [
+            96.3,
+            100.0
+          ],
+          "mean_hpi_by_actor": {
+            "soul": 132.79,
+            "dawn": 82.86,
+            "dylan": 144.2,
+            "luna": 133.67
+          }
+        }
+      }
+    }
+  },
+  "team_ids": [
+    "dawn",
+    "dylan",
+    "luna",
+    "soul"
+  ],
+  "win_rate_exact": "88",
+  "benchmark": {
+    "lineups": {
+      "monkeys": [
+        "monkey",
+        "monkey",
+        "monkey",
+        "monkey",
+        "monkey"
+      ],
+      "goblins": [
+        "goblin",
+        "goblin",
+        "goblin",
+        "goblin",
+        "goblin"
+      ],
+      "slimes": [
+        "slime",
+        "slime",
+        "slime",
+        "slime",
+        "slime"
+      ]
+    },
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83,
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92,
+      93,
+      94,
+      95,
+      96,
+      97,
+      98,
+      99
+    ],
+    "profiles": [
+      "basic_focused",
+      "skill_focused",
+      "balanced"
+    ]
+  },
+  "hpi_quota": 112,
+  "mean_unassigned_hpi": 5.15,
+  "paired_seed_win_rate_approx_95_interval": [
+    85.49,
+    90.51
+  ],
+  "seed_count": 100,
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84,
+    85,
+    86,
+    87,
+    88,
+    89,
+    90,
+    91,
+    92,
+    93,
+    94,
+    95,
+    96,
+    97,
+    98,
+    99
+  ],
+  "completed_battles": 900
+}
