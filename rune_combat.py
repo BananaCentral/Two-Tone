@@ -123,6 +123,18 @@ class RuneCombatMixin:
         self._rune_recycle(actor)
         return result
 
+    def _blood_shield(self, actor):
+        result = super()._blood_shield(actor)
+        self._rune_recycle(actor)
+        other_allies = [uid for uid in self._living_ids(actor.spec.side)
+                        if uid != actor.spec.unit_id]
+        if other_allies and self._rune_ready(actor, "unity"):
+            percent = 25 if self._rune_strength(actor, "unity") == 100 else 13
+            events = [self._rune_progress(actor, self.units[uid], "unity", percent, 1)
+                      for uid in self._living_ids(actor.spec.side)]
+            self._rune_cooldown(actor, "unity", events)
+        return result
+
     def _attack(self, actor, target_ids, damage_type, multiplier_quarters, *, mechanic_id, **kwargs):
         active = (mechanic_id in {"dylan.first_strike", "luna.exposed"}
                   and self._rune_ready(actor, "aftermath"))
