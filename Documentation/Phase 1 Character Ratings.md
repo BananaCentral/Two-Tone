@@ -10,8 +10,8 @@ The team of Soul, Dawn, Dylan and Luna completed 1,350 battles. The Base Mechani
 |---|---:|---:|---:|---:|---:|
 | Luna | 72 | 50 | 72 | 27% | 50 |
 | Dylan | 67 | 50 | 67 | 27% | 47 |
-| Soul | 50 | 50 | 50 | 27% | 39 |
-| Dawn | 30 | 50 | 30 | 27% | 29 |
+| Soul | 56 | 50 | 56 | 27% | 42 |
+| Dawn | 28 | 50 | 28 | 27% | 28 |
 
 ## Encounter results
 
@@ -19,8 +19,8 @@ Each row contains 150 battles across the three profiles.
 
 | Lineup | Wins | Reference HPI quota |
 |---|---:|---:|
-| 5 Monkeys | 144 | 136 |
-| 5 Goblins | 73 | 74 |
+| 5 Monkeys | 146 | 136 |
+| 5 Goblins | 74 | 74 |
 | 5 Slimes | 150 | 135 |
 | Tiger, Unicorn, Monkey | 0 | 9 |
 | Tiger, Unicorn, Goblin | 0 | 8 |
@@ -29,19 +29,19 @@ Each row contains 150 battles across the three profiles.
 | Bear, Goblin, Slime | 0 | 26 |
 | Bear, Slime, Monkey | 0 | 27 |
 
-The team won 367 of 1,350 battles. The approximate paired-seed 95% interval is 25.91%–28.46%.
+The team won 370 of 1,350 battles. The approximate paired-seed 95% interval is 26.05%–28.77%.
 
 ## Method
 
 The benchmark uses three lineups per tier, giving Grunts, Elites and Bosses equal weight. These are benchmark formations selected for coverage, with the listed order also determining Blast adjacency. The reference quota is the rounded mean of the nine lineup quotas. Actual HPI and win rates are averaged equally across lineups and profiles before rounding. The HPI score is `min(100, 50 × Actual HPI / quota)`. The overall rating averages the rounded HPI score and rounded win rate.
 
-Mean unassigned HPI was 0.31 per battle. The attribution standard leaves credit unassigned when no individual source has a positive marginal.
+Mean unassigned HPI was 0.47 per battle. The attribution standard leaves credit unassigned when no individual source has a positive marginal.
 
 ## Interpretation
 
 All four characters share the win rate because only one distinct four-character team exists. Every Elite and Boss lineup produced zero wins in this run. Early defeats also lower their reference quotas, so the combined scores depend strongly on encounter mix and reference survival time. The scores are provisional and do not establish individual win-rate contribution.
 
-HPI attribution uses fixed-path estimates and preserves observed actions and targets. The controller rerolls Basic versus Skill after each Soul Enhance and targets the highest-Attack living ally with Dawn's support. The reference timeline uses shape-averaged single-target True Damage.
+HPI attribution uses fixed-path estimates and preserves observed actions and targets. The controller rolls Soul’s Enhance count from the affordable 1, 3, 5 and 7 options after selecting Skill. Dawn targets the highest-Attack living ally. The reference timeline uses shape-averaged single-target True Damage.
 
 ## Reproduce
 
