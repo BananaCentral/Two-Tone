@@ -61,6 +61,14 @@ class UnitSpec:
     # Used for controlled benchmark ablations. Normal units enable all mechanics.
     disabled_mechanics: tuple[str, ...] = ()
 
+    @property
+    def content_tags(self) -> frozenset[str]:
+        """Static roster tags, independent of runtime event tags."""
+        from content_tags import REGISTRIES
+        kind = "character" if self.side == "ally" else "enemy"
+        profile = REGISTRIES[kind].get(self.character)
+        return profile.tags if profile else frozenset()
+
     def __post_init__(self) -> None:
         if self.side not in {"ally", "enemy"}:
             raise ValueError("side must be 'ally' or 'enemy'")

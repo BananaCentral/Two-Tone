@@ -1,5 +1,7 @@
 # Phase 1 Mixed Rune Sets
 
+This snapshot predates the shared-team comparison. The unified suite records character and Rune metrics across the same four team contexts per character. Use `python phase1_balance_benchmark.py --from-report Reports/phase1-unified-balance.json --view runes` from the repository root to view the latest saved Rune results.
+
 ## Balanced 25-seed run
 
 Seeds 0–24 cover nine lineups and three action profiles. The benchmark tests 72 configurations, including 24 full sets, 46 mixed sets and two controls, for 48,600 battles. Each ally equips four Runes with one 50% Main Stat and two 25% Substats. Stats rotate evenly across seeds.

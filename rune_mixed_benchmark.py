@@ -55,7 +55,7 @@ def _group(job):
     return key, label, encounter_tier(enemies), profile, outcomes, dict(hpi)
 
 
-def run_mixed_benchmark(seeds=DEFAULT_SEEDS, workers=1):
+def run_mixed_benchmark(seeds=DEFAULT_SEEDS, workers=1, *, include_totals=False):
     seeds = tuple(seeds)
     if not seeds or len(set(seeds)) != len(seeds) or workers < 1:
         raise ValueError("Provide unique seeds and a positive worker count")
@@ -94,8 +94,11 @@ def run_mixed_benchmark(seeds=DEFAULT_SEEDS, workers=1):
         for row in result["tiers"].values():
             count = row["battles"]
             row["win_rate_percent"] = round(100 * row["wins"] / count, 2)
+            hpi_sum = row.pop("hpi_sum")
             row["mean_hpi_by_actor"] = {uid: round(value / count, 2)
-                                        for uid, value in row.pop("hpi_sum").items()}
+                                        for uid, value in hpi_sum.items()}
+            if include_totals:
+                row["hpi_sum_by_actor"] = hpi_sum
     comparisons = []
     for key, wearer, sets in configs:
         if len(set(sets)) != 2:
@@ -119,15 +122,8 @@ def run_mixed_benchmark(seeds=DEFAULT_SEEDS, workers=1):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--seed-count", type=int, default=len(DEFAULT_SEEDS))
-    parser.add_argument("--start-seed", type=int, default=0)
-    parser.add_argument("--workers", type=int, default=default_workers())
-    args = parser.parse_args()
-    if args.seed_count < 1 or args.workers < 1:
-        parser.error("Seed count and workers must be positive")
-    print(json.dumps(run_mixed_benchmark(range(args.start_seed, args.start_seed + args.seed_count),
-                                         args.workers), indent=2))
+    from phase1_balance_benchmark import main as balance_main
+    balance_main(default_view="runes")
 
 
 if __name__ == "__main__":

@@ -96,15 +96,8 @@ def run_set_benchmark(seeds=DEFAULT_SEEDS, workers=1):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--seed-count", type=int, default=len(DEFAULT_SEEDS))
-    parser.add_argument("--start-seed", type=int, default=0)
-    parser.add_argument("--workers", type=int, default=default_workers())
-    args = parser.parse_args()
-    if args.seed_count < 1 or args.workers < 1:
-        parser.error("Seed count and workers must be positive")
-    print(json.dumps(run_set_benchmark(range(args.start_seed, args.start_seed + args.seed_count),
-                                       args.workers), indent=2))
+    from phase1_balance_benchmark import main as balance_main
+    balance_main(default_view="runes")
 
 
 if __name__ == "__main__":

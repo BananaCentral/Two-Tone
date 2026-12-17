@@ -18,6 +18,12 @@ class Rune:
     main_stat: str
     sub_stats: tuple[str, str]
 
+    @property
+    def content_tags(self) -> frozenset[str]:
+        from content_tags import RUNES
+        profile = RUNES.get(self.set_id.strip().lower().replace(" ", "_"))
+        return profile.tags if profile else frozenset()
+
     def __post_init__(self) -> None:
         if not isinstance(self.set_id, str) or not self.set_id.strip():
             raise ValueError("A Rune requires a set ID")

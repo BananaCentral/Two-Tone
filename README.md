@@ -124,3 +124,14 @@ rating with evenly rotated Rune stats and a matching Rune-stat reference quota.
 See [Phase 1 balanced ratings](Reports/phase1-balanced-character-ratings.json).
 
 Use `--seed-count 50` for a larger validation run. The five balanced Rune stat rotations each receive five seeds at the default count.
+
+
+## Unified Phase 1 balance benchmark
+
+Run `python phase1_balance_benchmark.py --workers 4` once to save both character and Rune results in `Reports/phase1-unified-balance.json`. Use `--view character`, `--view runes`, or `--view all` to choose the displayed results. Add `--from-report Reports/phase1-unified-balance.json` to display saved results without simulating again.
+
+The unified benchmark caches battles by configuration and seed. Use `--no-cache` to disable caching or `--detailed-rune-hpi` to include HPI attribution for every alternative Rune build. See [Phase 1 Balanced Character Performance](Documentation/Phase%201%20Balanced%20Character%20Performance.md) for details.
+
+## Content tags and team suggestions
+
+The [Content Tag Standard](Documentation/Content%20Tag%20Standard.md) defines searchable character, Rune and enemy tags. Run `python content_tags.py character --tag role.support` to find supports or `python content_tags.py teams --size 4 --tag role.sustain --tag dps.basic_attack` to suggest teams from declared synergies.

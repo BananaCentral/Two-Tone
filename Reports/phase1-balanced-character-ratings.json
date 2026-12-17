@@ -190,35 +190,95 @@
       "quota": 125,
       "hpi_score": 53,
       "win_rate": 78,
-      "overall_rating": 66
+      "overall_rating": 66,
+      "best_rune": {
+        "build": "dawn.eternal_sun",
+        "sets": [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "elite_boss_win_rate": 53.56,
+        "elite_win_rate": 71.11,
+        "boss_win_rate": 36.0
+      }
     },
     "dylan": {
       "actual_hpi": 158,
       "quota": 125,
       "hpi_score": 63,
       "win_rate": 78,
-      "overall_rating": 71
+      "overall_rating": 71,
+      "best_rune": {
+        "build": "dylan.aftermath+eternal_sun",
+        "sets": [
+          "aftermath",
+          "aftermath",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "elite_boss_win_rate": 50.89,
+        "elite_win_rate": 65.78,
+        "boss_win_rate": 36.0
+      }
     },
     "logan": {
       "actual_hpi": 154,
       "quota": 125,
       "hpi_score": 62,
       "win_rate": 80,
-      "overall_rating": 71
+      "overall_rating": 71,
+      "best_rune": {
+        "build": "logan.unity",
+        "sets": [
+          "unity",
+          "unity",
+          "unity",
+          "unity"
+        ],
+        "elite_boss_win_rate": 61.33,
+        "elite_win_rate": 76.89,
+        "boss_win_rate": 45.78
+      }
     },
     "luna": {
       "actual_hpi": 119,
       "quota": 125,
       "hpi_score": 48,
       "win_rate": 78,
-      "overall_rating": 63
+      "overall_rating": 63,
+      "best_rune": {
+        "build": "luna.dark_matter+eternal_sun",
+        "sets": [
+          "dark_matter",
+          "dark_matter",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "elite_boss_win_rate": 50.44,
+        "elite_win_rate": 67.56,
+        "boss_win_rate": 33.33
+      }
     },
     "soul": {
       "actual_hpi": 139,
       "quota": 125,
       "hpi_score": 56,
       "win_rate": 80,
-      "overall_rating": 68
+      "overall_rating": 68,
+      "best_rune": {
+        "build": "soul.dark_matter+eternal_sun",
+        "sets": [
+          "dark_matter",
+          "dark_matter",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "elite_boss_win_rate": 51.11,
+        "elite_win_rate": 68.0,
+        "boss_win_rate": 34.22
+      }
     }
   },
   "teams": [

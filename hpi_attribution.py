@@ -110,6 +110,7 @@ class _Dependencies:
         self.rates: dict[str, Fraction] = {}
         self.progress: dict[tuple[str, str], Fraction] = {}
         self.last_time = Fraction(0)
+        self.last_stamp = None
         self.turn_ready: dict[tuple[str, str], bool] = {}
         self.turn_gates: dict[str, set[str]] = {}
         self.action_gates: dict[str, set[str]] = {}
@@ -120,15 +121,16 @@ class _Dependencies:
         self.pending: set[str] = set()
 
     def observe(self, event: dict[str, Any]) -> None:
-        now = Fraction(event.get("elapsed_cycles_exact", "0"))
-        if now < self.last_time:
-            # Cycle boundary events can carry a boundary timestamp. Only
-            # action and resource events affect the shadow timeline.
-            now = self.last_time
-        delta = now - self.last_time
-        for key in self.progress:
-            self.progress[key] += self.rates[key[1]] * delta
-        self.last_time = now
+        stamp = event.get("elapsed_cycles_exact", "0")
+        if stamp != self.last_stamp:
+            now = Fraction(stamp)
+            # Cycle boundary events can carry earlier timestamps.
+            if now > self.last_time:
+                delta = now - self.last_time
+                for key in self.progress:
+                    self.progress[key] += self.rates[key[1]] * delta
+                self.last_time = now
+            self.last_stamp = stamp
         kind, actor, target = event["event_type"], event["actor_id"], event["target_id"]
         amount = event["amount"]
         if kind == "battle.started":

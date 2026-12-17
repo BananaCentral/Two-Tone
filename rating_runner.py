@@ -274,7 +274,8 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
                         max_turns: int = 10000, include_events: bool = False,
                         include_state: bool = False,
                         dawn_target_policy: str = "highest_attack",
-                        _trace_only: bool = False) -> dict[str, Any]:
+                        _trace_only: bool = False,
+                        outcome_only: bool = False) -> dict[str, Any]:
     """Run one Phase 1 battle under one approved weighted action profile.
 
     Returns direct HP loss and fixed-path HPI attribution alongside the
@@ -322,6 +323,8 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
     enemy_ids = set(battle.formation["enemy"])
     if _trace_only:
         return {"events": battle.events}
+    if outcome_only:
+        return {"outcome": battle.outcome or "turn_limit", "completed_turns": completed_turns}
     from delay_attribution import delay_gates, delay_sources
     gates = {}
     for source in sorted(delay_sources(battle.events, enemy_ids)):

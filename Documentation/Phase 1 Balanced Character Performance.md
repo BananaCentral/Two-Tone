@@ -1,36 +1,33 @@
 # Phase 1 Balanced Character Performance
 
-The published results predate Dawn’s 80-energy, single-ally Investment. Rerun for current ratings.
+## Unified character and Rune view
 
+Character ratings use the standard loadouts across each character’s four distinct teams. Rune ratings select the best full or mixed build by Elite/Boss win rate across those same teams. Both views reuse the standard-team battles. Other allies keep their standard loadouts during each Rune comparison.
 
-## Main Stat and Substat run
+| Character | Character rating | HPI | Character win rate | Best Rune build | Rune rating |
+|---|---:|---:|---:|---|---:|
+| Dylan | 71 | 158 | 78% | 4 Eternal Sun | 73.11% |
+| Logan | 71 | 154 | 80% | 2 Eternal Sun + 2 Unity | 70.39% |
+| Soul | 68 | 139 | 80% | 4 Dark Matter | 70.28% |
+| Dawn | 66 | 132 | 78% | 4 Eternal Sun | 69.89% |
+| Luna | 63 | 119 | 78% | 2 Dark Matter + 2 Eternal Sun | 70.12% |
 
-Seeds 0–24, nine lineups, three action profiles and all five four-character teams. The run completed 3,375 character battles and 675 reference battles. Each character appears in four teams (2,700 battles). All lineups and profiles have equal weight.
+## Method
 
-Each character equips four matching Runes with one 50% Main Stat and two 25% Substats each. Main and substats rotate across all five stats by seed. Loadouts are fixed for this comparison.
+The suite uses 25 seeds, nine enemy lineups and three action profiles. Each character has four distinct four-person teams in the current five-character roster. The default maximum is five teams per character for future rosters. No reordered duplicates are added. Main and substats rotate evenly across five seeds.
 
-| Character | Rune set | Actual HPI | Quota | HPI score | Win rate | Overall |
-|---|---|---:|---:|---:|---:|---:|
-| Dylan | Aftermath | 158 | 125 | 63 | 78% | 71 |
-| Logan | Unity | 154 | 125 | 62 | 80% | 71 |
-| Soul | Amplify | 139 | 125 | 56 | 80% | 68 |
-| Dawn | Unity | 132 | 125 | 53 | 78% | 66 |
-| Luna | Dark Matter | 119 | 125 | 48 | 78% | 63 |
+Character rating combines the HPI score and all-tier win rate. The HPI quota is 125. Rune rating averages Elite and Boss win rates. HPI incompletely captures defensive utility.
 
-## By encounter tier
+## Reproduce
 
-Win rates are averaged over the four teams containing each character. Characters on the same team share the same battle outcome.
+Run `python phase1_balance_benchmark.py --workers 4 --view character`. The full report is saved to [phase1-unified-balance.json](../Reports/phase1-unified-balance.json). Display Rune results without repeating battles using `python phase1_balance_benchmark.py --from-report Reports/phase1-unified-balance.json --view runes`.
 
-| Character | Grunts | Elites | Bosses |
-|---|---:|---:|---:|
-| Dylan | 100% | 79% | 56% |
-| Logan | 100% | 83% | 57% |
-| Soul | 100% | 81% | 59% |
-| Dawn | 100% | 78% | 55% |
-| Luna | 100% | 78% | 56% |
+## Performance and caching
 
-## Interpretation
+The shared standard-loadout battles retain full HPI attribution. Alternative Rune builds need only wins for their rating, so the default run skips post-battle HPI and delay shadow simulations for those builds. The actual combat rules, random streams, and 25-seed default are unchanged.
 
-HPI uses fixed-path attribution and incompletely represents defensive utility. Overall ratings combine rounded HPI score and team win rate. The Boss lineups contain Tiger twice and Unicorn once. Results depend on the fixed Rune loadouts and team context.
+Results are cached per configuration and seed in `.cache/phase1-balance.sqlite3`. A source and Python version fingerprint invalidates cached entries when the simulator changes. Repeated runs reuse completed battles, and changing the seed range computes only missing seeds.
 
-Run `python balanced_rating_benchmark.py --seed-count 25 --workers 4`. See the [raw report](../Reports/phase1-balanced-character-ratings.json) for team and lineup results.
+- Use `--no-cache` for an uncached run or `--cache-path PATH` for a different cache.
+- Use `--detailed-rune-hpi` to calculate HPI for all alternative builds as well. Without it, alternative build HPI fields are empty or null.
+- The default worker count respects available CPUs and is capped at eight. Use `--workers N` to override it.

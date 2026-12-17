@@ -40,10 +40,11 @@ def _batch(job):
     return team, label, profile, wins, hpi, quota
 
 
-def run_benchmark(seeds=DEFAULT_SEEDS, workers=1):
+def run_benchmark(seeds=DEFAULT_SEEDS, workers=1, rune_report=None):
     seeds = tuple(seeds)
     if not seeds or len(set(seeds)) != len(seeds) or workers < 1:
         raise ValueError("Provide unique seeds and a positive worker count")
+    best_runes = best_runes_by_character(rune_report, seeds) if rune_report is not None else {}
     teams = list(combinations(sorted(CHARACTER_FACTORIES), 4))
     jobs = [(team, label, profile, seeds) for team in [(), *teams]
             for label in PHASE1_LINEUPS for profile in TEST_PROFILES]
@@ -81,6 +82,8 @@ def run_benchmark(seeds=DEFAULT_SEEDS, workers=1):
                                    Fraction()) / len(contexts))
         ratings[name] = {"actual_hpi": actual, "quota": quota,
                          **score_rating(actual, quota, win_rate)}
+        if name in best_runes:
+            ratings[name]["best_rune"] = best_runes[name]
         ratings_by_tier[name] = {}
         for tier in ("grunt", "elite", "boss"):
             labels = [label for label, enemies in PHASE1_LINEUPS.items()
@@ -100,10 +103,5 @@ def run_benchmark(seeds=DEFAULT_SEEDS, workers=1):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--workers", type=int, default=default_workers())
-    parser.add_argument("--seed-count", type=int, default=len(DEFAULT_SEEDS))
-    parser.add_argument("--start-seed", type=int, default=0)
-    args = parser.parse_args()
-    print(json.dumps(run_benchmark(range(args.start_seed, args.start_seed + args.seed_count),
-                                   args.workers), indent=2))
+    from phase1_balance_benchmark import main as balance_main
+    balance_main(default_view="character")

@@ -1,5 +1,7 @@
 # Phase 1 Rune Set Performance
 
+This snapshot predates the shared-team comparison. The unified suite records character and Rune metrics across the same four team contexts per character. Use `python phase1_balance_benchmark.py --from-report Reports/phase1-unified-balance.json --view runes` from the repository root to view the latest saved Rune results.
+
 The published results predate Dawn’s 80-energy, single-ally Investment. Rerun for current results.
 
 
