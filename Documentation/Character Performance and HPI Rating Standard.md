@@ -90,7 +90,7 @@ Triggered attacks such as Follow Up and Ricochet are direct damage events owned 
 
 A resource gain with no downstream HP effect is recorded as unused or unconverted resource, not as a fixed HP amount. For example, if Sponsor increases Luna's applied damage from 12 to 24, Luna receives 12 HPI for her baseline contribution and Dawn receives 12 enabled HPI.
 
-This draft's primary HPI total is enemy HP removed, including enabled HP impact. Ally HP restored or preserved should be reported separately until a common normalization for defensive HPI is approved.
+The primary HPI total is enemy HP removed, including enabled HP impact. Report ally HP restored, Shield absorption and Taunt redirects separately. These raw defensive metrics do not add directly to the HPI score. Healing, Shields and Taunt can earn enabled HPI when fixed-path replay shows they allowed a later observed attack to occur.
 
 ### Phase 1 implementation
 
@@ -98,7 +98,13 @@ This draft's primary HPI total is enemy HP removed, including enabled HP impact.
 
 The runner also maintains one fixed-path shadow per allied source. It removes that source's shared SP contributions, external energy grants and action advances, then checks which observed actions or turns remain affordable or ready. Dawn's starting SP and SP cap are included. Missing Soul Enhances reduce the multiplier on the observed targets. The shadow preserves observed targets and does not invent replacement actions. A turn or action unavailable in the shadow is credited as enabled HPI, with overlapping sources allocated using the marginal rule above. Resource gains from skipped actions are excluded from the corresponding shadow.
 
-This is a fixed-path estimate. Changes to enemy deaths, targeting, random choices, and alternate actions are not simulated in the shadow. In particular, target-shape changes from missing Enhance stacks retain the observed targets. Defensive HPI and overall quota-based ratings remain separate work. Reports flag missing replay data or unsupported cases in `pending_mechanisms`.
+[defensive_attribution.py](../defensive_attribution.py) maintains a survival shadow per allied source. It removes that source's healing and Shields, applies recorded damage and HP costs, and checks whether later observed actions remain possible. Damage from actions unavailable in the shadow is eligible for enabled HPI under the marginal allocation rule. Raw HP restored, Shields granted and absorbed, HP spent, and Taunt redirects are reported separately per source. Unused Shields and healing that enables no later damage earn no offensive HPI.
+
+For a successful Taunt that changes the primary target, the action records the normally selected target and the damage calculation for that target or Blast formation. The shadow without the successful Taunt uses that recorded normal target. It does not roll previously untested Taunts. Redirected HP loss is reported as damage taken by the taunter, not as HP prevented.
+
+This is a fixed-path estimate. It retains observed actions, enemy state, status effects and random outcomes except for the recorded target fallback and source-removal gates. It does not simulate replacement actions, changes to enemy deaths, or secondary effects on a different target. Target-shape changes from missing Enhance stacks retain observed targets. Reports flag missing replay data in `pending_mechanisms`.
+
+Use `python rating_report.py --team logan soul dawn luna` to select a four-character team. The default team remains unchanged.
 
 The Phase 1 runner exposes `hpi_attribution` for each battle and `mean_attributed_hpi_by_actor` for each profile. Set `include_events=True` to retain per-event attribution records and the event trace. Verify with `python -m unittest -v`.
 
