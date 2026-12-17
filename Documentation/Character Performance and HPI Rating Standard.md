@@ -140,8 +140,8 @@ Use the following initial encounter suite for every tested team composition:
 | Encounter | Enemy lineup |
 |---|---|
 | Grunt group | 5 Grunts |
-| Elite group | 2 Elites and 1 Grunt |
-| Boss group | 1 Boss and 2 Grunts |
+| Elite group | 2 Elites and 2 Grunts |
+| Boss group | 1 Boss, 1 Elite and 2 Grunts |
 
 For the Phase 1 Grunt pilot, evaluate three separate five-enemy lineups: five Monkeys, five Goblins, and five Slimes. This covers each defined Grunt kit without assuming an unapproved mixed formation. Run 25 paired trials per action profile using seeds 0 through 24. Use the same seed set across profiles and report a Wilson 95% confidence interval for Win Rate; report approximate 95% intervals for sampled HP impact.
 
@@ -153,7 +153,7 @@ Numerical ratings are comparable only when Base Mechanics and character runs use
 - Ultimate-check timing
 - The fixed pilot seed set and trial count; later benchmark changes must record a new seed set or version
 
-The expanded Phase 1 configuration uses three lineups per tier and 25 paired seeds per profile. The Grunt lineups contain five identical Grunts. Each Elite lineup contains Tiger, Unicorn and one Grunt. Each Boss lineup contains Bear and two different Grunts. See [Phase 1 Character Ratings](Phase%201%20Character%20Ratings.md) for the exact formations and results. All nine lineups have equal weight.
+The Phase 1 configuration uses three lineups per tier and 25 paired seeds per profile. The Grunt lineups contain five identical Grunts. Each Elite lineup contains Tiger, Unicorn and two different Grunts. Each Boss lineup contains Bear, one Elite and two different Grunts. Tiger appears in two Boss lineups and Unicorn in one. The listed formation order determines Blast adjacency. All nine lineups have equal weight. Earlier published ratings used the previous formations and require a fresh run for comparison.
 
 ## 9. Event reporting
 

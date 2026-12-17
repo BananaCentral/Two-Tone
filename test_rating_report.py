@@ -11,6 +11,13 @@ class RatingReportTests(unittest.TestCase):
         self.assertEqual(sum(len(v) == 5 for v in PHASE1_LINEUPS.values()), 3)
         self.assertEqual(sum("tiger" in v and "unicorn" in v for v in PHASE1_LINEUPS.values()), 3)
         self.assertEqual(sum("bear" in v for v in PHASE1_LINEUPS.values()), 3)
+        for lineup in PHASE1_LINEUPS.values():
+            if len(lineup) == 5:
+                continue
+            self.assertEqual(len(lineup), 4)
+            self.assertEqual(sum(x in ("tiger", "unicorn") for x in lineup),
+                             1 if "bear" in lineup else 2)
+            self.assertEqual(sum(x in ("monkey", "goblin", "slime") for x in lineup), 2)
 
     def test_score_rounding_and_cap(self):
         self.assertEqual(score_rating(100, 100, 80),

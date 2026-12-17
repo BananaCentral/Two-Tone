@@ -17,12 +17,12 @@ PHASE1_LINEUPS = {
     "monkeys": ("monkey",) * 5,
     "goblins": ("goblin",) * 5,
     "slimes": ("slime",) * 5,
-    "tiger_unicorn_monkey": ("tiger", "unicorn", "monkey"),
-    "tiger_unicorn_goblin": ("tiger", "unicorn", "goblin"),
-    "tiger_unicorn_slime": ("tiger", "unicorn", "slime"),
-    "bear_monkey_goblin": ("bear", "monkey", "goblin"),
-    "bear_goblin_slime": ("bear", "goblin", "slime"),
-    "bear_slime_monkey": ("bear", "slime", "monkey"),
+    "tiger_unicorn_monkey_goblin": ("tiger", "unicorn", "monkey", "goblin"),
+    "tiger_unicorn_goblin_slime": ("tiger", "unicorn", "goblin", "slime"),
+    "tiger_unicorn_slime_monkey": ("tiger", "unicorn", "slime", "monkey"),
+    "bear_tiger_monkey_goblin": ("bear", "tiger", "monkey", "goblin"),
+    "bear_unicorn_goblin_slime": ("bear", "unicorn", "goblin", "slime"),
+    "bear_tiger_slime_monkey": ("bear", "tiger", "slime", "monkey"),
 }
 PHASE1_ROSTER = (soul_spec, dawn_spec, dylan_spec, luna_spec)
 CHARACTER_FACTORIES = {factory().character: factory for factory in (*PHASE1_ROSTER, logan_spec)}

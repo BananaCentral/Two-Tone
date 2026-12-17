@@ -96,4 +96,4 @@ Monkey, Goblin, and Slime are Grunts. Tiger and Unicorn are Elites. Bear is a Bo
 
 ## 10. Rating benchmark use
 
-The Base Mechanics profile is the reference for the HPI quota in the [Character Performance and HPI Rating Standard](Character%20Performance%20and%20HPI%20Rating%20Standard.md). Enemy tier stats and action-category probabilities are standardized here. The initial rating suite uses 5 Grunts, 2 Elites and 1 Grunt, and 1 Boss and 2 Grunts. The benchmark still needs to define enemy formations, Elite and Boss kits, ally team context, and the number of randomized trials and seeds.
+The Base Mechanics profile is the reference for the HPI quota in the [Character Performance and HPI Rating Standard](Character%20Performance%20and%20HPI%20Rating%20Standard.md). Enemy tier stats and action-category probabilities are standardized here. The rating suite uses 5 Grunts, 2 Elites and 2 Grunts, and 1 Boss, 1 Elite and 2 Grunts.
