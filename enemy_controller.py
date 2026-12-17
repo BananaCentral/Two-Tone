@@ -168,7 +168,7 @@ class Phase1Battle(Battle):
         return f"{value.numerator}/{value.denominator}"
 
     def _change_energy(self, unit: UnitState, delta: int, mechanic_id: str,
-                       actor_id: str | None = None) -> None:
+                       actor_id: str | None = None, caused_by=None) -> None:
         if unit.spec.side == "enemy":
             before = unit.energy
             self._emit("resource.change_suppressed", mechanic_id,
@@ -180,7 +180,7 @@ class Phase1Battle(Battle):
                        state_change={"field": "energy", "before": before,
                                      "after": before})
             return
-        super()._change_energy(unit, delta, mechanic_id, actor_id)
+        super()._change_energy(unit, delta, mechanic_id, actor_id, caused_by=caused_by)
 
     def _attack(self, actor: UnitState, target_ids: list[str], damage_type: str,
                 multiplier_quarters: int, *, mechanic_id: str,

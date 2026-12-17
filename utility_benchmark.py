@@ -24,6 +24,7 @@ SETS = {"soul": "amplify", "dawn": "unity", "dylan": "aftermath",
 EFFECTS = {"dawn.investment_passive": "dawn",
            "dawn.investment_ultimate": "dawn",
            "dawn.investment_ultimate.advance": "dawn",
+           "dawn.investment_ultimate.energy": "dawn",
            "dawn.investment_ultimate.sp": "dawn", **{
     f"rune.{name}.{wearer}": wearer for wearer, name in SETS.items()
 }}

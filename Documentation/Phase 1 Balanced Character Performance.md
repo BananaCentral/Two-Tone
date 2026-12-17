@@ -1,5 +1,6 @@
 # Phase 1 Balanced Character Performance
 
+
 ## Main Stat and Substat run
 
 Seeds 0–24, nine lineups, three action profiles and all five four-character teams. The run completed 3,375 character battles and 675 reference battles. Each character appears in four teams (2,700 battles). All lineups and profiles have equal weight.
@@ -8,11 +9,11 @@ Each character equips four matching Runes with one 50% Main Stat and two 25% Sub
 
 | Character | Rune set | Actual HPI | Quota | HPI score | Win rate | Overall |
 |---|---|---:|---:|---:|---:|---:|
-| Logan | Unity | 165 | 125 | 66 | 78% | 72 |
+| Logan | Unity | 165 | 125 | 66 | 79% | 73 |
 | Dylan | Aftermath | 158 | 125 | 63 | 77% | 70 |
-| Soul | Amplify | 145 | 125 | 58 | 77% | 68 |
+| Soul | Amplify | 145 | 125 | 58 | 78% | 68 |
 | Luna | Dark Matter | 121 | 125 | 48 | 76% | 62 |
-| Dawn | Unity | 104 | 125 | 42 | 75% | 59 |
+| Dawn | Unity | 105 | 125 | 42 | 76% | 59 |
 
 ## By encounter tier
 
@@ -20,11 +21,11 @@ Win rates are averaged over the four teams containing each character. Characters
 
 | Character | Grunts | Elites | Bosses |
 |---|---:|---:|---:|
-| Logan | 100% | 81% | 54% |
-| Dylan | 100% | 78% | 53% |
-| Soul | 100% | 78% | 54% |
-| Luna | 100% | 76% | 51% |
-| Dawn | 100% | 75% | 50% |
+| Logan | 100% | 81% | 55% |
+| Dylan | 100% | 79% | 53% |
+| Soul | 100% | 79% | 55% |
+| Luna | 100% | 77% | 52% |
+| Dawn | 100% | 76% | 50% |
 
 ## Interpretation
 

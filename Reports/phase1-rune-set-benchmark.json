@@ -51,10 +51,10 @@
           "battles": 225,
           "win_rate_percent": 62.22,
           "mean_hpi_by_actor": {
-            "dawn": 57.96,
+            "dawn": 58.52,
             "dylan": 126.17,
-            "luna": 153.97,
-            "soul": 146.12
+            "luna": 153.81,
+            "soul": 145.73
           }
         },
         "boss": {
@@ -62,10 +62,10 @@
           "battles": 225,
           "win_rate_percent": 26.22,
           "mean_hpi_by_actor": {
-            "dawn": 60.8,
-            "dylan": 151.98,
-            "luna": 167.47,
-            "soul": 153.55
+            "dawn": 63.78,
+            "dylan": 151.09,
+            "luna": 165.76,
+            "soul": 153.24
           }
         }
       },
@@ -219,10 +219,10 @@
           "battles": 225,
           "win_rate_percent": 64.0,
           "mean_hpi_by_actor": {
-            "dawn": 55.34,
+            "dawn": 55.92,
             "dylan": 125.19,
-            "luna": 150.77,
-            "soul": 157.28
+            "luna": 150.56,
+            "soul": 156.91
           }
         },
         "boss": {
@@ -230,10 +230,10 @@
           "battles": 225,
           "win_rate_percent": 29.33,
           "mean_hpi_by_actor": {
-            "dawn": 60.93,
-            "dylan": 150.32,
-            "luna": 165.78,
-            "soul": 167.91
+            "dawn": 63.29,
+            "dylan": 150.08,
+            "luna": 164.81,
+            "soul": 166.77
           }
         }
       },
@@ -387,10 +387,10 @@
           "battles": 225,
           "win_rate_percent": 65.33,
           "mean_hpi_by_actor": {
-            "dawn": 51.05,
+            "dawn": 51.62,
             "dylan": 125.52,
-            "luna": 147.28,
-            "soul": 169.72
+            "luna": 147.12,
+            "soul": 169.3
           }
         },
         "boss": {
@@ -398,10 +398,10 @@
           "battles": 225,
           "win_rate_percent": 30.67,
           "mean_hpi_by_actor": {
-            "dawn": 58.85,
-            "dylan": 148.93,
-            "luna": 164.07,
-            "soul": 182.36
+            "dawn": 62.09,
+            "dylan": 148.69,
+            "luna": 163.0,
+            "soul": 180.85
           }
         }
       },
@@ -555,10 +555,10 @@
           "battles": 225,
           "win_rate_percent": 64.0,
           "mean_hpi_by_actor": {
-            "dawn": 62.48,
-            "dylan": 128.1,
-            "luna": 150.88,
-            "soul": 144.66
+            "dawn": 63.32,
+            "dylan": 127.81,
+            "luna": 150.72,
+            "soul": 144.27
           }
         },
         "boss": {
@@ -566,10 +566,10 @@
           "battles": 225,
           "win_rate_percent": 26.22,
           "mean_hpi_by_actor": {
-            "dawn": 66.11,
-            "dylan": 150.85,
-            "luna": 166.36,
-            "soul": 153.49
+            "dawn": 69.17,
+            "dylan": 149.97,
+            "luna": 164.62,
+            "soul": 153.13
           }
         }
       },
@@ -723,10 +723,10 @@
           "battles": 225,
           "win_rate_percent": 64.0,
           "mean_hpi_by_actor": {
-            "dawn": 66.78,
-            "dylan": 127.68,
-            "luna": 149.3,
-            "soul": 142.87
+            "dawn": 67.61,
+            "dylan": 127.39,
+            "luna": 149.15,
+            "soul": 142.49
           }
         },
         "boss": {
@@ -734,10 +734,10 @@
           "battles": 225,
           "win_rate_percent": 26.67,
           "mean_hpi_by_actor": {
-            "dawn": 70.57,
-            "dylan": 150.96,
-            "luna": 165.46,
-            "soul": 152.64
+            "dawn": 73.73,
+            "dylan": 149.79,
+            "luna": 163.66,
+            "soul": 152.52
           }
         }
       },
@@ -891,10 +891,10 @@
           "battles": 225,
           "win_rate_percent": 64.0,
           "mean_hpi_by_actor": {
-            "dawn": 56.59,
+            "dawn": 57.14,
             "dylan": 140.74,
-            "luna": 150.93,
-            "soul": 141.16
+            "luna": 150.77,
+            "soul": 140.76
           }
         },
         "boss": {
@@ -902,10 +902,10 @@
           "battles": 225,
           "win_rate_percent": 26.67,
           "mean_hpi_by_actor": {
-            "dawn": 59.07,
-            "dylan": 170.53,
-            "luna": 166.42,
-            "soul": 150.5
+            "dawn": 62.11,
+            "dylan": 169.34,
+            "luna": 164.72,
+            "soul": 150.45
           }
         }
       },
@@ -1059,10 +1059,10 @@
           "battles": 225,
           "win_rate_percent": 65.33,
           "mean_hpi_by_actor": {
-            "dawn": 55.39,
+            "dawn": 55.92,
             "dylan": 155.36,
-            "luna": 146.92,
-            "soul": 134.45
+            "luna": 146.72,
+            "soul": 134.08
           }
         },
         "boss": {
@@ -1070,10 +1070,10 @@
           "battles": 225,
           "win_rate_percent": 31.11,
           "mean_hpi_by_actor": {
-            "dawn": 59.27,
-            "dylan": 188.19,
-            "luna": 166.35,
-            "soul": 152.26
+            "dawn": 62.32,
+            "dylan": 186.96,
+            "luna": 164.66,
+            "soul": 152.19
           }
         }
       },
@@ -1227,21 +1227,21 @@
           "battles": 225,
           "win_rate_percent": 63.56,
           "mean_hpi_by_actor": {
-            "dawn": 57.94,
+            "dawn": 58.44,
             "dylan": 126.65,
-            "luna": 157.64,
-            "soul": 144.35
+            "luna": 157.41,
+            "soul": 144.08
           }
         },
         "boss": {
-          "wins": 59,
+          "wins": 60,
           "battles": 225,
-          "win_rate_percent": 26.22,
+          "win_rate_percent": 26.67,
           "mean_hpi_by_actor": {
-            "dawn": 60.48,
-            "dylan": 151.17,
-            "luna": 172.9,
-            "soul": 152.02
+            "dawn": 63.42,
+            "dylan": 150.3,
+            "luna": 171.05,
+            "soul": 151.8
           }
         }
       },
@@ -1350,7 +1350,7 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 13,
+            "wins": 14,
             "battles": 25
           },
           "balanced": {
@@ -1395,21 +1395,21 @@
           "battles": 225,
           "win_rate_percent": 64.0,
           "mean_hpi_by_actor": {
-            "dawn": 57.1,
+            "dawn": 57.76,
             "dylan": 125.61,
-            "luna": 162.62,
-            "soul": 144.32
+            "luna": 162.34,
+            "soul": 143.93
           }
         },
         "boss": {
-          "wins": 58,
+          "wins": 59,
           "battles": 225,
-          "win_rate_percent": 25.78,
+          "win_rate_percent": 26.22,
           "mean_hpi_by_actor": {
-            "dawn": 60.14,
-            "dylan": 150.48,
-            "luna": 178.85,
-            "soul": 150.72
+            "dawn": 63.04,
+            "dylan": 149.36,
+            "luna": 176.86,
+            "soul": 150.86
           }
         }
       },
@@ -1518,7 +1518,7 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 13,
+            "wins": 14,
             "battles": 25
           },
           "balanced": {
@@ -1563,21 +1563,21 @@
           "battles": 225,
           "win_rate_percent": 64.89,
           "mean_hpi_by_actor": {
-            "dawn": 40.64,
+            "dawn": 41.2,
             "dylan": 128.58,
-            "luna": 156.79,
-            "soul": 163.54
+            "luna": 156.63,
+            "soul": 163.15
           }
         },
         "boss": {
-          "wins": 61,
+          "wins": 60,
           "battles": 225,
-          "win_rate_percent": 27.11,
+          "win_rate_percent": 26.67,
           "mean_hpi_by_actor": {
-            "dawn": 46.61,
-            "dylan": 152.51,
-            "luna": 171.54,
-            "soul": 173.72
+            "dawn": 49.13,
+            "dylan": 151.94,
+            "luna": 170.74,
+            "soul": 172.55
           }
         }
       },
@@ -1686,7 +1686,7 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 15,
+            "wins": 14,
             "battles": 25
           },
           "balanced": {
@@ -1731,10 +1731,10 @@
           "battles": 225,
           "win_rate_percent": 64.89,
           "mean_hpi_by_actor": {
-            "dawn": 27.44,
-            "dylan": 129.08,
-            "luna": 158.22,
-            "soul": 175.4
+            "dawn": 28.37,
+            "dylan": 128.72,
+            "luna": 158.04,
+            "soul": 175.0
           }
         },
         "boss": {
@@ -1742,10 +1742,10 @@
           "battles": 225,
           "win_rate_percent": 26.67,
           "mean_hpi_by_actor": {
-            "dawn": 38.76,
-            "dylan": 152.0,
-            "luna": 171.44,
-            "soul": 183.35
+            "dawn": 41.13,
+            "dylan": 152.04,
+            "luna": 170.59,
+            "soul": 181.81
           }
         }
       },
@@ -1899,21 +1899,21 @@
           "battles": 225,
           "win_rate_percent": 63.11,
           "mean_hpi_by_actor": {
-            "dawn": 58.71,
+            "dawn": 59.27,
             "dylan": 127.44,
-            "luna": 155.1,
-            "soul": 145.64
+            "luna": 154.94,
+            "soul": 145.24
           }
         },
         "boss": {
-          "wins": 62,
+          "wins": 61,
           "battles": 225,
-          "win_rate_percent": 27.56,
+          "win_rate_percent": 27.11,
           "mean_hpi_by_actor": {
-            "dawn": 64.8,
-            "dylan": 153.11,
-            "luna": 168.84,
-            "soul": 152.56
+            "dawn": 69.36,
+            "dylan": 152.54,
+            "luna": 167.91,
+            "soul": 149.49
           }
         }
       },
@@ -2022,7 +2022,7 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 15,
+            "wins": 14,
             "battles": 25
           },
           "balanced": {
@@ -2067,10 +2067,10 @@
           "battles": 225,
           "win_rate_percent": 63.11,
           "mean_hpi_by_actor": {
-            "dawn": 59.68,
+            "dawn": 60.24,
             "dylan": 127.44,
-            "luna": 153.59,
-            "soul": 146.14
+            "luna": 153.43,
+            "soul": 145.74
           }
         },
         "boss": {
@@ -2078,10 +2078,10 @@
           "battles": 225,
           "win_rate_percent": 28.89,
           "mean_hpi_by_actor": {
-            "dawn": 69.22,
-            "dylan": 152.38,
-            "luna": 167.82,
-            "soul": 153.51
+            "dawn": 71.83,
+            "dylan": 152.28,
+            "luna": 166.61,
+            "soul": 152.24
           }
         }
       },
@@ -2235,21 +2235,21 @@
           "battles": 225,
           "win_rate_percent": 64.0,
           "mean_hpi_by_actor": {
-            "dawn": 41.28,
+            "dawn": 41.84,
             "dylan": 130.77,
-            "luna": 158.97,
-            "soul": 155.42
+            "luna": 158.81,
+            "soul": 155.03
           }
         },
         "boss": {
-          "wins": 62,
+          "wins": 61,
           "battles": 225,
-          "win_rate_percent": 27.56,
+          "win_rate_percent": 27.11,
           "mean_hpi_by_actor": {
-            "dawn": 48.56,
-            "dylan": 157.6,
-            "luna": 174.95,
-            "soul": 167.6
+            "dawn": 53.43,
+            "dylan": 156.89,
+            "luna": 173.9,
+            "soul": 164.32
           }
         }
       },
@@ -2358,7 +2358,7 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 15,
+            "wins": 14,
             "battles": 25
           },
           "balanced": {
@@ -2403,10 +2403,10 @@
           "battles": 225,
           "win_rate_percent": 64.0,
           "mean_hpi_by_actor": {
-            "dawn": 31.95,
+            "dawn": 32.48,
             "dylan": 131.43,
-            "luna": 156.14,
-            "soul": 165.65
+            "luna": 155.99,
+            "soul": 165.27
           }
         },
         "boss": {
@@ -2414,10 +2414,10 @@
           "battles": 225,
           "win_rate_percent": 28.89,
           "mean_hpi_by_actor": {
-            "dawn": 46.2,
-            "dylan": 161.76,
-            "luna": 170.94,
-            "soul": 172.95
+            "dawn": 48.5,
+            "dylan": 161.49,
+            "luna": 169.94,
+            "soul": 171.88
           }
         }
       },
@@ -2571,21 +2571,21 @@
           "battles": 225,
           "win_rate_percent": 63.11,
           "mean_hpi_by_actor": {
-            "dawn": 40.24,
+            "dawn": 40.79,
             "dylan": 130.32,
-            "luna": 160.29,
-            "soul": 153.52
+            "luna": 160.13,
+            "soul": 153.12
           }
         },
         "boss": {
-          "wins": 62,
+          "wins": 61,
           "battles": 225,
-          "win_rate_percent": 27.56,
+          "win_rate_percent": 27.11,
           "mean_hpi_by_actor": {
-            "dawn": 47.57,
-            "dylan": 155.16,
-            "luna": 175.36,
-            "soul": 162.08
+            "dawn": 52.34,
+            "dylan": 154.6,
+            "luna": 174.07,
+            "soul": 159.0
           }
         }
       },
@@ -2694,7 +2694,7 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 15,
+            "wins": 14,
             "battles": 25
           },
           "balanced": {
@@ -2739,10 +2739,10 @@
           "battles": 225,
           "win_rate_percent": 63.56,
           "mean_hpi_by_actor": {
-            "dawn": 30.32,
+            "dawn": 30.85,
             "dylan": 126.45,
-            "luna": 163.37,
-            "soul": 164.3
+            "luna": 163.22,
+            "soul": 163.92
           }
         },
         "boss": {
@@ -2750,10 +2750,10 @@
           "battles": 225,
           "win_rate_percent": 28.89,
           "mean_hpi_by_actor": {
-            "dawn": 44.12,
-            "dylan": 151.43,
-            "luna": 180.78,
-            "soul": 167.05
+            "dawn": 46.5,
+            "dylan": 151.32,
+            "luna": 179.37,
+            "soul": 166.16
           }
         }
       },
@@ -2907,21 +2907,21 @@
           "battles": 225,
           "win_rate_percent": 64.89,
           "mean_hpi_by_actor": {
-            "dawn": 56.08,
+            "dawn": 56.71,
             "dylan": 138.2,
-            "luna": 153.08,
-            "soul": 143.24
+            "luna": 152.88,
+            "soul": 142.81
           }
         },
         "boss": {
-          "wins": 67,
+          "wins": 66,
           "battles": 225,
-          "win_rate_percent": 29.78,
+          "win_rate_percent": 29.33,
           "mean_hpi_by_actor": {
-            "dawn": 61.37,
-            "dylan": 163.11,
-            "luna": 167.89,
-            "soul": 153.03
+            "dawn": 63.16,
+            "dylan": 162.36,
+            "luna": 167.07,
+            "soul": 152.39
           }
         }
       },
@@ -3030,7 +3030,7 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 15,
+            "wins": 14,
             "battles": 25
           },
           "balanced": {
@@ -3075,21 +3075,21 @@
           "battles": 225,
           "win_rate_percent": 65.33,
           "mean_hpi_by_actor": {
-            "dawn": 52.6,
+            "dawn": 53.15,
             "dylan": 149.51,
-            "luna": 150.16,
-            "soul": 138.28
+            "luna": 150.14,
+            "soul": 137.76
           }
         },
         "boss": {
-          "wins": 67,
+          "wins": 66,
           "battles": 225,
-          "win_rate_percent": 29.78,
+          "win_rate_percent": 29.33,
           "mean_hpi_by_actor": {
-            "dawn": 59.66,
-            "dylan": 172.44,
-            "luna": 166.96,
-            "soul": 152.11
+            "dawn": 61.46,
+            "dylan": 172.0,
+            "luna": 166.04,
+            "soul": 151.3
           }
         }
       },
@@ -3198,7 +3198,7 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 15,
+            "wins": 14,
             "battles": 25
           },
           "balanced": {
@@ -3243,10 +3243,10 @@
           "battles": 225,
           "win_rate_percent": 64.0,
           "mean_hpi_by_actor": {
-            "dawn": 57.14,
+            "dawn": 57.7,
             "dylan": 125.58,
-            "luna": 159.89,
-            "soul": 144.69
+            "luna": 159.73,
+            "soul": 144.3
           }
         },
         "boss": {
@@ -3254,10 +3254,10 @@
           "battles": 225,
           "win_rate_percent": 26.67,
           "mean_hpi_by_actor": {
-            "dawn": 60.52,
-            "dylan": 150.79,
-            "luna": 173.31,
-            "soul": 153.72
+            "dawn": 63.19,
+            "dylan": 150.0,
+            "luna": 171.96,
+            "soul": 152.92
           }
         }
       },
@@ -3411,21 +3411,21 @@
           "battles": 225,
           "win_rate_percent": 64.44,
           "mean_hpi_by_actor": {
-            "dawn": 57.98,
+            "dawn": 58.56,
             "dylan": 125.33,
-            "luna": 164.09,
-            "soul": 141.43
+            "luna": 163.87,
+            "soul": 141.06
           }
         },
         "boss": {
-          "wins": 64,
+          "wins": 63,
           "battles": 225,
-          "win_rate_percent": 28.44,
+          "win_rate_percent": 28.0,
           "mean_hpi_by_actor": {
-            "dawn": 61.4,
-            "dylan": 150.3,
-            "luna": 179.14,
-            "soul": 155.08
+            "dawn": 63.72,
+            "dylan": 149.6,
+            "luna": 178.22,
+            "soul": 153.98
           }
         }
       },
@@ -3534,7 +3534,7 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 15,
+            "wins": 14,
             "battles": 25
           },
           "balanced": {
@@ -3579,21 +3579,21 @@
           "battles": 225,
           "win_rate_percent": 68.0,
           "mean_hpi_by_actor": {
-            "dawn": 114.55,
-            "dylan": 109.08,
-            "luna": 136.72,
-            "soul": 136.49
+            "dawn": 114.71,
+            "dylan": 108.94,
+            "luna": 136.71,
+            "soul": 136.48
           }
         },
         "boss": {
-          "wins": 58,
+          "wins": 60,
           "battles": 225,
-          "win_rate_percent": 25.78,
+          "win_rate_percent": 26.67,
           "mean_hpi_by_actor": {
-            "dawn": 127.53,
-            "dylan": 130.91,
-            "luna": 148.15,
-            "soul": 135.56
+            "dawn": 129.39,
+            "dylan": 130.74,
+            "luna": 147.71,
+            "soul": 137.16
           }
         }
       },
@@ -3702,11 +3702,11 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 12,
+            "wins": 13,
             "battles": 25
           },
           "balanced": {
-            "wins": 12,
+            "wins": 13,
             "battles": 25
           }
         },
@@ -3747,21 +3747,21 @@
           "battles": 225,
           "win_rate_percent": 68.0,
           "mean_hpi_by_actor": {
-            "dawn": 118.64,
+            "dawn": 118.86,
             "dylan": 109.63,
-            "luna": 134.79,
-            "soul": 133.71
+            "luna": 134.71,
+            "soul": 133.58
           }
         },
         "boss": {
-          "wins": 61,
+          "wins": 62,
           "battles": 225,
-          "win_rate_percent": 27.11,
+          "win_rate_percent": 27.56,
           "mean_hpi_by_actor": {
-            "dawn": 132.42,
-            "dylan": 130.74,
-            "luna": 149.28,
-            "soul": 138.03
+            "dawn": 134.07,
+            "dylan": 130.38,
+            "luna": 149.04,
+            "soul": 138.12
           }
         }
       },
@@ -3870,7 +3870,7 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 12,
+            "wins": 13,
             "battles": 25
           },
           "balanced": {
@@ -3915,21 +3915,21 @@
           "battles": 225,
           "win_rate_percent": 65.33,
           "mean_hpi_by_actor": {
-            "dawn": 57.62,
+            "dawn": 58.17,
             "dylan": 126.58,
-            "luna": 154.6,
-            "soul": 148.33
+            "luna": 154.44,
+            "soul": 147.94
           }
         },
         "boss": {
-          "wins": 68,
+          "wins": 69,
           "battles": 225,
-          "win_rate_percent": 30.22,
+          "win_rate_percent": 30.67,
           "mean_hpi_by_actor": {
-            "dawn": 60.08,
-            "dylan": 152.61,
-            "luna": 169.89,
-            "soul": 159.34
+            "dawn": 64.42,
+            "dylan": 151.72,
+            "luna": 167.82,
+            "soul": 158.4
           }
         }
       },
@@ -4038,11 +4038,11 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 13,
+            "wins": 15,
             "battles": 25
           },
           "balanced": {
-            "wins": 12,
+            "wins": 11,
             "battles": 25
           }
         },
@@ -4083,21 +4083,21 @@
           "battles": 225,
           "win_rate_percent": 64.44,
           "mean_hpi_by_actor": {
-            "dawn": 57.62,
+            "dawn": 58.17,
             "dylan": 126.58,
-            "luna": 154.55,
-            "soul": 148.37
+            "luna": 154.39,
+            "soul": 147.97
           }
         },
         "boss": {
-          "wins": 70,
+          "wins": 73,
           "battles": 225,
-          "win_rate_percent": 31.11,
+          "win_rate_percent": 32.44,
           "mean_hpi_by_actor": {
-            "dawn": 60.08,
-            "dylan": 152.61,
-            "luna": 170.12,
-            "soul": 160.96
+            "dawn": 64.51,
+            "dylan": 151.72,
+            "luna": 169.01,
+            "soul": 159.82
           }
         }
       },
@@ -4206,7 +4206,7 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 13,
+            "wins": 16,
             "battles": 25
           },
           "balanced": {
@@ -4251,21 +4251,21 @@
           "battles": 225,
           "win_rate_percent": 62.22,
           "mean_hpi_by_actor": {
-            "dawn": 58.56,
-            "dylan": 126.8,
-            "luna": 153.72,
-            "soul": 145.2
+            "dawn": 60.27,
+            "dylan": 126.17,
+            "luna": 153.02,
+            "soul": 144.68
           }
         },
         "boss": {
-          "wins": 60,
+          "wins": 61,
           "battles": 225,
-          "win_rate_percent": 26.67,
+          "win_rate_percent": 27.11,
           "mean_hpi_by_actor": {
-            "dawn": 61.36,
-            "dylan": 151.98,
-            "luna": 167.68,
-            "soul": 153.76
+            "dawn": 64.84,
+            "dylan": 151.09,
+            "luna": 166.16,
+            "soul": 152.76
           }
         }
       },
@@ -4374,7 +4374,7 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 14,
+            "wins": 15,
             "battles": 25
           },
           "balanced": {
@@ -4419,21 +4419,21 @@
           "battles": 225,
           "win_rate_percent": 62.22,
           "mean_hpi_by_actor": {
-            "dawn": 58.56,
-            "dylan": 126.8,
-            "luna": 153.72,
-            "soul": 145.15
+            "dawn": 60.27,
+            "dylan": 126.17,
+            "luna": 153.02,
+            "soul": 144.68
           }
         },
         "boss": {
-          "wins": 60,
+          "wins": 61,
           "battles": 225,
-          "win_rate_percent": 26.67,
+          "win_rate_percent": 27.11,
           "mean_hpi_by_actor": {
-            "dawn": 61.32,
-            "dylan": 151.98,
-            "luna": 167.59,
-            "soul": 153.85
+            "dawn": 64.73,
+            "dylan": 151.09,
+            "luna": 166.43,
+            "soul": 152.62
           }
         }
       },
@@ -4542,7 +4542,7 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 14,
+            "wins": 15,
             "battles": 25
           },
           "balanced": {
@@ -4587,21 +4587,21 @@
           "battles": 225,
           "win_rate_percent": 62.22,
           "mean_hpi_by_actor": {
-            "dawn": 57.84,
+            "dawn": 58.37,
             "dylan": 126.17,
-            "luna": 153.86,
-            "soul": 146.32
+            "luna": 153.72,
+            "soul": 145.93
           }
         },
         "boss": {
-          "wins": 62,
+          "wins": 61,
           "battles": 225,
-          "win_rate_percent": 27.56,
+          "win_rate_percent": 27.11,
           "mean_hpi_by_actor": {
-            "dawn": 61.12,
-            "dylan": 153.37,
-            "luna": 167.12,
-            "soul": 152.73
+            "dawn": 64.09,
+            "dylan": 152.57,
+            "luna": 165.43,
+            "soul": 152.2
           }
         }
       },
@@ -4710,7 +4710,7 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 15,
+            "wins": 14,
             "battles": 25
           },
           "balanced": {
@@ -4755,21 +4755,21 @@
           "battles": 225,
           "win_rate_percent": 62.22,
           "mean_hpi_by_actor": {
-            "dawn": 58.02,
+            "dawn": 58.55,
             "dylan": 126.17,
-            "luna": 153.86,
-            "soul": 146.14
+            "luna": 153.72,
+            "soul": 145.76
           }
         },
         "boss": {
-          "wins": 62,
+          "wins": 61,
           "battles": 225,
-          "win_rate_percent": 27.56,
+          "win_rate_percent": 27.11,
           "mean_hpi_by_actor": {
-            "dawn": 61.11,
-            "dylan": 153.96,
-            "luna": 167.05,
-            "soul": 152.45
+            "dawn": 64.09,
+            "dylan": 152.97,
+            "luna": 165.72,
+            "soul": 151.93
           }
         }
       },
@@ -4878,7 +4878,7 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 15,
+            "wins": 14,
             "battles": 25
           },
           "balanced": {
@@ -4923,21 +4923,21 @@
           "battles": 225,
           "win_rate_percent": 66.22,
           "mean_hpi_by_actor": {
-            "dawn": 58.17,
+            "dawn": 58.72,
             "dylan": 126.17,
-            "luna": 160.43,
-            "soul": 146.24
+            "luna": 160.18,
+            "soul": 145.92
           }
         },
         "boss": {
-          "wins": 65,
+          "wins": 67,
           "battles": 225,
-          "win_rate_percent": 28.89,
+          "win_rate_percent": 29.78,
           "mean_hpi_by_actor": {
-            "dawn": 60.2,
-            "dylan": 152.32,
-            "luna": 175.19,
-            "soul": 155.29
+            "dawn": 64.42,
+            "dylan": 151.64,
+            "luna": 172.77,
+            "soul": 154.52
           }
         }
       },
@@ -5046,7 +5046,7 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 13,
+            "wins": 15,
             "battles": 25
           },
           "balanced": {
@@ -5091,21 +5091,21 @@
           "battles": 225,
           "win_rate_percent": 67.11,
           "mean_hpi_by_actor": {
-            "dawn": 58.17,
+            "dawn": 58.73,
             "dylan": 126.17,
-            "luna": 161.52,
-            "soul": 145.98
+            "luna": 161.28,
+            "soul": 145.67
           }
         },
         "boss": {
-          "wins": 68,
+          "wins": 69,
           "battles": 225,
-          "win_rate_percent": 30.22,
+          "win_rate_percent": 30.67,
           "mean_hpi_by_actor": {
-            "dawn": 60.2,
-            "dylan": 152.19,
-            "luna": 176.68,
-            "soul": 157.25
+            "dawn": 64.71,
+            "dylan": 151.51,
+            "luna": 174.81,
+            "soul": 156.07
           }
         }
       },
@@ -5214,7 +5214,7 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 14,
+            "wins": 15,
             "battles": 25
           },
           "balanced": {
@@ -5259,21 +5259,21 @@
           "battles": 225,
           "win_rate_percent": 64.0,
           "mean_hpi_by_actor": {
-            "dawn": 55.96,
+            "dawn": 57.1,
             "dylan": 126.17,
-            "luna": 153.38,
-            "soul": 154.28
+            "luna": 153.25,
+            "soul": 153.26
           }
         },
         "boss": {
-          "wins": 61,
+          "wins": 62,
           "battles": 225,
-          "win_rate_percent": 27.11,
+          "win_rate_percent": 27.56,
           "mean_hpi_by_actor": {
-            "dawn": 59.4,
-            "dylan": 149.54,
-            "luna": 168.44,
-            "soul": 170.63
+            "dawn": 62.76,
+            "dylan": 148.79,
+            "luna": 166.88,
+            "soul": 169.84
           }
         }
       },
@@ -5382,11 +5382,11 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 14,
+            "wins": 16,
             "battles": 25
           },
           "balanced": {
-            "wins": 13,
+            "wins": 12,
             "battles": 25
           }
         },
@@ -5427,20 +5427,20 @@
           "battles": 225,
           "win_rate_percent": 68.89,
           "mean_hpi_by_actor": {
-            "dawn": 47.99,
+            "dawn": 49.32,
             "dylan": 123.27,
-            "luna": 157.01,
-            "soul": 172.71
+            "luna": 156.94,
+            "soul": 171.45
           }
         },
         "boss": {
-          "wins": 73,
+          "wins": 72,
           "battles": 225,
-          "win_rate_percent": 32.44,
+          "win_rate_percent": 32.0,
           "mean_hpi_by_actor": {
-            "dawn": 57.64,
-            "dylan": 146.89,
-            "luna": 179.38,
+            "dawn": 59.26,
+            "dylan": 146.53,
+            "luna": 177.82,
             "soul": 199.24
           }
         }
@@ -5554,7 +5554,7 @@
             "battles": 25
           },
           "balanced": {
-            "wins": 14,
+            "wins": 13,
             "battles": 25
           }
         },
@@ -5584,32 +5584,32 @@
           "battles": 225,
           "win_rate_percent": 100.0,
           "mean_hpi_by_actor": {
-            "dawn": 55.72,
+            "dawn": 55.32,
             "dylan": 173.1,
-            "luna": 158.37,
-            "soul": 112.6
+            "luna": 158.13,
+            "soul": 113.24
           }
         },
         "elite": {
-          "wins": 140,
+          "wins": 141,
           "battles": 225,
-          "win_rate_percent": 62.22,
+          "win_rate_percent": 62.67,
           "mean_hpi_by_actor": {
-            "dawn": 57.83,
+            "dawn": 58.52,
             "dylan": 126.17,
-            "luna": 153.97,
-            "soul": 146.26
+            "luna": 154.45,
+            "soul": 145.65
           }
         },
         "boss": {
-          "wins": 58,
+          "wins": 61,
           "battles": 225,
-          "win_rate_percent": 25.78,
+          "win_rate_percent": 27.11,
           "mean_hpi_by_actor": {
-            "dawn": 62.23,
-            "dylan": 150.72,
-            "luna": 167.28,
-            "soul": 153.97
+            "dawn": 71.09,
+            "dylan": 146.58,
+            "luna": 165.12,
+            "soul": 154.03
           }
         }
       },
@@ -5658,7 +5658,7 @@
         },
         "tiger_unicorn_monkey_goblin": {
           "basic_focused": {
-            "wins": 10,
+            "wins": 11,
             "battles": 25
           },
           "skill_focused": {
@@ -5718,11 +5718,11 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 12,
+            "wins": 14,
             "battles": 25
           },
           "balanced": {
-            "wins": 12,
+            "wins": 13,
             "battles": 25
           }
         },
@@ -5752,32 +5752,32 @@
           "battles": 225,
           "win_rate_percent": 100.0,
           "mean_hpi_by_actor": {
-            "dawn": 57.64,
-            "dylan": 171.9,
-            "luna": 158.29,
-            "soul": 112.08
+            "dawn": 57.7,
+            "dylan": 171.97,
+            "luna": 157.6,
+            "soul": 112.63
           }
         },
         "elite": {
-          "wins": 150,
+          "wins": 157,
           "battles": 225,
-          "win_rate_percent": 66.67,
+          "win_rate_percent": 69.78,
           "mean_hpi_by_actor": {
-            "dawn": 65.52,
-            "dylan": 123.12,
-            "luna": 149.54,
-            "soul": 152.04
+            "dawn": 82.52,
+            "dylan": 118.85,
+            "luna": 145.07,
+            "soul": 150.68
           }
         },
         "boss": {
-          "wins": 59,
+          "wins": 63,
           "battles": 225,
-          "win_rate_percent": 26.22,
+          "win_rate_percent": 28.0,
           "mean_hpi_by_actor": {
-            "dawn": 67.11,
-            "dylan": 147.29,
-            "luna": 166.96,
-            "soul": 153.48
+            "dawn": 82.13,
+            "dylan": 146.6,
+            "luna": 164.59,
+            "soul": 143.18
           }
         }
       },
@@ -5830,25 +5830,25 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 23,
+            "wins": 24,
             "battles": 25
           },
           "balanced": {
-            "wins": 16,
+            "wins": 17,
             "battles": 25
           }
         },
         "tiger_unicorn_goblin_slime": {
           "basic_focused": {
-            "wins": 8,
+            "wins": 9,
             "battles": 25
           },
           "skill_focused": {
-            "wins": 22,
+            "wins": 23,
             "battles": 25
           },
           "balanced": {
-            "wins": 19,
+            "wins": 20,
             "battles": 25
           }
         },
@@ -5858,11 +5858,11 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 23,
+            "wins": 24,
             "battles": 25
           },
           "balanced": {
-            "wins": 18,
+            "wins": 19,
             "battles": 25
           }
         },
@@ -5882,15 +5882,15 @@
         },
         "bear_unicorn_goblin_slime": {
           "basic_focused": {
-            "wins": 8,
+            "wins": 7,
             "battles": 25
           },
           "skill_focused": {
-            "wins": 13,
+            "wins": 17,
             "battles": 25
           },
           "balanced": {
-            "wins": 12,
+            "wins": 13,
             "battles": 25
           }
         },
@@ -5931,21 +5931,21 @@
           "battles": 225,
           "win_rate_percent": 63.56,
           "mean_hpi_by_actor": {
-            "dawn": 57.92,
+            "dawn": 57.95,
             "dylan": 140.37,
-            "luna": 147.22,
-            "soul": 140.26
+            "luna": 147.21,
+            "soul": 140.24
           }
         },
         "boss": {
-          "wins": 76,
+          "wins": 75,
           "battles": 225,
-          "win_rate_percent": 33.78,
+          "win_rate_percent": 33.33,
           "mean_hpi_by_actor": {
-            "dawn": 68.04,
+            "dawn": 68.08,
             "dylan": 168.73,
-            "luna": 171.2,
-            "soul": 148.62
+            "luna": 170.67,
+            "soul": 148.69
           }
         }
       },
@@ -6054,7 +6054,7 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 18,
+            "wins": 17,
             "battles": 25
           },
           "balanced": {
@@ -6099,21 +6099,21 @@
           "battles": 225,
           "win_rate_percent": 65.78,
           "mean_hpi_by_actor": {
-            "dawn": 52.62,
-            "dylan": 154.02,
-            "luna": 144.42,
+            "dawn": 52.68,
+            "dylan": 153.96,
+            "luna": 144.41,
             "soul": 135.36
           }
         },
         "boss": {
-          "wins": 80,
+          "wins": 79,
           "battles": 225,
-          "win_rate_percent": 35.56,
+          "win_rate_percent": 35.11,
           "mean_hpi_by_actor": {
-            "dawn": 68.28,
-            "dylan": 190.37,
-            "luna": 175.66,
-            "soul": 137.7
+            "dawn": 68.5,
+            "dylan": 190.42,
+            "luna": 174.97,
+            "soul": 136.91
           }
         }
       },
@@ -6222,7 +6222,7 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 20,
+            "wins": 19,
             "battles": 25
           },
           "balanced": {
@@ -6267,21 +6267,21 @@
           "battles": 225,
           "win_rate_percent": 64.89,
           "mean_hpi_by_actor": {
-            "dawn": 57.97,
+            "dawn": 58.16,
             "dylan": 126.35,
-            "luna": 156.79,
-            "soul": 146.98
+            "luna": 157.03,
+            "soul": 146.56
           }
         },
         "boss": {
-          "wins": 60,
+          "wins": 61,
           "battles": 225,
-          "win_rate_percent": 26.67,
+          "win_rate_percent": 27.11,
           "mean_hpi_by_actor": {
-            "dawn": 64.88,
-            "dylan": 149.49,
-            "luna": 175.31,
-            "soul": 152.58
+            "dawn": 67.74,
+            "dylan": 148.56,
+            "luna": 173.33,
+            "soul": 152.98
           }
         }
       },
@@ -6390,11 +6390,11 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 13,
+            "wins": 15,
             "battles": 25
           },
           "balanced": {
-            "wins": 12,
+            "wins": 11,
             "battles": 25
           }
         },
@@ -6435,21 +6435,21 @@
           "battles": 225,
           "win_rate_percent": 68.89,
           "mean_hpi_by_actor": {
-            "dawn": 58.23,
+            "dawn": 58.89,
             "dylan": 126.17,
-            "luna": 159.8,
-            "soul": 150.88
+            "luna": 159.55,
+            "soul": 150.46
           }
         },
         "boss": {
-          "wins": 63,
+          "wins": 65,
           "battles": 225,
-          "win_rate_percent": 28.0,
+          "win_rate_percent": 28.89,
           "mean_hpi_by_actor": {
-            "dawn": 63.59,
-            "dylan": 149.72,
-            "luna": 185.32,
-            "soul": 153.65
+            "dawn": 65.82,
+            "dylan": 148.93,
+            "luna": 184.33,
+            "soul": 153.76
           }
         }
       },
@@ -6558,7 +6558,7 @@
             "battles": 25
           },
           "skill_focused": {
-            "wins": 13,
+            "wins": 15,
             "battles": 25
           },
           "balanced": {

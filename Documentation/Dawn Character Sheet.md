@@ -1,12 +1,12 @@
 # Dawn — Character Sheet
 
-**Status:** v1.2
+**Status:** v1.3
 
 **Scope:** Dawn's base stats, Passive, Basic Attack, Skill, and Ultimate
 
 ## Character overview
 
-Dawn is a resource-support ally who increases the team's Skill Point capacity and starting pool, buffs an ally's next Basic Attack, and uses her Ultimate to advance an ally and restore Skill Points.
+Dawn increases the team's Skill Point capacity and starting pool, buffs an ally's next Basic Attack, and uses her Ultimate to advance an ally and restore team resources.
 
 ## Base stats
 
@@ -56,12 +56,10 @@ Amplification adds with other applicable Amplification sources and multiplies da
 
 **Mechanic ID:** `dawn.investment_ultimate`
 
-Investment requires 100 Ultimate energy. It applies 100% Action Advance to one ally, enables shared Skill Point overflow for two turns, and restores 3 shared Skill Points.
+Investment requires 90 Ultimate energy. It applies 100% Action Advance to one ally. Once the ally is advanced, every living ally including Dawn gains 10 Ultimate energy. Investment also restores 3 shared Skill Points. Energy and Skill Point gains respect their normal caps.
 
-While overflow is active, all SP gains may exceed the maximum. For example, 7/7 becomes 10/7 after the Ultimate. Overflow lasts through the next two Dawn turns, including stunned turns. Recasting refreshes the duration. Existing excess SP is retained when overflow expires or its Dawn is downed. Further gains cannot increase SP above the maximum unless overflow is active again.
-
-Both effects resolve before the advanced ally takes their turn, so the restored Skill Points are available for that turn. Apply Action Advance according to the Turn and Cycle Standard. Ultimate activation follows the Skills, Ultimates, and Stun Standard.
+All effects resolve before the advanced ally takes their turn. Apply Action Advance according to the Turn and Cycle Standard. Ultimate activation follows the Skills, Ultimates, and Stun Standard.
 
 ## Event and tag tracking
 
-Register each mechanic under its listed `mechanic_id` and record resolved effects according to the Event and Tag Standard. Track overflow application, refresh, and expiration under `dawn.investment_ultimate.overflow`.
+Register each mechanic under its listed `mechanic_id` and record resolved effects according to the Event and Tag Standard. Track the team energy grant under `dawn.investment_ultimate.energy`.

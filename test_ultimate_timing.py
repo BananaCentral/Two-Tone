@@ -23,9 +23,9 @@ class UltimateTimingTests(unittest.TestCase):
         profile = {"ultimate": 100}
         for ready_actor in ("enemy", "soul"):
             battle.units[ready_actor].action_progress = 1
-            battle.units["dawn"].energy = 100
+            battle.units["dawn"].energy = 90
             check_all_ultimates(battle, profile)
-            self.assertEqual(battle.units["dawn"].energy, 0)
+            self.assertEqual(battle.units["dawn"].energy, 10)
         checks = [e for e in battle.events if e["event_type"] == "ultimate.check"]
         self.assertEqual([e["actor_id"] for e in checks], ["dawn", "dawn"])
 

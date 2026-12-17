@@ -1,5 +1,6 @@
 # Phase 1 Rune Set Performance
 
+
 ## Main Stat and Substat run
 
 Seeds 0–24 were run across nine lineups and three action profiles. The benchmark tested 39 configurations and completed 26,325 battles. Four Runes per ally rotate one 50% Main Stat and two 25% Substats across the five stats by seed. Each configuration changes one wearer’s set strength with matched stats and seeds.
@@ -15,19 +16,19 @@ The table selects the wearer with the highest sum of Elite and Boss win rates fo
 | No set | — | 100.00% | 62.22% | 26.22% |
 | Amplify | Dylan | 100.00% | 65.33% | 31.11% |
 | Recycle | Dylan | 100.00% | 64.00% | 28.89% |
-| Aftermath | Dylan | 100.00% | 65.33% | 29.78% |
-| Unity | Dawn | 100.00% | 68.00% | 27.11% |
-| Dark Matter | Luna | 100.00% | 67.11% | 30.22% |
-| Eternal Sun | Dylan | 100.00% | 65.78% | 35.56% |
+| Aftermath | Dylan | 100.00% | 65.33% | 29.33% |
+| Unity | Dawn | 100.00% | 68.00% | 27.56% |
+| Dark Matter | Luna | 100.00% | 67.11% | 30.67% |
+| Eternal Sun | Soul | 100.00% | 68.89% | 32.00% |
 
 ## Eternal Sun
 
 | Wearer | 2-piece Elites | 2-piece Bosses | 4-piece Elites | 4-piece Bosses |
 |---|---:|---:|---:|---:|
-| Soul | 64.00% | 27.11% | 68.89% | 32.44% |
-| Dawn | 62.22% | 25.78% | 66.67% | 26.22% |
-| Dylan | 63.56% | 33.78% | 65.78% | 35.56% |
-| Luna | 64.89% | 26.67% | 68.89% | 28.00% |
+| Soul | 64.00% | 27.56% | 68.89% | 32.00% |
+| Dawn | 62.67% | 27.11% | 69.78% | 28.00% |
+| Dylan | 63.56% | 33.33% | 65.78% | 35.11% |
+| Luna | 64.89% | 27.11% | 68.89% | 28.89% |
 
 ## Method
 

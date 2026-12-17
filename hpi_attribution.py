@@ -118,7 +118,6 @@ class _Dependencies:
         self.enhance: dict[str, dict[str, int]] = {}
         self.last_action: dict[str, tuple[str, set[str]]] = {}
         self.pending: set[str] = set()
-        self.overflow_sources: set[str] = set()
 
     def observe(self, event: dict[str, Any]) -> None:
         now = Fraction(event.get("elapsed_cycles_exact", "0"))
@@ -174,12 +173,6 @@ class _Dependencies:
                     self.progress[key] -= 1
             self.turn_gates.pop(actor, None)
             self.last_action.pop(actor, None)
-        elif event["mechanic_id"] == "dawn.investment_ultimate.overflow" and kind in (
-                "status.applied", "status.refreshed", "status.expired"):
-            if kind == "status.expired":
-                self.overflow_sources.discard(actor)
-            else:
-                self.overflow_sources.add(actor)
         elif kind == "resource.changed" and amount.get("resource") == "skill_points":
             change = amount["requested_delta"]
             mechanic = event["mechanic_id"]
@@ -193,10 +186,7 @@ class _Dependencies:
                     continue
                 if change > 0:
                     if source != actor:
-                        before = self.sp[source]
-                        self.sp[source] += change
-                        if not (self.overflow_sources - {source}):
-                            self.sp[source] = min(max(before, self.max_sp_by_source[source]), self.sp[source])
+                        self.sp[source] = min(self.max_sp_by_source[source], self.sp[source] + change)
                 elif change < 0:
                     if self.sp[source] >= -change:
                         self.sp[source] += change
@@ -230,6 +220,9 @@ class _Dependencies:
             mechanic = event["mechanic_id"]
             missing = self.spent_enhance.pop(target, {}) if mechanic == "soul.basic_attack" else {}
             for source in self.allies:
+                if mechanic == "dawn.investment_ultimate.energy" and any(
+                        source in self.action_gates.get(cause, set()) for cause in event["caused_by"]):
+                    continue
                 if source in self.turn_gates.get(target, set()) and actor == target:
                     continue
                 last = self.last_action.get(target)
@@ -237,7 +230,7 @@ class _Dependencies:
                         and source in last[1]):
                     continue
                 if change > 0:
-                    if actor == source and target != source:
+                    if actor == source and (target != source or mechanic == "dawn.investment_ultimate.energy"):
                         continue
                     gain = change - 20 * missing.get(source, 0)
                     self.energy[source, target] = min(
