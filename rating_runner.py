@@ -384,6 +384,15 @@ def run_grunt_suite(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
             actor_id: (sum(row["hpi_attribution"]["hpi_by_actor"].get(actor_id, 0)
                            for row in completed) / count if count else 0.0)
             for actor_id in actor_ids}
+        defensive_means = {
+            actor_id: {
+                metric: round(sum(row["hpi_attribution"]["defensive_by_actor"]
+                                 .get(actor_id, {}).get(metric, 0)
+                                 for row in completed) / count, 2) if count else 0.0
+                for metric in ("hp_restored", "shield_absorbed", "shield_granted",
+                               "hp_spent", "taunt_redirects",
+                               "redirected_hp_lost_by_taunter")}
+            for actor_id in actor_ids}
         profiles[profile_name] = {
             "completed_battles": count,
             "incomplete_battles": len(trials) - count,
@@ -403,6 +412,7 @@ def run_grunt_suite(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
                 actor_id: round(value, 2) for actor_id, value in means.items()},
             "mean_attributed_hpi_by_actor": {
                 actor_id: round(value, 2) for actor_id, value in attributed_means.items()},
+            "mean_defensive_metrics_by_actor": defensive_means,
             "pending_hpi_mechanisms": sorted({
                 mechanism for row in completed
                 for mechanism in row["hpi_attribution"]["pending_mechanisms"]}),
