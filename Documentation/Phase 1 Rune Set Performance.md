@@ -1,34 +1,38 @@
 # Phase 1 Rune Set Performance
 
-## Balanced 25-seed run
+## Revised formations, balanced 25-seed run
 
-The benchmark ran seeds 0–24 across nine lineups and three action profiles. It tested 39 configurations and completed 26,325 battles. Every ally equipped four Runes. Stat pairs rotated across the five stats by seed, giving each stat equal representation over the sample. Each configuration changed one wearer’s set strength while keeping stat bonuses and seeds matched.
+Seeds 0–24 were run across nine lineups and three action profiles. The benchmark tested 39 configurations and completed 26,325 battles. Four Runes per ally rotate stat pairs across all five stats by seed. Each configuration changes one wearer’s set strength with matched stats and seeds.
 
-The table selects the full-strength wearer with the highest sum of Elite and Boss win rates for each set. These are team results and the wearer selections are exploratory.
+Grunt groups contain five Grunts. Elite groups contain Tiger, Unicorn and two Grunts. Boss groups contain Bear, one Elite and two Grunts. The three Boss lineups use Tiger twice and Unicorn once.
+
+## Full-strength examples
+
+The table selects the wearer with the highest sum of Elite and Boss win rates for each set. These are exploratory team results.
 
 | Set | Wearer | Grunts | Elites | Bosses |
 |---|---|---:|---:|---:|
-| No set | — | 100.00% | 10.67% | 30.22% |
-| Amplify | Soul | 100.00% | 14.67% | 32.89% |
-| Recycle | Luna | 100.00% | 13.33% | 31.56% |
-| Aftermath | Dylan | 100.00% | 14.67% | 34.22% |
-| Unity | Dawn | 100.00% | 9.33% | 36.00% |
-| Dark Matter | Soul | 100.00% | 15.11% | 36.00% |
-| Eternal Sun | Luna | 100.00% | 14.67% | 30.22% |
+| No set | — | 100.00% | 11.56% | 0.89% |
+| Amplify | Soul | 100.00% | 11.56% | 1.33% |
+| Recycle | Dylan | 100.00% | 15.56% | 2.22% |
+| Aftermath | Dylan | 100.00% | 11.56% | 1.33% |
+| Unity | Dawn | 100.00% | 11.56% | 1.78% |
+| Dark Matter | Soul | 100.00% | 14.22% | 2.22% |
+| Eternal Sun | Soul | 100.00% | 13.33% | 0.89% |
 
 ## Eternal Sun
 
 | Wearer | 2-piece Elites | 2-piece Bosses | 4-piece Elites | 4-piece Bosses |
 |---|---:|---:|---:|---:|
-| Soul | 13.33% | 30.22% | 13.33% | 31.11% |
-| Dawn | 10.67% | 30.22% | 10.67% | 30.22% |
-| Dylan | 10.67% | 28.89% | 10.67% | 28.89% |
-| Luna | 13.33% | 31.11% | 14.67% | 30.22% |
+| Soul | 12.89% | 0.89% | 13.33% | 0.89% |
+| Dawn | 11.56% | 0.89% | 11.56% | 0.89% |
+| Dylan | 11.56% | 0.44% | 11.56% | 0.89% |
+| Luna | 11.56% | 0.89% | 12.89% | 0.44% |
 
-Eternal Sun reduces Ultimate cost by 10 or 20. Starting energy is 40% of the reduced cost. Small differences in win rate should be treated cautiously. Grunts were won in every configuration.
+## Interpretation
 
-## Method and reproduction
+Boss encounters remain difficult in this sample. Low win rates limit the ability to distinguish sets. HPI uses fixed-path attribution and does not fully capture defensive utility. Previous reports used different formations and cannot isolate the effect of the formation change alone.
 
-Both strengths and all eligible wearers were tested. Cooldowns block the next N full wearer turns, including stunned turns. Eternal Sun has no cooldown. HPI is recorded using fixed-path attribution and does not fully capture defensive utility.
+## Reproduce
 
-Run `python rune_set_benchmark.py --seed-count 25 --workers 4`. The full report is [phase1-rune-set-benchmark.json](../Reports/phase1-rune-set-benchmark.json), including per-lineup and profile results and mean HPI by actor.
+Run `python rune_set_benchmark.py --seed-count 25 --workers 4`. The [raw report](../Reports/phase1-rune-set-benchmark.json) includes per-lineup and profile results and mean HPI by actor.
