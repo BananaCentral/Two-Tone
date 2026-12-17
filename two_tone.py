@@ -206,6 +206,7 @@ class _BattleCore:
         self.target_random = random.Random(0)
         self._taunt_redirects: dict[str, dict[str, str]] = {}
         specs = list(allies) + list(enemies)
+        original_ultimate_costs = {spec.unit_id: spec.ultimate_cost for spec in specs}
         # Eternal Sun changes the wearer's cost for the entire battle.
         eternal_sun_reductions = {}
         for index, spec in enumerate(specs):
@@ -240,7 +241,7 @@ class _BattleCore:
             "enemy": [spec.unit_id for spec in specs if spec.side == "enemy"],
         }
         for spec in specs:
-            energy = (round_value(Fraction(spec.ultimate_cost * 40, 100))
+            energy = (round_value(Fraction(original_ultimate_costs[spec.unit_id] * 40, 100))
                       if spec.side == "ally" else 0)
             self.units[spec.unit_id] = UnitState(
                 spec=spec, current_hp=spec.stats.hp, energy=energy,

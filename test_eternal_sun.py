@@ -14,10 +14,15 @@ class EternalSunTests(unittest.TestCase):
         return Battle([unit], [enemy_spec("enemy", "Enemy", Stats(10000, 20, 4, 4, 20))])
 
     def test_cost_and_starting_energy(self):
-        for pieces, cost, energy in ((1, 100, 40), (2, 90, 36), (4, 80, 32)):
+        for pieces, cost, energy in ((1, 100, 40), (2, 90, 40), (4, 80, 40)):
             battle = self.battle(pieces)
             self.assertEqual(battle.units["soul"].spec.ultimate_cost, cost)
             self.assertEqual(battle.units["soul"].energy, energy)
+
+    def test_starting_energy_uses_original_custom_cost(self):
+        battle = self.battle(cost=150)
+        self.assertEqual(battle.units["soul"].spec.ultimate_cost, 130)
+        self.assertEqual(battle.units["soul"].energy, 60)
 
     def test_ultimate_threshold_spending_and_cap(self):
         battle = self.battle()

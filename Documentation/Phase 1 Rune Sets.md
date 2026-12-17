@@ -47,7 +47,7 @@ When the wearer uses an Ultimate, Action Delay all living enemies by 100%. Dark 
 
 ## 7. Eternal Sun
 
-Eternal Sun permanently reduces the wearer's Ultimate energy cost by 20 at full strength or 10 at half strength. It has no trigger or cooldown. The effective cost is at least 1 energy. Starting energy and the energy cap use the reduced cost. For a default 100-cost Ultimate, full strength gives an 80-cost Ultimate and 32 starting energy.
+Eternal Sun permanently reduces the wearer's Ultimate energy cost by 20 at full strength or 10 at half strength. It has no trigger or cooldown. The effective cost is at least 1 energy. Starting energy uses the original cost, and the energy cap uses the reduced cost. For a default 100-cost Ultimate, full strength gives an 80-cost Ultimate and 40 starting energy.
 
 ## 8. Cooldowns and timing
 

@@ -2,6 +2,8 @@
 
 ## Revised formations, balanced 25-seed run
 
+This run used the reduced Ultimate cost to calculate starting energy for Eternal Sun. Starting energy now uses the original cost. Eternal Sun results require a fresh run to reflect that correction.
+
 Seeds 0–24 were run across nine lineups and three action profiles. The benchmark tested 39 configurations and completed 26,325 battles. Four Runes per ally rotate stat pairs across all five stats by seed. Each configuration changes one wearer’s set strength with matched stats and seeds.
 
 Grunt groups contain five Grunts. Elite groups contain Tiger, Unicorn and two Grunts. Boss groups contain Bear, one Elite and two Grunts. The three Boss lineups use Tiger twice and Unicorn once.
