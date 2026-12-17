@@ -11,7 +11,7 @@ from typing import Any, Iterable
 from battle_executor import BattleExecutor, default_workers
 from rating_runner import DEFAULT_SEEDS, TEST_PROFILES, run_grunt_suite
 from reference_quota import run_reference_grunt_suite
-from two_tone import UnitSpec, dawn_spec, dylan_spec, luna_spec, round_value, soul_spec
+from two_tone import UnitSpec, dawn_spec, dylan_spec, logan_spec, luna_spec, round_value, soul_spec
 
 PHASE1_LINEUPS = {
     "monkeys": ("monkey",) * 5,
@@ -25,6 +25,7 @@ PHASE1_LINEUPS = {
     "bear_slime_monkey": ("bear", "slime", "monkey"),
 }
 PHASE1_ROSTER = (soul_spec, dawn_spec, dylan_spec, luna_spec)
+CHARACTER_FACTORIES = {factory().character: factory for factory in (*PHASE1_ROSTER, logan_spec)}
 
 
 def mean(values: Iterable[Fraction | int]) -> Fraction:
@@ -104,6 +105,7 @@ def _evaluate_team(allies: Iterable[UnitSpec], lineups: dict[str, tuple[str, ...
                 "win_rate_95_percent_wilson_interval": row["win_rate_95_percent_wilson_interval"],
                 "mean_hpi_by_actor": {
                     uid: round(float(hpi_samples[uid][-1]), 2) for uid in ids},
+                "mean_defensive_metrics_by_actor": row["mean_defensive_metrics_by_actor"],
             }
         details[label] = {"enemies": list(kinds), "hpi_quota": reference["hpi_quota"],
                           "profiles": profile_details}
@@ -164,8 +166,12 @@ def aggregate_team_ratings(teams: Iterable[dict[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def run_phase1(seeds: Iterable[int] = DEFAULT_SEEDS, *, workers: int = 1) -> dict[str, Any]:
-    return evaluate_team([factory() for factory in PHASE1_ROSTER], PHASE1_LINEUPS, seeds,
+def run_phase1(seeds: Iterable[int] = DEFAULT_SEEDS, *, workers: int = 1,
+               team: Iterable[str] | None = None) -> dict[str, Any]:
+    names = list(team) if team is not None else [factory().character for factory in PHASE1_ROSTER]
+    if len(names) != 4 or len(set(names)) != 4 or any(n not in CHARACTER_FACTORIES for n in names):
+        raise ValueError("Select four distinct Phase 1 characters")
+    return evaluate_team([CHARACTER_FACTORIES[name]() for name in names], PHASE1_LINEUPS, seeds,
                          workers=workers)
 
 
@@ -175,12 +181,17 @@ def main() -> None:
     parser.add_argument("--start-seed", type=int, default=0)
     parser.add_argument("--workers", type=int, default=default_workers(),
                         help="process workers (1 for serial)")
+    parser.add_argument("--team", nargs=4, choices=sorted(CHARACTER_FACTORIES),
+                        help="four distinct characters to rate")
     args = parser.parse_args()
     if args.workers < 1:
         parser.error("--workers must be positive")
     if args.seed_count < 1:
         parser.error("--seed-count must be positive")
-    print(json.dumps(run_phase1(range(args.start_seed, args.start_seed + args.seed_count), workers=args.workers),
+    if args.team and len(set(args.team)) != 4:
+        parser.error("--team requires four distinct characters")
+    print(json.dumps(run_phase1(range(args.start_seed, args.start_seed + args.seed_count),
+                                workers=args.workers, team=args.team),
                      indent=2))
 
 
