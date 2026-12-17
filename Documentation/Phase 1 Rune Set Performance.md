@@ -1,5 +1,7 @@
 # Phase 1 Rune Set Performance
 
+The published results predate Dawn’s 80-energy, single-ally Investment. Rerun for current results.
+
 
 ## Main Stat and Substat run
 
@@ -13,22 +15,22 @@ The table selects the wearer with the highest sum of Elite and Boss win rates fo
 
 | Set | Wearer | Grunts | Elites | Bosses |
 |---|---|---:|---:|---:|
-| No set | — | 100.00% | 62.22% | 26.22% |
-| Amplify | Dylan | 100.00% | 65.33% | 31.11% |
-| Recycle | Dylan | 100.00% | 64.00% | 28.89% |
-| Aftermath | Dylan | 100.00% | 65.33% | 29.33% |
-| Unity | Dawn | 100.00% | 68.00% | 27.56% |
-| Dark Matter | Luna | 100.00% | 67.11% | 30.67% |
-| Eternal Sun | Soul | 100.00% | 68.89% | 32.00% |
+| No set | — | 100.00% | 62.22% | 27.56% |
+| Amplify | Dylan | 100.00% | 65.33% | 32.89% |
+| Recycle | Dylan | 100.00% | 64.00% | 30.22% |
+| Aftermath | Dylan | 100.00% | 65.33% | 30.22% |
+| Unity | Dawn | 100.00% | 68.00% | 29.33% |
+| Dark Matter | Luna | 100.00% | 67.11% | 31.56% |
+| Eternal Sun | Dawn | 100.00% | 71.11% | 36.00% |
 
 ## Eternal Sun
 
 | Wearer | 2-piece Elites | 2-piece Bosses | 4-piece Elites | 4-piece Bosses |
 |---|---:|---:|---:|---:|
-| Soul | 64.00% | 27.56% | 68.89% | 32.00% |
-| Dawn | 62.67% | 27.11% | 69.78% | 28.00% |
-| Dylan | 63.56% | 33.33% | 65.78% | 35.11% |
-| Luna | 64.89% | 27.11% | 68.89% | 28.89% |
+| Soul | 64.00% | 28.00% | 68.89% | 32.44% |
+| Dawn | 64.89% | 28.44% | 71.11% | 36.00% |
+| Dylan | 63.56% | 34.22% | 65.78% | 35.56% |
+| Luna | 64.89% | 28.00% | 68.89% | 28.89% |
 
 ## Method
 

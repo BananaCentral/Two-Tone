@@ -32,7 +32,7 @@ class UtilityBenchmarkTests(unittest.TestCase):
     def test_dawn_ultimate_components_can_be_measured_independently(self):
         enemy = enemy_spec("enemy", "Enemy", Stats(1000, 20, 4, 4, 20))
         for suffix, advance, restored, energy in (
-            ("", 1, 3, 10), (".advance", 0, 3, 0), (".sp", 1, 0, 10),
+            ("", 1, 3, 20), (".advance", 0, 3, 0), (".sp", 1, 0, 20),
             (".energy", 1, 3, 0), ("all", 0, 0, 0)
         ):
             dawn = dawn_spec()
@@ -40,12 +40,12 @@ class UtilityBenchmarkTests(unittest.TestCase):
                 mechanic = "dawn.investment_ultimate" + ("" if suffix == "all" else suffix)
                 dawn = replace(dawn, disabled_mechanics=(mechanic,))
             battle = Battle([dawn, soul_spec()], [enemy])
-            battle.units["dawn"].energy = 90
+            battle.units["dawn"].energy = 80
             battle.skill_points = 1
             battle.act("dawn", "investment_ultimate", "soul")
             self.assertEqual(battle.units["soul"].action_progress, advance)
             self.assertEqual(battle.skill_points, 1 + restored)
-            self.assertEqual(battle.units["dawn"].energy, energy)
+            self.assertEqual(battle.units["dawn"].energy, 0)
             self.assertEqual(battle.units["soul"].energy, 40 + energy)
 
     def test_small_paired_benchmark(self):

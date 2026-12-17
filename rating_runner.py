@@ -171,6 +171,9 @@ def _use_ultimate(battle: Phase1Battle, actor_id: str,
     if (not actor.alive or actor.stunned_turns or action is None
             or actor.energy < actor.spec.ultimate_cost):
         return
+    if action == "investment_ultimate" and not any(
+            uid != actor_id for uid in battle._living_ids(actor.spec.side)):
+        return
     roll = battle.action_rng.randint(1, 100)
     use = roll <= profile["ultimate"]
     battle._emit("ultimate.check", "system.rating_policy", actor_id, None,
@@ -181,8 +184,12 @@ def _use_ultimate(battle: Phase1Battle, actor_id: str,
         return
     target_id = None
     if action == "investment_ultimate":
-        target_id = _highest_attack_ally(battle, actor_id,
-                                         exclude_self=dawn_target_policy == "other_ally")
+        if dawn_target_policy == "lowest_energy":
+            candidates = [uid for uid in battle._living_ids("ally") if uid != actor_id]
+            target_id = min(candidates, key=lambda uid: (
+                battle.units[uid].energy, -battle.units[uid].spec.stats.attack))
+        else:
+            target_id = _highest_attack_ally(battle, actor_id, exclude_self=True)
     elif action == "ambush":
         target_id = None
     battle.act(actor_id, action, target_id=target_id)
@@ -207,7 +214,7 @@ def ready_after_ultimate_checks(battle: Phase1Battle) -> list[str]:
 
 def _highest_attack_ally(battle: Phase1Battle, actor_id: str, exclude_self=False) -> str:
     living = battle._living_ids("ally")
-    if exclude_self and any(uid != actor_id for uid in living):
+    if exclude_self:
         living = [uid for uid in living if uid != actor_id]
     highest = max(battle.units[uid].spec.stats.attack for uid in living)
     tied = [uid for uid in living if battle.units[uid].spec.stats.attack == highest]
@@ -237,8 +244,9 @@ def _perform_ally_turn(battle: Phase1Battle, actor_id: str,
         for _ in range(count):
             battle.act(actor_id, "enhance")
 
-    if choice == "skill" and character == "dawn":
-        target_id = _highest_attack_ally(battle, actor_id)
+    if choice == "skill" and character == "dawn" and any(
+            uid != actor_id for uid in battle._living_ids("ally")):
+        target_id = _highest_attack_ally(battle, actor_id, exclude_self=True)
         battle.act(actor_id, "sponsor", target_id=target_id)
         return
     if choice == "skill" and character == "dylan":
@@ -274,7 +282,7 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
     """
     if profile_name not in TEST_PROFILES:
         raise ValueError(f"Unknown test profile: {profile_name}")
-    if dawn_target_policy not in ("highest_attack", "other_ally"):
+    if dawn_target_policy not in ("highest_attack", "other_ally", "lowest_energy"):
         raise ValueError("Unknown Dawn Ultimate targeting policy")
     allies, grunt_kinds = tuple(allies), tuple(grunt_kinds)
     profile = TEST_PROFILES[profile_name]

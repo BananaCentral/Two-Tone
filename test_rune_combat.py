@@ -66,9 +66,9 @@ class RuneCombatTests(unittest.TestCase):
     def test_unity_only_on_wearer_targeting_other_ally(self):
         b = battle_with(equipped(dawn_spec(), "unity", 50), soul_spec())
         begin(b, "dawn")
-        b.act("dawn", "sponsor", "dawn")
+        with self.assertRaises(ValueError):
+            b.act("dawn", "sponsor", "dawn")
         self.assertTrue(b._rune_ready(b.units["dawn"], "unity"))
-        begin(b, "dawn")
         b.act("dawn", "sponsor", "soul")
         self.assertEqual(b.units["soul"].action_progress, __import__("fractions").Fraction(13, 100))
         self.assertFalse(b._rune_ready(b.units["dawn"], "unity"))

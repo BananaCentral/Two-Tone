@@ -1,6 +1,6 @@
 # Dawn — Character Sheet
 
-**Status:** v1.3
+**Status:** v1.4
 
 **Scope:** Dawn's base stats, Passive, Basic Attack, Skill, and Ultimate
 
@@ -48,6 +48,8 @@ The Basic Attack restores 10 Ultimate energy and grants 1 shared Skill Point by 
 
 Grants one ally 100% [Amplification](Phase%201%20Mechanics%20Standard.md#7-amplification) for their next Basic Attack. The effect is consumed by that attack.
 
+Dawn must target another living ally. Sponsor is unavailable when no other ally is living.
+
 When Sponsor grants the buff, Dawn gains 20 Ultimate energy and recovers 1 shared Skill Point. The default Skill cost is 1 Skill Point, so a successful Sponsor use has a net Skill Point cost of 0.
 
 Amplification adds with other applicable Amplification sources and multiplies damage after additive damage increases. With no other Amplification, Sponsor doubles the damage after those increases. For example, 100 base damage with a 20% damage increase becomes 120, then Sponsor raises it to 240 before Defense.
@@ -56,10 +58,12 @@ Amplification adds with other applicable Amplification sources and multiplies da
 
 **Mechanic ID:** `dawn.investment_ultimate`
 
-Investment requires 90 Ultimate energy. It applies 100% Action Advance to one ally. Once the ally is advanced, every living ally including Dawn gains 10 Ultimate energy. Investment also restores 3 shared Skill Points. Energy and Skill Point gains respect their normal caps.
+Investment requires 80 Ultimate energy. It applies 100% Action Advance to one ally, then grants that ally 20 Ultimate energy. Investment also restores 3 shared Skill Points. Energy and Skill Point gains respect their normal caps.
+
+The target must be another living ally. Investment is unavailable when no other ally is living.
 
 All effects resolve before the advanced ally takes their turn. Apply Action Advance according to the Turn and Cycle Standard. Ultimate activation follows the Skills, Ultimates, and Stun Standard.
 
 ## Event and tag tracking
 
-Register each mechanic under its listed `mechanic_id` and record resolved effects according to the Event and Tag Standard. Track the team energy grant under `dawn.investment_ultimate.energy`.
+Register each mechanic under its listed `mechanic_id` and record resolved effects according to the Event and Tag Standard. Track the advanced ally’s energy grant under `dawn.investment_ultimate.energy`.

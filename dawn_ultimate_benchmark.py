@@ -46,7 +46,7 @@ def run_benchmark(seeds=DEFAULT_SEEDS, workers=1):
         raise ValueError("Provide unique seeds and a positive worker count")
     teams = [t for t in combinations(sorted(CHARACTER_FACTORIES), 4) if "dawn" in t]
     results = {}
-    for policy in ("highest_attack", "other_ally"):
+    for policy in ("highest_attack", "lowest_energy"):
         jobs = [(t, label, profile, seeds, policy) for t in teams
                 for label in PHASE1_LINEUPS for profile in TEST_PROFILES]
         totals = Counter()
@@ -61,13 +61,13 @@ def run_benchmark(seeds=DEFAULT_SEEDS, workers=1):
             by_seed.update(wins)
         results[policy] = (totals, by_seed)
     base = results["highest_attack"][1]
-    other = results["other_ally"][1]
+    other = results["lowest_energy"][1]
     opportunities = len(teams) * len(PHASE1_LINEUPS) * len(TEST_PROFILES)
     deltas = [100 * (other[s] - base[s]) / opportunities for s in seeds]
     center = mean(deltas)
     margin = 1.96 * stdev(deltas) / sqrt(len(deltas)) if len(deltas) > 1 else None
     return {"seeds": seeds, "policies": {k: dict(v[0]) for k, v in results.items()},
-            "other_minus_highest_win_rate_pp": round(center, 2),
+            "lowest_energy_minus_highest_attack_win_rate_pp": round(center, 2),
             "paired_seed_approx_95_interval_pp": (
                 [round(center - margin, 2), round(center + margin, 2)]
                 if margin is not None else None)}

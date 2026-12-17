@@ -1,5 +1,7 @@
 # Phase 1 Balanced Character Performance
 
+The published results predate Dawn’s 80-energy, single-ally Investment. Rerun for current ratings.
+
 
 ## Main Stat and Substat run
 
@@ -9,11 +11,11 @@ Each character equips four matching Runes with one 50% Main Stat and two 25% Sub
 
 | Character | Rune set | Actual HPI | Quota | HPI score | Win rate | Overall |
 |---|---|---:|---:|---:|---:|---:|
-| Logan | Unity | 165 | 125 | 66 | 79% | 73 |
-| Dylan | Aftermath | 158 | 125 | 63 | 77% | 70 |
-| Soul | Amplify | 145 | 125 | 58 | 78% | 68 |
-| Luna | Dark Matter | 121 | 125 | 48 | 76% | 62 |
-| Dawn | Unity | 105 | 125 | 42 | 76% | 59 |
+| Dylan | Aftermath | 158 | 125 | 63 | 78% | 71 |
+| Logan | Unity | 154 | 125 | 62 | 80% | 71 |
+| Soul | Amplify | 139 | 125 | 56 | 80% | 68 |
+| Dawn | Unity | 132 | 125 | 53 | 78% | 66 |
+| Luna | Dark Matter | 119 | 125 | 48 | 78% | 63 |
 
 ## By encounter tier
 
@@ -21,11 +23,11 @@ Win rates are averaged over the four teams containing each character. Characters
 
 | Character | Grunts | Elites | Bosses |
 |---|---:|---:|---:|
-| Logan | 100% | 81% | 55% |
-| Dylan | 100% | 79% | 53% |
-| Soul | 100% | 79% | 55% |
-| Luna | 100% | 77% | 52% |
-| Dawn | 100% | 76% | 50% |
+| Dylan | 100% | 79% | 56% |
+| Logan | 100% | 83% | 57% |
+| Soul | 100% | 81% | 59% |
+| Dawn | 100% | 78% | 55% |
+| Luna | 100% | 78% | 56% |
 
 ## Interpretation
 

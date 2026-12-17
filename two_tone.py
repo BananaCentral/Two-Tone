@@ -162,7 +162,7 @@ def soul_spec(unit_id: str = "soul") -> UnitSpec:
 
 def dawn_spec(unit_id: str = "dawn") -> UnitSpec:
     return UnitSpec(unit_id, "Dawn", "ally", Stats(50, 30, 2, 6, 20),
-                    character="dawn", ultimate_cost=90, basic_damage_type="magical",
+                    character="dawn", ultimate_cost=80, basic_damage_type="magical",
                     basic_multiplier_quarters=4)
 
 
@@ -1061,8 +1061,9 @@ class _BattleCore:
                 actions.append({"action": "enhance", "skill_point_cost": 1,
                                 "consumes_turn": False})
             elif actor.spec.character == "dawn" and self.skill_points >= 1:
-                actions.append({"action": "sponsor", "skill_point_cost": 1,
-                                "targets": self._living_ids("ally")})
+                targets = [uid for uid in self._living_ids("ally") if uid != actor_id]
+                if targets:
+                    actions.append({"action": "sponsor", "skill_point_cost": 1, "targets": targets})
             elif actor.spec.character == "dylan" and self.skill_points >= 1:
                 actions.append({"action": "first_strike", "skill_point_cost": 1,
                                 "targets": self._living_ids("enemy")})
@@ -1076,8 +1077,9 @@ class _BattleCore:
             if actor.spec.character == "soul":
                 actions.append({"action": "lethal_slash", "targets": self._living_ids("enemy")})
             elif actor.spec.character == "dawn":
-                actions.append({"action": "investment_ultimate",
-                                "targets": self._living_ids("ally")})
+                targets = [uid for uid in self._living_ids("ally") if uid != actor_id]
+                if targets:
+                    actions.append({"action": "investment_ultimate", "targets": targets})
             elif actor.spec.character == "dylan":
                 actions.append({"action": "ambush", "targets": self._living_ids("enemy")})
             elif actor.spec.character == "luna":
@@ -1338,8 +1340,8 @@ class _BattleCore:
         if self.skill_points < 1:
             raise ValueError("Not enough Skill Points")
         target = self.units[target_id]
-        if target.spec.side != "ally" or not target.alive:
-            raise ValueError("Sponsor must target a living ally")
+        if target.spec.side != actor.spec.side or not target.alive or target is actor:
+            raise ValueError("Sponsor must target another living ally")
         self._change_sp(-1, "dawn.sponsor", actor.spec.unit_id)
         action_id = self._emit("action.resolved", "dawn.sponsor", actor.spec.unit_id,
                                target_id, ["domain.status", "effect.buff", "trigger.action"],
@@ -1393,8 +1395,9 @@ class _BattleCore:
                        state_change={"field": "follow_up_charges", "before": before, "after": 5},
                        caused_by=[action_id])
         elif actor.spec.character == "dawn":
-            if target_id is None or self.units[target_id].spec.side != "ally" or not self.units[target_id].alive:
-                raise ValueError("Investment requires a living ally target")
+            if (target_id is None or target_id == actor.spec.unit_id or target_id not in self.units
+                    or self.units[target_id].spec.side != actor.spec.side or not self.units[target_id].alive):
+                raise ValueError("Investment requires another living ally target")
             self._change_energy(actor, -actor.spec.ultimate_cost, "dawn.investment_ultimate")
             if "dawn.investment_ultimate" in actor.spec.disabled_mechanics:
                 self._emit("action.resolved", "dawn.investment_ultimate",
@@ -1410,7 +1413,7 @@ class _BattleCore:
                                    ["trigger.action", "effect.action_advance", "effect.buff"],
                                    amount={"outcome": "applied", "action_advance_percent": 100 if advance else 0,
                                            "skill_points_restored": 3 if restore else 0,
-                                           "energy_per_ally": 10 if energy else 0})
+                                           "target_energy": 20 if energy else 0})
             if advance:
                 before = target.action_progress
                 target.action_progress += 1
@@ -1427,9 +1430,8 @@ class _BattleCore:
                                amount={"action_progress": f"{target.action_progress.numerator}/{target.action_progress.denominator}"},
                                caused_by=[action_id])
             if energy:
-                for uid in self._living_ids(actor.spec.side):
-                    self._change_energy(self.units[uid], 10, "dawn.investment_ultimate.energy",
-                                        actor.spec.unit_id, caused_by=[action_id])
+                self._change_energy(target, 20, "dawn.investment_ultimate.energy",
+                                    actor.spec.unit_id, caused_by=[action_id])
             if restore:
                 self._change_sp(3, "dawn.investment_ultimate", actor.spec.unit_id)
         elif actor.spec.character == "dylan":
