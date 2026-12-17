@@ -200,6 +200,7 @@ class _BattleCore:
 
     def __init__(self, allies: Iterable[UnitSpec], enemies: Iterable[UnitSpec]):
         self.target_random = random.Random(0)
+        self._taunt_redirects: dict[str, dict[str, str]] = {}
         specs = list(allies) + list(enemies)
         if not specs:
             raise ValueError("A battle requires at least one unit")
@@ -249,6 +250,7 @@ class _BattleCore:
                                uid: unit.spec.ultimate_cost for uid, unit in self.units.items()},
                            "starting_energy": {
                                uid: unit.energy for uid, unit in self.units.items()},
+                           "starting_hp": {uid: unit.current_hp for uid, unit in self.units.items()},
                            "rotation_values": {
                                uid: str(Fraction(unit.effective_speed, self.cycle_value))
                                for uid, unit in self.units.items()}})
@@ -449,6 +451,7 @@ class _BattleCore:
                       shape: str = "single") -> str | None:
         """Override a primary target in application order; AoE has no primary."""
         actor = self.units[actor_id]
+        self._taunt_redirects.pop(actor_id, None)
         if shape == "aoe":
             return normal_target
         rng = getattr(self, "rng", self.target_random)
@@ -470,6 +473,9 @@ class _BattleCore:
                                "success": roll <= taunt.percent},
                        effect_instance_id=taunt.instance_id)
             if roll <= taunt.percent:
+                if normal_target is not None and normal_target != taunt.source_id:
+                    self._taunt_redirects[actor_id] = {
+                        "source_id": taunt.source_id, "normal_target": normal_target}
                 return taunt.source_id
         return normal_target
 
@@ -1336,7 +1342,7 @@ class _BattleCore:
         cost = round_value(Fraction(actor.spec.stats.hp, 5))
         activation = self._emit("action.resolved", "logan.blood_shield", actor.spec.unit_id,
                                 None, ["trigger.action", "target.allies", "effect.shield"],
-                                amount={"outcome": "activated"})
+                                amount={"outcome": "activated", "hp_cost": cost})
         self._change_sp(-1, "logan.blood_shield", actor.spec.unit_id)
         before = actor.current_hp
         actor.current_hp -= cost
@@ -1500,6 +1506,31 @@ class _BattleCore:
             amounts = [total] * len(targets)
         if target_shape is None:
             target_shape = "single" if len(targets) == 1 else "aoe"
+        redirect = self._taunt_redirects.pop(actor.spec.unit_id, None)
+        redirect_replay = None
+        if redirect and target_shape != "aoe":
+            normal = redirect["normal_target"]
+            side = self._opposing_side(actor)
+            living = self._living_ids(side)
+            if normal in living:
+                order = self.formation[side]
+                index = order.index(normal)
+                alternate = ([uid for uid in order[max(0, index - 1):index + 2]
+                              if uid in living] if target_shape == "blast" else [normal])
+                raw_values = [total] * len(alternate)
+                if distribution == "distributed" and len(alternate) > 1:
+                    base, remainder = divmod(total, len(alternate))
+                    raw_values = [base + (i < remainder) for i in range(len(alternate))]
+                hits = []
+                for uid, raw in zip(alternate, raw_values):
+                    target = self.units[uid]
+                    defended, _ = self._apply_defense(actor, target, raw, damage_type)
+                    vulnerable = round_value(Fraction(
+                        defended * (100 + target.vulnerability_percent), 100))
+                    incoming = round_value(Fraction(
+                        vulnerable * (100 - min(50, target.fortified_percent)), 100))
+                    hits.append({"target_id": uid, "incoming": incoming})
+                redirect_replay = dict(redirect, alternate_hits=hits)
         context_tags = [f"target.{target_shape}", f"distribution.{distribution}"]
         ricochet_trigger = (
             actor.spec.side == "ally" and
@@ -1509,7 +1540,8 @@ class _BattleCore:
                                ["trigger.action", f"damage.{damage_type}", *context_tags],
                                amount={"outcome": "hit", "target_ids": target_ids,
                                        "multiplier_quarters": multiplier_quarters,
-                                       "damage_distribution": distribution},
+                                       "damage_distribution": distribution,
+                                       "taunt_redirect": redirect_replay},
                                caused_by=caused_by, damage_type=damage_type,
                                target_shape=target_shape,
                                damage_distribution=distribution,
