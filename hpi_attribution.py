@@ -6,6 +6,7 @@ from fractions import Fraction
 from typing import Any, Iterable
 
 from two_tone import round_value
+from defensive_attribution import SurvivalShadows, defensive_metrics
 
 
 def replay_damage(snapshot: dict[str, Any],
@@ -247,11 +248,12 @@ class _Dependencies:
 
 def attribute_hpi(events: Iterable[dict[str, Any]],
                   ally_ids: Iterable[str], enemy_ids: Iterable[str]) -> dict[str, Any]:
-    """Attribute direct damage, Sponsor and Vulnerability on the observed path.
+    """Attribute enemy HP loss using damage and fixed-path eligibility shadows.
 
-    Shared SP and action advances use fixed-path eligibility shadows. External
-    energy grants are flagged until an energy shadow is implemented.
+    Defensive metrics remain separate from offensive HPI. Support receives
+    offensive credit when its effects enable an observed action to occur.
     """
+    events = list(events)
     allies, enemies = set(ally_ids), set(enemy_ids)
     direct = {uid: 0 for uid in allies}
     enabled = {uid: 0 for uid in allies}
@@ -260,10 +262,38 @@ def attribute_hpi(events: Iterable[dict[str, Any]],
     records = []
     replays: dict[str, dict[str, Any]] = {}
     dependencies = _Dependencies(allies)
+    defense = defensive_metrics(events, allies)
+    needs_shadows = any(
+        (e["event_type"] in {"shield.granted", "health.drain", "health.heal",
+                              "health.max_changed", "health.revive_restore"}
+         and e["target_id"] in allies)
+        or (e["event_type"] == "action.resolved" and e["amount"].get("taunt_redirect"))
+        for e in events)
+    starting_hp = next((e["amount"].get("starting_hp") for e in events
+                        if e["event_type"] == "battle.started"), None)
+    shadows = None
+    if needs_shadows:
+        if starting_hp and allies.issubset(starting_hp):
+            shadows = SurvivalShadows(allies, starting_hp)
+        else:
+            dependencies.pending.add("missing_defensive_starting_hp")
     for event in events:
         dependencies.observe(event)
-        if event["mechanic_id"].startswith("logan.") or "effect.taunt" in event["tags"]:
-            dependencies.pending.add("logan_sustain_and_targeting_credit")
+        if shadows:
+            kind, actor = event["event_type"], event["actor_id"]
+            gates = shadows.unavailable(actor, event["amount"].get("hp_cost", 0)
+                                        if kind == "action.resolved" else 0)
+            if kind == "turn.started":
+                dependencies.turn_gates.setdefault(actor, set()).update(gates)
+            elif kind == "action.resolved":
+                eid = event["event_id"]
+                action_gates = dependencies.action_gates.get(eid, set()) | gates
+                dependencies.action_gates[eid] = action_gates
+                if actor in allies:
+                    dependencies.last_action[actor] = (event["mechanic_id"], action_gates)
+                shadows.observe(event, action_gates)
+                continue
+            shadows.observe(event)
         actor = event["actor_id"]
         if event["target_id"] not in enemies or actor not in allies:
             continue
@@ -334,4 +364,5 @@ def attribute_hpi(events: Iterable[dict[str, Any]],
     return {"direct_by_actor": direct, "enabled_by_actor": enabled,
             "hpi_by_actor": {uid: direct[uid] + enabled[uid] for uid in sorted(allies)},
             "enemy_hp_removed": removed_total, "unassigned": unassigned,
+            "defensive_by_actor": defense,
             "pending_mechanisms": sorted(dependencies.pending), "records": records}
