@@ -3,12 +3,12 @@ import argparse
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 from fractions import Fraction
-from itertools import combinations
 import json
 from pathlib import Path
 from statistics import mean
 
 from balance_cache import cached_batch, prepare_cache
+from content_tags import formation_rank, suggest_teams, validate_profiles
 from battle_executor import default_workers
 from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS, score_rating
 from rating_runner import DEFAULT_SEEDS, TEST_PROFILES, run_weighted_battle
@@ -26,9 +26,17 @@ def formation_contexts(max_formations=5):
     """Select up to the requested number of distinct four-character teams per wearer."""
     if not 1 <= max_formations <= 5:
         raise ValueError("Maximum formations must be between 1 and 5")
-    teams = list(combinations(sorted(CHARACTER_FACTORIES), 4))
-    return {name: [team for team in teams if name in team][:max_formations]
-            for name in sorted(CHARACTER_FACTORIES)}
+    validate_profiles()
+    roster = sorted(CHARACTER_FACTORIES)
+    if len(roster) < 4:
+        return {name: [] for name in roster}
+    ranked = suggest_teams(size=4, candidates=roster, connected_only=True)
+    contexts = {}
+    for name in roster:
+        candidates = [row for row in ranked if name in row["team"]]
+        candidates.sort(key=formation_rank)
+        contexts[name] = [row["team"] for row in candidates[:max_formations]]
+    return contexts
 
 
 def _reference_batch(job, *, cache=None):
@@ -86,6 +94,8 @@ def run_balance(seeds=DEFAULT_SEEDS, workers=1, max_formations=5, *,
         raise ValueError("Provide unique seeds and a positive worker count")
     cache = prepare_cache(cache_path) if cache_path is not None else None
     contexts = formation_contexts(max_formations)
+    if any(not group for group in contexts.values()):
+        raise ValueError("Each character needs a connected four-person tag formation")
     teams = sorted({team for group in contexts.values() for team in group})
     builds = [(key, wearer, sets) for key, wearer, sets in configurations() if sets]
     results = {key: {"wearer": wearer, "sets": list(sets), "tiers": {}, "by_team": {}}

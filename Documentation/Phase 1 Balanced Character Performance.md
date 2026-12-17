@@ -31,3 +31,7 @@ Results are cached per configuration and seed in `.cache/phase1-balance.sqlite3`
 - Use `--no-cache` for an uncached run or `--cache-path PATH` for a different cache.
 - Use `--detailed-rune-hpi` to calculate HPI for all alternative builds as well. Without it, alternative build HPI fields are empty or null.
 - The default worker count respects available CPUs and is capped at eight. Use `--workers N` to override it.
+
+## Formation selection
+
+The benchmark ranks connected teams using the [Content Tag Standard](Content%20Tag%20Standard.md). Direct links to the rated character take priority, followed by total team links. Up to five distinct four-person teams are selected per character. The current roster has four qualifying teams per character.

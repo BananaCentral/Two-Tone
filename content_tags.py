@@ -12,6 +12,11 @@ CATALOG = {
     "role.sustain": "Keeps allies alive through healing or shields",
     "role.tank": "Absorbs pressure or redirects enemy attacks",
     "support.buffer": "Improves allied combat performance",
+    "support.action_advance": "Advances another ally's action",
+    "support.sp": "Grants or increases shared Skill Points for the party",
+    "support.shield": "Grants Shields to other allies",
+    "support.vulnerability": "Applies Vulnerability to enemies for the party",
+
     "support.debuffer": "Weakens enemies or increases damage taken",
     "buff.basic_attack": "Amplifies the next Basic Attack",
     "dps.basic_attack": "Basic Attacks are a meaningful damage source",
@@ -48,6 +53,7 @@ CATALOG = {
     "target.blast": "Blast targeting",
     "target.aoe": "Area targeting",
     "target.ally": "Targets allies",
+    "target.enemy": "Targets enemies",
     "target.team": "Affects a team",
     "tier.grunt": "Grunt enemy",
     "tier.elite": "Elite enemy",
@@ -57,7 +63,7 @@ CATALOG = {
     "rune.ultimate": "Rune triggers on or modifies Ultimates",
     "rune.ally_target": "Rune triggers when targeting another ally",
 }
-TAG_SCHEMA_VERSION = 1
+TAG_SCHEMA_VERSION = 2
 
 
 def _tags(text):
@@ -86,11 +92,11 @@ def _profile(kind, key, classification, **abilities):
 
 
 CHARACTERS = {
-    "dawn": _profile("character", "dawn", "role.support support.buffer buff.basic_attack",
-        trust_fund="resource.sp",
+    "dawn": _profile("character", "dawn", "role.support support.buffer",
+        trust_fund="support.sp target.team resource.sp",
         basic="effect.damage damage.magical target.single resource.energy resource.sp",
         sponsor="buff.basic_attack effect.amplification target.ally resource.energy resource.sp",
-        investment="effect.action_advance target.ally resource.energy resource.sp"),
+        investment="support.action_advance effect.action_advance target.ally resource.energy resource.sp support.sp"),
     "soul": _profile("character", "soul", "role.dps dps.basic_attack dps.skill_point dps.follow_up dps.ultimate",
         follow_up="effect.damage damage.true",
         basic="effect.damage damage.true target.single resource.energy resource.sp",
@@ -104,12 +110,12 @@ CHARACTERS = {
     "luna": _profile("character", "luna", "role.dps role.support support.debuffer dps.basic_attack dps.skill dps.skill_point dps.ultimate dps.follow_up",
         ricochet="effect.mark effect.damage",
         basic="effect.damage damage.mixed target.aoe resource.energy resource.sp",
-        exposed="effect.damage damage.mixed target.aoe effect.mark effect.debuff effect.vulnerability resource.sp resource.energy",
+        exposed="effect.damage damage.mixed target.aoe target.enemy effect.mark effect.debuff effect.vulnerability support.vulnerability resource.sp resource.energy",
         meteor_shower="effect.damage damage.mixed target.aoe resource.energy"),
     "logan": _profile("character", "logan", "role.support role.sustain role.tank dps.ultimate",
         blood_pact="effect.siphon effect.heal target.team",
         basic="effect.damage damage.magical target.blast resource.energy resource.sp",
-        blood_shield="effect.shield target.team resource.sp",
+        blood_shield="effect.shield support.shield target.team resource.sp",
         blood_thirst="effect.damage damage.magical target.aoe effect.vitality effect.taunt resource.energy"),
 }
 
@@ -147,6 +153,35 @@ RUNES = {
         cost_reduction="resource.energy"),
 }
 
+@dataclass(frozen=True)
+class RuneActivation:
+    trigger: str
+    cooldown_turns: int
+    minimum_pieces: int = 2
+    full_pieces: int = 4
+
+
+# Set activation metadata mirrors the combat hooks in rune_combat.py.
+RUNE_ACTIVATION = {
+    "amplify": RuneActivation("basic_hit", 1),
+    "recycle": RuneActivation("skill_used", 2),
+    "aftermath": RuneActivation("skill_attack", 1),
+    "unity": RuneActivation("skill_targets_other_ally", 1),
+    "dark_matter": RuneActivation("ultimate_used", 1),
+    "eternal_sun": RuneActivation("passive", 0),
+}
+
+
+def active_rune_sets(set_ids):
+    """Return activated set strengths for a four-slot loadout."""
+    from collections import Counter
+    counts = Counter(set_ids)
+    if sum(counts.values()) > 4 or any(key not in RUNE_ACTIVATION for key in counts):
+        raise ValueError("Invalid Rune loadout")
+    return {key: (100 if count >= RUNE_ACTIVATION[key].full_pieces else 50)
+            for key, count in counts.items() if count >= RUNE_ACTIVATION[key].minimum_pieces}
+
+
 REGISTRIES = {"character": CHARACTERS, "enemy": ENEMIES, "rune": RUNES}
 
 
@@ -160,15 +195,113 @@ def find_content(kind, required=()):
     return [p for p in REGISTRIES[kind].values() if required <= p.tags]
 
 
-# Directed matches between a provider's capability and a recipient's damage style.
+@dataclass(frozen=True)
+class SynergyRule:
+    id: str
+    provider: str
+    recipient: str
+    targets: frozenset[str]
+
+
+# One equal vote per matching rule and ordered character pair.
+# Provider tags must appear on an ability with an eligible target.
 SYNERGIES = (
-    ("buff.basic_attack", "dps.basic_attack"),
-    ("effect.action_advance", "role.dps"),
-    ("effect.vulnerability", "role.dps"),
+    SynergyRule("basic_amplification", "buff.basic_attack", "dps.basic_attack",
+                frozenset({"target.ally", "target.team"})),
+    SynergyRule("ally_advance", "support.action_advance", "role.dps",
+                frozenset({"target.ally", "target.team"})),
+    SynergyRule("shared_sp", "support.sp", "dps.skill_point",
+                frozenset({"target.ally", "target.team"})),
+    SynergyRule("vulnerability", "support.vulnerability", "role.dps",
+                frozenset({"target.enemy"})),
+    SynergyRule("ally_shield", "support.shield", "role.dps",
+                frozenset({"target.ally", "target.team"})),
 )
 
 
-def suggest_teams(required=(), size=4, candidates=None):
+def validate_rules(rules=None):
+    """Reject duplicate or unknown rules and unscoped provider tags."""
+    rules = SYNERGIES if rules is None else rules
+    ids, pairs = set(), set()
+    for rule in rules:
+        _tags(" ".join((rule.provider, rule.recipient, *rule.targets)))
+        if not rule.id or rule.id in ids or (rule.provider, rule.recipient) in pairs:
+            raise ValueError(f"Duplicate or empty synergy rule: {rule.id}")
+        if not rule.provider.startswith(("support.", "buff.")) or not rule.targets:
+            raise ValueError(f"Invalid provider or targets for {rule.id}")
+        ids.add(rule.id)
+        pairs.add((rule.provider, rule.recipient))
+    return True
+
+
+def validate_profiles(registries=None, rules=None):
+    """Validate registered profiles and ability-scoped synergy providers."""
+    rules = SYNERGIES if rules is None else rules
+    validate_rules(rules)
+    registries = REGISTRIES if registries is None else registries
+    if "rune" in registries:
+        if set(registries["rune"]) != set(RUNE_ACTIVATION):
+            raise ValueError("Every Rune requires activation metadata")
+        for key, activation in RUNE_ACTIVATION.items():
+            if (not activation.trigger or activation.cooldown_turns < 0
+                    or not 1 <= activation.minimum_pieces <= activation.full_pieces <= 4):
+                raise ValueError(f"Invalid Rune activation: {key}")
+    for kind, registry in registries.items():
+        for key, profile in registry.items():
+            if profile.kind != kind or profile.id != key:
+                raise ValueError(f"Profile identity mismatch: {kind}/{key}")
+            if not profile.abilities or len(dict(profile.abilities)) != len(profile.abilities):
+                raise ValueError(f"Missing or duplicate abilities: {kind}/{key}")
+            if not profile.tags <= CATALOG.keys():
+                raise ValueError(f"Unknown tags: {kind}/{key}")
+            if kind != "character":
+                continue
+            for rule in rules:
+                if rule.provider in profile.classification:
+                    raise ValueError(f"Provider must be ability-scoped: {key}/{rule.id}")
+                for ability, tags in profile.abilities:
+                    if rule.provider in tags and not tags & rule.targets:
+                        raise ValueError(f"Invalid provider target: {key}/{ability}/{rule.id}")
+    return True
+
+
+def synergy_links(team, profiles=None, rules=None):
+    """Return one link per matching directed rule, using the providing ability."""
+    profiles = CHARACTERS if profiles is None else profiles
+    rules = SYNERGIES if rules is None else rules
+    links = []
+    for source in team:
+        abilities = profiles[source].abilities
+        for target in team:
+            if source == target:
+                continue
+            for rule in rules:
+                provides = any(rule.provider in tags and bool(tags & rule.targets)
+                               for _, tags in abilities)
+                if provides and rule.recipient in profiles[target].tags:
+                    links.append((source, target, rule.provider, rule.recipient))
+    return links
+
+
+def formation_rank(row):
+    """Rank the whole team by equal-count synergy links."""
+    return (-row["score"], row["team"])
+
+
+def _connected(team, links):
+    """Every member must be connected by at least one synergy path."""
+    if not team:
+        return False
+    seen = {team[0]}
+    while True:
+        expanded = seen | {b for a, b, *_ in links if a in seen} | {
+            a for a, b, *_ in links if b in seen}
+        if expanded == seen:
+            return len(seen) == len(team)
+        seen = expanded
+
+
+def suggest_teams(required=(), size=4, candidates=None, *, connected_only=False):
     """Rank distinct teams by declared tag interactions. No battles are run."""
     required = _tags(" ".join(required))
     ids = sorted(CHARACTERS if candidates is None else set(candidates))
@@ -181,11 +314,11 @@ def suggest_teams(required=(), size=4, candidates=None):
         tags = frozenset().union(*(CHARACTERS[key].tags for key in team))
         if not required <= tags:
             continue
-        links = [(a, b, source, benefit) for a in team for b in team if a != b
-                 for source, benefit in SYNERGIES
-                 if source in CHARACTERS[a].tags and benefit in CHARACTERS[b].tags]
+        links = synergy_links(team)
+        if connected_only and not _connected(team, links):
+            continue
         results.append({"team": team, "links": links, "score": len(links)})
-    return sorted(results, key=lambda row: (-row["score"], row["team"]))
+    return sorted(results, key=formation_rank)
 
 
 def main():
@@ -195,12 +328,13 @@ def main():
     parser.add_argument("kind", choices=(*REGISTRIES, "teams", "catalog"))
     parser.add_argument("--tag", action="append", default=[], help="Required tag, repeatable")
     parser.add_argument("--size", type=int, default=4)
+    parser.add_argument("--connected-only", action="store_true")
     args = parser.parse_args()
     try:
         if args.kind == "catalog":
             result = CATALOG
         elif args.kind == "teams":
-            result = suggest_teams(args.tag, args.size)
+            result = suggest_teams(args.tag, args.size, connected_only=args.connected_only)
         else:
             result = [{"id": p.id, "tags": sorted(p.tags),
                        "abilities": {name: sorted(tags) for name, tags in p.abilities}}

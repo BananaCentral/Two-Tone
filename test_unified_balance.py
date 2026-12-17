@@ -1,6 +1,8 @@
 import unittest
+from dataclasses import replace
 from unittest.mock import patch
 
+from content_tags import CHARACTERS, formation_rank, suggest_teams
 from phase1_balance_benchmark import formation_contexts, run_balance, view
 from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS
 from rating_runner import TEST_PROFILES
@@ -14,8 +16,17 @@ class UnifiedBalanceTests(unittest.TestCase):
             self.assertEqual(len(teams), 4)
             self.assertEqual(len(set(teams)), 4)
             self.assertTrue(all(len(team) == 4 and name in team for team in teams))
-        with patch("phase1_balance_benchmark.CHARACTER_FACTORIES", dict.fromkeys("abcdef")):
-            self.assertTrue(all(len(teams) == 5 for teams in formation_contexts().values()))
+        roster = {key: replace(CHARACTERS["dawn" if key in "abc" else "soul"], id=key)
+                  for key in "abcdef"}
+        with patch("phase1_balance_benchmark.CHARACTER_FACTORIES", dict.fromkeys(roster)), \
+             patch("content_tags.CHARACTERS", roster):
+            contexts = formation_contexts()
+            ranked = suggest_teams(connected_only=True)
+            self.assertTrue(all(len(teams) == 5 for teams in contexts.values()))
+            for name, teams in contexts.items():
+                expected = sorted((r for r in ranked if name in r["team"]),
+                                  key=formation_rank)[:5]
+                self.assertEqual(teams, [r["team"] for r in expected])
 
     def test_shared_baselines_and_separate_rune_scores(self):
         def combat(job):

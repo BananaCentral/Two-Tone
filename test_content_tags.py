@@ -40,3 +40,41 @@ class ContentTagTests(unittest.TestCase):
                          sorted((r["score"] for r in teams), reverse=True))
         with self.assertRaises(ValueError):
             suggest_teams(["role.unknown"])
+
+    def test_team_ranking_counts_all_links_equally(self):
+        from content_tags import formation_rank, synergy_links
+        links = synergy_links(("dawn", "soul", "logan", "luna"))
+        self.assertIn(("dawn", "soul", "buff.basic_attack", "dps.basic_attack"), links)
+        self.assertFalse(any(source == target for source, target, *_ in links))
+        more = {"team": ("a", "b", "c", "d"), "score": 3,
+                "links": [("b", "c", "x", "y"), ("c", "d", "x", "y"),
+                          ("d", "b", "x", "y")]}
+        fewer = {"team": ("a", "b", "c", "e"), "score": 2,
+                 "links": [("a", "b", "x", "y"), ("a", "c", "x", "y")]}
+        self.assertLess(formation_rank(more), formation_rank(fewer))
+
+    def test_validation_rejects_bad_rules_and_unscoped_providers(self):
+        from dataclasses import replace
+        from content_tags import SYNERGIES, validate_profiles, validate_rules
+        self.assertTrue(validate_profiles())
+        with self.assertRaises(ValueError):
+            validate_rules((SYNERGIES[0], SYNERGIES[0]))
+        bad = replace(CHARACTERS["dawn"],
+                      classification=CHARACTERS["dawn"].classification | {"support.sp"})
+        with self.assertRaises(ValueError):
+            validate_profiles({"character": {"dawn": bad}})
+        bad = replace(CHARACTERS["dawn"], abilities=(("self", frozenset({"support.sp"})),))
+        with self.assertRaises(ValueError):
+            validate_profiles({"character": {"dawn": bad}})
+
+    def test_rune_activation_metadata(self):
+        from content_tags import RUNE_ACTIVATION, active_rune_sets
+        from rune_combat import COOLDOWNS
+        for key, cooldown in COOLDOWNS.items():
+            self.assertEqual(RUNE_ACTIVATION[key].cooldown_turns, cooldown)
+        self.assertEqual(active_rune_sets(["amplify"] * 4), {"amplify": 100})
+        self.assertEqual(active_rune_sets(["unity", "unity", "dark_matter", "dark_matter"]),
+                         {"unity": 50, "dark_matter": 50})
+        self.assertEqual(active_rune_sets(["unity"]), {})
+        with self.assertRaises(ValueError):
+            active_rune_sets(["unknown"])

@@ -52,3 +52,21 @@ python content_tags.py teams --size 4 --tag role.sustain --tag dps.basic_attack
 Repeated tags require all tags to be present. Team suggestions enumerate distinct characters and rank teams by declared provider–recipient interactions. They do not simulate battles or account for encounter difficulty, SP balance, overlap or actual win rates. A team can satisfy multiple requirements through one member. Unknown tags fail validation.
 
 The registry is available through `UnitSpec.content_tags`, `Rune.content_tags` and `get_profile(kind, id)`. Generic units and unregistered Rune IDs return an empty tag set. Use `find_content` for filtering and `suggest_teams` for suggestions. Combat behavior and benchmark scoring are unchanged.
+
+## Benchmark formation selection
+
+The unified benchmark selects up to five distinct four-character teams per rated character using the same tag interactions as team suggestions. Every member must be connected to the team through at least one synergy path. Every pair does not need a direct match.
+
+Each eligible directed provider–recipient rule contributes one match. Teams rank by the total matches across all four members. Every match counts equally, regardless of which character is being rated. Stable character IDs break ties. A team must still contain the rated character.
+
+Providers are declared on individual abilities with eligible target tags. Self-only effects do not provide team synergy. The catalog validates rule IDs, tag names, provider scope and Rune activation metadata. Rune activation metadata records trigger, cooldown and required pieces. Rune bonuses and enemy threats are available as tags for future encounter-aware selection. The current team score uses character interactions only.
+
+With the current five-character roster, each character has four distinct possible teams and all four qualify. Larger rosters use the highest-ranked qualifying teams up to the cap. If fewer qualify, the benchmark uses the available teams. A character with no qualifying formation causes the benchmark to stop with an explanatory error.
+
+Run `python content_tags.py teams --connected-only` to inspect qualifying teams and their links. Selection uses tags as a heuristic and does not predict win rates.
+
+## Extending the catalog
+
+Add new content to its registry with stable IDs and ability-level tags. Add new complementary pairs to `SYNERGIES` with the provider's eligible target tags. Declare provider tags only on abilities that actually benefit another ally or debuff enemies for the party. A rule contributes at most once per ordered character pair, even when multiple abilities supply it.
+
+For new Rune sets, add activation metadata to `RUNE_ACTIVATION` and implement the combat hook. Update the Rune cooldown consistency test when adding a set. Run `python -m unittest discover -q` to check the catalog and benchmark selection.
