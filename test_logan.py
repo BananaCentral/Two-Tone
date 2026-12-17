@@ -120,7 +120,7 @@ class LoganTests(unittest.TestCase):
         battle.act("logan", "basic", "e1")
         report = attribute_hpi(battle.events, battle.formation["ally"], battle.formation["enemy"])
         self.assertEqual(report["enemy_hp_removed"], 3)
-        self.assertIn("logan_sustain_and_targeting_credit", report["pending_mechanisms"])
+        self.assertEqual(report["pending_mechanisms"], [])
 
     def test_benchmark_runs_reproducibly(self):
         def run():
