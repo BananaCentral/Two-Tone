@@ -131,6 +131,8 @@ class UnitState:
     blood_vitality_base: int = 0
     blood_vitality_hp: int = 0
     blood_vitality_applied_turn: int = -1
+    investment_overflow_turns: int = 0
+    investment_overflow_applied_turn: int = -1
 
     attack_boost_percent: int = 0
     speed_boost_percent: int = 0
@@ -204,6 +206,14 @@ class _BattleCore:
         self.target_random = random.Random(0)
         self._taunt_redirects: dict[str, dict[str, str]] = {}
         specs = list(allies) + list(enemies)
+        # Eternal Sun changes the wearer's cost for the entire battle.
+        eternal_sun_reductions = {}
+        for index, spec in enumerate(specs):
+            strength = dict(spec.rune_set_strengths).get("eternal_sun", 0)
+            if strength in (50, 100) and "rune.eternal_sun" not in spec.disabled_mechanics:
+                cost = max(1, spec.ultimate_cost - 20 * strength // 100)
+                eternal_sun_reductions[spec.unit_id] = spec.ultimate_cost - cost
+                specs[index] = replace(spec, ultimate_cost=cost)
         if not specs:
             raise ValueError("A battle requires at least one unit")
         ids = [spec.unit_id for spec in specs]
@@ -253,6 +263,7 @@ class _BattleCore:
                                "dawn.investment_passive" not in spec.disabled_mechanics},
                            "ultimate_costs": {
                                uid: unit.spec.ultimate_cost for uid, unit in self.units.items()},
+                           "eternal_sun_cost_reductions": eternal_sun_reductions,
                            "starting_energy": {
                                uid: unit.energy for uid, unit in self.units.items()},
                            "starting_hp": {uid: unit.current_hp for uid, unit in self.units.items()},
@@ -318,6 +329,9 @@ class _BattleCore:
             "elapsed_cycles": f"{self.elapsed_cycles.numerator}/{self.elapsed_cycles.denominator}",
             "skill_points": self.skill_points,
             "maximum_skill_points": self.max_skill_points,
+            "skill_point_overflow_sources": {
+                uid: unit.investment_overflow_turns for uid, unit in self.units.items()
+                if unit.investment_overflow_turns},
             "active_actor_id": self.active_actor_id,
             "units": {
                 unit_id: {
@@ -615,6 +629,8 @@ class _BattleCore:
         if not target.current_hp:
             self._emit("unit.knocked_out" if target.downed else "unit.removed", mechanic_id,
                        source_id, target.spec.unit_id, ["domain.health", "effect.knockout"])
+            if target.investment_overflow_turns:
+                self._expire_investment(target, "owner_downed")
             if target.removed:
                 self._remove_source_taunts(target)
         return applied
@@ -859,6 +875,21 @@ class _BattleCore:
                        state_change={"field": "blood_vitality_stacks",
                                      "before": before, "after": 0})
 
+    def _end_investment_turn(self, unit: UnitState) -> None:
+        if not unit.investment_overflow_turns or unit.investment_overflow_applied_turn == self.turn_counter:
+            return
+        unit.investment_overflow_turns -= 1
+        if not unit.investment_overflow_turns:
+            self._expire_investment(unit, "duration_elapsed")
+
+    def _expire_investment(self, unit: UnitState, reason: str) -> None:
+        if not unit.investment_overflow_turns and reason != "duration_elapsed":
+            return
+        unit.investment_overflow_turns = 0
+        self._emit("status.expired", "dawn.investment_ultimate.overflow",
+                   unit.spec.unit_id, unit.spec.unit_id, ["domain.status", "effect.buff"],
+                   amount={"reason": reason})
+
     def ready_turns(self) -> list[str]:
         """Advance the exact speed timeline and return all tied ready units."""
         if self.active_actor_id is not None:
@@ -941,6 +972,7 @@ class _BattleCore:
                            effect_instance_id=unit.stun_instance_id)
                 unit.stun_instance_id = None
             self._end_blood_effects(unit)
+            self._end_investment_turn(unit)
             return False
         self.active_actor_id = unit_id
         turn_started_id = self._emit(
@@ -1032,6 +1064,7 @@ class _BattleCore:
         before = unit.action_progress
         unit.action_progress -= 1
         self._end_blood_effects(unit)
+        self._end_investment_turn(unit)
         self.active_actor_id = None
         self._emit("turn.ended", "system.turn", unit_id, unit_id,
                    ["domain.turn_order", "trigger.turn_end"],
@@ -1393,12 +1426,27 @@ class _BattleCore:
                 return
             advance = "dawn.investment_ultimate.advance" not in actor.spec.disabled_mechanics
             restore = "dawn.investment_ultimate.sp" not in actor.spec.disabled_mechanics
+            overflow = "dawn.investment_ultimate.overflow" not in actor.spec.disabled_mechanics
             target = self.units[target_id]
             action_id = self._emit("action.resolved", "dawn.investment_ultimate",
                                    actor.spec.unit_id, target_id,
                                    ["trigger.action", "effect.action_advance", "effect.buff"],
                                    amount={"outcome": "applied", "action_advance_percent": 100 if advance else 0,
-                                           "skill_points_restored": 3 if restore else 0})
+                                           "skill_points_restored": 3 if restore else 0,
+                                           "overflow_turns": 2 if overflow else 0})
+            if overflow:
+                previous = actor.investment_overflow_turns
+                actor.investment_overflow_turns = 2
+                actor.investment_overflow_applied_turn = (
+                    self.turn_counter if self.active_actor_id == actor.spec.unit_id else -1)
+                self._emit("status.refreshed" if previous else "status.applied",
+                           "dawn.investment_ultimate.overflow", actor.spec.unit_id,
+                           actor.spec.unit_id, ["domain.status", "effect.buff"],
+                           amount={"remaining": 2, "unit": "owner_turns"},
+                           state_change={"field": "investment_overflow_turns",
+                                         "before": previous, "after": 2},
+                           duration={"value": 2, "unit": "owner_turns", "remaining": 2},
+                           caused_by=[action_id])
             if advance:
                 before = target.action_progress
                 target.action_progress += 1
@@ -1645,6 +1693,8 @@ class _BattleCore:
             if knockout:
                 self._emit(knockout, mechanic_id, actor.spec.unit_id, target.spec.unit_id,
                            ["domain.health", "effect.knockout"], caused_by=[action_id])
+                if target.investment_overflow_turns:
+                    self._expire_investment(target, "owner_downed")
                 if target.removed:
                     self._remove_source_taunts(target)
             if actor.spec.character == "dylan" and target.spec.side == "enemy":
@@ -1787,6 +1837,8 @@ class _BattleCore:
                            target.spec.unit_id,
                            ["domain.health", "effect.knockout"],
                            caused_by=[reaction_id])
+                if target.investment_overflow_turns:
+                    self._expire_investment(target, "owner_downed")
                 if target.removed:
                     self._remove_source_taunts(target)
         self._siphon(actor, total_hp_lost, reaction_id)
@@ -1852,7 +1904,10 @@ class _BattleCore:
 
     def _change_sp(self, delta: int, mechanic_id: str, actor_id: str | None) -> None:
         before = self.skill_points
-        self.skill_points = min(self.max_skill_points, max(0, before + delta))
+        overflow = any(unit.investment_overflow_turns for unit in self.units.values())
+        self.skill_points = max(0, before + delta)
+        if not overflow:
+            self.skill_points = min(max(before, self.max_skill_points), self.skill_points)
         self._emit("resource.changed", mechanic_id, actor_id, None,
                    ["domain.resource"],
                    amount={"resource": "skill_points", "requested_delta": delta,

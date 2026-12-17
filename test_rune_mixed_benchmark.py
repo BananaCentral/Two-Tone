@@ -8,8 +8,8 @@ from rating_report import PHASE1_LINEUPS
 class MixedRuneBenchmarkTests(unittest.TestCase):
     def test_configurations_are_legal(self):
         configs = list(configurations())
-        self.assertEqual(len(configs), 37)
-        self.assertEqual(sum(len(set(sets)) == 2 for _, _, sets in configs), 21)
+        self.assertEqual(len(configs), 56)
+        self.assertEqual(sum(len(set(sets)) == 2 for _, _, sets in configs), 36)
         for _, wearer, sets in configs[1:]:
             self.assertEqual(len(sets), 4)
             for name in set(sets):

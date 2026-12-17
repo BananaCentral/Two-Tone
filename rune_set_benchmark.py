@@ -17,6 +17,7 @@ ELIGIBLE = {
     "aftermath": ("dylan", "luna"),
     "unity": ("dawn",),
     "dark_matter": ("soul", "dawn", "dylan", "luna"),
+    "eternal_sun": ("soul", "dawn", "dylan", "luna"),
 }
 
 

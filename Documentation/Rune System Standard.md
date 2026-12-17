@@ -79,7 +79,7 @@ Set abilities do not change the Rune's stat value budget. Their effects are trac
 
 ## 7. Implementation scope
 
-[Rune equipment](../runes.py) validates stat choices, adds stat bonuses and calculates active set strengths. The five proposed abilities are defined in [Phase 1 Rune Sets](Phase%201%20Rune%20Sets.md). The combat hooks implement the draft timing rules; see [Phase 1 Rune Set Performance](Phase%201%20Rune%20Set%20Performance.md) for the test assumptions and results. Combat effects should use the [Event and Tag Standard](Event%20and%20Tag%20Standard.md) for source and effect tracking.
+[Rune equipment](../runes.py) validates stat choices, adds stat bonuses and calculates active set strengths. The abilities are defined in [Phase 1 Rune Sets](Phase%201%20Rune%20Sets.md). The combat hooks implement the draft timing rules; see [Phase 1 Rune Set Performance](Phase%201%20Rune%20Set%20Performance.md) for the test assumptions and results. Combat effects should use the [Event and Tag Standard](Event%20and%20Tag%20Standard.md) for source and effect tracking.
 
 ## 8. Stat-only benchmark
 

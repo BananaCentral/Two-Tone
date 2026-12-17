@@ -15,6 +15,7 @@ The following values follow the existing half-strength rule. Cooldown lengths re
 | Aftermath | 50% Echo | 25% Echo | 1 turn |
 | Unity | 25% Action Advance | 13% Action Advance | 1 turn |
 | Dark Matter | 100% Action Delay | 50% Action Delay | 1 turn |
+| Eternal Sun | Reduce Ultimate energy cost by 20 | Reduce by 10 | None |
 
 Unity's half-strength value is 12.5% before rounding. The [Value Standard](Value%20Standard.md) rounds it to 13%.
 
@@ -44,7 +45,11 @@ When the wearer targets another ally with a Skill, Action Advance all living all
 
 When the wearer uses an Ultimate, Action Delay all living enemies by 100%. Dark Matter then enters its one-turn cooldown. Other allies using Ultimates do not activate the wearer’s Dark Matter.
 
-## 7. Cooldowns and timing
+## 7. Eternal Sun
+
+Eternal Sun permanently reduces the wearer's Ultimate energy cost by 20 at full strength or 10 at half strength. It has no trigger or cooldown. The effective cost is at least 1 energy. Starting energy and the energy cap use the reduced cost. For a default 100-cost Ultimate, full strength gives an 80-cost Ultimate and 32 starting energy.
+
+## 8. Cooldowns and timing
 
 Each Rune Set can be activated only by its wearer unless the set explicitly states otherwise. Cooldowns count the wearer’s turns. The remaining timing details below are proposed for implementation.
 
@@ -55,13 +60,13 @@ Each Rune Set can be activated only by its wearer unless the set explicitly stat
 - A one-turn cooldown blocks the next full wearer turn and becomes ready afterward. A two-turn cooldown blocks the next two full wearer turns.
 - Action Advance and Action Delay use the [Turn and Cycle Standard](Turn%20and%20Cycle%20Standard.md). They change progress by the specified fraction of one full turn.
 
-## 8. Events and HPI
+## 9. Events and HPI
 
 Record the set ID, wearer, triggering action, strength, effect amount, affected units, and cooldown before and after each activation or tick. Link effect events to the triggering action using the [Event and Tag Standard](Event%20and%20Tag%20Standard.md).
 
 Track actual SP restored, HP damage from Echo, and progress changes from Action Advance or Action Delay. HPI attribution should preserve causal links to the Rune source.
 
-## 9. Decisions before implementation
+## 10. Decisions before implementation
 
 The wearer-only trigger rule, wearer-turn cooldowns, and Soul’s Enhance triggering Recycle are confirmed.
 

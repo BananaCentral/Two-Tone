@@ -10,7 +10,7 @@ Skill Points (SP) are a team-shared ally resource. The ally team starts battle w
 - A Basic Attack grants 1 SP by default.
 - A Skill costs 1 SP by default.
 - A Skill can be used only when the team has at least the required SP.
-- SP cannot exceed the current maximum.
+- SP cannot exceed the current maximum unless a mechanic explicitly permits overflow.
 
 Unless a mechanic states otherwise, gains that would raise SP above its maximum are limited to the maximum.
 

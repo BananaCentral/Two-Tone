@@ -25,7 +25,9 @@ class RuneCombatMixin:
         return {name: {"strength": strength,
                        "cooldown": min(COOLDOWNS[name], max(0, self.rune_ready_at[uid].get(name, 0)
                                                            - self.rune_turns[uid]))}
-                for name, strength in unit.spec.rune_set_strengths if name in COOLDOWNS}
+                for name, strength in unit.spec.rune_set_strengths if name in COOLDOWNS} | {
+                    name: {"strength": strength, "cooldown": 0}
+                    for name, strength in unit.spec.rune_set_strengths if name == "eternal_sun"}
 
     def _rune_strength(self, actor, name):
         return dict(actor.spec.rune_set_strengths).get(name, 0)
