@@ -8,8 +8,7 @@ import json
 from rating_report import PHASE1_LINEUPS, PHASE1_ROSTER
 from rating_runner import DEFAULT_SEEDS, TEST_PROFILES, run_weighted_battle
 from rune_benchmark import encounter_tier
-from runes import Rune, STAT_NAMES, equip_runes
-from utility_benchmark import PAIRS
+from runes import STAT_NAMES, balanced_runes, equip_runes
 from battle_executor import default_workers
 
 ELIGIBLE = {
@@ -45,8 +44,7 @@ def _run_group(job):
             keys = ([name] * (4 if strength == 100 else 2)
                     if unit.unit_id == wearer else [])
             keys += [f"blank_{i}" for i in range(4 - len(keys))]
-            runes = [Rune(key, tuple(STAT_NAMES[(i + rotation) % len(STAT_NAMES)] for i in pair))
-                     for key, pair in zip(keys, PAIRS)]
+            runes = balanced_runes(keys, rotation)
             team.append(equip_runes(unit, runes).unit)
         for seed in group:
             result = run_weighted_battle(team, enemies, profile, seed=seed)

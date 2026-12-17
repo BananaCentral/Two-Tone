@@ -15,13 +15,12 @@ from statistics import mean, stdev
 from battle_executor import BattleExecutor, default_workers
 from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS
 from rating_runner import DEFAULT_SEEDS, TEST_PROFILES
-from runes import Rune, STAT_NAMES, equip_runes
+from runes import balanced_runes, equip_runes
 
 # The loadouts used in the balanced Phase 1 pilot. All four Rune stats rotate
 # together across seeds, so every stat appears equally often in a 5-seed block.
 SETS = {"soul": "amplify", "dawn": "unity", "dylan": "aftermath",
         "luna": "dark_matter", "logan": "unity"}
-PAIRS = ((0, 1), (1, 2), (2, 3), (4, 0))
 EFFECTS = {"dawn.investment_passive": "dawn",
            "dawn.investment_ultimate": "dawn",
            "dawn.investment_ultimate.advance": "dawn",
@@ -31,11 +30,9 @@ EFFECTS = {"dawn.investment_passive": "dawn",
 
 
 def equipped_team(team, seed, disabled=None):
-    rotation = seed % len(STAT_NAMES)
     units = []
     for name in team:
-        runes = [Rune(SETS[name], tuple(STAT_NAMES[(i + rotation) % 5] for i in pair))
-                 for pair in PAIRS]
+        runes = balanced_runes([SETS[name]] * 4, seed)
         unit = equip_runes(CHARACTER_FACTORIES[name](), runes).unit
         if disabled and EFFECTS[disabled] == name:
             mechanic = "rune." + SETS[name] if disabled.startswith("rune.") else disabled

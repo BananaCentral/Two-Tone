@@ -1,5 +1,7 @@
 # Phase 1 Mixed Rune Sets
 
+**Historical results** — This report used the previous two-stat Rune system. Rerun with the new Main Stat and Substats for current results.
+
 **Historical benchmark** — The results below used 50 seeds. The current routine default is 25; use `--seed-count 50` to reproduce the seed count.
 
 **Status** — Provisional comparison using the Phase 1 Rune timing assumptions

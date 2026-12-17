@@ -26,53 +26,199 @@
     23,
     24
   ],
-  "reference_quota": 96,
+  "rune_sets": {
+    "soul": "amplify",
+    "dawn": "unity",
+    "dylan": "aftermath",
+    "luna": "dark_matter",
+    "logan": "unity"
+  },
+  "stat_triples": [
+    [
+      0,
+      1,
+      2
+    ],
+    [
+      1,
+      2,
+      3
+    ],
+    [
+      2,
+      3,
+      4
+    ],
+    [
+      4,
+      0,
+      1
+    ]
+  ],
+  "reference_quota": 125,
   "lineup_quotas": {
     "monkeys": 143,
     "goblins": 143,
-    "slimes": 141,
-    "tiger_unicorn_monkey": 50,
-    "tiger_unicorn_goblin": 46,
-    "tiger_unicorn_slime": 51,
-    "bear_monkey_goblin": 95,
-    "bear_goblin_slime": 97,
-    "bear_slime_monkey": 97
+    "slimes": 143,
+    "tiger_unicorn_monkey_goblin": 124,
+    "tiger_unicorn_goblin_slime": 122,
+    "tiger_unicorn_slime_monkey": 125,
+    "bear_tiger_monkey_goblin": 88,
+    "bear_unicorn_goblin_slime": 148,
+    "bear_tiger_slime_monkey": 90
+  },
+  "ratings_by_tier": {
+    "dawn": {
+      "grunt": {
+        "actual_hpi": 89,
+        "quota": 143,
+        "hpi_score": 31,
+        "win_rate": 100,
+        "overall_rating": 66
+      },
+      "elite": {
+        "actual_hpi": 95,
+        "quota": 124,
+        "hpi_score": 38,
+        "win_rate": 75,
+        "overall_rating": 57
+      },
+      "boss": {
+        "actual_hpi": 129,
+        "quota": 109,
+        "hpi_score": 59,
+        "win_rate": 50,
+        "overall_rating": 55
+      }
+    },
+    "dylan": {
+      "grunt": {
+        "actual_hpi": 168,
+        "quota": 143,
+        "hpi_score": 59,
+        "win_rate": 100,
+        "overall_rating": 80
+      },
+      "elite": {
+        "actual_hpi": 146,
+        "quota": 124,
+        "hpi_score": 59,
+        "win_rate": 78,
+        "overall_rating": 69
+      },
+      "boss": {
+        "actual_hpi": 160,
+        "quota": 109,
+        "hpi_score": 73,
+        "win_rate": 53,
+        "overall_rating": 63
+      }
+    },
+    "logan": {
+      "grunt": {
+        "actual_hpi": 127,
+        "quota": 143,
+        "hpi_score": 44,
+        "win_rate": 100,
+        "overall_rating": 72
+      },
+      "elite": {
+        "actual_hpi": 163,
+        "quota": 124,
+        "hpi_score": 66,
+        "win_rate": 81,
+        "overall_rating": 74
+      },
+      "boss": {
+        "actual_hpi": 206,
+        "quota": 109,
+        "hpi_score": 94,
+        "win_rate": 54,
+        "overall_rating": 74
+      }
+    },
+    "luna": {
+      "grunt": {
+        "actual_hpi": 125,
+        "quota": 143,
+        "hpi_score": 44,
+        "win_rate": 100,
+        "overall_rating": 72
+      },
+      "elite": {
+        "actual_hpi": 104,
+        "quota": 124,
+        "hpi_score": 42,
+        "win_rate": 76,
+        "overall_rating": 59
+      },
+      "boss": {
+        "actual_hpi": 134,
+        "quota": 109,
+        "hpi_score": 61,
+        "win_rate": 51,
+        "overall_rating": 56
+      }
+    },
+    "soul": {
+      "grunt": {
+        "actual_hpi": 114,
+        "quota": 143,
+        "hpi_score": 40,
+        "win_rate": 100,
+        "overall_rating": 70
+      },
+      "elite": {
+        "actual_hpi": 142,
+        "quota": 124,
+        "hpi_score": 57,
+        "win_rate": 78,
+        "overall_rating": 68
+      },
+      "boss": {
+        "actual_hpi": 179,
+        "quota": 109,
+        "hpi_score": 82,
+        "win_rate": 54,
+        "overall_rating": 68
+      }
+    }
   },
   "ratings": {
     "dawn": {
-      "actual_hpi": 76,
-      "quota": 96,
-      "hpi_score": 40,
-      "win_rate": 57,
-      "overall_rating": 49
+      "actual_hpi": 104,
+      "quota": 125,
+      "hpi_score": 42,
+      "win_rate": 75,
+      "overall_rating": 59
     },
     "dylan": {
-      "actual_hpi": 133,
-      "quota": 96,
-      "hpi_score": 69,
-      "win_rate": 59,
-      "overall_rating": 64
+      "actual_hpi": 158,
+      "quota": 125,
+      "hpi_score": 63,
+      "win_rate": 77,
+      "overall_rating": 70
     },
     "logan": {
-      "actual_hpi": 119,
-      "quota": 96,
-      "hpi_score": 62,
-      "win_rate": 60,
-      "overall_rating": 61
+      "actual_hpi": 165,
+      "quota": 125,
+      "hpi_score": 66,
+      "win_rate": 78,
+      "overall_rating": 72
     },
     "luna": {
-      "actual_hpi": 92,
-      "quota": 96,
+      "actual_hpi": 121,
+      "quota": 125,
       "hpi_score": 48,
-      "win_rate": 59,
-      "overall_rating": 54
+      "win_rate": 76,
+      "overall_rating": 62
     },
     "soul": {
-      "actual_hpi": 109,
-      "quota": 96,
-      "hpi_score": 57,
-      "win_rate": 60,
-      "overall_rating": 59
+      "actual_hpi": 145,
+      "quota": 125,
+      "hpi_score": 58,
+      "win_rate": 77,
+      "overall_rating": 68
     }
   },
   "teams": [
@@ -84,12 +230,104 @@
         "luna"
       ],
       "battles": 675,
-      "wins": 364,
+      "wins": 500,
       "hpi": {
-        "dawn": 61806,
-        "dylan": 89976,
-        "logan": 55607,
-        "luna": 66110
+        "dawn": 89130,
+        "dylan": 103465,
+        "logan": 91872,
+        "luna": 86689
+      },
+      "by_lineup": {
+        "monkeys": {
+          "wins": 75,
+          "battles": 75,
+          "hpi": {
+            "dawn": 8960,
+            "dylan": 13011,
+            "logan": 6576,
+            "luna": 8949
+          }
+        },
+        "goblins": {
+          "wins": 75,
+          "battles": 75,
+          "hpi": {
+            "dawn": 8943,
+            "dylan": 12645,
+            "logan": 6852,
+            "luna": 9055
+          }
+        },
+        "slimes": {
+          "wins": 75,
+          "battles": 75,
+          "hpi": {
+            "dawn": 8784,
+            "dylan": 13200,
+            "logan": 6531,
+            "luna": 8985
+          }
+        },
+        "tiger_unicorn_monkey_goblin": {
+          "wins": 58,
+          "battles": 75,
+          "hpi": {
+            "dawn": 9469,
+            "dylan": 9930,
+            "logan": 11033,
+            "luna": 8783
+          }
+        },
+        "tiger_unicorn_goblin_slime": {
+          "wins": 57,
+          "battles": 75,
+          "hpi": {
+            "dawn": 9366,
+            "dylan": 9949,
+            "logan": 11098,
+            "luna": 8633
+          }
+        },
+        "tiger_unicorn_slime_monkey": {
+          "wins": 56,
+          "battles": 75,
+          "hpi": {
+            "dawn": 9229,
+            "dylan": 10000,
+            "logan": 10889,
+            "luna": 8898
+          }
+        },
+        "bear_tiger_monkey_goblin": {
+          "wins": 27,
+          "battles": 75,
+          "hpi": {
+            "dawn": 9938,
+            "dylan": 11223,
+            "logan": 12526,
+            "luna": 10576
+          }
+        },
+        "bear_unicorn_goblin_slime": {
+          "wins": 49,
+          "battles": 75,
+          "hpi": {
+            "dawn": 14244,
+            "dylan": 12428,
+            "logan": 13785,
+            "luna": 12367
+          }
+        },
+        "bear_tiger_slime_monkey": {
+          "wins": 28,
+          "battles": 75,
+          "hpi": {
+            "dawn": 10197,
+            "dylan": 11079,
+            "logan": 12582,
+            "luna": 10443
+          }
+        }
       }
     },
     {
@@ -100,12 +338,104 @@
         "soul"
       ],
       "battles": 675,
-      "wins": 405,
+      "wins": 544,
       "hpi": {
-        "dawn": 58998,
-        "dylan": 88581,
-        "logan": 73040,
-        "soul": 66536
+        "dawn": 79730,
+        "dylan": 105124,
+        "logan": 101612,
+        "soul": 90476
+      },
+      "by_lineup": {
+        "monkeys": {
+          "wins": 75,
+          "battles": 75,
+          "hpi": {
+            "dawn": 7690,
+            "dylan": 13110,
+            "logan": 8531,
+            "soul": 7898
+          }
+        },
+        "goblins": {
+          "wins": 75,
+          "battles": 75,
+          "hpi": {
+            "dawn": 7825,
+            "dylan": 12744,
+            "logan": 8845,
+            "soul": 7819
+          }
+        },
+        "slimes": {
+          "wins": 75,
+          "battles": 75,
+          "hpi": {
+            "dawn": 7479,
+            "dylan": 13064,
+            "logan": 8295,
+            "soul": 8522
+          }
+        },
+        "tiger_unicorn_monkey_goblin": {
+          "wins": 63,
+          "battles": 75,
+          "hpi": {
+            "dawn": 7560,
+            "dylan": 10637,
+            "logan": 11721,
+            "soul": 9264
+          }
+        },
+        "tiger_unicorn_goblin_slime": {
+          "wins": 63,
+          "battles": 75,
+          "hpi": {
+            "dawn": 7639,
+            "dylan": 10657,
+            "logan": 11693,
+            "soul": 9289
+          }
+        },
+        "tiger_unicorn_slime_monkey": {
+          "wins": 62,
+          "battles": 75,
+          "hpi": {
+            "dawn": 7756,
+            "dylan": 10660,
+            "logan": 11403,
+            "soul": 9138
+          }
+        },
+        "bear_tiger_monkey_goblin": {
+          "wins": 36,
+          "battles": 75,
+          "hpi": {
+            "dawn": 9984,
+            "dylan": 11167,
+            "logan": 12958,
+            "soul": 12328
+          }
+        },
+        "bear_unicorn_goblin_slime": {
+          "wins": 57,
+          "battles": 75,
+          "hpi": {
+            "dawn": 13555,
+            "dylan": 11885,
+            "logan": 14765,
+            "soul": 13790
+          }
+        },
+        "bear_tiger_slime_monkey": {
+          "wins": 38,
+          "battles": 75,
+          "hpi": {
+            "dawn": 10242,
+            "dylan": 11200,
+            "logan": 13401,
+            "soul": 12428
+          }
+        }
       }
     },
     {
@@ -116,12 +446,104 @@
         "soul"
       ],
       "battles": 675,
-      "wins": 368,
+      "wins": 476,
       "hpi": {
-        "dawn": 55409,
-        "dylan": 83630,
-        "luna": 60731,
-        "soul": 80102
+        "dawn": 78425,
+        "dylan": 97792,
+        "luna": 80412,
+        "soul": 108703
+      },
+      "by_lineup": {
+        "monkeys": {
+          "wins": 75,
+          "battles": 75,
+          "hpi": {
+            "dawn": 7142,
+            "dylan": 11934,
+            "luna": 8797,
+            "soul": 9590
+          }
+        },
+        "goblins": {
+          "wins": 75,
+          "battles": 75,
+          "hpi": {
+            "dawn": 7248,
+            "dylan": 11700,
+            "luna": 8925,
+            "soul": 9591
+          }
+        },
+        "slimes": {
+          "wins": 75,
+          "battles": 75,
+          "hpi": {
+            "dawn": 7029,
+            "dylan": 12090,
+            "luna": 8916,
+            "soul": 9413
+          }
+        },
+        "tiger_unicorn_monkey_goblin": {
+          "wins": 51,
+          "battles": 75,
+          "hpi": {
+            "dawn": 7811,
+            "dylan": 9873,
+            "luna": 7715,
+            "soul": 12629
+          }
+        },
+        "tiger_unicorn_goblin_slime": {
+          "wins": 49,
+          "battles": 75,
+          "hpi": {
+            "dawn": 7903,
+            "dylan": 9851,
+            "luna": 7537,
+            "soul": 12482
+          }
+        },
+        "tiger_unicorn_slime_monkey": {
+          "wins": 49,
+          "battles": 75,
+          "hpi": {
+            "dawn": 7724,
+            "dylan": 9851,
+            "luna": 7696,
+            "soul": 12204
+          }
+        },
+        "bear_tiger_monkey_goblin": {
+          "wins": 27,
+          "battles": 75,
+          "hpi": {
+            "dawn": 9811,
+            "dylan": 10300,
+            "luna": 9852,
+            "soul": 14332
+          }
+        },
+        "bear_unicorn_goblin_slime": {
+          "wins": 48,
+          "battles": 75,
+          "hpi": {
+            "dawn": 14060,
+            "dylan": 11870,
+            "luna": 11032,
+            "soul": 14136
+          }
+        },
+        "bear_tiger_slime_monkey": {
+          "wins": 27,
+          "battles": 75,
+          "hpi": {
+            "dawn": 9697,
+            "dylan": 10323,
+            "luna": 9942,
+            "soul": 14326
+          }
+        }
       }
     },
     {
@@ -132,12 +554,104 @@
         "soul"
       ],
       "battles": 675,
-      "wins": 407,
+      "wins": 508,
       "hpi": {
-        "dawn": 29760,
-        "logan": 104244,
-        "luna": 58714,
-        "soul": 84881
+        "dawn": 34508,
+        "logan": 138678,
+        "luna": 78640,
+        "soul": 112377
+      },
+      "by_lineup": {
+        "monkeys": {
+          "wins": 75,
+          "battles": 75,
+          "hpi": {
+            "dawn": 3033,
+            "logan": 13882,
+            "luna": 10451,
+            "soul": 9775
+          }
+        },
+        "goblins": {
+          "wins": 75,
+          "battles": 75,
+          "hpi": {
+            "dawn": 2861,
+            "logan": 14797,
+            "luna": 10231,
+            "soul": 9267
+          }
+        },
+        "slimes": {
+          "wins": 75,
+          "battles": 75,
+          "hpi": {
+            "dawn": 2777,
+            "logan": 13612,
+            "luna": 10184,
+            "soul": 10563
+          }
+        },
+        "tiger_unicorn_monkey_goblin": {
+          "wins": 59,
+          "battles": 75,
+          "hpi": {
+            "dawn": 3770,
+            "logan": 14484,
+            "luna": 7006,
+            "soul": 13170
+          }
+        },
+        "tiger_unicorn_goblin_slime": {
+          "wins": 56,
+          "battles": 75,
+          "hpi": {
+            "dawn": 3751,
+            "logan": 14789,
+            "luna": 6998,
+            "soul": 12527
+          }
+        },
+        "tiger_unicorn_slime_monkey": {
+          "wins": 56,
+          "battles": 75,
+          "hpi": {
+            "dawn": 3758,
+            "logan": 14441,
+            "luna": 6974,
+            "soul": 12980
+          }
+        },
+        "bear_tiger_monkey_goblin": {
+          "wins": 34,
+          "battles": 75,
+          "hpi": {
+            "dawn": 4639,
+            "logan": 16692,
+            "luna": 8115,
+            "soul": 14281
+          }
+        },
+        "bear_unicorn_goblin_slime": {
+          "wins": 46,
+          "battles": 75,
+          "hpi": {
+            "dawn": 5422,
+            "logan": 19670,
+            "luna": 10543,
+            "soul": 15613
+          }
+        },
+        "bear_tiger_slime_monkey": {
+          "wins": 32,
+          "battles": 75,
+          "hpi": {
+            "dawn": 4497,
+            "logan": 16311,
+            "luna": 8138,
+            "soul": 14201
+          }
+        }
       }
     },
     {
@@ -148,12 +662,104 @@
         "soul"
       ],
       "battles": 675,
-      "wins": 449,
+      "wins": 564,
       "hpi": {
-        "dylan": 97766,
-        "logan": 87652,
-        "luna": 62197,
-        "soul": 63100
+        "dylan": 120308,
+        "logan": 113994,
+        "luna": 81510,
+        "soul": 79603
+      },
+      "by_lineup": {
+        "monkeys": {
+          "wins": 75,
+          "battles": 75,
+          "hpi": {
+            "dylan": 12469,
+            "logan": 9033,
+            "luna": 9382,
+            "soul": 6576
+          }
+        },
+        "goblins": {
+          "wins": 75,
+          "battles": 75,
+          "hpi": {
+            "dylan": 12359,
+            "logan": 9083,
+            "luna": 9493,
+            "soul": 6524
+          }
+        },
+        "slimes": {
+          "wins": 75,
+          "battles": 75,
+          "hpi": {
+            "dylan": 12804,
+            "logan": 8607,
+            "luna": 9339,
+            "soul": 6708
+          }
+        },
+        "tiger_unicorn_monkey_goblin": {
+          "wins": 64,
+          "battles": 75,
+          "hpi": {
+            "dylan": 13169,
+            "logan": 11609,
+            "luna": 7774,
+            "soul": 7775
+          }
+        },
+        "tiger_unicorn_goblin_slime": {
+          "wins": 65,
+          "battles": 75,
+          "hpi": {
+            "dylan": 13309,
+            "logan": 11570,
+            "luna": 7766,
+            "soul": 7865
+          }
+        },
+        "tiger_unicorn_slime_monkey": {
+          "wins": 67,
+          "battles": 75,
+          "hpi": {
+            "dylan": 13228,
+            "logan": 11820,
+            "luna": 7765,
+            "soul": 8042
+          }
+        },
+        "bear_tiger_monkey_goblin": {
+          "wins": 41,
+          "battles": 75,
+          "hpi": {
+            "dylan": 14204,
+            "logan": 17442,
+            "luna": 9401,
+            "soul": 11533
+          }
+        },
+        "bear_unicorn_goblin_slime": {
+          "wins": 60,
+          "battles": 75,
+          "hpi": {
+            "dylan": 14479,
+            "logan": 17487,
+            "luna": 11274,
+            "soul": 12952
+          }
+        },
+        "bear_tiger_slime_monkey": {
+          "wins": 42,
+          "battles": 75,
+          "hpi": {
+            "dylan": 14287,
+            "logan": 17343,
+            "luna": 9316,
+            "soul": 11628
+          }
+        }
       }
     }
   ]

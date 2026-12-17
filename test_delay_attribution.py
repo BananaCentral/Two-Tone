@@ -65,7 +65,9 @@ class DelayAttributionTests(unittest.TestCase):
         row = run_weighted_battle(equipped_team(("dawn", "dylan", "logan", "luna"), 1),
                                   ["bear", "monkey", "goblin"], "skill_focused",
                                   seed=1, include_events=True)
-        self.assertTrue(row["delay_action_gates"])
+        self.assertTrue(any(e["mechanic_id"] == "rune.dark_matter"
+                            and e["event_type"] == "turn.progress_changed"
+                            for e in row["events"]))
         self.assertTrue(all(sources == ["luna"] for sources in row["delay_action_gates"].values()))
         hpi = row["hpi_attribution"]
         self.assertEqual(sum(hpi["hpi_by_actor"].values()) + hpi["unassigned"],

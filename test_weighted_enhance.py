@@ -12,7 +12,7 @@ class WeightedEnhanceTests(unittest.TestCase):
     def make_battle(self, sp=3, recycle=False):
         soul = soul_spec()
         if recycle:
-            soul = equip_runes(soul, [Rune("recycle", ("hp", "speed"))] * 4).unit
+            soul = equip_runes(soul, [Rune("recycle", "hp", ("speed", "physical_defense"))] * 4).unit
         battle = Phase1Battle([soul], phase1_enemies(["monkey"]))
         battle.target_rng = random.Random(0)
         battle.action_rng = random.Random(0)

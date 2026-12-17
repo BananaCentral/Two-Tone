@@ -6,7 +6,7 @@ from hpi_attribution import attribute_hpi
 
 def equipped(spec, name, strength=100):
     count = 4 if strength == 100 else 2
-    return equip_runes(spec, [Rune(name, ("hp", "speed"))] * count).unit
+    return equip_runes(spec, [Rune(name, "hp", ("speed", "physical_defense"))] * count).unit
 
 
 def battle_with(*allies):

@@ -1,4 +1,4 @@
-"""Compare four-Rune, two-stat builds against Phase 1 encounters.
+"""Compare four-Rune main and substat builds against Phase 1 encounters.
 
 This stat-only benchmark excludes set effects. Use rune_set_benchmark.py for active sets.
 """
@@ -17,13 +17,12 @@ from runes import Rune, equip_runes
 
 BUILD_RUNES = {
     "unequipped": (),
-    "hp_attack": (Rune("A", ("hp", "attack")),) * 4,
-    "hp_speed": (Rune("A", ("hp", "speed")),) * 4,
-    "attack_speed": (Rune("A", ("attack", "speed")),) * 4,
-    "hp_defense": (Rune("A", ("hp", "physical_defense")),) * 2
-                  + (Rune("A", ("hp", "magical_defense")),) * 2,
-    "hp_attack_speed": (Rune("A", ("hp", "attack")),) * 2
-                       + (Rune("A", ("hp", "speed")),) * 2,
+    "hp_attack": (Rune("A", "hp", ("attack", "speed")),) * 4,
+    "hp_speed": (Rune("A", "hp", ("speed", "physical_defense")),) * 4,
+    "attack_speed": (Rune("A", "attack", ("speed", "hp")),) * 4,
+    "hp_defense": (Rune("A", "hp", ("physical_defense", "magical_defense")),) * 4,
+    "hp_attack_speed": (Rune("A", "hp", ("attack", "speed")),) * 2
+                       + (Rune("A", "speed", ("hp", "attack")),) * 2,
 }
 
 
@@ -69,7 +68,7 @@ def _run_rune_benchmark(seeds: Iterable[int], executor) -> dict:
                 for tier, counts in totals.items()},
             "lineups": lineups,
         }
-    return {"rune_system": "four slots, two 25% stats per Rune",
+    return {"rune_system": "four slots, one 50% main and two 25% substats per Rune",
             "seeds": seeds, "set_effects_applied": False,
             "note": "All four characters use the same stat build. Set effects are excluded in this stat-only benchmark.",
             "builds": results}

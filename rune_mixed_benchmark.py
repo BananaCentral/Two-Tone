@@ -12,7 +12,7 @@ from rating_report import PHASE1_LINEUPS, PHASE1_ROSTER
 from rating_runner import DEFAULT_SEEDS, TEST_PROFILES, run_weighted_battle
 from rune_benchmark import encounter_tier
 from rune_set_benchmark import ELIGIBLE
-from runes import Rune, equip_runes
+from runes import balanced_runes, equip_runes
 
 
 def configurations():
@@ -28,14 +28,14 @@ def configurations():
 def _group(job):
     config, label, enemies, profile, seeds = job
     key, wearer, sets = config
-    team = []
-    for factory in PHASE1_ROSTER:
-        unit = factory()
-        ids = sets if unit.unit_id == wearer else ("blank_0", "blank_1", "blank_2", "blank_3")
-        team.append(equip_runes(unit, [Rune(name, ("hp", "speed")) for name in ids]).unit)
     outcomes = []
     hpi = defaultdict(int)
     for seed in seeds:
+        team = []
+        for factory in PHASE1_ROSTER:
+            unit = factory()
+            ids = sets if unit.unit_id == wearer else ("blank_0", "blank_1", "blank_2", "blank_3")
+            team.append(equip_runes(unit, balanced_runes(ids, seed)).unit)
         result = run_weighted_battle(team, enemies, profile, seed=seed)
         if result["outcome"] not in ("ally_victory", "enemy_victory"):
             raise RuntimeError(f"Incomplete battle {key} {label} {profile} {seed}")
