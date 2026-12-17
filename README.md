@@ -33,7 +33,7 @@ weights. General Slow, Action Delay and Shields remain future work.
 
 ## Character rating
 
-The draft method for testing full team compositions, averaging individual character ratings across teams, calculating HPI quotas, applying three weighted action tests, and combining HPI with Win Rate is documented in [Character Performance and HPI Rating Standard](Documentation/Character%20Performance%20and%20HPI%20Rating%20Standard.md). The [rating_runner.py](rating_runner.py) runs Phase 1 battles under the three weighted action profiles. It uses the standardized allied single-target weights, paired seeds, independent random streams, compact aggregates, and a Wilson interval for Win Rate. Detailed event traces are optional. The Phase 1 pilot uses 50 paired seeds (0–49) per profile. The [reference_quota.py](reference_quota.py) runner calculates Base Mechanics face-value quotas using 50 paired seeds per profile. Run `python reference_quota.py --grunts monkey monkey monkey monkey monkey` to inspect the result. It models reference actions as single-target True Damage using shape-averaged multipliers. The [hpi_attribution.py](hpi_attribution.py) layer attributes observed HP loss to direct damage and enabling sources using fixed-path replays. It covers Sponsor, Vulnerability, shared SP, energy, and action advances. It preserves observed targets and does not simulate alternative actions. Phase 1 scoring is available through `rating_report.py`. The expanded report covers Grunts, Elites and Bosses.
+The draft method for testing full team compositions, averaging individual character ratings across teams, calculating HPI quotas, applying three weighted action tests, and combining HPI with Win Rate is documented in [Character Performance and HPI Rating Standard](Documentation/Character%20Performance%20and%20HPI%20Rating%20Standard.md). The [rating_runner.py](rating_runner.py) runs Phase 1 battles under the three weighted action profiles. It uses the standardized allied single-target weights, paired seeds, independent random streams, compact aggregates, and a Wilson interval for Win Rate. Detailed event traces are optional. The Phase 1 default uses 25 paired seeds (0–24) per profile. The [reference_quota.py](reference_quota.py) runner calculates Base Mechanics face-value quotas using the same 25-seed default. Run `python reference_quota.py --grunts monkey monkey monkey monkey monkey` to inspect the result. It models reference actions as single-target True Damage using shape-averaged multipliers. The [hpi_attribution.py](hpi_attribution.py) layer attributes observed HP loss to direct damage and enabling sources using fixed-path replays. It covers Sponsor, Vulnerability, shared SP, energy, and action advances. It preserves observed targets and does not simulate alternative actions. Phase 1 scoring is available through `rating_report.py`. The expanded report covers Grunts, Elites and Bosses.
 
 ## Programmatic interface
 
@@ -109,3 +109,18 @@ enable parallel execution.
 Run `python rune_set_benchmark.py --workers 4` to compare active sets at fixed stats. See [Phase 1 Rune Set Performance](Documentation/Phase%201%20Rune%20Set%20Performance.md) for results and timing assumptions.
 
 Compare four-piece and two-plus-two sets with `python rune_mixed_benchmark.py --workers 4`. See [Phase 1 Mixed Rune Sets](Documentation/Phase%201%20Mixed%20Rune%20Sets.md).
+
+Run `python utility_benchmark.py --workers 4` to measure how disabling a
+support passive or equipped Rune effect changes win rate. The benchmark uses
+balanced Rune stats and paired seeds. Results are separate from HPI scores.
+See [Phase 1 utility results](Reports/phase1-utility-benchmark.json).
+
+The rating controller checks every living, unstunned ally's Ultimate at each
+turn opportunity, including enemy turns. Each ready Ultimate receives one
+weighted roll per opportunity. Enemy action categories retain their own policy.
+
+Run `python balanced_rating_benchmark.py --workers 4` for the full roster
+rating with evenly rotated Rune stats and a matching Rune-stat reference quota.
+See [Phase 1 balanced ratings](Reports/phase1-balanced-character-ratings.json).
+
+Use `--seed-count 50` for a larger validation run. The five balanced Rune stat rotations each receive five seeds at the default count.

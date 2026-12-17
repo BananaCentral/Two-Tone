@@ -1,0 +1,54 @@
+{
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
+  ],
+  "policies": {
+    "highest_attack": {
+      "battles": 2700,
+      "battles_with_ultimate": 171,
+      "uses": 171,
+      "self_targets": 130,
+      "other_targets": 41,
+      "sp_requested": 513,
+      "sp_restored": 326
+    },
+    "other_ally": {
+      "battles": 2700,
+      "battles_with_ultimate": 171,
+      "uses": 171,
+      "self_targets": 24,
+      "other_targets": 147,
+      "sp_requested": 513,
+      "sp_restored": 326
+    }
+  },
+  "other_minus_highest_win_rate_pp": 0.26,
+  "paired_seed_approx_95_interval_pp": [
+    -0.11,
+    0.63
+  ]
+}

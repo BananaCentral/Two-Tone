@@ -58,6 +58,8 @@ class UnitSpec:
     starting_fortified_percent: int = 0
     defense_ignore_percent: int = 0
     rune_set_strengths: tuple[tuple[str, int], ...] = ()
+    # Used for controlled benchmark ablations. Normal units enable all mechanics.
+    disabled_mechanics: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.side not in {"ally", "enemy"}:
@@ -217,7 +219,9 @@ class _BattleCore:
             sum(spec.stats.speed for spec in ally_specs), len(ally_specs)))
         if self.cycle_value <= 0:
             raise ValueError("Average ally Speed must produce a positive Cycle Value")
-        dawn_count = sum(spec.character == "dawn" for spec in ally_specs)
+        dawn_count = sum(spec.character == "dawn" and
+                         "dawn.investment_passive" not in spec.disabled_mechanics
+                         for spec in ally_specs)
         self.skill_points = 3 + 2 * dawn_count
         self.max_skill_points = 5 + 2 * dawn_count
         self.units: dict[str, UnitState] = {}
@@ -245,7 +249,8 @@ class _BattleCore:
                            "maximum_skill_points": self.max_skill_points,
                            "starting_sp_sources": {
                                spec.unit_id: 2 for spec in ally_specs
-                               if spec.character == "dawn"},
+                               if spec.character == "dawn" and
+                               "dawn.investment_passive" not in spec.disabled_mechanics},
                            "ultimate_costs": {
                                uid: unit.spec.ultimate_cost for uid, unit in self.units.items()},
                            "starting_energy": {
@@ -258,7 +263,7 @@ class _BattleCore:
                    ["domain.turn_order", "trigger.cycle_start"],
                    amount={"cycle_number": 1})
         for spec in ally_specs:
-            if spec.character == "logan":
+            if spec.character == "logan" and "logan.blood_pact" not in spec.disabled_mechanics:
                 for uid in self.formation["ally"]:
                     self._emit("status.applied", "logan.blood_pact", spec.unit_id, uid,
                                ["domain.status", "effect.buff", "effect.siphon"],
@@ -494,7 +499,8 @@ class _BattleCore:
         if actor.spec.side != "ally" or not actor.alive or hp_lost <= 0:
             return
         sources = [uid for uid in self.formation["ally"]
-                   if self.units[uid].spec.character == "logan"]
+                   if self.units[uid].spec.character == "logan"
+                   and "logan.blood_pact" not in self.units[uid].spec.disabled_mechanics]
         if not sources:
             return
         percent = 20 * len(sources)
@@ -1352,8 +1358,9 @@ class _BattleCore:
                                    "paid": cost, "unit": "HP"},
                            state_change={"field": "current_hp", "before": before,
                                          "after": actor.current_hp}, caused_by=[activation])
-        for uid in self._living_ids("ally"):
-            self.grant_shield(uid, cost, actor.spec.unit_id, caused_by=[drain])
+        if "logan.blood_shield.protection" not in actor.spec.disabled_mechanics:
+            for uid in self._living_ids("ally"):
+                self.grant_shield(uid, cost, actor.spec.unit_id, caused_by=[drain])
 
     def _ultimate(self, actor: UnitState, target_id: str | None) -> None:
         if not actor.alive or actor.stunned_turns:
@@ -1379,27 +1386,36 @@ class _BattleCore:
             if target_id is None or self.units[target_id].spec.side != "ally" or not self.units[target_id].alive:
                 raise ValueError("Investment requires a living ally target")
             self._change_energy(actor, -actor.spec.ultimate_cost, "dawn.investment_ultimate")
+            if "dawn.investment_ultimate" in actor.spec.disabled_mechanics:
+                self._emit("action.resolved", "dawn.investment_ultimate",
+                           actor.spec.unit_id, target_id, ["trigger.action"],
+                           amount={"outcome": "benchmark_suppressed"})
+                return
+            advance = "dawn.investment_ultimate.advance" not in actor.spec.disabled_mechanics
+            restore = "dawn.investment_ultimate.sp" not in actor.spec.disabled_mechanics
             target = self.units[target_id]
             action_id = self._emit("action.resolved", "dawn.investment_ultimate",
                                    actor.spec.unit_id, target_id,
                                    ["trigger.action", "effect.action_advance", "effect.buff"],
-                                   amount={"outcome": "applied", "action_advance_percent": 100,
-                                           "skill_points_restored": 3})
-            before = target.action_progress
-            target.action_progress += 1
-            self._emit("turn.progress_changed", "dawn.investment_ultimate", actor.spec.unit_id,
-                       target_id, ["domain.turn_order", "effect.action_advance", "target.ally"],
-                       amount={"action_advance_percent": 100},
-                       state_change={"field": "action_progress",
-                                     "before": f"{before.numerator}/{before.denominator}",
-                                     "after": f"{target.action_progress.numerator}/{target.action_progress.denominator}"},
-                       caused_by=[action_id])
-            if before < 1 <= target.action_progress:
-                self._emit("turn.ready", "dawn.investment_ultimate", target_id,
-                           target_id, ["domain.turn_order", "trigger.action_advance"],
-                           amount={"action_progress": f"{target.action_progress.numerator}/{target.action_progress.denominator}"},
+                                   amount={"outcome": "applied", "action_advance_percent": 100 if advance else 0,
+                                           "skill_points_restored": 3 if restore else 0})
+            if advance:
+                before = target.action_progress
+                target.action_progress += 1
+                self._emit("turn.progress_changed", "dawn.investment_ultimate", actor.spec.unit_id,
+                           target_id, ["domain.turn_order", "effect.action_advance", "target.ally"],
+                           amount={"action_advance_percent": 100},
+                           state_change={"field": "action_progress",
+                                         "before": f"{before.numerator}/{before.denominator}",
+                                         "after": f"{target.action_progress.numerator}/{target.action_progress.denominator}"},
                            caused_by=[action_id])
-            self._change_sp(3, "dawn.investment_ultimate", actor.spec.unit_id)
+                if before < 1 <= target.action_progress:
+                    self._emit("turn.ready", "dawn.investment_ultimate", target_id,
+                               target_id, ["domain.turn_order", "trigger.action_advance"],
+                               amount={"action_progress": f"{target.action_progress.numerator}/{target.action_progress.denominator}"},
+                               caused_by=[action_id])
+            if restore:
+                self._change_sp(3, "dawn.investment_ultimate", actor.spec.unit_id)
         elif actor.spec.character == "dylan":
             targets = self._living_ids("enemy")
             if not targets:
@@ -1434,9 +1450,10 @@ class _BattleCore:
                                   target_shape="aoe")
             if actor.alive:
                 self._blood_vitality(actor)
-                for uid in self._living_ids("enemy"):
-                    self.apply_taunt(uid, 25, 3, actor.spec.unit_id, refresh=True,
-                                     caused_by=[action])
+                if "logan.blood_thirst.taunt" not in actor.spec.disabled_mechanics:
+                    for uid in self._living_ids("enemy"):
+                        self.apply_taunt(uid, 25, 3, actor.spec.unit_id, refresh=True,
+                                         caused_by=[action])
         elif actor.spec.character == "luna":
             if not self._living_ids("enemy"):
                 raise ValueError("Meteor Shower requires at least one living enemy")

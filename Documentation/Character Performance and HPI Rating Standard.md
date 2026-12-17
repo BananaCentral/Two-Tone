@@ -18,11 +18,11 @@ The HPI quota is calculated from a four-member reference team of identical Base 
 
 ### Reference simulation implementation
 
-[reference_quota.py](../reference_quota.py) runs the four identical reference members against each Phase 1 lineup. Each non-stunned turn first checks Ultimate availability and its activation weight, then contributes one Passive quota, then chooses Basic or Skill if the battle is still active. A started turn earns Passive quota even if its Ultimate ends the battle. Reference Passive and other actions use their shape-averaged scalar as single-target True Damage to advance the battle timeline. Quota is the face value before HP caps, including overkill. This is a reference modeling choice and does not define a playable Passive or target shape.
+[reference_quota.py](../reference_quota.py) runs the four identical reference members against each Phase 1 lineup. At each turn opportunity, all living, unstunned reference members check Ultimate availability and activation weight in formation order, including on enemy turns. Each started, non-stunned turn then contributes one Passive quota and chooses Basic or Skill if the battle is still active. An Ultimate that ends the battle before a turn starts earns no additional Passive quota. Reference Passive and other actions use their shape-averaged scalar as single-target True Damage to advance the battle timeline. Quota is the face value before HP caps, including overkill. This is a reference modeling choice and does not define a playable Passive or target shape.
 
 The runner averages unrounded per-member totals within each profile, then averages the three profiles and rounds once for the published quota. The seed set is shared across profiles. Reference and rated runs should use matching encounters and seeds.
 
-Run `python reference_quota.py --grunts monkey monkey monkey monkey monkey` from the repository root. Use `--seed-count` and `--start-seed` for development runs. The default is 50 seeds starting at 0.
+Run `python reference_quota.py --grunts monkey monkey monkey monkey monkey` from the repository root. Use `--seed-count` and `--start-seed` for development runs. The default is 25 seeds starting at 0.
 
 ## 3. Weighted test policies
 
@@ -46,7 +46,7 @@ For automated rating runs, choose each allied single-target attack's target usin
 
 Draw uniformly from 1 through 100 and select by the cumulative weights. If the chosen HP strategy has multiple tied targets, choose uniformly among those ties using the battle seed. For Allied Blast attacks, the current runner selects a center that reaches the most living enemies and breaks ties with the seed. AoE attacks target every living enemy. Enemy target selection is defined separately in the [Base Mechanics Standard](Base%20Mechanics%20Standard.md).
 
-Action weights apply at each legal action decision. When Soul selects Skill, roll once for the number of Enhances before the Basic Attack. The weights are 40 for 1, 30 for 3, 20 for 5, and 10 for 7. Only roll counts affordable with current SP. Keep each eligible count’s original weight and omit ineligible counts without transferring their weights. For example, at 3 SP, roll 1 versus 3 Enhances with weights 40 and 30 over a total of 70. Soul performs the selected count, then uses Basic. SP recovered during the sequence does not change the count. If Skill is unavailable, it is omitted from the action choice; if Basic is the only legal normal action, Basic is selected. At the start of each ally's turn, if that character's Ultimate is ready, roll once using that test's Ultimate activation weight. On success, activate the Ultimate, then continue to the normal Basic-or-Skill choice. On failure, do not retry until the character's next turn, even if the Ultimate becomes ready during the current turn. This is a benchmark-controller policy; the game rule still allows an Ultimate at any time. The Phase 1 default uses 50 paired seeds per profile.
+Action weights apply at each legal action decision. When Soul selects Skill, roll once for the number of Enhances before the Basic Attack. The weights are 40 for 1, 30 for 3, 20 for 5, and 10 for 7. Only roll counts affordable with current SP. Keep each eligible count’s original weight and omit ineligible counts without transferring their weights. For example, at 3 SP, roll 1 versus 3 Enhances with weights 40 and 30 over a total of 70. Soul performs the selected count, then uses Basic. SP recovered during the sequence does not change the count. If Skill is unavailable, it is omitted from the action choice; if Basic is the only legal normal action, Basic is selected. At every turn opportunity, including enemy turns, check each living, unstunned ally in formation order. If its Ultimate is ready, roll once using the test's Ultimate activation weight. On success, activate it immediately. Refresh turn readiness after all checks because an Ultimate can delay or defeat a ready unit. A failed roll may be retried at the next turn opportunity. The active ally then chooses its normal Basic or Skill. Enemy categories retain their existing enemy-turn policy because enemies do not use Energy. The Phase 1 default uses 25 paired seeds per profile.
 
 ## 4. HPI quota and HPI score
 
@@ -143,7 +143,7 @@ Use the following initial encounter suite for every tested team composition:
 | Elite group | 2 Elites and 1 Grunt |
 | Boss group | 1 Boss and 2 Grunts |
 
-For the Phase 1 Grunt pilot, evaluate three separate five-enemy lineups: five Monkeys, five Goblins, and five Slimes. This covers each defined Grunt kit without assuming an unapproved mixed formation. Run 50 paired trials per action profile using seeds 0 through 49. Use the same seed set across profiles and report a Wilson 95% confidence interval for Win Rate; report approximate 95% intervals for sampled HP impact.
+For the Phase 1 Grunt pilot, evaluate three separate five-enemy lineups: five Monkeys, five Goblins, and five Slimes. This covers each defined Grunt kit without assuming an unapproved mixed formation. Run 25 paired trials per action profile using seeds 0 through 24. Use the same seed set across profiles and report a Wilson 95% confidence interval for Win Rate; report approximate 95% intervals for sampled HP impact.
 
 Numerical ratings are comparable only when Base Mechanics and character runs use the same:
 
@@ -153,7 +153,7 @@ Numerical ratings are comparable only when Base Mechanics and character runs use
 - Ultimate-check timing
 - The fixed pilot seed set and trial count; later benchmark changes must record a new seed set or version
 
-The expanded Phase 1 configuration uses three lineups per tier and 50 paired seeds per profile. The Grunt lineups contain five identical Grunts. Each Elite lineup contains Tiger, Unicorn and one Grunt. Each Boss lineup contains Bear and two different Grunts. See [Phase 1 Character Ratings](Phase%201%20Character%20Ratings.md) for the exact formations and results. All nine lineups have equal weight.
+The expanded Phase 1 configuration uses three lineups per tier and 25 paired seeds per profile. The Grunt lineups contain five identical Grunts. Each Elite lineup contains Tiger, Unicorn and one Grunt. Each Boss lineup contains Bear and two different Grunts. See [Phase 1 Character Ratings](Phase%201%20Character%20Ratings.md) for the exact formations and results. All nine lineups have equal weight.
 
 ## 9. Event reporting
 
@@ -165,3 +165,65 @@ A character rating report should include:
 - Results for each of the three test profiles
 - Direct HP loss, enabled HP impact, unused resources, and any unscored defensive HP impact
 - Benchmark configuration and random-trial details
+
+## 10. Support and Rune outcome checks
+
+HPI measures enemy HP removed. Dawn's starting and maximum Skill Points are
+credited when the fixed-path replay finds that they enabled observed damage.
+Unused capacity earns no HPI. Dark Matter uses an additional paired combat
+replay with that wearer's delay disabled. When a matching enemy action knocks
+out an ally earlier in the replay, subsequent observed actions by that ally
+can be credited to the delay source until revival. Credit is transferred from
+observed damage using the existing attribution rules.
+
+The replay compares enemy action order and mechanic IDs and requires the
+delay to precede the earlier attack. It can also match an attack that never
+occurs in the observed battle. Diverging targets and random draws can affect
+the comparison, so this is an estimate. Nonlethal threats and unmatched
+actions receive no delay credit. The implementation currently covers Dark
+Matter; additional delay mechanics need their own replay controls.
+
+Run `python utility_benchmark.py --workers 4` to measure outcome sensitivity
+to Dawn's passive and each equipped Rune effect. The benchmark keeps team
+composition, Rune stats, encounter, profile and seed fixed while disabling one
+effect at a time. It tests all four-character combinations, rotates balanced
+Rune stats across seeds and reports win-rate differences by tier and approximate
+paired-seed intervals. Rune stats remain equipped in the disabled run.
+
+These differences measure the effect of removing a mechanic in the tested
+context. Random draws and battle paths can diverge after removal. The results
+are separate from HPI and do not change the rating formula. Adding utility
+credit to HPI would require a validated method for replaying enemy timing and
+survival without double-counting damage.
+
+Dawn's Ultimate can also be tested as a whole or with its Action Advance and
+Skill Point restoration disabled independently. The suppressed Ultimate still
+spends energy. Run `python utility_benchmark.py --effect dawn.investment_ultimate`
+and repeat `--effect` to select additional effects.
+
+Run `python dawn_ultimate_benchmark.py --workers 4` to count Ultimate uses,
+actual Skill Points restored and self targets. It also compares the default
+highest-Attack targeting policy with a policy that prefers another ally.
+See [the Phase 1 usage results](../Reports/phase1-dawn-ultimate-usage.json).
+
+## 11. Defensive HPI validation
+
+Run `python defensive_hpi_audit.py --workers 4` to check event-level and
+battle-level credit conservation, deterministic replay and equivalence of
+compact and full attribution. Compact reports omit per-event records. The
+audit measures attribution time on the first seed across all contexts.
+
+Run `python defensive_utility_validation.py --workers 4` to compare paired
+battles with Logan's Siphon, Shield protection or Taunt, or Luna's Dark Matter
+disabled individually. The Shield comparison retains its HP and SP costs.
+The report includes win-rate changes, team enemy HP removed and baseline
+wearer HPI. Wearer enabled HPI includes all of that wearer's enabling effects.
+
+See [the accounting audit](../Reports/phase1-hpi-audit.json) and
+[the defensive comparisons](../Reports/phase1-defensive-utility-validation.json).
+The comparisons measure outcome sensitivity. They do not establish a conversion
+from win-rate points or prevented damage into HPI. Random paths can diverge
+after an effect is removed. Validate on separate seeds before revising credit
+rules. Action Delay replay remains subject to the limitations in section 10.
+
+Routine runs use 25 seeds. Use `--seed-count 50` or a larger count for additional validation. Five balanced Rune rotations receive five seeds each in the default run.

@@ -1,0 +1,220 @@
+{
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
+  ],
+  "sets": {
+    "soul": "amplify",
+    "dawn": "unity",
+    "dylan": "aftermath",
+    "luna": "dark_matter",
+    "logan": "unity"
+  },
+  "teams": 5,
+  "method": "One effect disabled at a time, same team, stats and seed. Intervals cluster by seed and are exploratory. Win-rate deltas are separate from HPI.",
+  "effects": {
+    "dawn.investment_passive": {
+      "wearer": "dawn",
+      "paired_battles": 2700,
+      "wins_enabled": 1544,
+      "wins_disabled": 1404,
+      "win_rate_enabled_percent": 57.19,
+      "win_rate_disabled_percent": 52.0,
+      "win_rate_delta_pp": 5.19,
+      "paired_seed_approx_95_interval_pp": [
+        2.91,
+        7.46
+      ],
+      "win_rate_delta_pp_by_tier": {
+        "grunt": 0.0,
+        "elite": 9.56,
+        "boss": 6.0
+      },
+      "mean_enemy_hp_removed_delta": 8.23,
+      "mean_wearer_hpi_delta": 13.44
+    },
+    "dawn.investment_ultimate": {
+      "wearer": "dawn",
+      "paired_battles": 2700,
+      "wins_enabled": 1544,
+      "wins_disabled": 1538,
+      "win_rate_enabled_percent": 57.19,
+      "win_rate_disabled_percent": 56.96,
+      "win_rate_delta_pp": 0.22,
+      "paired_seed_approx_95_interval_pp": [
+        -0.04,
+        0.48
+      ],
+      "win_rate_delta_pp_by_tier": {
+        "grunt": 0.0,
+        "elite": 0.33,
+        "boss": 0.33
+      },
+      "mean_enemy_hp_removed_delta": 0.35,
+      "mean_wearer_hpi_delta": 0.16
+    },
+    "dawn.investment_ultimate.advance": {
+      "wearer": "dawn",
+      "paired_battles": 2700,
+      "wins_enabled": 1544,
+      "wins_disabled": 1539,
+      "win_rate_enabled_percent": 57.19,
+      "win_rate_disabled_percent": 57.0,
+      "win_rate_delta_pp": 0.19,
+      "paired_seed_approx_95_interval_pp": [
+        -0.07,
+        0.44
+      ],
+      "win_rate_delta_pp_by_tier": {
+        "grunt": 0.0,
+        "elite": 0.33,
+        "boss": 0.22
+      },
+      "mean_enemy_hp_removed_delta": 0.41,
+      "mean_wearer_hpi_delta": 0.14
+    },
+    "dawn.investment_ultimate.sp": {
+      "wearer": "dawn",
+      "paired_battles": 2700,
+      "wins_enabled": 1544,
+      "wins_disabled": 1542,
+      "win_rate_enabled_percent": 57.19,
+      "win_rate_disabled_percent": 57.11,
+      "win_rate_delta_pp": 0.07,
+      "paired_seed_approx_95_interval_pp": [
+        -0.03,
+        0.17
+      ],
+      "win_rate_delta_pp_by_tier": {
+        "grunt": 0.0,
+        "elite": 0.0,
+        "boss": 0.22
+      },
+      "mean_enemy_hp_removed_delta": -0.01,
+      "mean_wearer_hpi_delta": 0.01
+    },
+    "rune.amplify.soul": {
+      "wearer": "soul",
+      "paired_battles": 2700,
+      "wins_enabled": 1629,
+      "wins_disabled": 1545,
+      "win_rate_enabled_percent": 60.33,
+      "win_rate_disabled_percent": 57.22,
+      "win_rate_delta_pp": 3.11,
+      "paired_seed_approx_95_interval_pp": [
+        1.5,
+        4.72
+      ],
+      "win_rate_delta_pp_by_tier": {
+        "grunt": 0.0,
+        "elite": 4.0,
+        "boss": 5.33
+      },
+      "mean_enemy_hp_removed_delta": 9.05,
+      "mean_wearer_hpi_delta": 13.61
+    },
+    "rune.unity.dawn": {
+      "wearer": "dawn",
+      "paired_battles": 2700,
+      "wins_enabled": 1544,
+      "wins_disabled": 1507,
+      "win_rate_enabled_percent": 57.19,
+      "win_rate_disabled_percent": 55.81,
+      "win_rate_delta_pp": 1.37,
+      "paired_seed_approx_95_interval_pp": [
+        0.36,
+        2.38
+      ],
+      "win_rate_delta_pp_by_tier": {
+        "grunt": 0.0,
+        "elite": 0.89,
+        "boss": 3.22
+      },
+      "mean_enemy_hp_removed_delta": 6.17,
+      "mean_wearer_hpi_delta": 29.2
+    },
+    "rune.aftermath.dylan": {
+      "wearer": "dylan",
+      "paired_battles": 2700,
+      "wins_enabled": 1586,
+      "wins_disabled": 1513,
+      "win_rate_enabled_percent": 58.74,
+      "win_rate_disabled_percent": 56.04,
+      "win_rate_delta_pp": 2.7,
+      "paired_seed_approx_95_interval_pp": [
+        1.43,
+        3.97
+      ],
+      "win_rate_delta_pp_by_tier": {
+        "grunt": 0.0,
+        "elite": 3.89,
+        "boss": 4.22
+      },
+      "mean_enemy_hp_removed_delta": 8.3,
+      "mean_wearer_hpi_delta": 19.31
+    },
+    "rune.dark_matter.luna": {
+      "wearer": "luna",
+      "paired_battles": 2700,
+      "wins_enabled": 1588,
+      "wins_disabled": 1511,
+      "win_rate_enabled_percent": 58.81,
+      "win_rate_disabled_percent": 55.96,
+      "win_rate_delta_pp": 2.85,
+      "paired_seed_approx_95_interval_pp": [
+        1.51,
+        4.19
+      ],
+      "win_rate_delta_pp_by_tier": {
+        "grunt": 0.0,
+        "elite": 2.78,
+        "boss": 5.78
+      },
+      "mean_enemy_hp_removed_delta": 4.2,
+      "mean_wearer_hpi_delta": 2.53
+    },
+    "rune.unity.logan": {
+      "wearer": "logan",
+      "paired_battles": 2700,
+      "wins_enabled": 1625,
+      "wins_disabled": 1546,
+      "win_rate_enabled_percent": 60.19,
+      "win_rate_disabled_percent": 57.26,
+      "win_rate_delta_pp": 2.93,
+      "paired_seed_approx_95_interval_pp": [
+        1.3,
+        4.55
+      ],
+      "win_rate_delta_pp_by_tier": {
+        "grunt": 0.0,
+        "elite": 4.22,
+        "boss": 4.56
+      },
+      "mean_enemy_hp_removed_delta": 11.51,
+      "mean_wearer_hpi_delta": 73.08
+    }
+  }
+}

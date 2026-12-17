@@ -247,7 +247,9 @@ class _Dependencies:
 
 
 def attribute_hpi(events: Iterable[dict[str, Any]],
-                  ally_ids: Iterable[str], enemy_ids: Iterable[str]) -> dict[str, Any]:
+                  ally_ids: Iterable[str], enemy_ids: Iterable[str], *,
+                  include_records: bool = True,
+                  delay_action_gates: dict[str, set[str]] | None = None) -> dict[str, Any]:
     """Attribute enemy HP loss using damage and fixed-path eligibility shadows.
 
     Defensive metrics remain separate from offensive HPI. Support receives
@@ -279,6 +281,9 @@ def attribute_hpi(events: Iterable[dict[str, Any]],
             dependencies.pending.add("missing_defensive_starting_hp")
     for event in events:
         dependencies.observe(event)
+        if event["event_type"] == "action.resolved" and delay_action_gates:
+            dependencies.action_gates.setdefault(event["event_id"], set()).update(
+                delay_action_gates.get(event["event_id"], ()))
         if shadows:
             kind, actor = event["event_type"], event["actor_id"]
             gates = shadows.unavailable(actor, event["amount"].get("hp_cost", 0)
@@ -307,9 +312,10 @@ def attribute_hpi(events: Iterable[dict[str, Any]],
                 enabled[source] += credit
             unassigned += leftover
             removed_total += applied
-            records.append({"event_id": event["event_id"], "actor_id": actor,
-                            "applied": applied, "direct": 0 if gates else applied,
-                            "enabled": credits, "unassigned": leftover})
+            if include_records:
+                records.append({"event_id": event["event_id"], "actor_id": actor,
+                                "applied": applied, "direct": 0 if gates else applied,
+                                "enabled": credits, "unassigned": leftover})
             continue
         if event["event_type"] != "health.damage":
             continue
@@ -349,18 +355,22 @@ def attribute_hpi(events: Iterable[dict[str, Any]],
         baseline = replay_without(frozenset(sources))
         baseline = min(applied, baseline)
         extra = applied - baseline
-        marginals = {
-            source: max(0, applied - replay_without(frozenset({source})))
-            for source in sources}
-        credits, leftover = _allocate(extra, marginals) if extra else ({}, 0)
+        if extra:
+            marginals = {
+                source: max(0, applied - replay_without(frozenset({source})))
+                for source in sources}
+            credits, leftover = _allocate(extra, marginals)
+        else:
+            credits, leftover = {}, 0
         direct[actor] += baseline
         for source, credit in credits.items():
             enabled[source] += credit
         unassigned += leftover
         removed_total += applied
-        records.append({"event_id": event["event_id"], "actor_id": actor,
-                        "applied": applied, "direct": baseline,
-                        "enabled": credits, "unassigned": leftover})
+        if include_records:
+            records.append({"event_id": event["event_id"], "actor_id": actor,
+                            "applied": applied, "direct": baseline,
+                            "enabled": credits, "unassigned": leftover})
     return {"direct_by_actor": direct, "enabled_by_actor": enabled,
             "hpi_by_actor": {uid: direct[uid] + enabled[uid] for uid in sorted(allies)},
             "enemy_hp_removed": removed_total, "unassigned": unassigned,

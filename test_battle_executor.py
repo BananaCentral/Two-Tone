@@ -44,7 +44,7 @@ class BattleExecutorTests(unittest.TestCase):
                          run_rune_benchmark(range(1), workers=2))
 
     def test_default_seed_standard(self):
-        self.assertEqual(DEFAULT_SEEDS, tuple(range(50)))
+        self.assertEqual(DEFAULT_SEEDS, tuple(range(25)))
 
     def test_invalid_workers(self):
         with self.assertRaises(ValueError):

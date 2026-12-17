@@ -1,0 +1,160 @@
+{
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
+  ],
+  "reference_quota": 96,
+  "lineup_quotas": {
+    "monkeys": 143,
+    "goblins": 143,
+    "slimes": 141,
+    "tiger_unicorn_monkey": 50,
+    "tiger_unicorn_goblin": 46,
+    "tiger_unicorn_slime": 51,
+    "bear_monkey_goblin": 95,
+    "bear_goblin_slime": 97,
+    "bear_slime_monkey": 97
+  },
+  "ratings": {
+    "dawn": {
+      "actual_hpi": 76,
+      "quota": 96,
+      "hpi_score": 40,
+      "win_rate": 57,
+      "overall_rating": 49
+    },
+    "dylan": {
+      "actual_hpi": 133,
+      "quota": 96,
+      "hpi_score": 69,
+      "win_rate": 59,
+      "overall_rating": 64
+    },
+    "logan": {
+      "actual_hpi": 119,
+      "quota": 96,
+      "hpi_score": 62,
+      "win_rate": 60,
+      "overall_rating": 61
+    },
+    "luna": {
+      "actual_hpi": 92,
+      "quota": 96,
+      "hpi_score": 48,
+      "win_rate": 59,
+      "overall_rating": 54
+    },
+    "soul": {
+      "actual_hpi": 109,
+      "quota": 96,
+      "hpi_score": 57,
+      "win_rate": 60,
+      "overall_rating": 59
+    }
+  },
+  "teams": [
+    {
+      "team": [
+        "dawn",
+        "dylan",
+        "logan",
+        "luna"
+      ],
+      "battles": 675,
+      "wins": 364,
+      "hpi": {
+        "dawn": 61806,
+        "dylan": 89976,
+        "logan": 55607,
+        "luna": 66110
+      }
+    },
+    {
+      "team": [
+        "dawn",
+        "dylan",
+        "logan",
+        "soul"
+      ],
+      "battles": 675,
+      "wins": 405,
+      "hpi": {
+        "dawn": 58998,
+        "dylan": 88581,
+        "logan": 73040,
+        "soul": 66536
+      }
+    },
+    {
+      "team": [
+        "dawn",
+        "dylan",
+        "luna",
+        "soul"
+      ],
+      "battles": 675,
+      "wins": 368,
+      "hpi": {
+        "dawn": 55409,
+        "dylan": 83630,
+        "luna": 60731,
+        "soul": 80102
+      }
+    },
+    {
+      "team": [
+        "dawn",
+        "logan",
+        "luna",
+        "soul"
+      ],
+      "battles": 675,
+      "wins": 407,
+      "hpi": {
+        "dawn": 29760,
+        "logan": 104244,
+        "luna": 58714,
+        "soul": 84881
+      }
+    },
+    {
+      "team": [
+        "dylan",
+        "logan",
+        "luna",
+        "soul"
+      ],
+      "battles": 675,
+      "wins": 449,
+      "hpi": {
+        "dylan": 97766,
+        "logan": 87652,
+        "luna": 62197,
+        "soul": 63100
+      }
+    }
+  ]
+}

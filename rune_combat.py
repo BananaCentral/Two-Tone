@@ -33,6 +33,7 @@ class RuneCombatMixin:
     def _rune_ready(self, actor, name):
         uid = actor.spec.unit_id
         return (self._rune_strength(actor, name) in (50, 100)
+                and f"rune.{name}" not in actor.spec.disabled_mechanics
                 and self.rune_turns[uid] >= self.rune_ready_at[uid].get(name, 0))
 
     def _rune_cooldown(self, actor, name, caused_by=None):

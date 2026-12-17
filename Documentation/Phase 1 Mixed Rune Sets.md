@@ -1,5 +1,7 @@
 # Phase 1 Mixed Rune Sets
 
+**Historical benchmark** — The results below used 50 seeds. The current routine default is 25; use `--seed-count 50` to reproduce the seed count.
+
 **Status** — Provisional comparison using the Phase 1 Rune timing assumptions
 
 All allies equip four HP + Speed Runes. Each test changes the active sets on one eligible wearer. Four matching Runes grant 100% strength. Two of each set grant 50% strength for both. Other allies have no active sets.

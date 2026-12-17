@@ -49,12 +49,16 @@ def _reference_hit(battle: Phase1Battle, actor_id: str, category: str,
 
 
 def run_reference_battle(grunt_kinds: Iterable[str], profile_name: str, *,
-                         seed: int, max_turns: int = 10000) -> dict[str, Any]:
+                         seed: int, max_turns: int = 10000,
+                         reference_runes=None) -> dict[str, Any]:
     """Run one reference battle and return its face-value quota contributions."""
     if profile_name not in TEST_PROFILES:
         raise ValueError(f"Unknown test profile: {profile_name}")
     profile = TEST_PROFILES[profile_name]
     team = reference_team()
+    if reference_runes is not None:
+        from runes import equip_runes
+        team = [equip_runes(unit, reference_runes).unit for unit in team]
     battle = Phase1Battle(team, phase1_enemies(grunt_kinds), seed=seed)
     battle.action_rng = random.Random(seed + 1_000_003)
     battle.target_rng = random.Random(seed + 2_000_033)
@@ -67,16 +71,27 @@ def run_reference_battle(grunt_kinds: Iterable[str], profile_name: str, *,
         ready = battle.ready_turns()
         if not ready:
             raise RuntimeError("Battle returned no ready units")
+        # Reference Ultimates use the same opportunity timing as characters.
+        for uid in battle.formation["ally"]:
+            actor = battle.units[uid]
+            if battle.outcome is not None:
+                break
+            if actor.alive and not actor.stunned_turns and actor.energy >= actor.spec.ultimate_cost:
+                if battle.action_rng.randint(1, 100) <= profile["ultimate"]:
+                    battle._change_energy(actor, -actor.spec.ultimate_cost,
+                                          "base_mechanics.ultimate")
+                    _reference_hit(battle, uid, "ultimate", quotas, uses)
+        if battle.outcome is not None:
+            break
+        ready = [uid for uid, unit in battle.units.items()
+                 if unit.alive and unit.action_progress >= 1]
+        if not ready:
+            continue
         actor_id = ready[0] if len(ready) == 1 else battle.tie_rng.choice(ready)
         if battle.units[actor_id].spec.side == "enemy":
             run_enemy_turn(battle, actor_id)
         elif battle.start_turn(actor_id):
             actor = battle.units[actor_id]
-            if actor.energy >= actor.spec.ultimate_cost:
-                if battle.action_rng.randint(1, 100) <= profile["ultimate"]:
-                    battle._change_energy(actor, -actor.spec.ultimate_cost,
-                                          "base_mechanics.ultimate")
-                    _reference_hit(battle, actor_id, "ultimate", quotas, uses)
             # Every started, non-stunned turn earns the passive quota, even
             # if the ultimate has already ended the battle.
             if battle.outcome is None:

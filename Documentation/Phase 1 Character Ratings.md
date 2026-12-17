@@ -1,5 +1,7 @@
 # Phase 1 Character Ratings
 
+**Historical benchmark** — The results below used 50 seeds. The current routine default is 25; use `--seed-count 50` to reproduce the seed count.
+
 **Status** — Provisional expanded benchmark
 
 ## Results

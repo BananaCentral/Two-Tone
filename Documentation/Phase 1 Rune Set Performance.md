@@ -1,5 +1,7 @@
 # Phase 1 Rune Set Performance
 
+**Historical benchmark** — The results below used 50 seeds. The current routine default is 25; use `--seed-count 50` to reproduce the seed count.
+
 **Status** — Provisional benchmark using the draft cooldown timing
 
 All allies equip four HP + Speed Runes. Each configuration changes one wearer’s set strength while keeping stat bonuses fixed. The control has no active sets. The benchmark tests every eligible wearer at 50% and 100% strength, with HPI enabled.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fractions import Fraction
+from dataclasses import replace
 from math import sqrt
 import random
 from typing import Any, Iterable
@@ -17,9 +18,9 @@ TEST_PROFILES = {
     "skill_focused": {"basic": 25, "skill": 75, "ultimate": 75},
     "balanced": {"basic": 50, "skill": 50, "ultimate": 50},
 }
-# 50 paired trials gives a worst-case Wilson 95% win-rate margin of about
-# 13.4 percentage points per profile and encounter.
-DEFAULT_SEEDS = tuple(range(50))
+# 25 paired trials gives a worst-case Wilson 95% win-rate margin of about
+# 18.3 percentage points per profile and encounter.
+DEFAULT_SEEDS = tuple(range(25))
 
 SINGLE_TARGET_WEIGHTS = {"lowest_hp": 50, "highest_hp": 30, "random": 20}
 SOUL_ENHANCE_WEIGHTS = {1: 40, 3: 30, 5: 20, 7: 10}
@@ -164,10 +165,11 @@ def _weighted_soul_enhances(battle: Phase1Battle, actor_id: str) -> int:
 
 
 def _use_ultimate(battle: Phase1Battle, actor_id: str,
-                  profile: dict[str, int]) -> None:
+                  profile: dict[str, int], dawn_target_policy="highest_attack") -> None:
     actor = battle.units[actor_id]
     action = ULTIMATE_ACTIONS.get(actor.spec.character)
-    if action is None or actor.energy < actor.spec.ultimate_cost:
+    if (not actor.alive or actor.stunned_turns or action is None
+            or actor.energy < actor.spec.ultimate_cost):
         return
     roll = battle.action_rng.randint(1, 100)
     use = roll <= profile["ultimate"]
@@ -179,14 +181,34 @@ def _use_ultimate(battle: Phase1Battle, actor_id: str,
         return
     target_id = None
     if action == "investment_ultimate":
-        target_id = _highest_attack_ally(battle, actor_id)
+        target_id = _highest_attack_ally(battle, actor_id,
+                                         exclude_self=dawn_target_policy == "other_ally")
     elif action == "ambush":
         target_id = None
     battle.act(actor_id, action, target_id=target_id)
 
 
-def _highest_attack_ally(battle: Phase1Battle, actor_id: str) -> str:
+def check_all_ultimates(battle: Phase1Battle, profile: dict[str, int],
+                        dawn_target_policy="highest_attack") -> None:
+    """Check each eligible character once at a turn boundary in formation order."""
+    for uid in battle.formation["ally"]:
+        if battle.outcome is not None:
+            break
+        _use_ultimate(battle, uid, profile, dawn_target_policy)
+
+
+def ready_after_ultimate_checks(battle: Phase1Battle) -> list[str]:
+    """Refresh readiness after an Ultimate may have killed or delayed a unit."""
+    if battle.outcome is not None:
+        return []
+    return [uid for uid, unit in battle.units.items()
+            if unit.alive and unit.action_progress >= 1]
+
+
+def _highest_attack_ally(battle: Phase1Battle, actor_id: str, exclude_self=False) -> str:
     living = battle._living_ids("ally")
+    if exclude_self and any(uid != actor_id for uid in living):
+        living = [uid for uid in living if uid != actor_id]
     highest = max(battle.units[uid].spec.stats.attack for uid in living)
     tied = [uid for uid in living if battle.units[uid].spec.stats.attack == highest]
     target = battle.target_rng.choice(tied)
@@ -200,11 +222,11 @@ def _perform_ally_turn(battle: Phase1Battle, actor_id: str,
                        profile: dict[str, int]) -> None:
     if not battle.start_turn(actor_id):
         return
-    actor = battle.units[actor_id]
-    _use_ultimate(battle, actor_id, profile)
     if battle.outcome is not None:
+        # Start-of-turn reactions can end the battle.
         battle.end_turn()
         return
+    actor = battle.units[actor_id]
     choice = _weighted_action(battle, actor_id, profile)
     character = actor.spec.character
 
@@ -242,7 +264,9 @@ def _perform_ally_turn(battle: Phase1Battle, actor_id: str,
 def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
                         profile_name: str, *, seed: int,
                         max_turns: int = 10000, include_events: bool = False,
-                        include_state: bool = False) -> dict[str, Any]:
+                        include_state: bool = False,
+                        dawn_target_policy: str = "highest_attack",
+                        _trace_only: bool = False) -> dict[str, Any]:
     """Run one Phase 1 battle under one approved weighted action profile.
 
     Returns direct HP loss and fixed-path HPI attribution alongside the
@@ -250,6 +274,9 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
     """
     if profile_name not in TEST_PROFILES:
         raise ValueError(f"Unknown test profile: {profile_name}")
+    if dawn_target_policy not in ("highest_attack", "other_ally"):
+        raise ValueError("Unknown Dawn Ultimate targeting policy")
+    allies, grunt_kinds = tuple(allies), tuple(grunt_kinds)
     profile = TEST_PROFILES[profile_name]
     battle = Phase1Battle(allies, phase1_enemies(grunt_kinds), seed=seed)
     # Independent streams keep action-policy draws from shifting enemy and
@@ -263,6 +290,13 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
         ready = battle.ready_turns()
         if not ready:
             raise RuntimeError("Battle returned no ready units")
+        check_all_ultimates(battle, profile, dawn_target_policy)
+        if battle.outcome is not None:
+            break
+        ready = ready_after_ultimate_checks(battle)
+        if not ready:
+            # A delay or defeat removed every ready unit. Advance the timeline.
+            continue
         if len(ready) == 1:
             actor_id = ready[0]
         else:
@@ -278,7 +312,22 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
         completed_turns += 1
 
     enemy_ids = set(battle.formation["enemy"])
-    attribution = attribute_hpi(battle.events, battle.formation["ally"], enemy_ids)
+    if _trace_only:
+        return {"events": battle.events}
+    from delay_attribution import delay_gates, delay_sources
+    gates = {}
+    for source in sorted(delay_sources(battle.events, enemy_ids)):
+        shadow_team = [replace(unit, disabled_mechanics=(
+            *unit.disabled_mechanics, "rune.dark_matter"))
+            if unit.unit_id == source else unit for unit in allies]
+        shadow = run_weighted_battle(
+            shadow_team, grunt_kinds, profile_name, seed=seed, max_turns=max_turns,
+            dawn_target_policy=dawn_target_policy, _trace_only=True)
+        for event_id, sources in delay_gates(
+                battle.events, shadow["events"], source, battle.formation["ally"], enemy_ids).items():
+            gates.setdefault(event_id, set()).update(sources)
+    attribution = attribute_hpi(battle.events, battle.formation["ally"], enemy_ids,
+                                include_records=include_events, delay_action_gates=gates)
     hp_loss_by_actor: dict[str, int] = {}
     enemy_hp_removed = 0
     for event in battle.events:
@@ -301,6 +350,8 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
                             if key != "records" or include_events},
         "state": battle.state() if include_state else None,
         "events": battle.events if include_events else None,
+        "delay_action_gates": {key: sorted(value) for key, value in gates.items()}
+                              if include_events else None,
     }
 
 
