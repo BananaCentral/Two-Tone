@@ -1,36 +1,34 @@
 # Phase 1 Rune Set Performance
 
-**Historical benchmark** — The results below used 50 seeds. The current routine default is 25; use `--seed-count 50` to reproduce the seed count.
+## Balanced 25-seed run
 
-**Status** — Provisional benchmark using the draft cooldown timing
+The benchmark ran seeds 0–24 across nine lineups and three action profiles. It tested 39 configurations and completed 26,325 battles. Every ally equipped four Runes. Stat pairs rotated across the five stats by seed, giving each stat equal representation over the sample. Each configuration changed one wearer’s set strength while keeping stat bonuses and seeds matched.
 
-All allies equip four HP + Speed Runes. Each configuration changes one wearer’s set strength while keeping stat bonuses fixed. The control has no active sets. The benchmark tests every eligible wearer at 50% and 100% strength, with HPI enabled.
-
-Each configuration runs 50 paired seeds across nine lineups and three action profiles (1,350 battles). There are 31 configurations and 41,850 battles in total.
-
-## Full-strength examples
-
-For each set, the row shows the eligible wearer with the highest average Elite/Boss win rate. These are exploratory selections across wearers.
+The table selects the full-strength wearer with the highest sum of Elite and Boss win rates for each set. These are team results and the wearer selections are exploratory.
 
 | Set | Wearer | Grunts | Elites | Bosses |
 |---|---|---:|---:|---:|
-| No set | — | 100.00% | 27.78% | 36.89% |
-| Amplify | Soul | 100.00% | 40.89% | 45.11% |
-| Recycle | Luna | 100.00% | 36.00% | 41.78% |
-| Aftermath | Dylan | 100.00% | 34.67% | 43.11% |
-| Unity | Dawn | 100.00% | 40.00% | 44.89% |
-| Dark Matter | Luna | 100.00% | 35.56% | 47.56% |
+| No set | — | 100.00% | 10.67% | 30.22% |
+| Amplify | Soul | 100.00% | 14.67% | 32.89% |
+| Recycle | Luna | 100.00% | 13.33% | 31.56% |
+| Aftermath | Dylan | 100.00% | 14.67% | 34.22% |
+| Unity | Dawn | 100.00% | 9.33% | 36.00% |
+| Dark Matter | Soul | 100.00% | 15.11% | 36.00% |
+| Eternal Sun | Luna | 100.00% | 14.67% | 30.22% |
 
-## Interpretation
+## Eternal Sun
 
-All builds won every Grunt battle, so Elites and Bosses provide the more useful comparison. Results depend on the tested team, wearer, HP + Speed stats, action policy and encounter mix. Close differences may reflect sampling variation. These win rates are team outcomes, not individual win-rate contributions.
+| Wearer | 2-piece Elites | 2-piece Bosses | 4-piece Elites | 4-piece Bosses |
+|---|---:|---:|---:|---:|
+| Soul | 13.33% | 30.22% | 13.33% | 31.11% |
+| Dawn | 10.67% | 30.22% | 10.67% | 30.22% |
+| Dylan | 10.67% | 28.89% | 10.67% | 28.89% |
+| Luna | 13.33% | 31.11% | 14.67% | 30.22% |
 
-The full report includes both strengths, all eligible wearers, per-profile wins and mean HPI by actor for each tier. HPI uses fixed-path attribution and does not fully value defensive delay effects.
+Eternal Sun reduces Ultimate cost by 10 or 20. Starting energy is 40% of the reduced cost. Small differences in win rate should be treated cautiously. Grunts were won in every configuration.
 
-## Timing assumptions
+## Method and reproduction
 
-Cooldowns block the next one or two full wearer turns, including stunned turns, and do not consume the activation turn. Half strength keeps the same cooldown and rounds Unity to 13%. Recycle starts cooldown only after restoring at least one SP. Aftermath starts cooldown on the triggering Skill even if Echo has no living recipients. These details remain subject to design approval.
+Both strengths and all eligible wearers were tested. Cooldowns block the next N full wearer turns, including stunned turns. Eternal Sun has no cooldown. HPI is recorded using fixed-path attribution and does not fully capture defensive utility.
 
-## Reproduce
-
-Run `python rune_set_benchmark.py --workers 4`. Use `--seed-count` and `--start-seed` to change the sample. The full output is [phase1-rune-set-benchmark.json](../Reports/phase1-rune-set-benchmark.json).
+Run `python rune_set_benchmark.py --seed-count 25 --workers 4`. The full report is [phase1-rune-set-benchmark.json](../Reports/phase1-rune-set-benchmark.json), including per-lineup and profile results and mean HPI by actor.

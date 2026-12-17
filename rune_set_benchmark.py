@@ -8,7 +8,8 @@ import json
 from rating_report import PHASE1_LINEUPS, PHASE1_ROSTER
 from rating_runner import DEFAULT_SEEDS, TEST_PROFILES, run_weighted_battle
 from rune_benchmark import encounter_tier
-from runes import Rune, equip_runes
+from runes import Rune, STAT_NAMES, equip_runes
+from utility_benchmark import PAIRS
 from battle_executor import default_workers
 
 ELIGIBLE = {
@@ -32,23 +33,28 @@ def configurations():
 def _run_group(job):
     config, label, enemies, profile, seeds = job
     _, name, wearer, strength = config
-    team = []
-    for factory in PHASE1_ROSTER:
-        unit = factory()
-        # All configurations use the same HP + Speed stat bonuses.
-        keys = ([name] * (4 if strength == 100 else 2)
-                if unit.unit_id == wearer else [])
-        keys += [f"blank_{i}" for i in range(4 - len(keys))]
-        team.append(equip_runes(unit, [Rune(key, ("hp", "speed")) for key in keys]).unit)
     wins = 0
     hpi = defaultdict(int)
-    for seed in seeds:
-        result = run_weighted_battle(team, enemies, profile, seed=seed)
-        if result["outcome"] not in ("ally_victory", "enemy_victory"):
-            raise RuntimeError(f"Incomplete battle {config[0]} {label} {profile} {seed}")
-        wins += result["outcome"] == "ally_victory"
-        for uid, value in result["hpi_attribution"]["hpi_by_actor"].items():
-            hpi[uid] += value
+    for rotation in range(len(STAT_NAMES)):
+        group = [seed for seed in seeds if seed % len(STAT_NAMES) == rotation]
+        if not group:
+            continue
+        team = []
+        for factory in PHASE1_ROSTER:
+            unit = factory()
+            keys = ([name] * (4 if strength == 100 else 2)
+                    if unit.unit_id == wearer else [])
+            keys += [f"blank_{i}" for i in range(4 - len(keys))]
+            runes = [Rune(key, tuple(STAT_NAMES[(i + rotation) % len(STAT_NAMES)] for i in pair))
+                     for key, pair in zip(keys, PAIRS)]
+            team.append(equip_runes(unit, runes).unit)
+        for seed in group:
+            result = run_weighted_battle(team, enemies, profile, seed=seed)
+            if result["outcome"] not in ("ally_victory", "enemy_victory"):
+                raise RuntimeError(f"Incomplete battle {config[0]} {label} {profile} {seed}")
+            wins += result["outcome"] == "ally_victory"
+            for uid, value in result["hpi_attribution"]["hpi_by_actor"].items():
+                hpi[uid] += value
     return config[0], label, encounter_tier(enemies), profile, wins, len(seeds), dict(hpi)
 
 
@@ -85,7 +91,7 @@ def run_set_benchmark(seeds=DEFAULT_SEEDS, workers=1):
             row["win_rate_percent"] = round(100 * row["wins"] / count, 2)
             row["mean_hpi_by_actor"] = {uid: round(value / count, 2)
                                         for uid, value in row.pop("hpi_sum").items()}
-    return {"seeds": seeds, "stats": "All allies equip four HP + Speed Runes",
+    return {"seeds": seeds, "stats": "Four Runes per ally, stat pairs rotated by seed modulo five",
             "method": "One eligible wearer at a time; other stats fixed; HPI enabled",
             "timing": "Cooldown blocks next N full wearer turns, including stunned turns",
             "configurations": results}
