@@ -6,11 +6,11 @@ Character ratings use the standard loadouts across each character’s four disti
 
 | Character | Character rating | HPI | Character win rate | Best Rune build | Rune rating |
 |---|---:|---:|---:|---|---:|
-| Dylan | 71 | 158 | 78% | 4 Eternal Sun | 73.11% |
-| Logan | 71 | 154 | 80% | 2 Eternal Sun + 2 Unity | 70.39% |
-| Soul | 68 | 139 | 80% | 4 Dark Matter | 70.28% |
-| Dawn | 66 | 132 | 78% | 4 Eternal Sun | 69.89% |
-| Luna | 63 | 119 | 78% | 2 Dark Matter + 2 Eternal Sun | 70.12% |
+| Dylan | 72 | 157 | 80% | 4 Eternal Sun | 74.28% |
+| Logan | 71 | 153 | 81% | 2 Unity + 2 Eternal Sun | 72.28% |
+| Soul | 68 | 137 | 81% | 2 Amplify + 2 Dark Matter | 72.11% |
+| Dawn | 66 | 130 | 79% | 4 Eternal Sun | 71.62% |
+| Luna | 66 | 130 | 80% | 2 Dark Matter + 2 Eternal Sun | 72.00% |
 
 ## Method
 

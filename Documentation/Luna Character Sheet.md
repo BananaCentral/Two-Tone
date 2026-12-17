@@ -44,9 +44,9 @@ The Basic Attack restores 10 Ultimate energy and grants 1 shared Skill Point by 
 
 Costs 1 shared Skill Point, restores 20 Ultimate energy, and deals distributed AoE Mixed damage with a 1.0 multiplier. At base Attack, this calculates 20 total damage before Defense.
 
-After its damage resolves, Exposed applies an Exposed mark to each surviving enemy hit. Each mark stack lasts 2 of that enemy's turns and grants a separate 15% Vulnerability source. The Exposed mark is `effect.mark`; the Vulnerability it grants is a separate `effect.debuff`.
+After its damage resolves, Exposed applies an Exposed mark to each surviving enemy hit. Each mark stack lasts 2 of that enemy's turns and grants a separate 25% Vulnerability source. The Exposed mark is `effect.mark`; the Vulnerability it grants is a separate `effect.debuff`.
 
-Exposed stacks up to 2 times. If below the limit, another use adds one stack with a fresh 2-turn duration; existing stacks keep their remaining duration. At 2 stacks, another use refreshes the duration of both stacks to 2 turns without adding a stack. Each stack's Vulnerability expires with its Exposed mark. The two 15% sources add to 30% total Vulnerability.
+Exposed stacks up to 2 times. If below the limit, another use adds one stack with a fresh 2-turn duration; existing stacks keep their remaining duration. At 2 stacks, another use refreshes the duration of both stacks to 2 turns without adding a stack. Each stack's Vulnerability expires with its Exposed mark. The two 25% sources add to 50% total Vulnerability.
 
 ## Ultimate — Meteor Shower
 

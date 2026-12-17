@@ -12,6 +12,10 @@ import random
 from typing import Any, Iterable
 from rune_combat import RuneCombatMixin
 
+LUNA_EXPOSED_MAX_STACKS = 2
+LUNA_EXPOSED_VULNERABILITY_PERCENT = 25
+LUNA_EXPOSED_DURATION = 2
+
 
 def round_ratio(numerator: int, denominator: int) -> int:
     """Round an exact ratio to nearest integer, with halves away from zero."""
@@ -1246,26 +1250,26 @@ class _BattleCore:
             target = self.units[target_id]
             if not target.alive:
                 continue
-            if len(target.exposed_stacks) < 2:
+            if len(target.exposed_stacks) < LUNA_EXPOSED_MAX_STACKS:
                 before_stacks = len(target.exposed_stacks)
                 mark_instance_id = f"evt_{self.sequence + 1:05d}"
                 mark_instance_id = self._emit(
                     "status.applied", "luna.exposed", actor.spec.unit_id, target_id,
                     ["domain.status", "effect.mark", "target.enemy"],
                     amount={"mark": "exposed", "stack": before_stacks + 1,
-                            "maximum_stacks": 2},
+                            "maximum_stacks": LUNA_EXPOSED_MAX_STACKS},
                     state_change={"field": "mark_stacks.exposed",
                                   "before": before_stacks,
                                   "after": before_stacks + 1},
                     caused_by=[action_id],
-                    duration={"value": 2, "unit": "target_turns",
-                              "tick_at": "turn_start", "remaining": 2},
+                    duration={"value": LUNA_EXPOSED_DURATION, "unit": "target_turns",
+                              "tick_at": "turn_start", "remaining": LUNA_EXPOSED_DURATION},
                     effect_instance_id=mark_instance_id)
                 vulnerability_instance_id = self.apply_vulnerability(
-                    target_id, 15, 2, actor.spec.unit_id,
+                    target_id, LUNA_EXPOSED_VULNERABILITY_PERCENT, LUNA_EXPOSED_DURATION, actor.spec.unit_id,
                     caused_by=[mark_instance_id], mechanic_id="luna.exposed_vulnerability")
                 target.exposed_stacks.append(ExposedStackState(
-                    remaining_turns=2, mark_instance_id=mark_instance_id,
+                    remaining_turns=LUNA_EXPOSED_DURATION, mark_instance_id=mark_instance_id,
                     vulnerability_instance_id=vulnerability_instance_id))
             else:
                 for stack in target.exposed_stacks:
@@ -1274,30 +1278,30 @@ class _BattleCore:
                         effect for effect in target.vulnerability_effects
                         if effect.instance_id == stack.vulnerability_instance_id)
                     before_vulnerability_duration = vulnerability_effect.remaining_turns
-                    stack.remaining_turns = 2
-                    vulnerability_effect.remaining_turns = 2
+                    stack.remaining_turns = LUNA_EXPOSED_DURATION
+                    vulnerability_effect.remaining_turns = LUNA_EXPOSED_DURATION
                     self._emit("status.refreshed", "luna.exposed", actor.spec.unit_id,
                                target_id, ["domain.status", "effect.mark"],
-                               amount={"mark": "exposed", "remaining": 2,
+                               amount={"mark": "exposed", "remaining": LUNA_EXPOSED_DURATION,
                                        "unit": "target_turns"},
                                state_change={"field": "mark_duration",
-                                             "before": before, "after": 2},
+                                             "before": before, "after": LUNA_EXPOSED_DURATION},
                                caused_by=[action_id],
-                               duration={"value": 2, "unit": "target_turns",
-                                         "tick_at": "turn_start", "remaining": 2},
+                               duration={"value": LUNA_EXPOSED_DURATION, "unit": "target_turns",
+                                         "tick_at": "turn_start", "remaining": LUNA_EXPOSED_DURATION},
                                effect_instance_id=stack.mark_instance_id)
                     self._emit("status.refreshed", "status.vulnerability",
                                actor.spec.unit_id, target_id,
                                ["domain.status", "effect.debuff"],
-                               amount={"vulnerability_percent": 15,
-                                       "remaining": 2,
+                               amount={"vulnerability_percent": vulnerability_effect.percent,
+                                       "remaining": LUNA_EXPOSED_DURATION,
                                        "unit": "target_turns"},
                                state_change={"field": "vulnerability_duration",
                                              "before": before_vulnerability_duration,
-                                             "after": 2},
+                                             "after": LUNA_EXPOSED_DURATION},
                                caused_by=[action_id],
-                               duration={"value": 2, "unit": "target_turns",
-                                         "tick_at": "turn_start", "remaining": 2},
+                               duration={"value": LUNA_EXPOSED_DURATION, "unit": "target_turns",
+                                         "tick_at": "turn_start", "remaining": LUNA_EXPOSED_DURATION},
                                effect_instance_id=stack.vulnerability_instance_id)
         self._change_energy(actor, 20, "luna.exposed")
 
