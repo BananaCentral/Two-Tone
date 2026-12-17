@@ -43,12 +43,6 @@
       [
         "dawn",
         "dylan",
-        "luna",
-        "soul"
-      ],
-      [
-        "dawn",
-        "dylan",
         "logan",
         "luna"
       ],
@@ -62,6 +56,12 @@
         "dawn",
         "dylan",
         "logan",
+        "soul"
+      ],
+      [
+        "dawn",
+        "dylan",
+        "luna",
         "soul"
       ]
     ],
@@ -69,12 +69,6 @@
       [
         "dawn",
         "dylan",
-        "luna",
-        "soul"
-      ],
-      [
-        "dawn",
-        "dylan",
         "logan",
         "luna"
       ],
@@ -82,6 +76,12 @@
         "dawn",
         "dylan",
         "logan",
+        "soul"
+      ],
+      [
+        "dawn",
+        "dylan",
+        "luna",
         "soul"
       ],
       [
@@ -121,18 +121,18 @@
       [
         "dawn",
         "dylan",
-        "luna",
-        "soul"
-      ],
-      [
-        "dawn",
-        "dylan",
         "logan",
         "luna"
       ],
       [
         "dawn",
         "logan",
+        "luna",
+        "soul"
+      ],
+      [
+        "dawn",
+        "dylan",
         "luna",
         "soul"
       ],
@@ -146,12 +146,6 @@
     "soul": [
       [
         "dawn",
-        "dylan",
-        "luna",
-        "soul"
-      ],
-      [
-        "dawn",
         "logan",
         "luna",
         "soul"
@@ -160,6 +154,12 @@
         "dawn",
         "dylan",
         "logan",
+        "soul"
+      ],
+      [
+        "dawn",
+        "dylan",
+        "luna",
         "soul"
       ],
       [
@@ -312,12 +312,6 @@
         [
           "dawn",
           "dylan",
-          "luna",
-          "soul"
-        ],
-        [
-          "dawn",
-          "dylan",
           "logan",
           "luna"
         ],
@@ -331,6 +325,12 @@
           "dawn",
           "dylan",
           "logan",
+          "soul"
+        ],
+        [
+          "dawn",
+          "dylan",
+          "luna",
           "soul"
         ]
       ],
@@ -338,12 +338,6 @@
         [
           "dawn",
           "dylan",
-          "luna",
-          "soul"
-        ],
-        [
-          "dawn",
-          "dylan",
           "logan",
           "luna"
         ],
@@ -351,6 +345,12 @@
           "dawn",
           "dylan",
           "logan",
+          "soul"
+        ],
+        [
+          "dawn",
+          "dylan",
+          "luna",
           "soul"
         ],
         [
@@ -390,18 +390,18 @@
         [
           "dawn",
           "dylan",
-          "luna",
-          "soul"
-        ],
-        [
-          "dawn",
-          "dylan",
           "logan",
           "luna"
         ],
         [
           "dawn",
           "logan",
+          "luna",
+          "soul"
+        ],
+        [
+          "dawn",
+          "dylan",
           "luna",
           "soul"
         ],
@@ -415,12 +415,6 @@
       "soul": [
         [
           "dawn",
-          "dylan",
-          "luna",
-          "soul"
-        ],
-        [
-          "dawn",
           "logan",
           "luna",
           "soul"
@@ -429,6 +423,12 @@
           "dawn",
           "dylan",
           "logan",
+          "soul"
+        ],
+        [
+          "dawn",
+          "dylan",
+          "luna",
           "soul"
         ],
         [
@@ -563,11 +563,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 482,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,logan,luna,soul": {
             "wins": 534,
             "battles": 675,
@@ -575,6 +570,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 536,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 482,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -618,11 +618,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 506,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,logan,luna,soul": {
             "wins": 547,
             "battles": 675,
@@ -630,6 +625,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 551,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 506,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -673,11 +673,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 492,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,logan,luna,soul": {
             "wins": 553,
             "battles": 675,
@@ -685,6 +680,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 543,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 492,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -728,11 +728,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 489,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,logan,luna,soul": {
             "wins": 540,
             "battles": 675,
@@ -740,6 +735,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 546,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 489,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -783,11 +783,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 494,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,logan,luna,soul": {
             "wins": 552,
             "battles": 675,
@@ -795,6 +790,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 553,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 494,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -838,11 +838,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 494,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,logan,luna,soul": {
             "wins": 543,
             "battles": 675,
@@ -850,6 +845,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 549,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 494,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -893,11 +893,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 490,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,logan,luna,soul": {
             "wins": 544,
             "battles": 675,
@@ -905,6 +900,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 544,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 490,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -948,11 +948,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 485,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,logan,luna,soul": {
             "wins": 534,
             "battles": 675,
@@ -960,6 +955,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 543,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 485,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -1003,11 +1003,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 496,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,logan,luna,soul": {
             "wins": 549,
             "battles": 675,
@@ -1015,6 +1010,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 548,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 496,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -1058,11 +1058,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 475,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 508,
             "battles": 675,
@@ -1075,6 +1070,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 542,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 475,
             "battles": 675,
             "wearer_hpi": null
           }
@@ -1113,11 +1113,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 477,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 495,
             "battles": 675,
@@ -1130,6 +1125,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 539,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 477,
             "battles": 675,
             "wearer_hpi": null
           }
@@ -1259,11 +1259,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 477,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 501,
             "battles": 675,
@@ -1276,6 +1271,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 541,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 477,
             "battles": 675,
             "wearer_hpi": null
           }
@@ -1314,11 +1314,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 509,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 521,
             "battles": 675,
@@ -1331,6 +1326,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 561,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 509,
             "battles": 675,
             "wearer_hpi": null
           }
@@ -1369,11 +1369,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 474,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 499,
             "battles": 675,
@@ -1386,6 +1381,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 539,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 474,
             "battles": 675,
             "wearer_hpi": null
           }
@@ -1424,11 +1424,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 483,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 507,
             "battles": 675,
@@ -1441,6 +1436,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 545,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 483,
             "battles": 675,
             "wearer_hpi": null
           }
@@ -1479,11 +1479,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 477,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 504,
             "battles": 675,
@@ -1496,6 +1491,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 541,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 477,
             "battles": 675,
             "wearer_hpi": null
           }
@@ -1534,11 +1534,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 482,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 497,
             "battles": 675,
@@ -1551,6 +1546,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 543,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 482,
             "battles": 675,
             "wearer_hpi": null
           }
@@ -1589,11 +1589,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 481,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 502,
             "battles": 675,
@@ -1606,6 +1601,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 547,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 481,
             "battles": 675,
             "wearer_hpi": null
           }
@@ -1644,11 +1644,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 476,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 498,
             "battles": 675,
@@ -1661,6 +1656,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 540,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 476,
             "battles": 675,
             "wearer_hpi": null
           }
@@ -1699,11 +1699,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 476,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 492,
             "battles": 675,
@@ -1716,6 +1711,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 542,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 476,
             "battles": 675,
             "wearer_hpi": null
           }
@@ -1754,11 +1754,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 485,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 509,
             "battles": 675,
@@ -1771,6 +1766,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 544,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 485,
             "battles": 675,
             "wearer_hpi": null
           }
@@ -1809,11 +1809,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 487,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 503,
             "battles": 675,
@@ -1826,6 +1821,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 549,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 487,
             "battles": 675,
             "wearer_hpi": null
           }
@@ -1864,11 +1864,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 486,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 509,
             "battles": 675,
@@ -1881,6 +1876,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 549,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 486,
             "battles": 675,
             "wearer_hpi": null
           }
@@ -1919,11 +1919,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 504,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 523,
             "battles": 675,
@@ -1931,6 +1926,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 559,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 504,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -1974,11 +1974,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 496,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 499,
             "battles": 675,
@@ -1986,6 +1981,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 550,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 496,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2120,11 +2120,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 491,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 501,
             "battles": 675,
@@ -2132,6 +2127,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 551,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 491,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2175,11 +2175,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 515,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 549,
             "battles": 675,
@@ -2187,6 +2182,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 557,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 515,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2230,11 +2230,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 497,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 509,
             "battles": 675,
@@ -2242,6 +2237,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 555,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 497,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2285,11 +2285,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 501,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 516,
             "battles": 675,
@@ -2297,6 +2292,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 555,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 501,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2340,11 +2340,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 497,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 511,
             "battles": 675,
@@ -2352,6 +2347,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 553,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 497,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2395,11 +2395,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 507,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 541,
             "battles": 675,
@@ -2407,6 +2402,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 558,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 507,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2450,11 +2450,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 496,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 504,
             "battles": 675,
@@ -2462,6 +2457,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 552,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 496,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2505,11 +2505,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 491,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 502,
             "battles": 675,
@@ -2517,6 +2512,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 551,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 491,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2560,11 +2560,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 502,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 532,
             "battles": 675,
@@ -2572,6 +2567,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 562,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 502,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2615,11 +2615,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 496,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 506,
             "battles": 675,
@@ -2627,6 +2622,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 551,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 496,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2670,11 +2670,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 506,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 532,
             "battles": 675,
@@ -2682,6 +2677,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 558,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 506,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2725,11 +2725,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 506,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 537,
             "battles": 675,
@@ -2737,6 +2732,11 @@
           },
           "dawn,dylan,logan,soul": {
             "wins": 571,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 506,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2780,11 +2780,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 482,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 496,
             "battles": 675,
@@ -2792,6 +2787,11 @@
           },
           "dawn,logan,luna,soul": {
             "wins": 525,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 482,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2835,11 +2835,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 486,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 483,
             "battles": 675,
@@ -2847,6 +2842,11 @@
           },
           "dawn,logan,luna,soul": {
             "wins": 527,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 486,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2890,11 +2890,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 482,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 489,
             "battles": 675,
@@ -2902,6 +2897,11 @@
           },
           "dawn,logan,luna,soul": {
             "wins": 528,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 482,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3036,11 +3036,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 483,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 494,
             "battles": 675,
@@ -3048,6 +3043,11 @@
           },
           "dawn,logan,luna,soul": {
             "wins": 541,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 483,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3091,11 +3091,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 482,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 495,
             "battles": 675,
@@ -3103,6 +3098,11 @@
           },
           "dawn,logan,luna,soul": {
             "wins": 524,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 482,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3146,11 +3146,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 482,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 495,
             "battles": 675,
@@ -3158,6 +3153,11 @@
           },
           "dawn,logan,luna,soul": {
             "wins": 527,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 482,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3201,11 +3201,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 493,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 505,
             "battles": 675,
@@ -3213,6 +3208,11 @@
           },
           "dawn,logan,luna,soul": {
             "wins": 535,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 493,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3256,11 +3256,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 485,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 497,
             "battles": 675,
@@ -3268,6 +3263,11 @@
           },
           "dawn,logan,luna,soul": {
             "wins": 548,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 485,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3311,11 +3311,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 481,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 491,
             "battles": 675,
@@ -3323,6 +3318,11 @@
           },
           "dawn,logan,luna,soul": {
             "wins": 526,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 481,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3366,11 +3366,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 490,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 498,
             "battles": 675,
@@ -3378,6 +3373,11 @@
           },
           "dawn,logan,luna,soul": {
             "wins": 536,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 490,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3421,11 +3421,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 487,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 493,
             "battles": 675,
@@ -3433,6 +3428,11 @@
           },
           "dawn,logan,luna,soul": {
             "wins": 548,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 487,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3476,11 +3476,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 493,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 499,
             "battles": 675,
@@ -3488,6 +3483,11 @@
           },
           "dawn,logan,luna,soul": {
             "wins": 539,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 493,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3531,11 +3531,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 487,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 494,
             "battles": 675,
@@ -3543,6 +3538,11 @@
           },
           "dawn,logan,luna,soul": {
             "wins": 548,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 487,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3586,11 +3586,6 @@
           }
         },
         "by_team": {
-          "dawn,dylan,luna,soul": {
-            "wins": 509,
-            "battles": 675,
-            "wearer_hpi": null
-          },
           "dawn,dylan,logan,luna": {
             "wins": 517,
             "battles": 675,
@@ -3598,6 +3593,11 @@
           },
           "dawn,logan,luna,soul": {
             "wins": 557,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 509,
             "battles": 675,
             "wearer_hpi": null
           },

@@ -38,3 +38,46 @@ class BalanceOptimizationTests(unittest.TestCase):
                                            seed=seed, outcome_only=True)
             self.assertEqual(fast["outcome"], detailed["outcome"])
             self.assertEqual(fast["completed_turns"], detailed["completed_turns"])
+
+    def test_selective_source_fingerprints(self):
+        import shutil
+        from balance_cache import source_fingerprint
+        root = Path(__file__).resolve().parent
+        with tempfile.TemporaryDirectory() as directory:
+            copy = Path(directory)
+            for source in root.glob("*.py"):
+                shutil.copy(source, copy / source.name)
+            before = {kind: source_fingerprint(copy, kind) for kind in ("combat", "reference")}
+            with (copy / "content_tags.py").open("a") as stream:
+                stream.write("\n# Catalog documentation change\n")
+            (copy / "unrelated.py").write_text("VALUE = 1\n")
+            for kind in before:
+                self.assertEqual(before[kind], source_fingerprint(copy, kind))
+            with (copy / "two_tone.py").open("a") as stream:
+                stream.write("\n# Combat source changed\n")
+            for kind in before:
+                self.assertNotEqual(before[kind], source_fingerprint(copy, kind))
+
+    def test_compact_events_preserve_outcomes_and_reference_quota(self):
+        from reference_quota import run_reference_battle
+        from enemy_controller import Phase1Battle, phase1_enemies
+        from unittest.mock import patch
+        label = next(iter(PHASE1_LINEUPS))
+        names = sorted(CHARACTER_FACTORIES)[:4]
+        for seed in range(5):
+            allies = [equip_runes(CHARACTER_FACTORIES[name](),
+                                  balanced_runes(["aftermath", "aftermath", "dark_matter", "dark_matter"], seed)).unit
+                      for name in names]
+            detailed = run_weighted_battle(allies, PHASE1_LINEUPS[label], "balanced", seed=seed)
+            compact = run_weighted_battle(allies, PHASE1_LINEUPS[label], "balanced",
+                                          seed=seed, outcome_only=True)
+            self.assertEqual(compact["outcome"], detailed["outcome"])
+            self.assertEqual(compact["completed_turns"], detailed["completed_turns"])
+        def full_battle(*args, **kwargs):
+            kwargs["compact_events"] = False
+            return Phase1Battle(*args, **kwargs)
+        for seed in range(3):
+            fast = run_reference_battle(PHASE1_LINEUPS[label], "balanced", seed=seed)
+            with patch("reference_quota.Phase1Battle", side_effect=full_battle):
+                full = run_reference_battle(PHASE1_LINEUPS[label], "balanced", seed=seed)
+            self.assertEqual(fast, full)

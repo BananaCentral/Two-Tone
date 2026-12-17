@@ -78,3 +78,18 @@ class ContentTagTests(unittest.TestCase):
         self.assertEqual(active_rune_sets(["unity"]), {})
         with self.assertRaises(ValueError):
             active_rune_sets(["unknown"])
+
+    def test_siphon_and_rune_enemy_coverage(self):
+        from content_tags import encounter_coverage, rune_compatibility, synergy_links
+        self.assertIn(("logan", "dawn", "support.siphon", "effect.damage"),
+                      synergy_links(("logan", "dawn", "dylan", "luna")))
+        self.assertEqual(rune_compatibility("soul", ["aftermath"] * 4), {})
+        self.assertEqual(rune_compatibility("dylan", ["aftermath"] * 4), {"aftermath": 100})
+        self.assertEqual(rune_compatibility("logan", ["unity"] * 4), {"unity": 100})
+        self.assertEqual(rune_compatibility("soul", ["unity"] * 4), {})
+        rows = encounter_coverage(("dawn", "dylan", "logan", "luna"),
+                                  ("monkey", "tiger", "unicorn", "bear", "goblin", "slime"),
+                                  {"dawn": ["dark_matter"] * 4})
+        self.assertTrue(any(r["threat"] == "effect.stun" and not r["responses"] for r in rows))
+        self.assertTrue(any(r["enemy"] == "tiger" and "dawn:dark_matter" in r["responses"]
+                            for r in rows))

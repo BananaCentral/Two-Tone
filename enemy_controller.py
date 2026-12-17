@@ -89,7 +89,8 @@ class Phase1Battle(Battle):
     """Battle with seeded Phase 1 Grunt passives and enemy-energy suppression."""
 
     def __init__(self, allies: Iterable[UnitSpec], enemies: Iterable[UnitSpec],
-                 *, seed: int = 0):
+                 *, seed: int = 0, compact_events: bool = False):
+        self.compact_events = compact_events
         self.seed = seed
         self.rng = random.Random(seed)
         super().__init__(allies, enemies)

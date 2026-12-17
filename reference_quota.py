@@ -59,7 +59,7 @@ def run_reference_battle(grunt_kinds: Iterable[str], profile_name: str, *,
     if reference_runes is not None:
         from runes import equip_runes
         team = [equip_runes(unit, reference_runes).unit for unit in team]
-    battle = Phase1Battle(team, phase1_enemies(grunt_kinds), seed=seed)
+    battle = Phase1Battle(team, phase1_enemies(grunt_kinds), seed=seed, compact_events=True)
     battle.action_rng = random.Random(seed + 1_000_003)
     battle.target_rng = random.Random(seed + 2_000_033)
     battle.tie_rng = random.Random(seed + 3_000_091)

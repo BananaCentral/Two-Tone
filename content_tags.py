@@ -15,6 +15,12 @@ CATALOG = {
     "support.action_advance": "Advances another ally's action",
     "support.sp": "Grants or increases shared Skill Points for the party",
     "support.shield": "Grants Shields to other allies",
+    "support.siphon": "Grants Siphon to other allies",
+    "action.basic_attack": "Can use a Basic Attack",
+    "action.skill": "Can use a Skill",
+    "action.skill_attack": "Can deal damage with a Skill",
+    "action.skill_ally": "Can use a Skill on another ally",
+    "action.ultimate": "Can use an Ultimate",
     "support.vulnerability": "Applies Vulnerability to enemies for the party",
 
     "support.debuffer": "Weakens enemies or increases damage taken",
@@ -63,7 +69,7 @@ CATALOG = {
     "rune.ultimate": "Rune triggers on or modifies Ultimates",
     "rune.ally_target": "Rune triggers when targeting another ally",
 }
-TAG_SCHEMA_VERSION = 2
+TAG_SCHEMA_VERSION = 3
 
 
 def _tags(text):
@@ -94,31 +100,30 @@ def _profile(kind, key, classification, **abilities):
 CHARACTERS = {
     "dawn": _profile("character", "dawn", "role.support support.buffer",
         trust_fund="support.sp target.team resource.sp",
-        basic="effect.damage damage.magical target.single resource.energy resource.sp",
-        sponsor="buff.basic_attack effect.amplification target.ally resource.energy resource.sp",
-        investment="support.action_advance effect.action_advance target.ally resource.energy resource.sp support.sp"),
+        basic="effect.damage damage.magical target.single resource.energy resource.sp action.basic_attack",
+        sponsor="buff.basic_attack effect.amplification target.ally resource.energy resource.sp action.skill action.skill_ally",
+        investment="support.action_advance effect.action_advance target.ally resource.energy resource.sp support.sp action.ultimate"),
     "soul": _profile("character", "soul", "role.dps dps.basic_attack dps.skill_point dps.follow_up dps.ultimate",
         follow_up="effect.damage damage.true",
-        basic="effect.damage damage.true target.single resource.energy resource.sp",
-        enhance="dps.skill_point effect.amplification resource.sp resource.energy",
-        lethal_slash="effect.damage damage.true target.aoe resource.energy"),
+        basic="effect.damage damage.true target.single resource.energy resource.sp action.basic_attack",
+        enhance="dps.skill_point effect.amplification resource.sp resource.energy action.skill",
+        lethal_slash="effect.damage damage.true target.aoe resource.energy action.ultimate"),
     "dylan": _profile("character", "dylan", "role.dps dps.basic_attack dps.skill dps.skill_point dps.ultimate",
         lethality="effect.mark effect.execute",
-        basic="effect.damage damage.physical target.blast resource.energy resource.sp",
-        first_strike="effect.damage damage.physical target.single resource.sp resource.energy",
-        ambush="effect.damage damage.physical target.aoe effect.action_advance resource.energy"),
+        basic="effect.damage damage.physical target.blast resource.energy resource.sp action.basic_attack",
+        first_strike="effect.damage damage.physical target.single resource.sp resource.energy action.skill action.skill_attack",
+        ambush="effect.damage damage.physical target.aoe effect.action_advance resource.energy action.ultimate"),
     "luna": _profile("character", "luna", "role.dps role.support support.debuffer dps.basic_attack dps.skill dps.skill_point dps.ultimate dps.follow_up",
         ricochet="effect.mark effect.damage",
-        basic="effect.damage damage.mixed target.aoe resource.energy resource.sp",
-        exposed="effect.damage damage.mixed target.aoe target.enemy effect.mark effect.debuff effect.vulnerability support.vulnerability resource.sp resource.energy",
-        meteor_shower="effect.damage damage.mixed target.aoe resource.energy"),
+        basic="effect.damage damage.mixed target.aoe resource.energy resource.sp action.basic_attack",
+        exposed="effect.damage damage.mixed target.aoe target.enemy effect.mark effect.debuff effect.vulnerability support.vulnerability resource.sp resource.energy action.skill action.skill_attack",
+        meteor_shower="effect.damage damage.mixed target.aoe resource.energy action.ultimate"),
     "logan": _profile("character", "logan", "role.support role.sustain role.tank dps.ultimate",
-        blood_pact="effect.siphon effect.heal target.team",
-        basic="effect.damage damage.magical target.blast resource.energy resource.sp",
-        blood_shield="effect.shield support.shield target.team resource.sp",
-        blood_thirst="effect.damage damage.magical target.aoe effect.vitality effect.taunt resource.energy"),
+        blood_pact="effect.siphon support.siphon effect.heal target.team",
+        basic="effect.damage damage.magical target.blast resource.energy resource.sp action.basic_attack",
+        blood_shield="effect.shield support.shield target.team resource.sp action.skill action.skill_ally",
+        blood_thirst="effect.damage damage.magical target.aoe effect.vitality effect.taunt resource.energy action.ultimate"),
 }
-
 ENEMIES = {
     "monkey": _profile("enemy", "monkey", "tier.grunt",
         basic="effect.damage damage.mixed target.single", banana_peel="effect.stun"),
@@ -172,6 +177,28 @@ RUNE_ACTIVATION = {
 }
 
 
+RUNE_TRIGGER_ACTIONS = {
+    "basic_hit": "action.basic_attack",
+    "skill_used": "action.skill",
+    "skill_attack": "action.skill_attack",
+    "skill_targets_other_ally": "action.skill_ally",
+    "ultimate_used": "action.ultimate",
+    "passive": None,
+}
+
+
+def rune_compatibility(character, set_ids):
+    """List active sets whose trigger the character can supply.
+
+    Compatibility is a capability check, not a prediction of activation frequency.
+    """
+    profile = CHARACTERS[character]
+    active = active_rune_sets(set_ids)
+    return {key: strength for key, strength in active.items()
+            if (RUNE_TRIGGER_ACTIONS[RUNE_ACTIVATION[key].trigger] is None
+                or RUNE_TRIGGER_ACTIONS[RUNE_ACTIVATION[key].trigger] in profile.tags)}
+
+
 def active_rune_sets(set_ids):
     """Return activated set strengths for a four-slot loadout."""
     from collections import Counter
@@ -214,6 +241,8 @@ SYNERGIES = (
                 frozenset({"target.ally", "target.team"})),
     SynergyRule("vulnerability", "support.vulnerability", "role.dps",
                 frozenset({"target.enemy"})),
+    SynergyRule("ally_siphon", "support.siphon", "effect.damage",
+                frozenset({"target.ally", "target.team"})),
     SynergyRule("ally_shield", "support.shield", "role.dps",
                 frozenset({"target.ally", "target.team"})),
 )
@@ -239,11 +268,13 @@ def validate_profiles(registries=None, rules=None):
     rules = SYNERGIES if rules is None else rules
     validate_rules(rules)
     registries = REGISTRIES if registries is None else registries
+    for threat, responses in ENEMY_RESPONSES.items():
+        _tags(" ".join((threat, *responses)))
     if "rune" in registries:
         if set(registries["rune"]) != set(RUNE_ACTIVATION):
             raise ValueError("Every Rune requires activation metadata")
         for key, activation in RUNE_ACTIVATION.items():
-            if (not activation.trigger or activation.cooldown_turns < 0
+            if (activation.trigger not in RUNE_TRIGGER_ACTIONS or activation.cooldown_turns < 0
                     or not 1 <= activation.minimum_pieces <= activation.full_pieces <= 4):
                 raise ValueError(f"Invalid Rune activation: {key}")
     for kind, registry in registries.items():
@@ -263,6 +294,41 @@ def validate_profiles(registries=None, rules=None):
                     if rule.provider in tags and not tags & rule.targets:
                         raise ValueError(f"Invalid provider target: {key}/{ability}/{rule.id}")
     return True
+
+
+# Potential responses to observed enemy capabilities. These do not imply immunity.
+ENEMY_RESPONSES = {
+    "effect.damage": ("effect.shield", "effect.heal", "effect.siphon"),
+    "effect.dot": ("effect.shield", "effect.heal"),
+    "effect.speed_boost": ("effect.action_delay",),
+    "effect.action_advance": ("effect.action_delay",),
+    "effect.attack_boost": ("effect.shield", "effect.heal"),
+    "target.aoe": ("effect.shield", "effect.heal"),
+    "effect.vulnerability": ("effect.shield", "effect.heal"),
+    "effect.fortified": ("effect.vulnerability",),
+    "effect.stun": (),
+    "effect.heal": (),
+}
+
+
+def encounter_coverage(team, enemies, loadouts=None):
+    """Describe possible responses to enemy threats, including active Rune sets."""
+    sources = {name: CHARACTERS[name].tags for name in team}
+    if loadouts:
+        for name, sets in loadouts.items():
+            if name not in sources:
+                raise ValueError("Rune wearer must be in the team")
+            for key in rune_compatibility(name, sets):
+                sources[f"{name}:{key}"] = RUNES[key].tags
+    result = []
+    for enemy in sorted(set(enemies)):
+        tags = ENEMIES[enemy].tags
+        for threat, responses in ENEMY_RESPONSES.items():
+            if threat in tags:
+                result.append({"enemy": enemy, "threat": threat,
+                               "responses": sorted(name for name, provided in sources.items()
+                                                   if provided.intersection(responses))})
+    return result
 
 
 def synergy_links(team, profiles=None, rules=None):

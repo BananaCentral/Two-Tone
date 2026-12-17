@@ -18,8 +18,8 @@ TEST_PROFILES = {
     "skill_focused": {"basic": 25, "skill": 75, "ultimate": 75},
     "balanced": {"basic": 50, "skill": 50, "ultimate": 50},
 }
-# 25 paired trials gives a worst-case Wilson 95% win-rate margin of about
-# 18.3 percentage points per profile and encounter.
+# 25 paired trials give a worst-case Wilson 95% margin of about 18.3 percentage
+# points per profile and encounter.
 DEFAULT_SEEDS = tuple(range(25))
 
 SINGLE_TARGET_WEIGHTS = {"lowest_hp": 50, "highest_hp": 30, "random": 20}
@@ -287,7 +287,8 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
         raise ValueError("Unknown Dawn Ultimate targeting policy")
     allies, grunt_kinds = tuple(allies), tuple(grunt_kinds)
     profile = TEST_PROFILES[profile_name]
-    battle = Phase1Battle(allies, phase1_enemies(grunt_kinds), seed=seed)
+    battle = Phase1Battle(allies, phase1_enemies(grunt_kinds), seed=seed,
+                          compact_events=outcome_only and not (_trace_only or include_events))
     # Independent streams keep action-policy draws from shifting enemy and
     # target draws. The same seed set can be paired across the three profiles.
     battle.action_rng = random.Random(seed + 1_000_003)

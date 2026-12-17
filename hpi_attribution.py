@@ -347,7 +347,8 @@ def attribute_hpi(events: Iterable[dict[str, Any]],
             if len(snapshot["upstream"]) != len(snapshot["source_damage_event_ids"]):
                 dependencies.pending.add("missing_upstream_damage_source")
                 snapshot.pop("upstream")
-        if replay_damage(snapshot) != applied:
+        replayed = replay_damage(snapshot)
+        if replayed != applied:
             raise ValueError(f"HPI replay mismatch for {event['event_id']}")
         replays[event["event_id"]] = {"snapshot": snapshot, "gates": sorted(gates)}
         sources = _snapshot_sources(snapshot) & allies - {actor}
@@ -356,7 +357,9 @@ def attribute_hpi(events: Iterable[dict[str, Any]],
         def replay_without(removed: frozenset[str]) -> int:
             return 0 if gates.intersection(removed) else replay_damage(snapshot, removed)
 
-        baseline = replay_without(frozenset(sources))
+        # The full replay was already validated above. With no external
+        # sources or gates, it is also the baseline.
+        baseline = replay_without(frozenset(sources)) if sources or gates else replayed
         baseline = min(applied, baseline)
         extra = applied - baseline
         if extra:

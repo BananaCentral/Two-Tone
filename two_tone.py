@@ -301,6 +301,14 @@ class _BattleCore:
               cycle_number: int | None = None) -> str:
         self.sequence += 1
         event_id = f"evt_{self.sequence:05d}"
+        if getattr(self, "compact_events", False):
+            # Combat still reads IDs, causes, tags and amounts for Echo, Rune
+            # triggers and enemy passives. Timeline/report metadata is omitted.
+            self.events.append({"event_id": event_id, "event_type": event_type,
+                                "mechanic_id": mechanic_id, "actor_id": actor_id,
+                                "target_id": target_id, "tags": tags,
+                                "amount": amount or {}, "caused_by": caused_by or []})
+            return event_id
         cycle_number = (cycle_number if cycle_number is not None else
                         self.elapsed_cycles.numerator // self.elapsed_cycles.denominator + 1)
         actor = self.units.get(actor_id) if actor_id else None

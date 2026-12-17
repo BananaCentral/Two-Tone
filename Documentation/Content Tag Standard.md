@@ -70,3 +70,13 @@ Run `python content_tags.py teams --connected-only` to inspect qualifying teams 
 Add new content to its registry with stable IDs and ability-level tags. Add new complementary pairs to `SYNERGIES` with the provider's eligible target tags. Declare provider tags only on abilities that actually benefit another ally or debuff enemies for the party. A rule contributes at most once per ordered character pair, even when multiple abilities supply it.
 
 For new Rune sets, add activation metadata to `RUNE_ACTIVATION` and implement the combat hook. Update the Rune cooldown consistency test when adding a set. Run `python -m unittest discover -q` to check the catalog and benchmark selection.
+
+## Rune and enemy compatibility
+
+The catalog includes Siphon as a party benefit. Each damaging ally can receive a Siphon match from Logan. Matches represent eligibility and do not guarantee healing when HP is full.
+
+`rune_compatibility(character, set_ids)` checks active set strength and whether the wearer can supply the Rune's trigger. Aftermath requires a damaging Skill. Unity requires a Skill targeting another ally, including a team-targeting Skill. Eternal Sun is passive. A single Rune does not activate a set.
+
+`encounter_coverage(team, enemies, loadouts)` lists potential responses to tagged enemy threats. Responses can mitigate a threat without preventing it. Empty responses identify gaps, such as Stun and enemy healing. Rune and enemy coverage is informational and does not change the whole-team character synergy score.
+
+The default benchmark uses seeds 0–24. Five stat rotations receive five seeds each. Use `--seed-count 10` for a shorter preview with two seeds per rotation.
