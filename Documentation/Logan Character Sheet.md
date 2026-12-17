@@ -54,4 +54,4 @@ Record Siphon healing, Drain paid, Shields granted and absorbed, Vitality stack 
 
 ## Implementation status
 
-Logan's combat hooks and regression tests are implemented. HPI credit for healing, shielding, and Taunt-driven targeting remains pending, so the rating report rejects Logan teams until that attribution is standardized and implemented.
+Logan's combat hooks and regression tests are implemented. Fixed-path HPI attribution credits healing, Shields and Taunt when they enable later observed damage. Raw defensive metrics are reported separately.
