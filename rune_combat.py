@@ -126,6 +126,11 @@ class RuneCombatMixin:
         self._rune_recycle(actor)
         return result
 
+    def _body_slam(self, actor, target_id):
+        result = super()._body_slam(actor, target_id)
+        self._rune_recycle(actor)
+        return result
+
     def _blood_shield(self, actor):
         result = super()._blood_shield(actor)
         self._rune_recycle(actor)
@@ -139,7 +144,7 @@ class RuneCombatMixin:
         return result
 
     def _attack(self, actor, target_ids, damage_type, multiplier_quarters, *, mechanic_id, **kwargs):
-        active = (mechanic_id in {"dylan.first_strike", "luna.exposed"}
+        active = (mechanic_id in {"dylan.first_strike", "luna.exposed", "tsunade.body_slam"}
                   and self._rune_ready(actor, "aftermath"))
         if active:
             kwargs["echo_percent"] = self._rune_strength(actor, "aftermath") // 2

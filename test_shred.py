@@ -1,0 +1,51 @@
+import unittest
+
+from hpi_attribution import attribute_hpi
+from two_tone import Battle, Stats, dawn_spec, dylan_spec, enemy_spec
+
+
+class ShredTests(unittest.TestCase):
+    def battle(self):
+        return Battle([dawn_spec(), dylan_spec()], [
+            enemy_spec("target", "Target", Stats(1000, 20, 10, 6, 20))])
+
+    def test_types_stack_and_expire_independently(self):
+        b = self.battle()
+        target = b.units["target"]
+        b.apply_shred("target", 50, 1, "dawn", kind="physical")
+        b.apply_shred("target", 50, 2, "dylan", kind="magical")
+        self.assertEqual(target.effective_defenses, (5, 3))
+        b.apply_shred("target", 25, 2, "dawn")
+        self.assertEqual(target.effective_defenses, (3, 2))
+        b._tick_marks(target)
+        self.assertEqual(target.effective_defenses, (8, 2))
+        b._tick_marks(target)
+        self.assertEqual(target.effective_defenses, (10, 6))
+        self.assertFalse(target.shred_effects)
+
+    def test_damage_types_and_ignore(self):
+        b = self.battle()
+        target, attacker = b.units["target"], b.units["dawn"]
+        b.apply_shred("target", 50, 2, "dylan", kind="physical")
+        expected = {"physical": 25, "magical": 24, "mixed": 25, "true": 30}
+        for kind, damage in expected.items():
+            with self.subTest(kind=kind):
+                self.assertEqual(b._apply_defense(attacker, target, 30, kind)[0], damage)
+        from two_tone import defense_factor_for
+        self.assertEqual(defense_factor_for(20, 5, 6, "physical", 50).numerator, 7)
+
+    def test_hpi_credits_shred_source(self):
+        b = self.battle()
+        b.apply_shred("target", 50, 2, "dawn", kind="physical")
+        b._attack(b.units["dylan"], ["target"], "physical", 4,
+                  mechanic_id="test.attack", distribution="full", trigger_follow_up=False)
+        result = attribute_hpi(b.events, ("dawn", "dylan"), ("target",))
+        self.assertEqual(result["hpi_by_actor"]["dawn"], 5)
+        self.assertEqual(result["hpi_by_actor"]["dylan"], 25)
+
+    def test_invalid_shred(self):
+        b = self.battle()
+        for percent, turns, kind in ((0, 1, "both"), (10, 0, "both"),
+                                     (10, 1, "unknown"), (1.5, 1, "both")):
+            with self.assertRaises(ValueError):
+                b.apply_shred("target", percent, turns, "dawn", kind=kind)

@@ -66,3 +66,7 @@ Round at each resolved damage stage using the Value Standard: nearest whole numb
 ## 5. Scope
 
 This standard defines the interaction with Physical and Magical Defense and Vulnerability. Whether shields or other mitigation can reduce True damage remains for those mechanics to define.
+
+## Shred
+
+Apply [Shred](Shred%20Standard.md) to the target's Defense before attacker Defense Ignore and the damage-type calculation. True damage bypasses Defense and receives no benefit from Shred.

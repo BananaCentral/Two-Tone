@@ -9,7 +9,7 @@ from statistics import mean, stdev
 
 from battle_executor import default_workers
 from rating_report import PHASE1_LINEUPS, PHASE1_ROSTER
-from two_tone import logan_spec
+from two_tone import logan_spec, tsunade_spec
 from rating_runner import DEFAULT_SEEDS, TEST_PROFILES, run_weighted_battle
 from rune_benchmark import encounter_tier
 from rune_set_benchmark import ELIGIBLE
@@ -21,12 +21,16 @@ MIXED_ELIGIBLE = {
     } else wearers
     for name, wearers in ELIGIBLE.items()
 }
+# Tsunade can use attack, skill and ultimate runes.
+for name in ("amplify", "recycle", "aftermath", "dark_matter", "eternal_sun"):
+    MIXED_ELIGIBLE[name] = (*MIXED_ELIGIBLE[name], "tsunade")
 
 
 def configurations():
     yield ("control", "none", ())
     yield ("logan.control", "logan", ())
-    for wearer in ("soul", "dawn", "dylan", "luna", "logan"):
+    yield ("tsunade.control", "tsunade", ())
+    for wearer in ("soul", "dawn", "dylan", "luna", "logan", "tsunade"):
         eligible = [name for name, wearers in MIXED_ELIGIBLE.items() if wearer in wearers]
         for name in eligible:
             yield (f"{wearer}.{name}", wearer, (name,) * 4)
@@ -41,7 +45,8 @@ def _group(job):
     hpi = defaultdict(int)
     for seed in seeds:
         team = []
-        roster = (*PHASE1_ROSTER[:3], logan_spec) if wearer == "logan" else PHASE1_ROSTER
+        roster = ((*PHASE1_ROSTER[:3], logan_spec) if wearer == "logan" else
+                  (*PHASE1_ROSTER[:3], tsunade_spec) if wearer == "tsunade" else PHASE1_ROSTER)
         for factory in roster:
             unit = factory()
             ids = sets if unit.unit_id == wearer and sets else ("blank_0", "blank_1", "blank_2", "blank_3")

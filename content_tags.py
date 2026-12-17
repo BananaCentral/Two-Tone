@@ -46,6 +46,9 @@ CATALOG = {
     "effect.speed_boost": "Increases Speed",
     "effect.fortified": "Reduces incoming damage through Fortified",
     "effect.defense_ignore": "Ignores a portion of target Defense",
+    "effect.shred": "Reduces a target's Defense",
+    "effect.physical_shred": "Reduces Physical Defense",
+    "effect.magical_shred": "Reduces Magical Defense",
     "effect.attack_boost": "Increases Attack",
     "effect.dot": "Deals damage over time",
     "effect.siphon": "Restores HP from damage dealt",
@@ -69,7 +72,7 @@ CATALOG = {
     "rune.ultimate": "Rune triggers on or modifies Ultimates",
     "rune.ally_target": "Rune triggers when targeting another ally",
 }
-TAG_SCHEMA_VERSION = 3
+TAG_SCHEMA_VERSION = 4
 
 
 def _tags(text):
@@ -118,6 +121,11 @@ CHARACTERS = {
         basic="effect.damage damage.mixed target.aoe resource.energy resource.sp action.basic_attack",
         exposed="effect.damage damage.mixed target.aoe target.enemy effect.mark effect.debuff effect.vulnerability support.vulnerability resource.sp resource.energy action.skill action.skill_attack",
         meteor_shower="effect.damage damage.mixed target.aoe resource.energy action.ultimate"),
+    "tsunade": _profile("character", "tsunade", "role.dps dps.basic_attack dps.skill dps.skill_point dps.ultimate",
+        slow_start="effect.speed_boost",
+        basic="effect.damage damage.physical target.single resource.energy resource.sp effect.stun action.basic_attack",
+        body_slam="effect.damage damage.physical target.blast effect.debuff effect.shred effect.physical_shred resource.sp resource.energy action.skill action.skill_attack",
+        thrash="effect.damage damage.physical target.aoe effect.attack_boost resource.energy action.ultimate"),
     "logan": _profile("character", "logan", "role.support role.sustain role.tank dps.ultimate",
         blood_pact="effect.siphon support.siphon effect.heal target.team",
         basic="effect.damage damage.magical target.blast resource.energy resource.sp action.basic_attack",

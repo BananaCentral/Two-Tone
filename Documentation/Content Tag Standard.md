@@ -33,6 +33,7 @@ A Skill Point DPS spends shared SP to increase damage, including when a Skill en
 | Soul | `role.dps`, `dps.basic_attack`, `dps.skill_point`, `dps.follow_up` |
 | Dylan | `role.dps`, `dps.skill`, `dps.skill_point`, `dps.ultimate` |
 | Luna | `role.dps`, `support.debuffer`, `dps.skill`, `effect.vulnerability` |
+| Tsunade | `role.dps`, `dps.skill_point`, `effect.stun`, `effect.physical_shred` |
 | Logan | `role.sustain`, `role.tank`, `effect.shield`, `effect.siphon` |
 | Dark Matter | `rune.ultimate`, `effect.action_delay` |
 | Bear | `tier.boss`, `effect.dot`, `target.aoe` |

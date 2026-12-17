@@ -5,7 +5,7 @@ from __future__ import annotations
 from fractions import Fraction
 from typing import Any, Iterable
 
-from two_tone import round_value
+from two_tone import defense_factor_for, round_value, shredded_defense
 from defensive_attribution import SurvivalShadows, defensive_metrics
 
 
@@ -53,9 +53,21 @@ def replay_damage(snapshot: dict[str, Any],
             raw = base + (snapshot["target_index"] < remainder)
         else:
             raw = total
-        factor = snapshot["defense_factor"]
-        after_defense = round_value(raw * Fraction(factor["numerator"],
-                                                   factor["denominator"]))
+        if "defense_base" in snapshot:
+            base_defense = snapshot["defense_base"]
+            sources = [s for s in snapshot["shred_sources"]
+                       if s["source_id"] not in removed_sources
+                       and not removed_sources.intersection(s.get("enabled_by", []))]
+            physical = shredded_defense(base_defense["physical"], sum(
+                s["percent"] for s in sources if s["kind"] in ("both", "physical")))
+            magical = shredded_defense(base_defense["magical"], sum(
+                s["percent"] for s in sources if s["kind"] in ("both", "magical")))
+            factor = defense_factor_for(snapshot["attack"], physical, magical,
+                                        base_defense["damage_type"], base_defense["ignore_percent"])
+        else:
+            stored_factor = snapshot["defense_factor"]
+            factor = Fraction(stored_factor["numerator"], stored_factor["denominator"])
+        after_defense = round_value(raw * factor)
     else:
         raise ValueError(f"Unknown HPI replay kind: {snapshot['kind']}")
     vulnerability = sum(item["percent"] for item in snapshot["vulnerability_sources"]
@@ -81,7 +93,7 @@ def _allocate(amount: int, marginals: dict[str, int]) -> tuple[dict[str, int], i
 
 def _snapshot_sources(snapshot: dict[str, Any]) -> set[str]:
     sources = set(snapshot.get("enhance_sources", {}))
-    for field in ("sponsor_sources", "amplification_sources", "vulnerability_sources"):
+    for field in ("sponsor_sources", "amplification_sources", "vulnerability_sources", "shred_sources"):
         for item in snapshot.get(field, []):
             sources.add(item["source_id"])
             sources.update(item.get("enabled_by", []))
@@ -331,7 +343,9 @@ def attribute_hpi(events: Iterable[dict[str, Any]],
             dependencies.pending.add("missing_damage_snapshot")
             continue
         snapshot = dict(snapshot)
-        for field in ("sponsor_sources", "amplification_sources", "vulnerability_sources"):
+        for field in ("sponsor_sources", "amplification_sources", "vulnerability_sources", "shred_sources"):
+            if field == "shred_sources" and field not in snapshot:
+                continue
             snapshot[field] = [
                 dict(item, enabled_by=sorted(dependencies.effect_gates.get(
                     item["instance_id"], set())))

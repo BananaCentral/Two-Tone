@@ -2,19 +2,20 @@
 
 ## Unified character and Rune view
 
-Character ratings use the standard loadouts across each character’s four distinct teams. Rune ratings select the best full or mixed build by Elite/Boss win rate across those same teams. Both views reuse the standard-team battles. Other allies keep their standard loadouts during each Rune comparison.
+Character ratings use the standard loadouts across each character’s five distinct teams. Rune ratings select the best full or mixed build by Elite/Boss win rate across those same teams. Both views reuse the standard-team battles. Other allies keep their standard loadouts during each Rune comparison.
 
 | Character | Character rating | HPI | Character win rate | Best Rune build | Rune rating |
 |---|---:|---:|---:|---|---:|
-| Dylan | 72 | 157 | 80% | 4 Eternal Sun | 74.28% |
-| Logan | 71 | 153 | 81% | 2 Unity + 2 Eternal Sun | 72.28% |
-| Soul | 68 | 137 | 81% | 2 Amplify + 2 Dark Matter | 72.11% |
-| Dawn | 66 | 130 | 79% | 4 Eternal Sun | 71.62% |
-| Luna | 66 | 130 | 80% | 2 Dark Matter + 2 Eternal Sun | 72.00% |
+| Logan | 72 | 159 | 80% | 4 Eternal Sun | 70.62% |
+| Dylan | 71 | 161 | 77% | 4 Eternal Sun | 70.18% |
+| Dawn | 69 | 143 | 80% | 4 Eternal Sun | 75.34% |
+| Soul | 68 | 142 | 79% | 4 Eternal Sun | 70.53% |
+| Luna | 66 | 136 | 77% | 2 Dark Matter + 2 Eternal Sun | 68.17% |
+| Tsunade | 51 | 60 | 78% | 4 Eternal Sun | 68.71% |
 
 ## Method
 
-The default suite uses 25 seeds, nine enemy lineups and three action profiles. Each character has four distinct four-person teams in the current five-character roster. The default maximum is five teams per character for future rosters. No reordered duplicates are added. Main and substats use five rotations, each repeated five times across the 25 seeds.
+The default suite uses 25 seeds, nine enemy lineups and three action profiles. Each character uses five distinct four-person teams from the current six-character roster. The default maximum is five teams per character. No reordered duplicates are added. Main and substats use five rotations, each repeated five times across the 25 seeds.
 
 Character rating combines the HPI score and all-tier win rate. The HPI quota in this run is 125. Rune rating averages Elite and Boss win rates. HPI incompletely captures defensive utility.
 
@@ -34,7 +35,7 @@ Results are cached per configuration and seed in `.cache/phase1-balance.sqlite3`
 
 ## Formation selection
 
-The benchmark ranks connected teams using the [Content Tag Standard](Content%20Tag%20Standard.md). Direct links to the rated character take priority, followed by total team links. Up to five distinct four-person teams are selected per character. The current roster has four qualifying teams per character.
+The benchmark ranks connected teams using the [Content Tag Standard](Content%20Tag%20Standard.md). Teams rank by total directed synergy links, with stable IDs breaking ties. Up to five distinct four-person teams are selected per character. The current roster supplies five selected teams per character.
 
 ## Fast execution
 

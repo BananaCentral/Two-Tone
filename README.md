@@ -16,7 +16,7 @@ The initial engine supports:
 - Phase 1 Grunt enemies Monkey, Goblin, and Slime, with Banana Peel, Pursuit, and Residue.
 - Basic Attacks, Soul's Enhance and Follow Up, Dawn's Sponsor and Investment,
   Dylan's First Strike, Lethality, and Ambush, and Luna's Ricochet, Exposed,
-  Vulnerability, and Meteor Shower.
+  Vulnerability, and Meteor Shower, plus Tsunade's Slow Start, Body Slam and Thrash.
 - Physical, Magical, Mixed, and True damage; percentage-based defense;
   Vulnerability; hit energy; Skill Point and Ultimate energy changes.
 - Mark lifecycle, timed Vulnerability sources, threshold-based execution, and
@@ -135,3 +135,7 @@ The unified benchmark caches battles by configuration and seed. Use `--no-cache`
 ## Content tags and team suggestions
 
 The [Content Tag Standard](Documentation/Content%20Tag%20Standard.md) defines searchable character, Rune and enemy tags. Run `python content_tags.py character --tag role.support` to find supports or `python content_tags.py teams --size 4 --tag role.sustain --tag dps.basic_attack` to suggest teams from declared synergies.
+
+## Shred
+
+The [Shred Standard](Documentation/Shred%20Standard.md) defines general, Physical and Magical Shred. Sources supply their own percentage and duration through `Battle.apply_shred`.

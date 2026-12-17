@@ -51,7 +51,10 @@ class UtilityBenchmarkTests(unittest.TestCase):
     def test_small_paired_benchmark(self):
         report = run_utility_benchmark(range(1), workers=1)
         for effect in report["effects"].values():
-            self.assertEqual(effect["paired_battles"], 4 * 9 * 3)
+            from math import comb
+            from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS
+            from rating_runner import TEST_PROFILES
+            self.assertEqual(effect["paired_battles"], comb(len(CHARACTER_FACTORIES) - 1, 3) * len(PHASE1_LINEUPS) * len(TEST_PROFILES))
             self.assertIsNone(effect["paired_seed_approx_95_interval_pp"])
             self.assertAlmostEqual(effect["win_rate_delta_pp"],
                                    effect["win_rate_enabled_percent"] -

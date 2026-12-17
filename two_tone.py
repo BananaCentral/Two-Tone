@@ -17,6 +17,27 @@ LUNA_EXPOSED_VULNERABILITY_PERCENT = 25
 LUNA_EXPOSED_DURATION = 2
 
 
+def shredded_defense(base: int, percent: int) -> int:
+    """Resolve an additive Defense reduction into a whole-number stat."""
+    return base if percent == 0 else round_value(Fraction(base * (100 - percent), 100))
+
+
+def defense_factor_for(attack: int, physical: int, magical: int,
+                       damage_type: str, ignore_percent: int = 0) -> Fraction:
+    if damage_type == "true" or attack == 0:
+        return Fraction(1)
+    if damage_type == "physical":
+        defense = Fraction(physical)
+    elif damage_type == "magical":
+        defense = Fraction(magical)
+    elif damage_type == "mixed":
+        defense = Fraction(physical + magical, 2)
+    else:
+        raise ValueError(f"Unknown damage type: {damage_type}")
+    defense *= Fraction(100 - ignore_percent, 100)
+    return max(Fraction(0), (attack - defense) / attack)
+
+
 def round_ratio(numerator: int, denominator: int) -> int:
     """Round an exact ratio to nearest integer, with halves away from zero."""
     if denominator <= 0:
@@ -100,6 +121,24 @@ class VulnerabilityState:
 
 
 @dataclass
+class ShredState:
+    kind: str
+    percent: int
+    remaining_turns: int
+    instance_id: str
+    source_id: str
+
+
+@dataclass
+class TimedAttackBoostState:
+    percent: int
+    remaining_turns: int
+    instance_id: str
+    source_id: str
+    applied_turn: int
+
+
+@dataclass
 class ShieldState:
     amount: int
     source_id: str
@@ -134,6 +173,7 @@ class UnitState:
     mark_instance_ids: dict[str, str] = field(default_factory=dict)
     exposed_stacks: list[ExposedStackState] = field(default_factory=list)
     vulnerability_effects: list[VulnerabilityState] = field(default_factory=list)
+    shred_effects: list[ShredState] = field(default_factory=list)
     meteor_shower_charges: int = 0
     meteor_shower_instance_id: str | None = None
     shields: list[ShieldState] = field(default_factory=list)
@@ -144,6 +184,8 @@ class UnitState:
     blood_vitality_hp: int = 0
     blood_vitality_applied_turn: int = -1
 
+    slow_start_stacks: int = 0
+    timed_attack_boosts: list[TimedAttackBoostState] = field(default_factory=list)
     attack_boost_percent: int = 0
     speed_boost_percent: int = 0
     fortified_percent: int = 0
@@ -151,11 +193,20 @@ class UnitState:
 
     @property
     def effective_attack(self) -> int:
-        return round_ratio(self.spec.stats.attack * (100 + self.attack_boost_percent), 100)
+        return round_ratio(self.spec.stats.attack * (100 + self.attack_boost_percent + sum(b.percent for b in self.timed_attack_boosts)), 100)
 
     @property
     def effective_speed(self) -> int:
-        return round_ratio(self.spec.stats.speed * (100 + self.speed_boost_percent), 100)
+        return round_ratio(self.spec.stats.speed * (100 + self.speed_boost_percent + 50 * self.slow_start_stacks), 100)
+
+    @property
+    def effective_defenses(self) -> tuple[int, int]:
+        if not self.shred_effects:
+            return self.spec.stats.physical_defense, self.spec.stats.magical_defense
+        physical = sum(e.percent for e in self.shred_effects if e.kind in ("both", "physical"))
+        magical = sum(e.percent for e in self.shred_effects if e.kind in ("both", "magical"))
+        return (shredded_defense(self.spec.stats.physical_defense, physical),
+                shredded_defense(self.spec.stats.magical_defense, magical))
 
     @property
     def vulnerability_percent(self) -> int:
@@ -196,6 +247,12 @@ def logan_spec(unit_id: str = "logan") -> UnitSpec:
                     basic_multiplier_quarters=2)
 
 
+def tsunade_spec(unit_id: str = "tsunade") -> UnitSpec:
+    return UnitSpec(unit_id, "Tsunade", "ally", Stats(150, 30, 4, 2, 10),
+                    character="tsunade", basic_damage_type="physical",
+                    basic_multiplier_quarters=4)
+
+
 def enemy_spec(unit_id: str, name: str, stats: Stats, *,
                damage_type: str = "physical", multiplier: Fraction = Fraction(1)) -> UnitSpec:
     quarters = round_value(Fraction(multiplier) * 4)
@@ -213,6 +270,7 @@ class _BattleCore:
     """
 
     def __init__(self, allies: Iterable[UnitSpec], enemies: Iterable[UnitSpec]):
+        self.mechanic_rng = random.Random(0)
         self.target_random = random.Random(0)
         self._taunt_redirects: dict[str, dict[str, str]] = {}
         specs = list(allies) + list(enemies)
@@ -369,6 +427,12 @@ class _BattleCore:
                     "mark_stacks": {"exposed": len(unit.exposed_stacks)},
                     "exposed_mark_durations": [
                         stack.remaining_turns for stack in unit.exposed_stacks],
+                    "physical_defense": unit.effective_defenses[0],
+                    "magical_defense": unit.effective_defenses[1],
+                    "shred_sources": [{"kind": e.kind, "percent": e.percent,
+                                       "remaining_turns": e.remaining_turns,
+                                       "source_id": e.source_id, "instance_id": e.instance_id}
+                                      for e in unit.shred_effects],
                     "vulnerability_percent": unit.vulnerability_percent,
                     "vulnerability_sources": [
                         {"percent": effect.percent,
@@ -393,7 +457,8 @@ class _BattleCore:
             return "enemy_victory"
         return None
 
-    def apply_stun(self, target_id: str, turns: int, source_id: str) -> None:
+    def apply_stun(self, target_id: str, turns: int, source_id: str, *,
+                   caused_by: list[str] | None = None) -> None:
         if turns <= 0:
             raise ValueError("Stun duration must be a positive whole number")
         target = self.units[target_id]
@@ -407,7 +472,7 @@ class _BattleCore:
                    amount={"duration": turns, "unit": "target_turns"},
                    state_change={"field": "stunned_turns", "before": 0, "after": turns},
                    duration={"value": turns, "unit": "target_turns",
-                             "tick_at": "turn_start", "remaining": turns})
+                             "tick_at": "turn_start", "remaining": turns}, caused_by=caused_by)
         target.stun_instance_id = instance_id
 
     def grant_shield(self, target_id: str, amount: int, source_id: str,
@@ -572,6 +637,34 @@ class _BattleCore:
         target.vulnerability_effects.append(VulnerabilityState(
             percent=percent, remaining_turns=turns, instance_id=instance_id,
             source_id=source_id))
+        return instance_id
+
+    def apply_shred(self, target_id: str, percent: int, turns: int, source_id: str,
+                    *, kind: str = "both", mechanic_id: str = "status.shred",
+                    caused_by: list[str] | None = None) -> str:
+        """Apply a timed Defense reduction. Each source is tracked independently."""
+        if kind not in {"both", "physical", "magical"}:
+            raise ValueError("Shred kind must be both, physical, or magical")
+        if type(percent) is not int or type(turns) is not int or percent <= 0 or turns <= 0:
+            raise ValueError("Shred percent and duration must be positive whole numbers")
+        target = self.units[target_id]
+        if not target.alive:
+            raise ValueError("Shred requires a living target")
+        before = target.effective_defenses
+        instance_id = f"evt_{self.sequence + 1:05d}"
+        target.shred_effects.append(ShredState(kind, percent, turns, instance_id, source_id))
+        after = target.effective_defenses
+        tags = ["domain.status", "effect.debuff", "effect.shred"]
+        if kind in {"both", "physical"}:
+            tags.append("effect.physical_shred")
+        if kind in {"both", "magical"}:
+            tags.append("effect.magical_shred")
+        self._emit("status.applied", mechanic_id, source_id, target_id, tags,
+                   amount={"shred_kind": kind, "shred_percent": percent},
+                   state_change={"field": "defenses", "before": list(before), "after": list(after)},
+                   duration={"value": turns, "unit": "target_turns",
+                             "tick_at": "turn_start", "remaining": turns},
+                   caused_by=caused_by, effect_instance_id=instance_id)
         return instance_id
 
     def apply_attack_boost(self, target_id: str, percent: int, source_id: str,
@@ -871,7 +964,61 @@ class _BattleCore:
                                  "after": actor.blood_vitality_stacks},
                    duration={"value": 2, "unit": "owner_turns", "remaining": 2})
 
+    def _tsunade_roll(self, actor: UnitState, mechanic: str, chance: int,
+                      target_id: str | None = None) -> tuple[bool, str]:
+        roll = self.mechanic_rng.randint(1, 100)
+        event = self._emit("chance.rolled", mechanic, actor.spec.unit_id, target_id,
+                           ["domain.random"], amount={"chance_percent": chance,
+                           "roll": roll, "success": roll <= chance})
+        return roll <= chance, event
+
+    def _slow_start(self, actor: UnitState) -> None:
+        gain, event = self._tsunade_roll(actor, "tsunade.slow_start", 75, actor.spec.unit_id)
+        before = actor.slow_start_stacks
+        speed = actor.effective_speed
+        actor.slow_start_stacks = min(5, before + 1) if gain else max(0, before - 1)
+        if before != actor.slow_start_stacks:
+            self._emit("status.changed", "tsunade.slow_start", actor.spec.unit_id,
+                       actor.spec.unit_id, ["domain.status", "effect.buff", "effect.speed_boost"],
+                       amount={"stacks": actor.slow_start_stacks, "percent_per_stack": 50},
+                       state_change={"field": "slow_start_stacks", "before": before,
+                                     "after": actor.slow_start_stacks}, caused_by=[event])
+            self._emit("turn.speed_changed", "tsunade.slow_start", actor.spec.unit_id,
+                       actor.spec.unit_id, ["domain.turn_order", "effect.speed_boost"],
+                       state_change={"field": "effective_speed", "before": speed,
+                                     "after": actor.effective_speed}, caused_by=[event])
+
+    def _tsunade_boost(self, actor: UnitState, cause: str) -> None:
+        instance = f"evt_{self.sequence + 1:05d}"
+        before = actor.effective_attack
+        actor.timed_attack_boosts.append(TimedAttackBoostState(
+            25, 2, instance, actor.spec.unit_id,
+            self.turn_counter if self.active_actor_id == actor.spec.unit_id else -1))
+        self._emit("status.applied", "tsunade.thrash.attack_boost", actor.spec.unit_id,
+                   actor.spec.unit_id, ["domain.status", "effect.buff", "effect.attack_boost"],
+                   amount={"percent": 25}, state_change={"field": "effective_attack",
+                   "before": before, "after": actor.effective_attack},
+                   duration={"value": 2, "unit": "target_turns", "tick_at": "turn_end",
+                             "remaining": 2}, caused_by=[cause], effect_instance_id=instance)
+
+    def _tick_timed_attack_boosts(self, unit: UnitState) -> None:
+        for boost in list(unit.timed_attack_boosts):
+            if boost.applied_turn == self.turn_counter:
+                continue
+            boost.remaining_turns -= 1
+            if boost.remaining_turns == 0:
+                before = unit.effective_attack
+                unit.timed_attack_boosts.remove(boost)
+                self._emit("status.expired", "tsunade.thrash.attack_boost", boost.source_id,
+                           unit.spec.unit_id, ["domain.status", "effect.attack_boost"],
+                           amount={"reason": "duration_elapsed"},
+                           state_change={"field": "effective_attack", "before": before,
+                                         "after": unit.effective_attack},
+                           duration={"value": 2, "unit": "target_turns", "remaining": 0},
+                           effect_instance_id=boost.instance_id)
+
     def _end_blood_effects(self, unit: UnitState) -> None:
+        self._tick_timed_attack_boosts(unit)
         self._tick_taunts(unit)
         if not unit.blood_vitality_turns or unit.blood_vitality_applied_turn == self.turn_counter:
             return
@@ -1028,6 +1175,33 @@ class _BattleCore:
                            duration={"value": before, "unit": "target_turns",
                                      "tick_at": "turn_start", "remaining": 0},
                            effect_instance_id=stack.mark_instance_id)
+        for effect in list(target.shred_effects):
+            before = effect.remaining_turns
+            effect.remaining_turns -= 1
+            tags = ["domain.status", "effect.debuff", "effect.shred"]
+            if effect.kind in {"both", "physical"}:
+                tags.append("effect.physical_shred")
+            if effect.kind in {"both", "magical"}:
+                tags.append("effect.magical_shred")
+            self._emit("status.ticked", "status.shred", target.spec.unit_id,
+                       target.spec.unit_id, [*tags, "trigger.turn_start"],
+                       amount={"shred_kind": effect.kind, "shred_percent": effect.percent,
+                               "remaining": effect.remaining_turns},
+                       duration={"value": before, "unit": "target_turns",
+                                 "tick_at": "turn_start", "remaining": effect.remaining_turns},
+                       effect_instance_id=effect.instance_id)
+            if effect.remaining_turns <= 0:
+                defenses_before = target.effective_defenses
+                target.shred_effects.remove(effect)
+                self._emit("status.expired", "status.shred", target.spec.unit_id,
+                           target.spec.unit_id, tags,
+                           amount={"shred_kind": effect.kind, "shred_percent": effect.percent,
+                                   "reason": "duration_elapsed"},
+                           state_change={"field": "defenses", "before": list(defenses_before),
+                                         "after": list(target.effective_defenses)},
+                           duration={"value": before, "unit": "target_turns",
+                                     "tick_at": "turn_start", "remaining": 0},
+                           effect_instance_id=effect.instance_id)
         for effect in list(target.vulnerability_effects):
             before_vulnerability = target.vulnerability_percent
             before = effect.remaining_turns
@@ -1090,6 +1264,9 @@ class _BattleCore:
             elif actor.spec.character == "luna" and self.skill_points >= 1:
                 actions.append({"action": "exposed", "skill_point_cost": 1,
                                 "targets": self._living_ids("enemy")})
+            elif actor.spec.character == "tsunade" and self.skill_points >= 1:
+                actions.append({"action": "body_slam", "skill_point_cost": 1,
+                                "targets": self._living_ids("enemy")})
             elif actor.spec.character == "logan" and self.skill_points >= 1 and self._can_blood_shield(actor):
                 actions.append({"action": "blood_shield", "skill_point_cost": 1,
                                 "hp_cost": round_value(Fraction(actor.spec.stats.hp, 5))})
@@ -1105,6 +1282,8 @@ class _BattleCore:
             elif actor.spec.character == "luna":
                 actions.append({"action": "meteor_shower",
                                 "targets": self._living_ids("enemy")})
+            elif actor.spec.character == "tsunade":
+                actions.append({"action": "thrash", "targets": self._living_ids("enemy")})
             elif actor.spec.character == "logan":
                 actions.append({"action": "blood_thirst",
                                 "targets": self._living_ids("enemy")})
@@ -1112,10 +1291,10 @@ class _BattleCore:
 
     def act(self, actor_id: str, action: str, target_id: str | None = None) -> None:
         actor = self.units[actor_id]
-        if action in {"lethal_slash", "investment_ultimate", "ambush", "meteor_shower", "blood_thirst"}:
+        if action in {"lethal_slash", "investment_ultimate", "ambush", "meteor_shower", "blood_thirst", "thrash"}:
             expected = {"soul": "lethal_slash", "dawn": "investment_ultimate",
                         "dylan": "ambush", "luna": "meteor_shower",
-                        "logan": "blood_thirst"}.get(actor.spec.character)
+                        "logan": "blood_thirst", "tsunade": "thrash"}.get(actor.spec.character)
             if action != expected:
                 raise ValueError("Ultimate does not belong to this unit")
             self._ultimate(actor, target_id)
@@ -1143,6 +1322,9 @@ class _BattleCore:
             self.end_turn()
         elif action == "exposed" and actor.spec.character == "luna":
             self._luna_exposed(actor)
+            self.end_turn()
+        elif action == "body_slam" and actor.spec.character == "tsunade":
+            self._body_slam(actor, target_id)
             self.end_turn()
         elif action == "blood_shield" and actor.spec.character == "logan":
             self._blood_shield(actor)
@@ -1194,6 +1376,19 @@ class _BattleCore:
             self._consume_basic_buff(actor)
             self._change_energy(actor, 10, "dylan.basic_attack")
             self._change_sp(1, "dylan.basic_attack", actor.spec.unit_id)
+        elif actor.spec.character == "tsunade":
+            targets = self._selected_targets(actor, "enemy", target_id)
+            self._attack(actor, targets, "physical", 4, mechanic_id="tsunade.basic_attack",
+                         distribution="full", target_shape="single")
+            self._consume_basic_buff(actor)
+            target = self.units[targets[0]]
+            if target.alive and not target.stunned_turns:
+                success, event = self._tsunade_roll(actor, "tsunade.basic_attack.stun", 25, targets[0])
+                if success:
+                    self.apply_stun(targets[0], 1, actor.spec.unit_id, caused_by=[event])
+            self._change_energy(actor, 10, "tsunade.basic_attack")
+            self._change_sp(1, "tsunade.basic_attack", actor.spec.unit_id)
+            self._slow_start(actor)
         elif actor.spec.character == "logan":
             targets = self._blast_targets(target_id)
             self._attack(actor, targets, "magical", 2,
@@ -1222,6 +1417,22 @@ class _BattleCore:
             self._change_energy(actor, 10, f"{actor.spec.character}.basic_attack")
             if actor.spec.side == "ally":
                 self._change_sp(1, f"{actor.spec.character}.basic_attack", actor.spec.unit_id)
+
+    def _body_slam(self, actor: UnitState, target_id: str | None) -> None:
+        if self.skill_points < 1:
+            raise ValueError("Not enough Skill Points")
+        targets = self._blast_targets(target_id)
+        self._change_sp(-1, "tsunade.body_slam", actor.spec.unit_id)
+        attack = self._attack(actor, targets, "physical", 5, mechanic_id="tsunade.body_slam",
+                              distribution="full", target_shape="blast")
+        success, event = self._tsunade_roll(actor, "tsunade.body_slam.shred", 25)
+        if success:
+            for uid in targets:
+                if self.units[uid].alive:
+                    self.apply_shred(uid, 25, 2, actor.spec.unit_id, kind="physical",
+                                     mechanic_id="tsunade.body_slam.shred", caused_by=[attack, event])
+        self._change_energy(actor, 20, "tsunade.body_slam")
+        self._slow_start(actor)
 
     def _first_strike(self, actor: UnitState, target_id: str) -> None:
         if self.skill_points < 1:
@@ -1478,6 +1689,18 @@ class _BattleCore:
                            ["domain.turn_order", "trigger.action_advance"],
                            amount={"action_progress": f"{actor.action_progress.numerator}/{actor.action_progress.denominator}"},
                            caused_by=[action_id])
+        elif actor.spec.character == "tsunade":
+            targets = self._living_ids("enemy")
+            if not targets:
+                raise ValueError("Thrash requires at least one living enemy")
+            self._change_energy(actor, -actor.spec.ultimate_cost, "tsunade.thrash")
+            attack = self._attack(actor, targets, "physical", 6, mechanic_id="tsunade.thrash",
+                                  distribution="full", target_shape="aoe")
+            success, event = self._tsunade_roll(actor, "tsunade.thrash.attack_boost", 25,
+                                                 actor.spec.unit_id)
+            if success and actor.alive:
+                self._tsunade_boost(actor, event)
+            self._slow_start(actor)
         elif actor.spec.character == "logan":
             targets = self._living_ids("enemy")
             if not targets:
@@ -1637,6 +1860,16 @@ class _BattleCore:
                 "hp_before": before, "fortified_percent": fortified,
                 "shield_before": shield_before,
             }
+            if target.shred_effects and damage_type != "true":
+                replay["defense_base"] = {
+                    "physical": target.spec.stats.physical_defense,
+                    "magical": target.spec.stats.magical_defense,
+                    "damage_type": damage_type,
+                    "ignore_percent": actor.spec.defense_ignore_percent,
+                }
+                replay["shred_sources"] = [
+                    {"source_id": e.source_id, "percent": e.percent, "kind": e.kind,
+                     "instance_id": e.instance_id} for e in target.shred_effects]
             target.current_hp -= applied
             if target.current_hp == 0:
                 if target.spec.side == "ally":
@@ -1912,19 +2145,9 @@ class _BattleCore:
         if damage_type == "true" or attack == 0:
             return raw_damage, Fraction(1)
 
-        physical = target.spec.stats.physical_defense
-        magical = target.spec.stats.magical_defense
-        if damage_type == "physical":
-            defense = Fraction(physical)
-        elif damage_type == "magical":
-            defense = Fraction(magical)
-        elif damage_type == "mixed":
-            defense = Fraction(physical + magical, 2)
-        else:
-            raise ValueError(f"Unknown damage type: {damage_type}")
-
-        defense *= Fraction(100 - attacker.spec.defense_ignore_percent, 100)
-        factor = max(Fraction(0), (Fraction(attack) - defense) / attack)
+        physical, magical = target.effective_defenses
+        factor = defense_factor_for(attack, physical, magical, damage_type,
+                                    attacker.spec.defense_ignore_percent)
         return round_value(raw_damage * factor), factor
 
     def _soul_basic_targets(self, primary: str | None) -> list[str]:

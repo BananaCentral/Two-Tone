@@ -13,8 +13,8 @@ class UnifiedBalanceTests(unittest.TestCase):
         contexts = formation_contexts()
         self.assertEqual(set(contexts), set(CHARACTER_FACTORIES))
         for name, teams in contexts.items():
-            self.assertEqual(len(teams), 4)
-            self.assertEqual(len(set(teams)), 4)
+            self.assertEqual(len(teams), 5)
+            self.assertEqual(len(set(teams)), 5)
             self.assertTrue(all(len(team) == 4 and name in team for team in teams))
         roster = {key: replace(CHARACTERS["dawn" if key in "abc" else "soul"], id=key)
                   for key in "abcdef"}
@@ -38,7 +38,7 @@ class UnifiedBalanceTests(unittest.TestCase):
             report = run_balance([0], workers=1)
         self.assertEqual(battles.call_count % (len(PHASE1_LINEUPS) * len(TEST_PROFILES)), 0)
         character = view(report, "character")["ratings"]["dawn"]
-        self.assertEqual(character["formation_count"], 4)
+        self.assertEqual(character["formation_count"], 5)
         self.assertEqual(character["actual_hpi"], 100)
         self.assertEqual(character["win_rate"], 100)
         self.assertIn(character["best_rune"]["build"], view(report, "runes")["configurations"])

@@ -7,8 +7,12 @@ from rating_report import PHASE1_LINEUPS
 class MixedRuneBenchmarkTests(unittest.TestCase):
     def test_configurations_are_legal(self):
         configs = list(configurations())
-        self.assertEqual(len(configs), 72)
-        self.assertEqual(sum(len(set(sets)) == 2 for _, _, sets in configs), 46)
+        self.assertEqual(len(configs), len({key for key, _, _ in configs}))
+        self.assertTrue(any(wearer == "tsunade" and sets for _, wearer, sets in configs))
+        self.assertEqual(sum(len(set(sets)) == 2 for _, _, sets in configs),
+                         sum(len(sets) * (len(sets) - 1) // 2 for sets in
+                             ([name for name, wearers in MIXED_ELIGIBLE.items() if wearer in wearers]
+                              for wearer in {wearer for _, wearer, _ in configs})))
         for _, wearer, sets in configs[1:]:
             if not sets:
                 continue
