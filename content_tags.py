@@ -122,7 +122,7 @@ CHARACTERS = {
         exposed="effect.damage damage.mixed target.aoe target.enemy effect.mark effect.debuff effect.vulnerability support.vulnerability resource.sp resource.energy action.skill action.skill_attack",
         meteor_shower="effect.damage damage.mixed target.aoe resource.energy action.ultimate"),
     "tsunade": _profile("character", "tsunade", "role.dps dps.basic_attack dps.skill dps.skill_point dps.ultimate",
-        slow_start="effect.speed_boost",
+        momentum="effect.action_advance",
         basic="effect.damage damage.physical target.single resource.energy resource.sp effect.stun action.basic_attack",
         body_slam="effect.damage damage.physical target.blast effect.debuff effect.shred effect.physical_shred resource.sp resource.energy action.skill action.skill_attack",
         thrash="effect.damage damage.physical target.aoe effect.attack_boost resource.energy action.ultimate"),

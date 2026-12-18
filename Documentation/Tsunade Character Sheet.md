@@ -6,9 +6,9 @@
 |---:|---:|---:|---:|---:|
 | 150 | 30 | 4 | 2 | 10 |
 
-## Passive — Slow Start
+## Passive — Momentum
 
-After each Basic Attack, Skill or Ultimate, roll once. A 75% chance grants one stack and a 25% chance removes one stack. Stacks range from zero to five. Each stack increases base Speed by 50%, additively. Without Rune stats, Speed ranges from 10 to 35.
+When Tsunade uses a Basic Attack, Skill or Ultimate to attack, advance her action by 25% once per action, regardless of the number of targets. When an enemy attacks Tsunade, advance her action by 25% for that attacker. Multiple hits from the same attacker in one attack count once. Separate attacks count separately.
 
 ## Basic Attack
 

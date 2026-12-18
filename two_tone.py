@@ -184,7 +184,6 @@ class UnitState:
     blood_vitality_hp: int = 0
     blood_vitality_applied_turn: int = -1
 
-    slow_start_stacks: int = 0
     timed_attack_boosts: list[TimedAttackBoostState] = field(default_factory=list)
     attack_boost_percent: int = 0
     speed_boost_percent: int = 0
@@ -197,7 +196,7 @@ class UnitState:
 
     @property
     def effective_speed(self) -> int:
-        return round_ratio(self.spec.stats.speed * (100 + self.speed_boost_percent + 50 * self.slow_start_stacks), 100)
+        return round_ratio(self.spec.stats.speed * (100 + self.speed_boost_percent), 100)
 
     @property
     def effective_defenses(self) -> tuple[int, int]:
@@ -975,21 +974,22 @@ class _BattleCore:
                            "roll": roll, "success": roll <= chance})
         return roll <= chance, event
 
-    def _slow_start(self, actor: UnitState) -> None:
-        gain, event = self._tsunade_roll(actor, "tsunade.slow_start", 75, actor.spec.unit_id)
-        before = actor.slow_start_stacks
-        speed = actor.effective_speed
-        actor.slow_start_stacks = min(5, before + 1) if gain else max(0, before - 1)
-        if before != actor.slow_start_stacks:
-            self._emit("status.changed", "tsunade.slow_start", actor.spec.unit_id,
-                       actor.spec.unit_id, ["domain.status", "effect.buff", "effect.speed_boost"],
-                       amount={"stacks": actor.slow_start_stacks, "percent_per_stack": 50},
-                       state_change={"field": "slow_start_stacks", "before": before,
-                                     "after": actor.slow_start_stacks}, caused_by=[event])
-            self._emit("turn.speed_changed", "tsunade.slow_start", actor.spec.unit_id,
-                       actor.spec.unit_id, ["domain.turn_order", "effect.speed_boost"],
-                       state_change={"field": "effective_speed", "before": speed,
-                                     "after": actor.effective_speed}, caused_by=[event])
+    def _momentum(self, unit: UnitState, count: int, cause: str, reason: str) -> None:
+        if (not unit.alive or count <= 0
+                or "tsunade.momentum" in unit.spec.disabled_mechanics):
+            return
+        before = unit.action_progress
+        advance = 25 * count
+        unit.action_progress += Fraction(advance, 100)
+        self._emit("turn.progress_changed", "tsunade.momentum", unit.spec.unit_id,
+                   unit.spec.unit_id, ["domain.turn_order", "effect.action_advance", "target.self"],
+                   amount={"action_advance_percent": advance, "entity_count": count, "reason": reason},
+                   state_change={"field": "action_progress", "before": str(before),
+                                 "after": str(unit.action_progress)}, caused_by=[cause])
+        if before < 1 <= unit.action_progress:
+            self._emit("turn.ready", "tsunade.momentum", unit.spec.unit_id, unit.spec.unit_id,
+                       ["domain.turn_order", "trigger.action_advance"],
+                       amount={"action_progress": str(unit.action_progress)}, caused_by=[cause])
 
     def _tsunade_boost(self, actor: UnitState, cause: str) -> None:
         instance = f"evt_{self.sequence + 1:05d}"
@@ -1391,7 +1391,6 @@ class _BattleCore:
                     self.apply_stun(targets[0], 1, actor.spec.unit_id, caused_by=[event])
             self._change_energy(actor, 10, "tsunade.basic_attack")
             self._change_sp(1, "tsunade.basic_attack", actor.spec.unit_id)
-            self._slow_start(actor)
         elif actor.spec.character == "logan":
             targets = self._blast_targets(target_id)
             self._attack(actor, targets, "magical", 2,
@@ -1435,7 +1434,6 @@ class _BattleCore:
                     self.apply_shred(uid, 25, 2, actor.spec.unit_id, kind="physical",
                                      mechanic_id="tsunade.body_slam.shred", caused_by=[attack, event])
         self._change_energy(actor, 20, "tsunade.body_slam")
-        self._slow_start(actor)
 
     def _first_strike(self, actor: UnitState, target_id: str) -> None:
         if self.skill_points < 1:
@@ -1703,7 +1701,6 @@ class _BattleCore:
                                                  actor.spec.unit_id)
             if success and actor.alive:
                 self._tsunade_boost(actor, event)
-            self._slow_start(actor)
         elif actor.spec.character == "logan":
             targets = self._living_ids("enemy")
             if not targets:
@@ -1940,6 +1937,14 @@ class _BattleCore:
             self.apply_echo(echo_source_id or actor.spec.unit_id, source_damage_events, echo_percent)
         if trigger_follow_up and actor.spec.side == "ally" and actor.spec.character != "soul":
             self._trigger_soul_follow_up(affected, action_id)
+        if (actor.spec.character == "tsunade" and mechanic_id in {
+                "tsunade.basic_attack", "tsunade.body_slam", "tsunade.thrash"}):
+            if any(self.units[uid].spec.side != actor.spec.side for uid in affected):
+                self._momentum(actor, 1, action_id, "attack_action")
+        for uid in dict.fromkeys(affected):
+            target = self.units[uid]
+            if target.spec.character == "tsunade" and target.spec.side != actor.spec.side:
+                self._momentum(target, 1, action_id, "attacked_by_entity")
         return action_id
 
     def _remove_source_taunts(self, source: UnitState) -> None:

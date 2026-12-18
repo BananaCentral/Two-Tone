@@ -157,7 +157,7 @@ class _Dependencies:
                            for uid, value in amount["starting_energy"].items()
                            if uid in self.allies}
             self.rates = {uid: Fraction(rate) for uid, rate in amount["rotation_values"].items()}
-        elif kind == "turn.progress_changed" and actor in self.allies and target != actor:
+        elif kind == "turn.progress_changed" and actor in self.allies:
             before = Fraction(event["state_change"]["before"])
             after = Fraction(event["state_change"]["after"])
             for source in self.allies:
@@ -166,7 +166,8 @@ class _Dependencies:
                 key = (source, target)
                 if key not in self.progress:
                     self.progress[key] = before
-                if source != actor:
+                if source != actor and not any(
+                        source in self.action_gates.get(cause, set()) for cause in event["caused_by"]):
                     self.progress[key] += after - before
         elif kind == "turn.started":
             gates = set()

@@ -16,7 +16,7 @@ The initial engine supports:
 - Phase 1 Grunt enemies Monkey, Goblin, and Slime, with Banana Peel, Pursuit, and Residue.
 - Basic Attacks, Soul's Enhance and Follow Up, Dawn's Sponsor and Investment,
   Dylan's First Strike, Lethality, and Ambush, and Luna's Ricochet, Exposed,
-  Vulnerability, and Meteor Shower, plus Tsunade's Slow Start, Body Slam and Thrash.
+  Vulnerability, and Meteor Shower, plus Tsunade's Momentum, Body Slam and Thrash.
 - Physical, Magical, Mixed, and True damage; percentage-based defense;
   Vulnerability; hit energy; Skill Point and Ultimate energy changes.
 - Mark lifecycle, timed Vulnerability sources, threshold-based execution, and

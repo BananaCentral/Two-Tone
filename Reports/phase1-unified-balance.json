@@ -242,11 +242,11 @@
   },
   "character_ratings": {
     "dawn": {
-      "actual_hpi": 143,
+      "actual_hpi": 141,
       "quota": 125,
-      "hpi_score": 57,
-      "win_rate": 80,
-      "overall_rating": 69,
+      "hpi_score": 56,
+      "win_rate": 83,
+      "overall_rating": 70,
       "formation_count": 5,
       "best_rune": {
         "build": "dawn.eternal_sun",
@@ -256,16 +256,16 @@
           "eternal_sun",
           "eternal_sun"
         ],
-        "rune_rating": 75.34,
-        "elite_win_rate": 86.49,
-        "boss_win_rate": 64.18
+        "rune_rating": 77.78,
+        "elite_win_rate": 90.4,
+        "boss_win_rate": 65.16
       }
     },
     "dylan": {
-      "actual_hpi": 161,
+      "actual_hpi": 152,
       "quota": 125,
-      "hpi_score": 64,
-      "win_rate": 77,
+      "hpi_score": 61,
+      "win_rate": 80,
       "overall_rating": 71,
       "formation_count": 5,
       "best_rune": {
@@ -276,17 +276,17 @@
           "eternal_sun",
           "eternal_sun"
         ],
-        "rune_rating": 70.22,
-        "elite_win_rate": 82.49,
-        "boss_win_rate": 57.96
+        "rune_rating": 74.05,
+        "elite_win_rate": 88.18,
+        "boss_win_rate": 59.91
       }
     },
     "logan": {
-      "actual_hpi": 159,
+      "actual_hpi": 161,
       "quota": 125,
       "hpi_score": 64,
-      "win_rate": 80,
-      "overall_rating": 72,
+      "win_rate": 83,
+      "overall_rating": 74,
       "formation_count": 5,
       "best_rune": {
         "build": "logan.unity+eternal_sun",
@@ -296,17 +296,17 @@
           "eternal_sun",
           "eternal_sun"
         ],
-        "rune_rating": 70.8,
-        "elite_win_rate": 83.73,
-        "boss_win_rate": 57.87
+        "rune_rating": 74.72,
+        "elite_win_rate": 89.16,
+        "boss_win_rate": 60.27
       }
     },
     "luna": {
-      "actual_hpi": 136,
+      "actual_hpi": 130,
       "quota": 125,
-      "hpi_score": 54,
-      "win_rate": 77,
-      "overall_rating": 66,
+      "hpi_score": 52,
+      "win_rate": 81,
+      "overall_rating": 67,
       "formation_count": 5,
       "best_rune": {
         "build": "luna.dark_matter+eternal_sun",
@@ -316,16 +316,16 @@
           "eternal_sun",
           "eternal_sun"
         ],
-        "rune_rating": 68.22,
-        "elite_win_rate": 80.71,
-        "boss_win_rate": 55.73
+        "rune_rating": 73.07,
+        "elite_win_rate": 86.67,
+        "boss_win_rate": 59.47
       }
     },
     "soul": {
-      "actual_hpi": 142,
+      "actual_hpi": 132,
       "quota": 125,
-      "hpi_score": 57,
-      "win_rate": 79,
+      "hpi_score": 53,
+      "win_rate": 82,
       "overall_rating": 68,
       "formation_count": 5,
       "best_rune": {
@@ -336,29 +336,29 @@
           "eternal_sun",
           "eternal_sun"
         ],
-        "rune_rating": 70.53,
-        "elite_win_rate": 81.96,
-        "boss_win_rate": 59.11
+        "rune_rating": 74.05,
+        "elite_win_rate": 86.49,
+        "boss_win_rate": 61.6
       }
     },
     "tsunade": {
-      "actual_hpi": 61,
+      "actual_hpi": 127,
       "quota": 125,
-      "hpi_score": 24,
-      "win_rate": 78,
-      "overall_rating": 51,
+      "hpi_score": 51,
+      "win_rate": 86,
+      "overall_rating": 69,
       "formation_count": 5,
       "best_rune": {
-        "build": "tsunade.dark_matter+eternal_sun",
+        "build": "tsunade.aftermath",
         "sets": [
-          "dark_matter",
-          "dark_matter",
-          "eternal_sun",
-          "eternal_sun"
+          "aftermath",
+          "aftermath",
+          "aftermath",
+          "aftermath"
         ],
-        "rune_rating": 68.8,
-        "elite_win_rate": 82.31,
-        "boss_win_rate": 55.29
+        "rune_rating": 78.94,
+        "elite_win_rate": 96.09,
+        "boss_win_rate": 61.78
       }
     }
   },
@@ -598,63 +598,63 @@
             "wins": 1125,
             "battles": 1125,
             "hpi_sum_by_actor": {
-              "dawn": 135838,
-              "dylan": 74249,
-              "logan": 99207,
-              "soul": 139220,
-              "luna": 92518,
-              "tsunade": 18933
+              "dawn": 136215,
+              "dylan": 74107,
+              "logan": 96380,
+              "soul": 131426,
+              "luna": 92089,
+              "tsunade": 29757
             },
             "win_rate_percent": 100.0,
             "mean_hpi_by_actor": {
-              "dawn": 120.74,
-              "dylan": 66.0,
-              "logan": 88.18,
-              "soul": 123.75,
-              "luna": 82.24,
-              "tsunade": 16.83
+              "dawn": 121.08,
+              "dylan": 65.87,
+              "logan": 85.67,
+              "soul": 116.82,
+              "luna": 81.86,
+              "tsunade": 26.45
             }
           },
           "elite": {
-            "wins": 911,
+            "wins": 972,
             "battles": 1125,
             "hpi_sum_by_actor": {
-              "dawn": 143969,
-              "dylan": 61713,
-              "logan": 118014,
-              "soul": 154944,
-              "luna": 75981,
-              "tsunade": 31499
+              "dawn": 136198,
+              "dylan": 61583,
+              "logan": 116598,
+              "soul": 141904,
+              "luna": 73311,
+              "tsunade": 68057
             },
-            "win_rate_percent": 80.98,
+            "win_rate_percent": 86.4,
             "mean_hpi_by_actor": {
-              "dawn": 127.97,
-              "dylan": 54.86,
-              "logan": 104.9,
-              "soul": 137.73,
-              "luna": 67.54,
-              "tsunade": 28.0
+              "dawn": 121.06,
+              "dylan": 54.74,
+              "logan": 103.64,
+              "soul": 126.14,
+              "luna": 65.17,
+              "tsunade": 60.5
             }
           },
           "boss": {
-            "wins": 643,
+            "wins": 678,
             "battles": 1125,
             "hpi_sum_by_actor": {
-              "dawn": 208425,
-              "dylan": 67159,
-              "logan": 142171,
-              "soul": 186695,
-              "luna": 103707,
-              "tsunade": 33141
+              "dawn": 202162,
+              "dylan": 66458,
+              "logan": 146024,
+              "soul": 173241,
+              "luna": 103038,
+              "tsunade": 79007
             },
-            "win_rate_percent": 57.16,
+            "win_rate_percent": 60.27,
             "mean_hpi_by_actor": {
-              "dawn": 185.27,
-              "dylan": 59.7,
-              "logan": 126.37,
-              "soul": 165.95,
-              "luna": 92.18,
-              "tsunade": 29.46
+              "dawn": 179.7,
+              "dylan": 59.07,
+              "logan": 129.8,
+              "soul": 153.99,
+              "luna": 91.59,
+              "tsunade": 70.23
             }
           }
         },
@@ -662,30 +662,30 @@
           "dawn,dylan,logan,soul": {
             "wins": 552,
             "battles": 675,
-            "wearer_hpi": 89846
+            "wearer_hpi": 87932
           },
           "dawn,dylan,luna,soul": {
             "wins": 504,
             "battles": 675,
-            "wearer_hpi": 105087
+            "wearer_hpi": 105071
           },
           "dawn,logan,luna,soul": {
             "wins": 554,
             "battles": 675,
-            "wearer_hpi": 97488
+            "wearer_hpi": 95524
           },
           "dawn,logan,soul,tsunade": {
-            "wins": 569,
+            "wins": 600,
             "battles": 675,
-            "wearer_hpi": 89411
+            "wearer_hpi": 65725
           },
           "dawn,luna,soul,tsunade": {
-            "wins": 500,
+            "wins": 565,
             "battles": 675,
-            "wearer_hpi": 99027
+            "wearer_hpi": 92319
           }
         },
-        "elite_boss_win_percent": 69.07
+        "elite_boss_win_percent": 73.34
       },
       "soul.recycle": {
         "wearer": "soul",
@@ -704,17 +704,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 890,
+            "wins": 959,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 79.11,
+            "win_rate_percent": 85.24,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 615,
+            "wins": 646,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 54.67,
+            "win_rate_percent": 57.42,
             "mean_hpi_by_actor": {}
           }
         },
@@ -735,17 +735,17 @@
             "wearer_hpi": null
           },
           "dawn,logan,soul,tsunade": {
-            "wins": 563,
+            "wins": 597,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,luna,soul,tsunade": {
-            "wins": 493,
+            "wins": 559,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 66.89
+        "elite_boss_win_percent": 71.33
       },
       "soul.dark_matter": {
         "wearer": "soul",
@@ -764,17 +764,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 917,
+            "wins": 983,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 81.51,
+            "win_rate_percent": 87.38,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 650,
+            "wins": 682,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 57.78,
+            "win_rate_percent": 60.62,
             "mean_hpi_by_actor": {}
           }
         },
@@ -795,722 +795,20 @@
             "wearer_hpi": null
           },
           "dawn,logan,soul,tsunade": {
-            "wins": 565,
+            "wins": 602,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,luna,soul,tsunade": {
-            "wins": 504,
+            "wins": 565,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 69.65
+        "elite_boss_win_percent": 74.0
       },
       "soul.eternal_sun": {
         "wearer": "soul",
-        "sets": [
-          "eternal_sun",
-          "eternal_sun",
-          "eternal_sun",
-          "eternal_sun"
-        ],
-        "tiers": {
-          "grunt": {
-            "wins": 1125,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 100.0,
-            "mean_hpi_by_actor": {}
-          },
-          "elite": {
-            "wins": 922,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 81.96,
-            "mean_hpi_by_actor": {}
-          },
-          "boss": {
-            "wins": 665,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 59.11,
-            "mean_hpi_by_actor": {}
-          }
-        },
-        "by_team": {
-          "dawn,logan,luna,soul": {
-            "wins": 565,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,dylan,logan,soul": {
-            "wins": 543,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,dylan,luna,soul": {
-            "wins": 500,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,logan,soul,tsunade": {
-            "wins": 580,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,luna,soul,tsunade": {
-            "wins": 524,
-            "battles": 675,
-            "wearer_hpi": null
-          }
-        },
-        "elite_boss_win_percent": 70.53
-      },
-      "soul.amplify+recycle": {
-        "wearer": "soul",
-        "sets": [
-          "amplify",
-          "amplify",
-          "recycle",
-          "recycle"
-        ],
-        "tiers": {
-          "grunt": {
-            "wins": 1125,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 100.0,
-            "mean_hpi_by_actor": {}
-          },
-          "elite": {
-            "wins": 898,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 79.82,
-            "mean_hpi_by_actor": {}
-          },
-          "boss": {
-            "wins": 639,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 56.8,
-            "mean_hpi_by_actor": {}
-          }
-        },
-        "by_team": {
-          "dawn,logan,luna,soul": {
-            "wins": 555,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,dylan,logan,soul": {
-            "wins": 546,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,dylan,luna,soul": {
-            "wins": 501,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,logan,soul,tsunade": {
-            "wins": 569,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,luna,soul,tsunade": {
-            "wins": 491,
-            "battles": 675,
-            "wearer_hpi": null
-          }
-        },
-        "elite_boss_win_percent": 68.31
-      },
-      "soul.amplify+dark_matter": {
-        "wearer": "soul",
-        "sets": [
-          "amplify",
-          "amplify",
-          "dark_matter",
-          "dark_matter"
-        ],
-        "tiers": {
-          "grunt": {
-            "wins": 1125,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 100.0,
-            "mean_hpi_by_actor": {}
-          },
-          "elite": {
-            "wins": 912,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 81.07,
-            "mean_hpi_by_actor": {}
-          },
-          "boss": {
-            "wins": 651,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 57.87,
-            "mean_hpi_by_actor": {}
-          }
-        },
-        "by_team": {
-          "dawn,logan,luna,soul": {
-            "wins": 565,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,dylan,logan,soul": {
-            "wins": 553,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,dylan,luna,soul": {
-            "wins": 503,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,logan,soul,tsunade": {
-            "wins": 569,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,luna,soul,tsunade": {
-            "wins": 498,
-            "battles": 675,
-            "wearer_hpi": null
-          }
-        },
-        "elite_boss_win_percent": 69.47
-      },
-      "soul.amplify+eternal_sun": {
-        "wearer": "soul",
-        "sets": [
-          "amplify",
-          "amplify",
-          "eternal_sun",
-          "eternal_sun"
-        ],
-        "tiers": {
-          "grunt": {
-            "wins": 1125,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 100.0,
-            "mean_hpi_by_actor": {}
-          },
-          "elite": {
-            "wins": 916,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 81.42,
-            "mean_hpi_by_actor": {}
-          },
-          "boss": {
-            "wins": 645,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 57.33,
-            "mean_hpi_by_actor": {}
-          }
-        },
-        "by_team": {
-          "dawn,logan,luna,soul": {
-            "wins": 553,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,dylan,logan,soul": {
-            "wins": 551,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,dylan,luna,soul": {
-            "wins": 505,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,logan,soul,tsunade": {
-            "wins": 577,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,luna,soul,tsunade": {
-            "wins": 500,
-            "battles": 675,
-            "wearer_hpi": null
-          }
-        },
-        "elite_boss_win_percent": 69.38
-      },
-      "soul.recycle+dark_matter": {
-        "wearer": "soul",
-        "sets": [
-          "recycle",
-          "recycle",
-          "dark_matter",
-          "dark_matter"
-        ],
-        "tiers": {
-          "grunt": {
-            "wins": 1125,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 100.0,
-            "mean_hpi_by_actor": {}
-          },
-          "elite": {
-            "wins": 903,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 80.27,
-            "mean_hpi_by_actor": {}
-          },
-          "boss": {
-            "wins": 631,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 56.09,
-            "mean_hpi_by_actor": {}
-          }
-        },
-        "by_team": {
-          "dawn,logan,luna,soul": {
-            "wins": 556,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,dylan,logan,soul": {
-            "wins": 544,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,dylan,luna,soul": {
-            "wins": 498,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,logan,soul,tsunade": {
-            "wins": 563,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,luna,soul,tsunade": {
-            "wins": 498,
-            "battles": 675,
-            "wearer_hpi": null
-          }
-        },
-        "elite_boss_win_percent": 68.18
-      },
-      "soul.recycle+eternal_sun": {
-        "wearer": "soul",
-        "sets": [
-          "recycle",
-          "recycle",
-          "eternal_sun",
-          "eternal_sun"
-        ],
-        "tiers": {
-          "grunt": {
-            "wins": 1125,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 100.0,
-            "mean_hpi_by_actor": {}
-          },
-          "elite": {
-            "wins": 910,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 80.89,
-            "mean_hpi_by_actor": {}
-          },
-          "boss": {
-            "wins": 624,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 55.47,
-            "mean_hpi_by_actor": {}
-          }
-        },
-        "by_team": {
-          "dawn,logan,luna,soul": {
-            "wins": 545,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,dylan,logan,soul": {
-            "wins": 545,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,dylan,luna,soul": {
-            "wins": 494,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,logan,soul,tsunade": {
-            "wins": 571,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,luna,soul,tsunade": {
-            "wins": 504,
-            "battles": 675,
-            "wearer_hpi": null
-          }
-        },
-        "elite_boss_win_percent": 68.18
-      },
-      "soul.dark_matter+eternal_sun": {
-        "wearer": "soul",
-        "sets": [
-          "dark_matter",
-          "dark_matter",
-          "eternal_sun",
-          "eternal_sun"
-        ],
-        "tiers": {
-          "grunt": {
-            "wins": 1125,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 100.0,
-            "mean_hpi_by_actor": {}
-          },
-          "elite": {
-            "wins": 923,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 82.04,
-            "mean_hpi_by_actor": {}
-          },
-          "boss": {
-            "wins": 646,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 57.42,
-            "mean_hpi_by_actor": {}
-          }
-        },
-        "by_team": {
-          "dawn,logan,luna,soul": {
-            "wins": 556,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,dylan,logan,soul": {
-            "wins": 550,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,dylan,luna,soul": {
-            "wins": 503,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,logan,soul,tsunade": {
-            "wins": 574,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,luna,soul,tsunade": {
-            "wins": 511,
-            "battles": 675,
-            "wearer_hpi": null
-          }
-        },
-        "elite_boss_win_percent": 69.73
-      },
-      "dawn.amplify": {
-        "wearer": "dawn",
-        "sets": [
-          "amplify",
-          "amplify",
-          "amplify",
-          "amplify"
-        ],
-        "tiers": {
-          "grunt": {
-            "wins": 1125,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 100.0,
-            "mean_hpi_by_actor": {}
-          },
-          "elite": {
-            "wins": 927,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 82.4,
-            "mean_hpi_by_actor": {}
-          },
-          "boss": {
-            "wins": 621,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 55.2,
-            "mean_hpi_by_actor": {}
-          }
-        },
-        "by_team": {
-          "dawn,dylan,logan,luna": {
-            "wins": 516,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,logan,luna,soul": {
-            "wins": 546,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,logan,luna,tsunade": {
-            "wins": 542,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,dylan,logan,soul": {
-            "wins": 542,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,dylan,logan,tsunade": {
-            "wins": 527,
-            "battles": 675,
-            "wearer_hpi": null
-          }
-        },
-        "elite_boss_win_percent": 68.8
-      },
-      "dawn.recycle": {
-        "wearer": "dawn",
-        "sets": [
-          "recycle",
-          "recycle",
-          "recycle",
-          "recycle"
-        ],
-        "tiers": {
-          "grunt": {
-            "wins": 1125,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 100.0,
-            "mean_hpi_by_actor": {}
-          },
-          "elite": {
-            "wins": 908,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 80.71,
-            "mean_hpi_by_actor": {}
-          },
-          "boss": {
-            "wins": 612,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 54.4,
-            "mean_hpi_by_actor": {}
-          }
-        },
-        "by_team": {
-          "dawn,dylan,logan,luna": {
-            "wins": 505,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,logan,luna,soul": {
-            "wins": 546,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,logan,luna,tsunade": {
-            "wins": 533,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,dylan,logan,soul": {
-            "wins": 539,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,dylan,logan,tsunade": {
-            "wins": 522,
-            "battles": 675,
-            "wearer_hpi": null
-          }
-        },
-        "elite_boss_win_percent": 67.55
-      },
-      "dawn.unity": {
-        "wearer": "dawn",
-        "sets": [
-          "unity",
-          "unity",
-          "unity",
-          "unity"
-        ],
-        "tiers": {
-          "grunt": {
-            "wins": 1125,
-            "battles": 1125,
-            "hpi_sum_by_actor": {
-              "dawn": 133227,
-              "dylan": 124263,
-              "logan": 140154,
-              "luna": 91373,
-              "soul": 51982,
-              "tsunade": 19589
-            },
-            "win_rate_percent": 100.0,
-            "mean_hpi_by_actor": {
-              "dawn": 118.42,
-              "dylan": 110.46,
-              "logan": 124.58,
-              "luna": 81.22,
-              "soul": 46.21,
-              "tsunade": 17.41
-            }
-          },
-          "elite": {
-            "wins": 935,
-            "battles": 1125,
-            "hpi_sum_by_actor": {
-              "dawn": 149629,
-              "dylan": 97137,
-              "logan": 183960,
-              "luna": 77975,
-              "soul": 58320,
-              "tsunade": 21276
-            },
-            "win_rate_percent": 83.11,
-            "mean_hpi_by_actor": {
-              "dawn": 133.0,
-              "dylan": 86.34,
-              "logan": 163.52,
-              "luna": 69.31,
-              "soul": 51.84,
-              "tsunade": 18.91
-            }
-          },
-          "boss": {
-            "wins": 647,
-            "battles": 1125,
-            "hpi_sum_by_actor": {
-              "dawn": 198613,
-              "dylan": 115272,
-              "logan": 213890,
-              "luna": 103849,
-              "soul": 77032,
-              "tsunade": 34854
-            },
-            "win_rate_percent": 57.51,
-            "mean_hpi_by_actor": {
-              "dawn": 176.54,
-              "dylan": 102.46,
-              "logan": 190.12,
-              "luna": 92.31,
-              "soul": 68.47,
-              "tsunade": 30.98
-            }
-          }
-        },
-        "by_team": {
-          "dawn,dylan,logan,luna": {
-            "wins": 514,
-            "battles": 675,
-            "wearer_hpi": 91116
-          },
-          "dawn,dylan,logan,soul": {
-            "wins": 552,
-            "battles": 675,
-            "wearer_hpi": 82554
-          },
-          "dawn,dylan,logan,tsunade": {
-            "wins": 535,
-            "battles": 675,
-            "wearer_hpi": 98479
-          },
-          "dawn,logan,luna,soul": {
-            "wins": 554,
-            "battles": 675,
-            "wearer_hpi": 92080
-          },
-          "dawn,logan,luna,tsunade": {
-            "wins": 552,
-            "battles": 675,
-            "wearer_hpi": 117240
-          }
-        },
-        "elite_boss_win_percent": 70.31
-      },
-      "dawn.dark_matter": {
-        "wearer": "dawn",
-        "sets": [
-          "dark_matter",
-          "dark_matter",
-          "dark_matter",
-          "dark_matter"
-        ],
-        "tiers": {
-          "grunt": {
-            "wins": 1125,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 100.0,
-            "mean_hpi_by_actor": {}
-          },
-          "elite": {
-            "wins": 912,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 81.07,
-            "mean_hpi_by_actor": {}
-          },
-          "boss": {
-            "wins": 627,
-            "battles": 1125,
-            "hpi_sum_by_actor": {},
-            "win_rate_percent": 55.73,
-            "mean_hpi_by_actor": {}
-          }
-        },
-        "by_team": {
-          "dawn,dylan,logan,luna": {
-            "wins": 510,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,logan,luna,soul": {
-            "wins": 547,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,logan,luna,tsunade": {
-            "wins": 539,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,dylan,logan,soul": {
-            "wins": 541,
-            "battles": 675,
-            "wearer_hpi": null
-          },
-          "dawn,dylan,logan,tsunade": {
-            "wins": 527,
-            "battles": 675,
-            "wearer_hpi": null
-          }
-        },
-        "elite_boss_win_percent": 68.4
-      },
-      "dawn.eternal_sun": {
-        "wearer": "dawn",
         "sets": [
           "eternal_sun",
           "eternal_sun",
@@ -1533,10 +831,712 @@
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 722,
+            "wins": 693,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 64.18,
+            "win_rate_percent": 61.6,
+            "mean_hpi_by_actor": {}
+          }
+        },
+        "by_team": {
+          "dawn,logan,luna,soul": {
+            "wins": 565,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,logan,soul": {
+            "wins": 543,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 500,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,logan,soul,tsunade": {
+            "wins": 608,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,luna,soul,tsunade": {
+            "wins": 575,
+            "battles": 675,
+            "wearer_hpi": null
+          }
+        },
+        "elite_boss_win_percent": 74.05
+      },
+      "soul.amplify+recycle": {
+        "wearer": "soul",
+        "sets": [
+          "amplify",
+          "amplify",
+          "recycle",
+          "recycle"
+        ],
+        "tiers": {
+          "grunt": {
+            "wins": 1125,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 100.0,
+            "mean_hpi_by_actor": {}
+          },
+          "elite": {
+            "wins": 963,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 85.6,
+            "mean_hpi_by_actor": {}
+          },
+          "boss": {
+            "wins": 676,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 60.09,
+            "mean_hpi_by_actor": {}
+          }
+        },
+        "by_team": {
+          "dawn,logan,luna,soul": {
+            "wins": 555,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,logan,soul": {
+            "wins": 546,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 501,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,logan,soul,tsunade": {
+            "wins": 599,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,luna,soul,tsunade": {
+            "wins": 563,
+            "battles": 675,
+            "wearer_hpi": null
+          }
+        },
+        "elite_boss_win_percent": 72.84
+      },
+      "soul.amplify+dark_matter": {
+        "wearer": "soul",
+        "sets": [
+          "amplify",
+          "amplify",
+          "dark_matter",
+          "dark_matter"
+        ],
+        "tiers": {
+          "grunt": {
+            "wins": 1125,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 100.0,
+            "mean_hpi_by_actor": {}
+          },
+          "elite": {
+            "wins": 974,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 86.58,
+            "mean_hpi_by_actor": {}
+          },
+          "boss": {
+            "wins": 689,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 61.24,
+            "mean_hpi_by_actor": {}
+          }
+        },
+        "by_team": {
+          "dawn,logan,luna,soul": {
+            "wins": 565,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,logan,soul": {
+            "wins": 553,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 503,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,logan,soul,tsunade": {
+            "wins": 601,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,luna,soul,tsunade": {
+            "wins": 566,
+            "battles": 675,
+            "wearer_hpi": null
+          }
+        },
+        "elite_boss_win_percent": 73.91
+      },
+      "soul.amplify+eternal_sun": {
+        "wearer": "soul",
+        "sets": [
+          "amplify",
+          "amplify",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "tiers": {
+          "grunt": {
+            "wins": 1125,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 100.0,
+            "mean_hpi_by_actor": {}
+          },
+          "elite": {
+            "wins": 969,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 86.13,
+            "mean_hpi_by_actor": {}
+          },
+          "boss": {
+            "wins": 675,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 60.0,
+            "mean_hpi_by_actor": {}
+          }
+        },
+        "by_team": {
+          "dawn,logan,luna,soul": {
+            "wins": 553,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,logan,soul": {
+            "wins": 551,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 505,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,logan,soul,tsunade": {
+            "wins": 600,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,luna,soul,tsunade": {
+            "wins": 560,
+            "battles": 675,
+            "wearer_hpi": null
+          }
+        },
+        "elite_boss_win_percent": 73.06
+      },
+      "soul.recycle+dark_matter": {
+        "wearer": "soul",
+        "sets": [
+          "recycle",
+          "recycle",
+          "dark_matter",
+          "dark_matter"
+        ],
+        "tiers": {
+          "grunt": {
+            "wins": 1125,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 100.0,
+            "mean_hpi_by_actor": {}
+          },
+          "elite": {
+            "wins": 972,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 86.4,
+            "mean_hpi_by_actor": {}
+          },
+          "boss": {
+            "wins": 663,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 58.93,
+            "mean_hpi_by_actor": {}
+          }
+        },
+        "by_team": {
+          "dawn,logan,luna,soul": {
+            "wins": 556,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,logan,soul": {
+            "wins": 544,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 498,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,logan,soul,tsunade": {
+            "wins": 599,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,luna,soul,tsunade": {
+            "wins": 563,
+            "battles": 675,
+            "wearer_hpi": null
+          }
+        },
+        "elite_boss_win_percent": 72.67
+      },
+      "soul.recycle+eternal_sun": {
+        "wearer": "soul",
+        "sets": [
+          "recycle",
+          "recycle",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "tiers": {
+          "grunt": {
+            "wins": 1125,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 100.0,
+            "mean_hpi_by_actor": {}
+          },
+          "elite": {
+            "wins": 965,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 85.78,
+            "mean_hpi_by_actor": {}
+          },
+          "boss": {
+            "wins": 652,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 57.96,
+            "mean_hpi_by_actor": {}
+          }
+        },
+        "by_team": {
+          "dawn,logan,luna,soul": {
+            "wins": 545,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,logan,soul": {
+            "wins": 545,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 494,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,logan,soul,tsunade": {
+            "wins": 597,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,luna,soul,tsunade": {
+            "wins": 561,
+            "battles": 675,
+            "wearer_hpi": null
+          }
+        },
+        "elite_boss_win_percent": 71.87
+      },
+      "soul.dark_matter+eternal_sun": {
+        "wearer": "soul",
+        "sets": [
+          "dark_matter",
+          "dark_matter",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "tiers": {
+          "grunt": {
+            "wins": 1125,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 100.0,
+            "mean_hpi_by_actor": {}
+          },
+          "elite": {
+            "wins": 977,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 86.84,
+            "mean_hpi_by_actor": {}
+          },
+          "boss": {
+            "wins": 676,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 60.09,
+            "mean_hpi_by_actor": {}
+          }
+        },
+        "by_team": {
+          "dawn,logan,luna,soul": {
+            "wins": 556,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,logan,soul": {
+            "wins": 550,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 503,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,logan,soul,tsunade": {
+            "wins": 603,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,luna,soul,tsunade": {
+            "wins": 566,
+            "battles": 675,
+            "wearer_hpi": null
+          }
+        },
+        "elite_boss_win_percent": 73.47
+      },
+      "dawn.amplify": {
+        "wearer": "dawn",
+        "sets": [
+          "amplify",
+          "amplify",
+          "amplify",
+          "amplify"
+        ],
+        "tiers": {
+          "grunt": {
+            "wins": 1125,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 100.0,
+            "mean_hpi_by_actor": {}
+          },
+          "elite": {
+            "wins": 996,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 88.53,
+            "mean_hpi_by_actor": {}
+          },
+          "boss": {
+            "wins": 646,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 57.42,
+            "mean_hpi_by_actor": {}
+          }
+        },
+        "by_team": {
+          "dawn,dylan,logan,luna": {
+            "wins": 516,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,logan,luna,soul": {
+            "wins": 546,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,logan,luna,tsunade": {
+            "wins": 590,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,logan,soul": {
+            "wins": 542,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,logan,tsunade": {
+            "wins": 573,
+            "battles": 675,
+            "wearer_hpi": null
+          }
+        },
+        "elite_boss_win_percent": 72.97
+      },
+      "dawn.recycle": {
+        "wearer": "dawn",
+        "sets": [
+          "recycle",
+          "recycle",
+          "recycle",
+          "recycle"
+        ],
+        "tiers": {
+          "grunt": {
+            "wins": 1125,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 100.0,
+            "mean_hpi_by_actor": {}
+          },
+          "elite": {
+            "wins": 980,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 87.11,
+            "mean_hpi_by_actor": {}
+          },
+          "boss": {
+            "wins": 649,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 57.69,
+            "mean_hpi_by_actor": {}
+          }
+        },
+        "by_team": {
+          "dawn,dylan,logan,luna": {
+            "wins": 505,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,logan,luna,soul": {
+            "wins": 546,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,logan,luna,tsunade": {
+            "wins": 588,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,logan,soul": {
+            "wins": 539,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,logan,tsunade": {
+            "wins": 576,
+            "battles": 675,
+            "wearer_hpi": null
+          }
+        },
+        "elite_boss_win_percent": 72.4
+      },
+      "dawn.unity": {
+        "wearer": "dawn",
+        "sets": [
+          "unity",
+          "unity",
+          "unity",
+          "unity"
+        ],
+        "tiers": {
+          "grunt": {
+            "wins": 1125,
+            "battles": 1125,
+            "hpi_sum_by_actor": {
+              "dawn": 136069,
+              "dylan": 120337,
+              "logan": 138849,
+              "luna": 87892,
+              "soul": 51580,
+              "tsunade": 25839
+            },
+            "win_rate_percent": 100.0,
+            "mean_hpi_by_actor": {
+              "dawn": 120.95,
+              "dylan": 106.97,
+              "logan": 123.42,
+              "luna": 78.13,
+              "soul": 45.85,
+              "tsunade": 22.97
+            }
+          },
+          "elite": {
+            "wins": 997,
+            "battles": 1125,
+            "hpi_sum_by_actor": {
+              "dawn": 140874,
+              "dylan": 89963,
+              "logan": 179625,
+              "luna": 71500,
+              "soul": 57122,
+              "tsunade": 63033
+            },
+            "win_rate_percent": 88.62,
+            "mean_hpi_by_actor": {
+              "dawn": 125.22,
+              "dylan": 79.97,
+              "logan": 159.67,
+              "luna": 63.56,
+              "soul": 50.78,
+              "tsunade": 56.03
+            }
+          },
+          "boss": {
+            "wins": 677,
+            "battles": 1125,
+            "hpi_sum_by_actor": {
+              "dawn": 197755,
+              "dylan": 102991,
+              "logan": 225382,
+              "luna": 94529,
+              "soul": 74754,
+              "tsunade": 75342
+            },
+            "win_rate_percent": 60.18,
+            "mean_hpi_by_actor": {
+              "dawn": 175.78,
+              "dylan": 91.55,
+              "logan": 200.34,
+              "luna": 84.03,
+              "soul": 66.45,
+              "tsunade": 66.97
+            }
+          }
+        },
+        "by_team": {
+          "dawn,dylan,logan,luna": {
+            "wins": 514,
+            "battles": 675,
+            "wearer_hpi": 93061
+          },
+          "dawn,dylan,logan,soul": {
+            "wins": 552,
+            "battles": 675,
+            "wearer_hpi": 83799
+          },
+          "dawn,dylan,logan,tsunade": {
+            "wins": 583,
+            "battles": 675,
+            "wearer_hpi": 96450
+          },
+          "dawn,logan,luna,soul": {
+            "wins": 554,
+            "battles": 675,
+            "wearer_hpi": 93922
+          },
+          "dawn,logan,luna,tsunade": {
+            "wins": 596,
+            "battles": 675,
+            "wearer_hpi": 107466
+          }
+        },
+        "elite_boss_win_percent": 74.4
+      },
+      "dawn.dark_matter": {
+        "wearer": "dawn",
+        "sets": [
+          "dark_matter",
+          "dark_matter",
+          "dark_matter",
+          "dark_matter"
+        ],
+        "tiers": {
+          "grunt": {
+            "wins": 1125,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 100.0,
+            "mean_hpi_by_actor": {}
+          },
+          "elite": {
+            "wins": 984,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 87.47,
+            "mean_hpi_by_actor": {}
+          },
+          "boss": {
+            "wins": 657,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 58.4,
+            "mean_hpi_by_actor": {}
+          }
+        },
+        "by_team": {
+          "dawn,dylan,logan,luna": {
+            "wins": 510,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,logan,luna,soul": {
+            "wins": 547,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,logan,luna,tsunade": {
+            "wins": 588,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,logan,soul": {
+            "wins": 541,
+            "battles": 675,
+            "wearer_hpi": null
+          },
+          "dawn,dylan,logan,tsunade": {
+            "wins": 580,
+            "battles": 675,
+            "wearer_hpi": null
+          }
+        },
+        "elite_boss_win_percent": 72.94
+      },
+      "dawn.eternal_sun": {
+        "wearer": "dawn",
+        "sets": [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "tiers": {
+          "grunt": {
+            "wins": 1125,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 100.0,
+            "mean_hpi_by_actor": {}
+          },
+          "elite": {
+            "wins": 1017,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 90.4,
+            "mean_hpi_by_actor": {}
+          },
+          "boss": {
+            "wins": 733,
+            "battles": 1125,
+            "hpi_sum_by_actor": {},
+            "win_rate_percent": 65.16,
             "mean_hpi_by_actor": {}
           }
         },
@@ -1552,7 +1552,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 589,
+            "wins": 607,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -1562,12 +1562,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 556,
+            "wins": 593,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 75.34
+        "elite_boss_win_percent": 77.78
       },
       "dawn.amplify+recycle": {
         "wearer": "dawn",
@@ -1586,17 +1586,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 919,
+            "wins": 988,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 81.69,
+            "win_rate_percent": 87.82,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 616,
+            "wins": 649,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 54.76,
+            "win_rate_percent": 57.69,
             "mean_hpi_by_actor": {}
           }
         },
@@ -1612,7 +1612,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 539,
+            "wins": 589,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -1622,12 +1622,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 526,
+            "wins": 578,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 68.22
+        "elite_boss_win_percent": 72.75
       },
       "dawn.amplify+unity": {
         "wearer": "dawn",
@@ -1646,17 +1646,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 941,
+            "wins": 1004,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 83.64,
+            "win_rate_percent": 89.24,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 635,
+            "wins": 664,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 56.44,
+            "win_rate_percent": 59.02,
             "mean_hpi_by_actor": {}
           }
         },
@@ -1672,7 +1672,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 553,
+            "wins": 594,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -1682,12 +1682,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 532,
+            "wins": 583,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 70.04
+        "elite_boss_win_percent": 74.13
       },
       "dawn.amplify+dark_matter": {
         "wearer": "dawn",
@@ -1706,17 +1706,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 923,
+            "wins": 993,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 82.04,
+            "win_rate_percent": 88.27,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 621,
+            "wins": 650,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 55.2,
+            "win_rate_percent": 57.78,
             "mean_hpi_by_actor": {}
           }
         },
@@ -1732,7 +1732,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 542,
+            "wins": 590,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -1742,12 +1742,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 529,
+            "wins": 580,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 68.62
+        "elite_boss_win_percent": 73.03
       },
       "dawn.amplify+eternal_sun": {
         "wearer": "dawn",
@@ -1766,17 +1766,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 920,
+            "wins": 983,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 81.78,
+            "win_rate_percent": 87.38,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 646,
+            "wins": 682,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 57.42,
+            "win_rate_percent": 60.62,
             "mean_hpi_by_actor": {}
           }
         },
@@ -1792,7 +1792,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 543,
+            "wins": 595,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -1802,12 +1802,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 539,
+            "wins": 586,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 69.6
+        "elite_boss_win_percent": 74.0
       },
       "dawn.recycle+unity": {
         "wearer": "dawn",
@@ -1826,17 +1826,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 930,
+            "wins": 996,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 82.67,
+            "win_rate_percent": 88.53,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 630,
+            "wins": 663,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 56.0,
+            "win_rate_percent": 58.93,
             "mean_hpi_by_actor": {}
           }
         },
@@ -1852,7 +1852,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 547,
+            "wins": 593,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -1862,12 +1862,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 527,
+            "wins": 580,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 69.34
+        "elite_boss_win_percent": 73.73
       },
       "dawn.recycle+dark_matter": {
         "wearer": "dawn",
@@ -1886,17 +1886,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 912,
+            "wins": 985,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 81.07,
+            "win_rate_percent": 87.56,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 617,
+            "wins": 650,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 54.84,
+            "win_rate_percent": 57.78,
             "mean_hpi_by_actor": {}
           }
         },
@@ -1912,7 +1912,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 536,
+            "wins": 589,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -1922,12 +1922,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 525,
+            "wins": 578,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 67.95
+        "elite_boss_win_percent": 72.67
       },
       "dawn.recycle+eternal_sun": {
         "wearer": "dawn",
@@ -1946,17 +1946,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 914,
+            "wins": 977,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 81.24,
+            "win_rate_percent": 86.84,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 632,
+            "wins": 673,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 56.18,
+            "win_rate_percent": 59.82,
             "mean_hpi_by_actor": {}
           }
         },
@@ -1972,7 +1972,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 540,
+            "wins": 592,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -1982,12 +1982,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 534,
+            "wins": 586,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 68.71
+        "elite_boss_win_percent": 73.33
       },
       "dawn.unity+dark_matter": {
         "wearer": "dawn",
@@ -2006,17 +2006,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 933,
+            "wins": 999,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 82.93,
+            "win_rate_percent": 88.8,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 641,
+            "wins": 673,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 56.98,
+            "win_rate_percent": 59.82,
             "mean_hpi_by_actor": {}
           }
         },
@@ -2032,7 +2032,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 549,
+            "wins": 593,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2042,12 +2042,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 533,
+            "wins": 587,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 69.95
+        "elite_boss_win_percent": 74.31
       },
       "dawn.unity+eternal_sun": {
         "wearer": "dawn",
@@ -2066,17 +2066,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 938,
+            "wins": 994,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 83.38,
+            "win_rate_percent": 88.36,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 666,
+            "wins": 697,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 59.2,
+            "win_rate_percent": 61.96,
             "mean_hpi_by_actor": {}
           }
         },
@@ -2092,7 +2092,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 563,
+            "wins": 597,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2102,12 +2102,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 539,
+            "wins": 592,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 71.29
+        "elite_boss_win_percent": 75.16
       },
       "dawn.dark_matter+eternal_sun": {
         "wearer": "dawn",
@@ -2126,17 +2126,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 928,
+            "wins": 989,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 82.49,
+            "win_rate_percent": 87.91,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 658,
+            "wins": 700,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 58.49,
+            "win_rate_percent": 62.22,
             "mean_hpi_by_actor": {}
           }
         },
@@ -2152,7 +2152,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 545,
+            "wins": 596,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2162,12 +2162,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 538,
+            "wins": 590,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 70.49
+        "elite_boss_win_percent": 75.06
       },
       "dylan.amplify": {
         "wearer": "dylan",
@@ -2186,17 +2186,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 912,
+            "wins": 984,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 81.07,
+            "win_rate_percent": 87.47,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 604,
+            "wins": 632,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 53.69,
+            "win_rate_percent": 56.18,
             "mean_hpi_by_actor": {}
           }
         },
@@ -2212,7 +2212,7 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 539,
+            "wins": 584,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2222,12 +2222,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 503,
+            "wins": 558,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 67.38
+        "elite_boss_win_percent": 71.83
       },
       "dylan.recycle": {
         "wearer": "dylan",
@@ -2246,17 +2246,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 875,
+            "wins": 952,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 77.78,
+            "win_rate_percent": 84.62,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 574,
+            "wins": 608,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 51.02,
+            "win_rate_percent": 54.04,
             "mean_hpi_by_actor": {}
           }
         },
@@ -2272,7 +2272,7 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 529,
+            "wins": 577,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2282,12 +2282,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 484,
+            "wins": 547,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 64.4
+        "elite_boss_win_percent": 69.33
       },
       "dylan.aftermath": {
         "wearer": "dylan",
@@ -2302,63 +2302,63 @@
             "wins": 1125,
             "battles": 1125,
             "hpi_sum_by_actor": {
-              "dawn": 130426,
-              "dylan": 199159,
-              "logan": 72591,
-              "luna": 90456,
-              "soul": 52034,
-              "tsunade": 16943
+              "dawn": 132938,
+              "dylan": 194688,
+              "logan": 72028,
+              "luna": 90029,
+              "soul": 51903,
+              "tsunade": 20026
             },
             "win_rate_percent": 100.0,
             "mean_hpi_by_actor": {
-              "dawn": 115.93,
-              "dylan": 177.03,
-              "logan": 64.53,
-              "luna": 80.41,
-              "soul": 46.25,
-              "tsunade": 15.06
+              "dawn": 118.17,
+              "dylan": 173.06,
+              "logan": 64.02,
+              "luna": 80.03,
+              "soul": 46.14,
+              "tsunade": 17.8
             }
           },
           "elite": {
-            "wins": 879,
+            "wins": 959,
             "battles": 1125,
             "hpi_sum_by_actor": {
-              "dawn": 148797,
-              "dylan": 157837,
-              "logan": 107075,
-              "luna": 79578,
-              "soul": 62161,
-              "tsunade": 28458
+              "dawn": 137921,
+              "dylan": 147399,
+              "logan": 106326,
+              "luna": 77934,
+              "soul": 61614,
+              "tsunade": 67567
             },
-            "win_rate_percent": 78.13,
+            "win_rate_percent": 85.24,
             "mean_hpi_by_actor": {
-              "dawn": 132.26,
-              "dylan": 140.3,
-              "logan": 95.18,
-              "luna": 70.74,
-              "soul": 55.25,
-              "tsunade": 25.3
+              "dawn": 122.6,
+              "dylan": 131.02,
+              "logan": 94.51,
+              "luna": 69.27,
+              "soul": 54.77,
+              "tsunade": 60.06
             }
           },
           "boss": {
-            "wins": 585,
+            "wins": 626,
             "battles": 1125,
             "hpi_sum_by_actor": {
-              "dawn": 196518,
-              "dylan": 186233,
-              "logan": 124299,
-              "luna": 109548,
-              "soul": 80738,
-              "tsunade": 35886
+              "dawn": 195176,
+              "dylan": 170382,
+              "logan": 130774,
+              "luna": 108777,
+              "soul": 79486,
+              "tsunade": 79113
             },
-            "win_rate_percent": 52.0,
+            "win_rate_percent": 55.64,
             "mean_hpi_by_actor": {
-              "dawn": 174.68,
-              "dylan": 165.54,
-              "logan": 110.49,
-              "luna": 97.38,
-              "soul": 71.77,
-              "tsunade": 31.9
+              "dawn": 173.49,
+              "dylan": 151.45,
+              "logan": 116.24,
+              "luna": 96.69,
+              "soul": 70.65,
+              "tsunade": 70.32
             }
           }
         },
@@ -2366,30 +2366,30 @@
           "dawn,dylan,logan,luna": {
             "wins": 514,
             "battles": 675,
-            "wearer_hpi": 102653
+            "wearer_hpi": 101152
           },
           "dawn,dylan,logan,soul": {
             "wins": 552,
             "battles": 675,
-            "wearer_hpi": 105769
+            "wearer_hpi": 104697
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 535,
+            "wins": 583,
             "battles": 675,
-            "wearer_hpi": 128250
+            "wearer_hpi": 107442
           },
           "dawn,dylan,luna,soul": {
             "wins": 504,
             "battles": 675,
-            "wearer_hpi": 97352
+            "wearer_hpi": 97451
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 484,
+            "wins": 557,
             "battles": 675,
-            "wearer_hpi": 109205
+            "wearer_hpi": 101727
           }
         },
-        "elite_boss_win_percent": 65.06
+        "elite_boss_win_percent": 70.44
       },
       "dylan.dark_matter": {
         "wearer": "dylan",
@@ -2408,17 +2408,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 875,
+            "wins": 952,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 77.78,
+            "win_rate_percent": 84.62,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 581,
+            "wins": 613,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 51.64,
+            "win_rate_percent": 54.49,
             "mean_hpi_by_actor": {}
           }
         },
@@ -2434,7 +2434,7 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 535,
+            "wins": 580,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2444,12 +2444,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 484,
+            "wins": 548,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 64.71
+        "elite_boss_win_percent": 69.56
       },
       "dylan.eternal_sun": {
         "wearer": "dylan",
@@ -2468,17 +2468,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 928,
+            "wins": 992,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 82.49,
+            "win_rate_percent": 88.18,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 652,
+            "wins": 674,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 57.96,
+            "win_rate_percent": 59.91,
             "mean_hpi_by_actor": {}
           }
         },
@@ -2494,7 +2494,7 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 566,
+            "wins": 592,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2504,12 +2504,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 502,
+            "wins": 562,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 70.22
+        "elite_boss_win_percent": 74.05
       },
       "dylan.amplify+recycle": {
         "wearer": "dylan",
@@ -2528,17 +2528,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 887,
+            "wins": 965,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 78.84,
+            "win_rate_percent": 85.78,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 595,
+            "wins": 622,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 52.89,
+            "win_rate_percent": 55.29,
             "mean_hpi_by_actor": {}
           }
         },
@@ -2554,7 +2554,7 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 534,
+            "wins": 576,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2564,12 +2564,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 494,
+            "wins": 557,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 65.87
+        "elite_boss_win_percent": 70.53
       },
       "dylan.amplify+aftermath": {
         "wearer": "dylan",
@@ -2588,17 +2588,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 893,
+            "wins": 972,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 79.38,
+            "win_rate_percent": 86.4,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 596,
+            "wins": 631,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 52.98,
+            "win_rate_percent": 56.09,
             "mean_hpi_by_actor": {}
           }
         },
@@ -2614,7 +2614,7 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 536,
+            "wins": 582,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2624,12 +2624,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 493,
+            "wins": 561,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 66.18
+        "elite_boss_win_percent": 71.25
       },
       "dylan.amplify+dark_matter": {
         "wearer": "dylan",
@@ -2648,17 +2648,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 887,
+            "wins": 965,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 78.84,
+            "win_rate_percent": 85.78,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 597,
+            "wins": 623,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 53.07,
+            "win_rate_percent": 55.38,
             "mean_hpi_by_actor": {}
           }
         },
@@ -2674,7 +2674,7 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 536,
+            "wins": 576,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2684,12 +2684,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 494,
+            "wins": 558,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 65.95
+        "elite_boss_win_percent": 70.58
       },
       "dylan.amplify+eternal_sun": {
         "wearer": "dylan",
@@ -2708,17 +2708,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 911,
+            "wins": 981,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 80.98,
+            "win_rate_percent": 87.2,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 642,
+            "wins": 666,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 57.07,
+            "win_rate_percent": 59.2,
             "mean_hpi_by_actor": {}
           }
         },
@@ -2734,7 +2734,7 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 553,
+            "wins": 586,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2744,12 +2744,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 503,
+            "wins": 564,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 69.03
+        "elite_boss_win_percent": 73.2
       },
       "dylan.recycle+aftermath": {
         "wearer": "dylan",
@@ -2768,17 +2768,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 885,
+            "wins": 963,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 78.67,
+            "win_rate_percent": 85.6,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 579,
+            "wins": 616,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 51.47,
+            "win_rate_percent": 54.76,
             "mean_hpi_by_actor": {}
           }
         },
@@ -2794,7 +2794,7 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 533,
+            "wins": 581,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2804,12 +2804,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 486,
+            "wins": 553,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 65.07
+        "elite_boss_win_percent": 70.18
       },
       "dylan.recycle+dark_matter": {
         "wearer": "dylan",
@@ -2828,17 +2828,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 875,
+            "wins": 952,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 77.78,
+            "win_rate_percent": 84.62,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 579,
+            "wins": 612,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 51.47,
+            "win_rate_percent": 54.4,
             "mean_hpi_by_actor": {}
           }
         },
@@ -2854,7 +2854,7 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 532,
+            "wins": 578,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2864,12 +2864,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 484,
+            "wins": 548,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 64.62
+        "elite_boss_win_percent": 69.51
       },
       "dylan.recycle+eternal_sun": {
         "wearer": "dylan",
@@ -2888,17 +2888,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 905,
+            "wins": 973,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 80.44,
+            "win_rate_percent": 86.49,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 625,
+            "wins": 655,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 55.56,
+            "win_rate_percent": 58.22,
             "mean_hpi_by_actor": {}
           }
         },
@@ -2914,7 +2914,7 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 551,
+            "wins": 586,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2924,12 +2924,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 492,
+            "wins": 555,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 68.0
+        "elite_boss_win_percent": 72.35
       },
       "dylan.aftermath+dark_matter": {
         "wearer": "dylan",
@@ -2948,17 +2948,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 885,
+            "wins": 963,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 78.67,
+            "win_rate_percent": 85.6,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 580,
+            "wins": 618,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 51.56,
+            "win_rate_percent": 54.93,
             "mean_hpi_by_actor": {}
           }
         },
@@ -2974,7 +2974,7 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 534,
+            "wins": 583,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -2984,12 +2984,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 486,
+            "wins": 553,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 65.12
+        "elite_boss_win_percent": 70.27
       },
       "dylan.aftermath+eternal_sun": {
         "wearer": "dylan",
@@ -3008,17 +3008,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 908,
+            "wins": 977,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 80.71,
+            "win_rate_percent": 86.84,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 625,
+            "wins": 660,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 55.56,
+            "win_rate_percent": 58.67,
             "mean_hpi_by_actor": {}
           }
         },
@@ -3034,7 +3034,7 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 553,
+            "wins": 590,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3044,12 +3044,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 493,
+            "wins": 560,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 68.13
+        "elite_boss_win_percent": 72.75
       },
       "dylan.dark_matter+eternal_sun": {
         "wearer": "dylan",
@@ -3068,17 +3068,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 908,
+            "wins": 976,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 80.71,
+            "win_rate_percent": 86.76,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 651,
+            "wins": 681,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 57.87,
+            "win_rate_percent": 60.53,
             "mean_hpi_by_actor": {}
           }
         },
@@ -3094,7 +3094,7 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 557,
+            "wins": 592,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3104,12 +3104,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 497,
+            "wins": 560,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 69.29
+        "elite_boss_win_percent": 73.65
       },
       "luna.amplify": {
         "wearer": "luna",
@@ -3128,17 +3128,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 873,
+            "wins": 955,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 77.6,
+            "win_rate_percent": 84.89,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 566,
+            "wins": 596,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 50.31,
+            "win_rate_percent": 52.98,
             "mean_hpi_by_actor": {}
           }
         },
@@ -3154,7 +3154,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 542,
+            "wins": 588,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3164,12 +3164,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 488,
+            "wins": 554,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 63.95
+        "elite_boss_win_percent": 68.94
       },
       "luna.recycle": {
         "wearer": "luna",
@@ -3188,17 +3188,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 860,
+            "wins": 941,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 76.44,
+            "win_rate_percent": 83.64,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 566,
+            "wins": 600,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 50.31,
+            "win_rate_percent": 53.33,
             "mean_hpi_by_actor": {}
           }
         },
@@ -3214,7 +3214,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 538,
+            "wins": 589,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3224,12 +3224,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 483,
+            "wins": 547,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 63.38
+        "elite_boss_win_percent": 68.48
       },
       "luna.aftermath": {
         "wearer": "luna",
@@ -3248,17 +3248,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 866,
+            "wins": 945,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 76.98,
+            "win_rate_percent": 84.0,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 570,
+            "wins": 606,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 50.67,
+            "win_rate_percent": 53.87,
             "mean_hpi_by_actor": {}
           }
         },
@@ -3274,7 +3274,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 541,
+            "wins": 590,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3284,12 +3284,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 488,
+            "wins": 554,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 63.83
+        "elite_boss_win_percent": 68.94
       },
       "luna.dark_matter": {
         "wearer": "luna",
@@ -3304,63 +3304,63 @@
             "wins": 1125,
             "battles": 1125,
             "hpi_sum_by_actor": {
-              "dawn": 135746,
-              "dylan": 112844,
-              "logan": 87173,
-              "luna": 152664,
-              "soul": 55642,
-              "tsunade": 17024
+              "dawn": 137080,
+              "dylan": 112047,
+              "logan": 86471,
+              "luna": 148924,
+              "soul": 55371,
+              "tsunade": 21181
             },
             "win_rate_percent": 100.0,
             "mean_hpi_by_actor": {
-              "dawn": 120.66,
-              "dylan": 100.31,
-              "logan": 77.49,
-              "luna": 135.7,
-              "soul": 49.46,
-              "tsunade": 15.13
+              "dawn": 121.85,
+              "dylan": 99.6,
+              "logan": 76.86,
+              "luna": 132.38,
+              "soul": 49.22,
+              "tsunade": 18.83
             }
           },
           "elite": {
-            "wins": 883,
+            "wins": 961,
             "battles": 1125,
             "hpi_sum_by_actor": {
-              "dawn": 160574,
-              "dylan": 90530,
-              "logan": 108751,
-              "luna": 129609,
-              "soul": 65479,
-              "tsunade": 30038
+              "dawn": 146924,
+              "dylan": 86816,
+              "logan": 106220,
+              "luna": 122756,
+              "soul": 64732,
+              "tsunade": 72566
             },
-            "win_rate_percent": 78.49,
+            "win_rate_percent": 85.42,
             "mean_hpi_by_actor": {
-              "dawn": 142.73,
-              "dylan": 80.47,
-              "logan": 96.67,
-              "luna": 115.21,
-              "soul": 58.2,
-              "tsunade": 26.7
+              "dawn": 130.6,
+              "dylan": 77.17,
+              "logan": 94.42,
+              "luna": 109.12,
+              "soul": 57.54,
+              "tsunade": 64.5
             }
           },
           "boss": {
-            "wins": 600,
+            "wins": 639,
             "battles": 1125,
             "hpi_sum_by_actor": {
-              "dawn": 207708,
-              "dylan": 105836,
-              "logan": 127977,
-              "luna": 177097,
-              "soul": 81454,
-              "tsunade": 37836
+              "dawn": 203170,
+              "dylan": 101467,
+              "logan": 134588,
+              "luna": 168705,
+              "soul": 80492,
+              "tsunade": 76885
             },
-            "win_rate_percent": 53.33,
+            "win_rate_percent": 56.8,
             "mean_hpi_by_actor": {
-              "dawn": 184.63,
-              "dylan": 94.08,
-              "logan": 113.76,
-              "luna": 157.42,
-              "soul": 72.4,
-              "tsunade": 33.63
+              "dawn": 180.6,
+              "dylan": 90.19,
+              "logan": 119.63,
+              "luna": 149.96,
+              "soul": 71.55,
+              "tsunade": 68.34
             }
           }
         },
@@ -3368,30 +3368,30 @@
           "dawn,dylan,logan,luna": {
             "wins": 514,
             "battles": 675,
-            "wearer_hpi": 93409
+            "wearer_hpi": 90276
           },
           "dawn,dylan,luna,soul": {
             "wins": 504,
             "battles": 675,
-            "wearer_hpi": 88371
+            "wearer_hpi": 88158
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 484,
+            "wins": 557,
             "battles": 675,
-            "wearer_hpi": 97802
+            "wearer_hpi": 98306
           },
           "dawn,logan,luna,soul": {
             "wins": 554,
             "battles": 675,
-            "wearer_hpi": 79372
+            "wearer_hpi": 77273
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 552,
+            "wins": 596,
             "battles": 675,
-            "wearer_hpi": 100416
+            "wearer_hpi": 86372
           }
         },
-        "elite_boss_win_percent": 65.91
+        "elite_boss_win_percent": 71.11
       },
       "luna.eternal_sun": {
         "wearer": "luna",
@@ -3410,17 +3410,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 883,
+            "wins": 951,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 78.49,
+            "win_rate_percent": 84.53,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 589,
+            "wins": 621,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 52.36,
+            "win_rate_percent": 55.2,
             "mean_hpi_by_actor": {}
           }
         },
@@ -3436,7 +3436,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 556,
+            "wins": 593,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3446,12 +3446,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 487,
+            "wins": 550,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 65.42
+        "elite_boss_win_percent": 69.87
       },
       "luna.amplify+recycle": {
         "wearer": "luna",
@@ -3470,17 +3470,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 869,
+            "wins": 950,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 77.24,
+            "win_rate_percent": 84.44,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 561,
+            "wins": 595,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 49.87,
+            "win_rate_percent": 52.89,
             "mean_hpi_by_actor": {}
           }
         },
@@ -3496,7 +3496,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 540,
+            "wins": 588,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3506,12 +3506,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 483,
+            "wins": 550,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 63.55
+        "elite_boss_win_percent": 68.66
       },
       "luna.amplify+aftermath": {
         "wearer": "luna",
@@ -3530,17 +3530,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 871,
+            "wins": 950,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 77.42,
+            "win_rate_percent": 84.44,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 565,
+            "wins": 600,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 50.22,
+            "win_rate_percent": 53.33,
             "mean_hpi_by_actor": {}
           }
         },
@@ -3556,7 +3556,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 541,
+            "wins": 590,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3566,12 +3566,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 486,
+            "wins": 551,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 63.82
+        "elite_boss_win_percent": 68.88
       },
       "luna.amplify+dark_matter": {
         "wearer": "luna",
@@ -3590,17 +3590,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 882,
+            "wins": 960,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 78.4,
+            "win_rate_percent": 85.33,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 590,
+            "wins": 629,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 52.44,
+            "win_rate_percent": 55.91,
             "mean_hpi_by_actor": {}
           }
         },
@@ -3616,7 +3616,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 553,
+            "wins": 595,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3626,12 +3626,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 483,
+            "wins": 558,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 65.42
+        "elite_boss_win_percent": 70.62
       },
       "luna.amplify+eternal_sun": {
         "wearer": "luna",
@@ -3650,17 +3650,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 890,
+            "wins": 960,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 79.11,
+            "win_rate_percent": 85.33,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 591,
+            "wins": 625,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 52.53,
+            "win_rate_percent": 55.56,
             "mean_hpi_by_actor": {}
           }
         },
@@ -3676,7 +3676,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 560,
+            "wins": 599,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3686,12 +3686,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 481,
+            "wins": 546,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 65.82
+        "elite_boss_win_percent": 70.44
       },
       "luna.recycle+aftermath": {
         "wearer": "luna",
@@ -3710,17 +3710,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 864,
+            "wins": 943,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 76.8,
+            "win_rate_percent": 83.82,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 566,
+            "wins": 600,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 50.31,
+            "win_rate_percent": 53.33,
             "mean_hpi_by_actor": {}
           }
         },
@@ -3736,7 +3736,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 540,
+            "wins": 590,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3746,12 +3746,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 486,
+            "wins": 549,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 63.55
+        "elite_boss_win_percent": 68.57
       },
       "luna.recycle+dark_matter": {
         "wearer": "luna",
@@ -3770,17 +3770,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 875,
+            "wins": 953,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 77.78,
+            "win_rate_percent": 84.71,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 589,
+            "wins": 629,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 52.36,
+            "win_rate_percent": 55.91,
             "mean_hpi_by_actor": {}
           }
         },
@@ -3796,7 +3796,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 551,
+            "wins": 596,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3806,12 +3806,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 483,
+            "wins": 556,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 65.07
+        "elite_boss_win_percent": 70.31
       },
       "luna.recycle+eternal_sun": {
         "wearer": "luna",
@@ -3830,17 +3830,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 884,
+            "wins": 954,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 78.58,
+            "win_rate_percent": 84.8,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 590,
+            "wins": 622,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 52.44,
+            "win_rate_percent": 55.29,
             "mean_hpi_by_actor": {}
           }
         },
@@ -3856,7 +3856,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 558,
+            "wins": 597,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3866,12 +3866,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 481,
+            "wins": 544,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 65.51
+        "elite_boss_win_percent": 70.05
       },
       "luna.aftermath+dark_matter": {
         "wearer": "luna",
@@ -3890,17 +3890,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 878,
+            "wins": 954,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 78.04,
+            "win_rate_percent": 84.8,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 596,
+            "wins": 637,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 52.98,
+            "win_rate_percent": 56.62,
             "mean_hpi_by_actor": {}
           }
         },
@@ -3916,7 +3916,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 552,
+            "wins": 597,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3926,12 +3926,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 486,
+            "wins": 558,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 65.51
+        "elite_boss_win_percent": 70.71
       },
       "luna.aftermath+eternal_sun": {
         "wearer": "luna",
@@ -3950,17 +3950,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 885,
+            "wins": 955,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 78.67,
+            "win_rate_percent": 84.89,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 593,
+            "wins": 628,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 52.71,
+            "win_rate_percent": 55.82,
             "mean_hpi_by_actor": {}
           }
         },
@@ -3976,7 +3976,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 559,
+            "wins": 598,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -3986,12 +3986,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 481,
+            "wins": 547,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 65.69
+        "elite_boss_win_percent": 70.36
       },
       "luna.dark_matter+eternal_sun": {
         "wearer": "luna",
@@ -4010,17 +4010,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 908,
+            "wins": 975,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 80.71,
+            "win_rate_percent": 86.67,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 627,
+            "wins": 669,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 55.73,
+            "win_rate_percent": 59.47,
             "mean_hpi_by_actor": {}
           }
         },
@@ -4036,7 +4036,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 571,
+            "wins": 608,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -4046,12 +4046,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 485,
+            "wins": 557,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 68.22
+        "elite_boss_win_percent": 73.07
       },
       "logan.amplify": {
         "wearer": "logan",
@@ -4070,17 +4070,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 924,
+            "wins": 987,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 82.13,
+            "win_rate_percent": 87.73,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 634,
+            "wins": 662,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 56.36,
+            "win_rate_percent": 58.84,
             "mean_hpi_by_actor": {}
           }
         },
@@ -4096,7 +4096,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 549,
+            "wins": 590,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -4106,12 +4106,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 527,
+            "wins": 577,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 69.25
+        "elite_boss_win_percent": 73.28
       },
       "logan.recycle": {
         "wearer": "logan",
@@ -4130,17 +4130,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 916,
+            "wins": 984,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 81.42,
+            "win_rate_percent": 87.47,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 625,
+            "wins": 658,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 55.56,
+            "win_rate_percent": 58.49,
             "mean_hpi_by_actor": {}
           }
         },
@@ -4156,7 +4156,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 544,
+            "wins": 589,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -4166,12 +4166,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 520,
+            "wins": 576,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 68.49
+        "elite_boss_win_percent": 72.98
       },
       "logan.unity": {
         "wearer": "logan",
@@ -4186,63 +4186,63 @@
             "wins": 1125,
             "battles": 1125,
             "hpi_sum_by_actor": {
-              "dawn": 133227,
-              "dylan": 124263,
-              "logan": 140154,
-              "luna": 91373,
-              "soul": 51982,
-              "tsunade": 19589
+              "dawn": 136069,
+              "dylan": 120337,
+              "logan": 138849,
+              "luna": 87892,
+              "soul": 51580,
+              "tsunade": 25839
             },
             "win_rate_percent": 100.0,
             "mean_hpi_by_actor": {
-              "dawn": 118.42,
-              "dylan": 110.46,
-              "logan": 124.58,
-              "luna": 81.22,
-              "soul": 46.21,
-              "tsunade": 17.41
+              "dawn": 120.95,
+              "dylan": 106.97,
+              "logan": 123.42,
+              "luna": 78.13,
+              "soul": 45.85,
+              "tsunade": 22.97
             }
           },
           "elite": {
-            "wins": 935,
+            "wins": 997,
             "battles": 1125,
             "hpi_sum_by_actor": {
-              "dawn": 149629,
-              "dylan": 97137,
-              "logan": 183960,
-              "luna": 77975,
-              "soul": 58320,
-              "tsunade": 21276
+              "dawn": 140874,
+              "dylan": 89963,
+              "logan": 179625,
+              "luna": 71500,
+              "soul": 57122,
+              "tsunade": 63033
             },
-            "win_rate_percent": 83.11,
+            "win_rate_percent": 88.62,
             "mean_hpi_by_actor": {
-              "dawn": 133.0,
-              "dylan": 86.34,
-              "logan": 163.52,
-              "luna": 69.31,
-              "soul": 51.84,
-              "tsunade": 18.91
+              "dawn": 125.22,
+              "dylan": 79.97,
+              "logan": 159.67,
+              "luna": 63.56,
+              "soul": 50.78,
+              "tsunade": 56.03
             }
           },
           "boss": {
-            "wins": 647,
+            "wins": 677,
             "battles": 1125,
             "hpi_sum_by_actor": {
-              "dawn": 198613,
-              "dylan": 115272,
-              "logan": 213890,
-              "luna": 103849,
-              "soul": 77032,
-              "tsunade": 34854
+              "dawn": 197755,
+              "dylan": 102991,
+              "logan": 225382,
+              "luna": 94529,
+              "soul": 74754,
+              "tsunade": 75342
             },
-            "win_rate_percent": 57.51,
+            "win_rate_percent": 60.18,
             "mean_hpi_by_actor": {
-              "dawn": 176.54,
-              "dylan": 102.46,
-              "logan": 190.12,
-              "luna": 92.31,
-              "soul": 68.47,
-              "tsunade": 30.98
+              "dawn": 175.78,
+              "dylan": 91.55,
+              "logan": 200.34,
+              "luna": 84.03,
+              "soul": 66.45,
+              "tsunade": 66.97
             }
           }
         },
@@ -4250,30 +4250,30 @@
           "dawn,dylan,logan,luna": {
             "wins": 514,
             "battles": 675,
-            "wearer_hpi": 89862
+            "wearer_hpi": 92551
           },
           "dawn,dylan,logan,soul": {
             "wins": 552,
             "battles": 675,
-            "wearer_hpi": 101165
+            "wearer_hpi": 103130
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 535,
+            "wins": 583,
             "battles": 675,
-            "wearer_hpi": 112938
+            "wearer_hpi": 113447
           },
           "dawn,logan,luna,soul": {
             "wins": 554,
             "battles": 675,
-            "wearer_hpi": 110891
+            "wearer_hpi": 113112
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 552,
+            "wins": 596,
             "battles": 675,
-            "wearer_hpi": 123148
+            "wearer_hpi": 121616
           }
         },
-        "elite_boss_win_percent": 70.31
+        "elite_boss_win_percent": 74.4
       },
       "logan.dark_matter": {
         "wearer": "logan",
@@ -4292,17 +4292,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 917,
+            "wins": 984,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 81.51,
+            "win_rate_percent": 87.47,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 620,
+            "wins": 653,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 55.11,
+            "win_rate_percent": 58.04,
             "mean_hpi_by_actor": {}
           }
         },
@@ -4318,7 +4318,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 545,
+            "wins": 589,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -4328,12 +4328,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 520,
+            "wins": 576,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 68.31
+        "elite_boss_win_percent": 72.75
       },
       "logan.eternal_sun": {
         "wearer": "logan",
@@ -4352,17 +4352,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 946,
+            "wins": 1007,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 84.09,
+            "win_rate_percent": 89.51,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 644,
+            "wins": 668,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 57.24,
+            "win_rate_percent": 59.38,
             "mean_hpi_by_actor": {}
           }
         },
@@ -4378,7 +4378,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 557,
+            "wins": 595,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -4388,12 +4388,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 532,
+            "wins": 579,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 70.67
+        "elite_boss_win_percent": 74.45
       },
       "logan.amplify+recycle": {
         "wearer": "logan",
@@ -4412,17 +4412,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 923,
+            "wins": 987,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 82.04,
+            "win_rate_percent": 87.73,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 634,
+            "wins": 663,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 56.36,
+            "win_rate_percent": 58.93,
             "mean_hpi_by_actor": {}
           }
         },
@@ -4438,7 +4438,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 547,
+            "wins": 588,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -4448,12 +4448,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 525,
+            "wins": 577,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 69.2
+        "elite_boss_win_percent": 73.33
       },
       "logan.amplify+unity": {
         "wearer": "logan",
@@ -4472,17 +4472,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 932,
+            "wins": 994,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 82.84,
+            "win_rate_percent": 88.36,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 646,
+            "wins": 676,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 57.42,
+            "win_rate_percent": 60.09,
             "mean_hpi_by_actor": {}
           }
         },
@@ -4498,7 +4498,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 553,
+            "wins": 593,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -4508,12 +4508,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 532,
+            "wins": 584,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 70.13
+        "elite_boss_win_percent": 74.22
       },
       "logan.amplify+dark_matter": {
         "wearer": "logan",
@@ -4532,17 +4532,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 924,
+            "wins": 987,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 82.13,
+            "win_rate_percent": 87.73,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 632,
+            "wins": 660,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 56.18,
+            "win_rate_percent": 58.67,
             "mean_hpi_by_actor": {}
           }
         },
@@ -4558,7 +4558,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 548,
+            "wins": 587,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -4568,12 +4568,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 525,
+            "wins": 577,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 69.16
+        "elite_boss_win_percent": 73.2
       },
       "logan.amplify+eternal_sun": {
         "wearer": "logan",
@@ -4592,17 +4592,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 941,
+            "wins": 1000,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 83.64,
+            "win_rate_percent": 88.89,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 635,
+            "wins": 662,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 56.44,
+            "win_rate_percent": 58.84,
             "mean_hpi_by_actor": {}
           }
         },
@@ -4618,7 +4618,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 549,
+            "wins": 590,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -4628,12 +4628,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 535,
+            "wins": 580,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 70.04
+        "elite_boss_win_percent": 73.87
       },
       "logan.recycle+unity": {
         "wearer": "logan",
@@ -4652,17 +4652,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 925,
+            "wins": 991,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 82.22,
+            "win_rate_percent": 88.09,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 643,
+            "wins": 676,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 57.16,
+            "win_rate_percent": 60.09,
             "mean_hpi_by_actor": {}
           }
         },
@@ -4678,7 +4678,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 550,
+            "wins": 595,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -4688,12 +4688,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 527,
+            "wins": 581,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 69.69
+        "elite_boss_win_percent": 74.09
       },
       "logan.recycle+dark_matter": {
         "wearer": "logan",
@@ -4712,17 +4712,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 917,
+            "wins": 984,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 81.51,
+            "win_rate_percent": 87.47,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 623,
+            "wins": 655,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 55.38,
+            "win_rate_percent": 58.22,
             "mean_hpi_by_actor": {}
           }
         },
@@ -4738,7 +4738,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 545,
+            "wins": 588,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -4748,12 +4748,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 520,
+            "wins": 576,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 68.45
+        "elite_boss_win_percent": 72.84
       },
       "logan.recycle+eternal_sun": {
         "wearer": "logan",
@@ -4772,17 +4772,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 935,
+            "wins": 998,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 83.11,
+            "win_rate_percent": 88.71,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 632,
+            "wins": 658,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 56.18,
+            "win_rate_percent": 58.49,
             "mean_hpi_by_actor": {}
           }
         },
@@ -4798,7 +4798,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 549,
+            "wins": 591,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -4808,12 +4808,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 530,
+            "wins": 577,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 69.64
+        "elite_boss_win_percent": 73.6
       },
       "logan.unity+dark_matter": {
         "wearer": "logan",
@@ -4832,17 +4832,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 926,
+            "wins": 991,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 82.31,
+            "win_rate_percent": 88.09,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 642,
+            "wins": 678,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 57.07,
+            "win_rate_percent": 60.27,
             "mean_hpi_by_actor": {}
           }
         },
@@ -4858,7 +4858,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 551,
+            "wins": 596,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -4868,12 +4868,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 527,
+            "wins": 583,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 69.69
+        "elite_boss_win_percent": 74.18
       },
       "logan.unity+eternal_sun": {
         "wearer": "logan",
@@ -4892,17 +4892,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 942,
+            "wins": 1003,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 83.73,
+            "win_rate_percent": 89.16,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 651,
+            "wins": 678,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 57.87,
+            "win_rate_percent": 60.27,
             "mean_hpi_by_actor": {}
           }
         },
@@ -4918,7 +4918,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 555,
+            "wins": 599,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -4928,12 +4928,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 538,
+            "wins": 582,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 70.8
+        "elite_boss_win_percent": 74.72
       },
       "logan.dark_matter+eternal_sun": {
         "wearer": "logan",
@@ -4952,17 +4952,17 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 936,
+            "wins": 999,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 83.2,
+            "win_rate_percent": 88.8,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 638,
+            "wins": 664,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 56.71,
+            "win_rate_percent": 59.02,
             "mean_hpi_by_actor": {}
           }
         },
@@ -4978,7 +4978,7 @@
             "wearer_hpi": null
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 549,
+            "wins": 591,
             "battles": 675,
             "wearer_hpi": null
           },
@@ -4988,12 +4988,12 @@
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 531,
+            "wins": 578,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 69.95
+        "elite_boss_win_percent": 73.91
       },
       "tsunade.amplify": {
         "wearer": "tsunade",
@@ -5012,48 +5012,48 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 898,
+            "wins": 1069,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 79.82,
+            "win_rate_percent": 95.02,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 570,
+            "wins": 635,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 50.67,
+            "win_rate_percent": 56.44,
             "mean_hpi_by_actor": {}
           }
         },
         "by_team": {
           "dawn,logan,luna,tsunade": {
-            "wins": 547,
+            "wins": 581,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 524,
+            "wins": 572,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 481,
+            "wins": 537,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,logan,soul,tsunade": {
-            "wins": 562,
+            "wins": 593,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,luna,soul,tsunade": {
-            "wins": 479,
+            "wins": 546,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 65.25
+        "elite_boss_win_percent": 75.73
       },
       "tsunade.recycle": {
         "wearer": "tsunade",
@@ -5072,48 +5072,48 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 885,
+            "wins": 1054,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 78.67,
+            "win_rate_percent": 93.69,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 546,
+            "wins": 616,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 48.53,
+            "win_rate_percent": 54.76,
             "mean_hpi_by_actor": {}
           }
         },
         "by_team": {
           "dawn,logan,luna,tsunade": {
-            "wins": 536,
+            "wins": 571,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 515,
+            "wins": 566,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 474,
+            "wins": 530,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,logan,soul,tsunade": {
-            "wins": 561,
+            "wins": 587,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,luna,soul,tsunade": {
-            "wins": 470,
+            "wins": 541,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 63.6
+        "elite_boss_win_percent": 74.22
       },
       "tsunade.aftermath": {
         "wearer": "tsunade",
@@ -5128,94 +5128,94 @@
             "wins": 1125,
             "battles": 1125,
             "hpi_sum_by_actor": {
-              "dawn": 162238,
-              "dylan": 86962,
-              "logan": 104035,
-              "tsunade": 45711,
-              "luna": 103667,
-              "soul": 59391
+              "dawn": 164309,
+              "dylan": 82885,
+              "logan": 99825,
+              "tsunade": 63280,
+              "luna": 99696,
+              "soul": 51999
             },
             "win_rate_percent": 100.0,
             "mean_hpi_by_actor": {
-              "dawn": 144.21,
-              "dylan": 77.3,
-              "logan": 92.48,
-              "tsunade": 40.63,
-              "luna": 92.15,
-              "soul": 52.79
+              "dawn": 146.05,
+              "dylan": 73.68,
+              "logan": 88.73,
+              "tsunade": 56.25,
+              "luna": 88.62,
+              "soul": 46.22
             }
           },
           "elite": {
-            "wins": 910,
+            "wins": 1081,
             "battles": 1125,
             "hpi_sum_by_actor": {
-              "dawn": 175716,
-              "dylan": 66294,
-              "logan": 126702,
-              "tsunade": 71385,
-              "luna": 84128,
-              "soul": 61964
+              "dawn": 149473,
+              "dylan": 56436,
+              "logan": 117082,
+              "tsunade": 169640,
+              "luna": 76773,
+              "soul": 50170
             },
-            "win_rate_percent": 80.89,
+            "win_rate_percent": 96.09,
             "mean_hpi_by_actor": {
-              "dawn": 156.19,
-              "dylan": 58.93,
-              "logan": 112.62,
-              "tsunade": 63.45,
-              "luna": 74.78,
-              "soul": 55.08
+              "dawn": 132.86,
+              "dylan": 50.17,
+              "logan": 104.07,
+              "tsunade": 150.79,
+              "luna": 68.24,
+              "soul": 44.6
             }
           },
           "boss": {
-            "wins": 605,
+            "wins": 695,
             "battles": 1125,
             "hpi_sum_by_actor": {
-              "dawn": 224399,
-              "dylan": 84199,
-              "logan": 152685,
-              "tsunade": 87429,
-              "luna": 114886,
-              "soul": 67083
+              "dawn": 208897,
+              "dylan": 69848,
+              "logan": 160916,
+              "tsunade": 194677,
+              "luna": 111216,
+              "soul": 55875
             },
-            "win_rate_percent": 53.78,
+            "win_rate_percent": 61.78,
             "mean_hpi_by_actor": {
-              "dawn": 199.47,
-              "dylan": 74.84,
-              "logan": 135.72,
-              "tsunade": 77.71,
-              "luna": 102.12,
-              "soul": 59.63
+              "dawn": 185.69,
+              "dylan": 62.09,
+              "logan": 143.04,
+              "tsunade": 173.05,
+              "luna": 98.86,
+              "soul": 49.67
             }
           }
         },
         "by_team": {
           "dawn,dylan,logan,tsunade": {
-            "wins": 535,
+            "wins": 583,
             "battles": 675,
-            "wearer_hpi": 36054
+            "wearer_hpi": 80144
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 484,
+            "wins": 557,
             "battles": 675,
-            "wearer_hpi": 45233
+            "wearer_hpi": 86562
           },
           "dawn,logan,luna,tsunade": {
-            "wins": 552,
+            "wins": 596,
             "battles": 675,
-            "wearer_hpi": 39665
+            "wearer_hpi": 84070
           },
           "dawn,logan,soul,tsunade": {
-            "wins": 569,
+            "wins": 600,
             "battles": 675,
-            "wearer_hpi": 36314
+            "wearer_hpi": 90072
           },
           "dawn,luna,soul,tsunade": {
-            "wins": 500,
+            "wins": 565,
             "battles": 675,
-            "wearer_hpi": 47259
+            "wearer_hpi": 86749
           }
         },
-        "elite_boss_win_percent": 67.34
+        "elite_boss_win_percent": 78.94
       },
       "tsunade.dark_matter": {
         "wearer": "tsunade",
@@ -5234,48 +5234,48 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 901,
+            "wins": 1059,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 80.09,
+            "win_rate_percent": 94.13,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 620,
+            "wins": 670,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 55.11,
+            "win_rate_percent": 59.56,
             "mean_hpi_by_actor": {}
           }
         },
         "by_team": {
           "dawn,logan,luna,tsunade": {
-            "wins": 550,
+            "wins": 579,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 535,
+            "wins": 581,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 488,
+            "wins": 542,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,logan,soul,tsunade": {
-            "wins": 577,
+            "wins": 599,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,luna,soul,tsunade": {
-            "wins": 496,
+            "wins": 553,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 67.6
+        "elite_boss_win_percent": 76.84
       },
       "tsunade.eternal_sun": {
         "wearer": "tsunade",
@@ -5294,48 +5294,48 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 938,
+            "wins": 1091,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 83.38,
+            "win_rate_percent": 96.98,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 608,
+            "wins": 675,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 54.04,
+            "win_rate_percent": 60.0,
             "mean_hpi_by_actor": {}
           }
         },
         "by_team": {
           "dawn,logan,luna,tsunade": {
-            "wins": 561,
+            "wins": 593,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 540,
+            "wins": 580,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 496,
+            "wins": 549,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,logan,soul,tsunade": {
-            "wins": 572,
+            "wins": 599,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,luna,soul,tsunade": {
-            "wins": 502,
+            "wins": 570,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 68.71
+        "elite_boss_win_percent": 78.49
       },
       "tsunade.amplify+recycle": {
         "wearer": "tsunade",
@@ -5354,48 +5354,48 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 893,
+            "wins": 1065,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 79.38,
+            "win_rate_percent": 94.67,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 565,
+            "wins": 626,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 50.22,
+            "win_rate_percent": 55.64,
             "mean_hpi_by_actor": {}
           }
         },
         "by_team": {
           "dawn,logan,luna,tsunade": {
-            "wins": 546,
+            "wins": 574,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 521,
+            "wins": 569,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 476,
+            "wins": 533,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,logan,soul,tsunade": {
-            "wins": 565,
+            "wins": 593,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,luna,soul,tsunade": {
-            "wins": 475,
+            "wins": 547,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 64.8
+        "elite_boss_win_percent": 75.16
       },
       "tsunade.amplify+aftermath": {
         "wearer": "tsunade",
@@ -5414,48 +5414,48 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 910,
+            "wins": 1085,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 80.89,
+            "win_rate_percent": 96.44,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 585,
+            "wins": 667,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 52.0,
+            "win_rate_percent": 59.29,
             "mean_hpi_by_actor": {}
           }
         },
         "by_team": {
           "dawn,logan,luna,tsunade": {
-            "wins": 551,
+            "wins": 592,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 529,
+            "wins": 578,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 483,
+            "wins": 551,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,logan,soul,tsunade": {
-            "wins": 572,
+            "wins": 600,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,luna,soul,tsunade": {
-            "wins": 485,
+            "wins": 556,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 66.44
+        "elite_boss_win_percent": 77.86
       },
       "tsunade.amplify+dark_matter": {
         "wearer": "tsunade",
@@ -5474,48 +5474,48 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 904,
+            "wins": 1070,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 80.36,
+            "win_rate_percent": 95.11,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 607,
+            "wins": 659,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 53.96,
+            "win_rate_percent": 58.58,
             "mean_hpi_by_actor": {}
           }
         },
         "by_team": {
           "dawn,logan,luna,tsunade": {
-            "wins": 553,
+            "wins": 579,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 530,
+            "wins": 578,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 487,
+            "wins": 544,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,logan,soul,tsunade": {
-            "wins": 572,
+            "wins": 595,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,luna,soul,tsunade": {
-            "wins": 494,
+            "wins": 558,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 67.16
+        "elite_boss_win_percent": 76.84
       },
       "tsunade.amplify+eternal_sun": {
         "wearer": "tsunade",
@@ -5534,48 +5534,48 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 902,
+            "wins": 1090,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 80.18,
+            "win_rate_percent": 96.89,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 586,
+            "wins": 654,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 52.09,
+            "win_rate_percent": 58.13,
             "mean_hpi_by_actor": {}
           }
         },
         "by_team": {
           "dawn,logan,luna,tsunade": {
-            "wins": 551,
+            "wins": 588,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 525,
+            "wins": 580,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 477,
+            "wins": 550,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,logan,soul,tsunade": {
-            "wins": 573,
+            "wins": 591,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,luna,soul,tsunade": {
-            "wins": 487,
+            "wins": 560,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 66.14
+        "elite_boss_win_percent": 77.51
       },
       "tsunade.recycle+aftermath": {
         "wearer": "tsunade",
@@ -5594,48 +5594,48 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 905,
+            "wins": 1070,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 80.44,
+            "win_rate_percent": 95.11,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 575,
+            "wins": 653,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 51.11,
+            "win_rate_percent": 58.04,
             "mean_hpi_by_actor": {}
           }
         },
         "by_team": {
           "dawn,logan,luna,tsunade": {
-            "wins": 545,
+            "wins": 584,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 527,
+            "wins": 575,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 482,
+            "wins": 546,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,logan,soul,tsunade": {
-            "wins": 569,
+            "wins": 592,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,luna,soul,tsunade": {
-            "wins": 482,
+            "wins": 551,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 65.78
+        "elite_boss_win_percent": 76.58
       },
       "tsunade.recycle+dark_matter": {
         "wearer": "tsunade",
@@ -5654,48 +5654,48 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 900,
+            "wins": 1058,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 80.0,
+            "win_rate_percent": 94.04,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 591,
+            "wins": 648,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 52.53,
+            "win_rate_percent": 57.6,
             "mean_hpi_by_actor": {}
           }
         },
         "by_team": {
           "dawn,logan,luna,tsunade": {
-            "wins": 544,
+            "wins": 575,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 526,
+            "wins": 575,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 485,
+            "wins": 540,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,logan,soul,tsunade": {
-            "wins": 571,
+            "wins": 593,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,luna,soul,tsunade": {
-            "wins": 490,
+            "wins": 548,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 66.27
+        "elite_boss_win_percent": 75.82
       },
       "tsunade.recycle+eternal_sun": {
         "wearer": "tsunade",
@@ -5714,48 +5714,48 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 903,
+            "wins": 1081,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 80.27,
+            "win_rate_percent": 96.09,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 574,
+            "wins": 643,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 51.02,
+            "win_rate_percent": 57.16,
             "mean_hpi_by_actor": {}
           }
         },
         "by_team": {
           "dawn,logan,luna,tsunade": {
-            "wins": 546,
+            "wins": 585,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 521,
+            "wins": 576,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 477,
+            "wins": 547,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,logan,soul,tsunade": {
-            "wins": 570,
+            "wins": 589,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,luna,soul,tsunade": {
-            "wins": 488,
+            "wins": 552,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 65.64
+        "elite_boss_win_percent": 76.62
       },
       "tsunade.aftermath+dark_matter": {
         "wearer": "tsunade",
@@ -5774,48 +5774,48 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 910,
+            "wins": 1071,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 80.89,
+            "win_rate_percent": 95.2,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 615,
+            "wins": 683,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 54.67,
+            "win_rate_percent": 60.71,
             "mean_hpi_by_actor": {}
           }
         },
         "by_team": {
           "dawn,logan,luna,tsunade": {
-            "wins": 554,
+            "wins": 590,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 534,
+            "wins": 583,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 489,
+            "wins": 551,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,logan,soul,tsunade": {
-            "wins": 576,
+            "wins": 597,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,luna,soul,tsunade": {
-            "wins": 497,
+            "wins": 558,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 67.78
+        "elite_boss_win_percent": 77.95
       },
       "tsunade.aftermath+eternal_sun": {
         "wearer": "tsunade",
@@ -5834,48 +5834,48 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 921,
+            "wins": 1086,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 81.87,
+            "win_rate_percent": 96.53,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 592,
+            "wins": 679,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 52.62,
+            "win_rate_percent": 60.36,
             "mean_hpi_by_actor": {}
           }
         },
         "by_team": {
           "dawn,logan,luna,tsunade": {
-            "wins": 553,
+            "wins": 594,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 529,
+            "wins": 584,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 485,
+            "wins": 556,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,logan,soul,tsunade": {
-            "wins": 576,
+            "wins": 593,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,luna,soul,tsunade": {
-            "wins": 495,
+            "wins": 563,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 67.25
+        "elite_boss_win_percent": 78.44
       },
       "tsunade.dark_matter+eternal_sun": {
         "wearer": "tsunade",
@@ -5894,48 +5894,48 @@
             "mean_hpi_by_actor": {}
           },
           "elite": {
-            "wins": 926,
+            "wins": 1085,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 82.31,
+            "win_rate_percent": 96.44,
             "mean_hpi_by_actor": {}
           },
           "boss": {
-            "wins": 622,
+            "wins": 680,
             "battles": 1125,
             "hpi_sum_by_actor": {},
-            "win_rate_percent": 55.29,
+            "win_rate_percent": 60.44,
             "mean_hpi_by_actor": {}
           }
         },
         "by_team": {
           "dawn,logan,luna,tsunade": {
-            "wins": 559,
+            "wins": 594,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,logan,tsunade": {
-            "wins": 539,
+            "wins": 582,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,dylan,luna,tsunade": {
-            "wins": 492,
+            "wins": 553,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,logan,soul,tsunade": {
-            "wins": 579,
+            "wins": 596,
             "battles": 675,
             "wearer_hpi": null
           },
           "dawn,luna,soul,tsunade": {
-            "wins": 504,
+            "wins": 565,
             "battles": 675,
             "wearer_hpi": null
           }
         },
-        "elite_boss_win_percent": 68.8
+        "elite_boss_win_percent": 78.44
       }
     }
   },
