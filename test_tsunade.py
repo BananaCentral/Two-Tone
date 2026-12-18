@@ -22,22 +22,22 @@ class TsunadeTests(unittest.TestCase):
         b = self.battle()
         actor = b.units["tsunade"]
         b._basic(actor, "1")
-        self.assertEqual(actor.action_progress, __import__("fractions").Fraction(1, 4))
+        self.assertEqual(actor.action_progress, __import__("fractions").Fraction(1, 5))
         b._body_slam(actor, "1")
-        self.assertEqual(actor.action_progress, __import__("fractions").Fraction(1, 2))
+        self.assertEqual(actor.action_progress, __import__("fractions").Fraction(2, 5))
         actor.energy = 100
         b.act("tsunade", "thrash")
-        self.assertEqual(actor.action_progress, __import__("fractions").Fraction(3, 4))
+        self.assertEqual(actor.action_progress, __import__("fractions").Fraction(3, 5))
 
     def test_incoming_multi_hit_counts_attacker_once(self):
         b = self.battle()
         enemy = b.units["0"]
         b._attack(enemy, ["tsunade", "tsunade"], "physical", 4,
                   mechanic_id="enemy.multi_hit", distribution="full")
-        self.assertEqual(b.units["tsunade"].action_progress, __import__("fractions").Fraction(1, 4))
+        self.assertEqual(b.units["tsunade"].action_progress, __import__("fractions").Fraction(1, 5))
         b._attack(b.units["1"], ["tsunade"], "physical", 4,
                   mechanic_id="enemy.basic_attack", distribution="full")
-        self.assertEqual(b.units["tsunade"].action_progress, __import__("fractions").Fraction(1, 2))
+        self.assertEqual(b.units["tsunade"].action_progress, __import__("fractions").Fraction(2, 5))
 
     def test_basic_stun_and_resources(self):
         b = self.battle()
@@ -46,7 +46,7 @@ class TsunadeTests(unittest.TestCase):
         with patch.object(b.mechanic_rng, "randint", return_value=1):
             b._basic(actor, "1")
         self.assertEqual(b.units["1"].stunned_turns, 1)
-        self.assertEqual(actor.action_progress, __import__("fractions").Fraction(1, 4))
+        self.assertEqual(actor.action_progress, __import__("fractions").Fraction(1, 5))
         self.assertEqual(b.skill_points, old_sp + 1)
         self.assertEqual(actor.energy, 50)
 
@@ -60,7 +60,7 @@ class TsunadeTests(unittest.TestCase):
             self.assertEqual(b.units[uid].effective_defenses, (9, 8))
             self.assertEqual(b.units[uid].shred_effects[0].remaining_turns, 2)
         self.assertEqual(roll.call_count, 1)
-        self.assertEqual(b.units["tsunade"].action_progress, __import__("fractions").Fraction(1, 4))
+        self.assertEqual(b.units["tsunade"].action_progress, __import__("fractions").Fraction(1, 5))
 
     def test_body_slam_failed_roll_shreds_nobody(self):
         b = self.battle()
@@ -76,7 +76,7 @@ class TsunadeTests(unittest.TestCase):
             b.act("tsunade", "thrash")
         self.assertEqual(actor.energy, 0)
         self.assertEqual(actor.effective_attack, 38)
-        self.assertEqual(actor.action_progress, __import__("fractions").Fraction(1, 4))
+        self.assertEqual(actor.action_progress, __import__("fractions").Fraction(1, 5))
         b._tick_timed_attack_boosts(actor)
         self.assertEqual(actor.effective_attack, 38)
         b._tick_timed_attack_boosts(actor)

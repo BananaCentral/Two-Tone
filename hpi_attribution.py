@@ -5,7 +5,7 @@ from __future__ import annotations
 from fractions import Fraction
 from typing import Any, Iterable
 
-from two_tone import defense_factor_for, round_value, shredded_defense
+from two_tone import defense_factor_for, penetrated_defenses, round_value, shredded_defense
 from defensive_attribution import SurvivalShadows, defensive_metrics
 
 
@@ -62,6 +62,12 @@ def replay_damage(snapshot: dict[str, Any],
                 s["percent"] for s in sources if s["kind"] in ("both", "physical")))
             magical = shredded_defense(base_defense["magical"], sum(
                 s["percent"] for s in sources if s["kind"] in ("both", "magical")))
+            physical, magical = penetrated_defenses(
+                base_defense["physical"], base_defense["magical"], physical, magical,
+                *base_defense.get("penetration_percentages", [0, 0]))
+            # Older logs recorded Lily's original magical-only ignore field.
+            magical -= round_value(Fraction(base_defense["magical"] *
+                                            base_defense.get("magical_base_ignore_percent", 0), 100))
             factor = defense_factor_for(snapshot["attack"], physical, magical,
                                         base_defense["damage_type"], base_defense["ignore_percent"])
         else:

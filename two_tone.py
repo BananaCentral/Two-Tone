@@ -22,6 +22,14 @@ def shredded_defense(base: int, percent: int) -> int:
     return base if percent == 0 else round_value(Fraction(base * (100 - percent), 100))
 
 
+def penetrated_defenses(base_physical: int, base_magical: int, physical: int,
+                        magical: int, physical_percent: int,
+                        magical_percent: int) -> tuple[int, int]:
+    """Subtract personal Penetration based on original Defense, alongside Shred."""
+    return (physical - round_ratio(base_physical * physical_percent, 100),
+            magical - round_ratio(base_magical * magical_percent, 100))
+
+
 def defense_factor_for(attack: int, physical: int, magical: int,
                        damage_type: str, ignore_percent: int = 0) -> Fraction:
     if damage_type == "true" or attack == 0:
@@ -82,6 +90,9 @@ class UnitSpec:
     starting_speed_boost_percent: int = 0
     starting_fortified_percent: int = 0
     defense_ignore_percent: int = 0
+    penetration_percent: int = 0
+    physical_penetration_percent: int = 0
+    magical_penetration_percent: int = 0
     rune_set_strengths: tuple[tuple[str, int], ...] = ()
     # Used for controlled benchmark ablations. Normal units enable all mechanics.
     disabled_mechanics: tuple[str, ...] = ()
@@ -97,6 +108,16 @@ class UnitSpec:
     def __post_init__(self) -> None:
         if self.side not in {"ally", "enemy"}:
             raise ValueError("side must be 'ally' or 'enemy'")
+        for percent in (self.penetration_percent, self.physical_penetration_percent,
+                        self.magical_penetration_percent):
+            if not isinstance(percent, int) or percent < 0:
+                raise ValueError("Penetration must be a nonnegative whole percentage")
+
+    def penetration(self) -> tuple[int, int]:
+        if self.character == "lily" and "lily.diminishing_light" in self.disabled_mechanics:
+            return self.penetration_percent, self.penetration_percent
+        return (self.penetration_percent + self.physical_penetration_percent,
+                self.penetration_percent + self.magical_penetration_percent)
         if self.ultimate_cost <= 0:
             raise ValueError("Ultimate cost must be positive")
         if self.basic_damage_type not in {"physical", "magical", "mixed", "true"}:
@@ -185,6 +206,9 @@ class UnitState:
     blood_vitality_applied_turn: int = -1
 
     timed_attack_boosts: list[TimedAttackBoostState] = field(default_factory=list)
+    magical_amplification_turns: int = 0
+    magical_amplification_applied_turn: int = -1
+    magical_amplification_instance: str | None = None
     attack_boost_percent: int = 0
     speed_boost_percent: int = 0
     fortified_percent: int = 0
@@ -244,6 +268,12 @@ def logan_spec(unit_id: str = "logan") -> UnitSpec:
     return UnitSpec(unit_id, "Logan", "ally", Stats(100, 10, 4, 4, 30),
                     character="logan", basic_damage_type="magical",
                     basic_multiplier_quarters=2)
+
+
+def lily_spec(unit_id: str = "lily") -> UnitSpec:
+    return UnitSpec(unit_id, "Lily", "ally", Stats(75, 15, 3, 6, 25),
+                    character="lily", basic_damage_type="magical",
+                    basic_multiplier_quarters=2, magical_penetration_percent=25)
 
 
 def tsunade_spec(unit_id: str = "tsunade") -> UnitSpec:
@@ -342,6 +372,11 @@ class _BattleCore:
                    ["domain.turn_order", "trigger.cycle_start"],
                    amount={"cycle_number": 1})
         for spec in ally_specs:
+            if spec.character == "lily" and "lily.diminishing_light" not in spec.disabled_mechanics:
+                self._emit("passive.active", "lily.diminishing_light", spec.unit_id, spec.unit_id,
+                           ["trigger.passive", "effect.penetration", "effect.magical_penetration"],
+                           amount={"magical_penetration_percent": spec.penetration()[1],
+                                   "permanent": True})
             if spec.character == "logan" and "logan.blood_pact" not in spec.disabled_mechanics:
                 for uid in self.formation["ally"]:
                     self._emit("status.applied", "logan.blood_pact", spec.unit_id, uid,
@@ -979,7 +1014,7 @@ class _BattleCore:
                 or "tsunade.momentum" in unit.spec.disabled_mechanics):
             return
         before = unit.action_progress
-        advance = 25 * count
+        advance = 20 * count
         unit.action_progress += Fraction(advance, 100)
         self._emit("turn.progress_changed", "tsunade.momentum", unit.spec.unit_id,
                    unit.spec.unit_id, ["domain.turn_order", "effect.action_advance", "target.self"],
@@ -1020,7 +1055,37 @@ class _BattleCore:
                            duration={"value": 2, "unit": "target_turns", "remaining": 0},
                            effect_instance_id=boost.instance_id)
 
+    def _lily_amplify(self, actor: UnitState, cause: str) -> None:
+        if not actor.alive:
+            return
+        refreshed = actor.magical_amplification_turns > 0
+        instance = actor.magical_amplification_instance if refreshed else f"evt_{self.sequence + 1:05d}"
+        actor.magical_amplification_turns = 2
+        actor.magical_amplification_applied_turn = (
+            self.turn_counter if self.active_actor_id == actor.spec.unit_id else -1)
+        actor.magical_amplification_instance = instance
+        self._emit("status.refreshed" if refreshed else "status.applied",
+                   "lily.primordial_energy.amplification", actor.spec.unit_id, actor.spec.unit_id,
+                   ["domain.status", "effect.buff", "effect.amplification", "damage.magical"],
+                   amount={"percent": 25, "damage_type": "magical"},
+                   duration={"value": 2, "unit": "target_turns", "tick_at": "turn_end", "remaining": 2},
+                   caused_by=[cause], effect_instance_id=instance)
+
+    def _tick_lily_amplification(self, unit: UnitState) -> None:
+        if (not unit.magical_amplification_turns
+                or unit.magical_amplification_applied_turn == self.turn_counter):
+            return
+        unit.magical_amplification_turns -= 1
+        if not unit.magical_amplification_turns:
+            self._emit("status.expired", "lily.primordial_energy.amplification",
+                       unit.spec.unit_id, unit.spec.unit_id,
+                       ["domain.status", "effect.buff", "effect.amplification"],
+                       amount={"reason": "duration_elapsed"},
+                       effect_instance_id=unit.magical_amplification_instance)
+            unit.magical_amplification_instance = None
+
     def _end_blood_effects(self, unit: UnitState) -> None:
+        self._tick_lily_amplification(unit)
         self._tick_timed_attack_boosts(unit)
         self._tick_taunts(unit)
         if not unit.blood_vitality_turns or unit.blood_vitality_applied_turn == self.turn_counter:
@@ -1267,6 +1332,9 @@ class _BattleCore:
             elif actor.spec.character == "luna" and self.skill_points >= 1:
                 actions.append({"action": "exposed", "skill_point_cost": 1,
                                 "targets": self._living_ids("enemy")})
+            elif actor.spec.character == "lily" and self.skill_points >= 1:
+                actions.append({"action": "arcane_acid", "skill_point_cost": 1,
+                                "targets": self._living_ids("enemy")})
             elif actor.spec.character == "tsunade" and self.skill_points >= 1:
                 actions.append({"action": "body_slam", "skill_point_cost": 1,
                                 "targets": self._living_ids("enemy")})
@@ -1285,6 +1353,8 @@ class _BattleCore:
             elif actor.spec.character == "luna":
                 actions.append({"action": "meteor_shower",
                                 "targets": self._living_ids("enemy")})
+            elif actor.spec.character == "lily":
+                actions.append({"action": "primordial_energy", "targets": self._living_ids("enemy")})
             elif actor.spec.character == "tsunade":
                 actions.append({"action": "thrash", "targets": self._living_ids("enemy")})
             elif actor.spec.character == "logan":
@@ -1294,10 +1364,10 @@ class _BattleCore:
 
     def act(self, actor_id: str, action: str, target_id: str | None = None) -> None:
         actor = self.units[actor_id]
-        if action in {"lethal_slash", "investment_ultimate", "ambush", "meteor_shower", "blood_thirst", "thrash"}:
+        if action in {"lethal_slash", "investment_ultimate", "ambush", "meteor_shower", "blood_thirst", "thrash", "primordial_energy"}:
             expected = {"soul": "lethal_slash", "dawn": "investment_ultimate",
                         "dylan": "ambush", "luna": "meteor_shower",
-                        "logan": "blood_thirst", "tsunade": "thrash"}.get(actor.spec.character)
+                        "logan": "blood_thirst", "tsunade": "thrash", "lily": "primordial_energy"}.get(actor.spec.character)
             if action != expected:
                 raise ValueError("Ultimate does not belong to this unit")
             self._ultimate(actor, target_id)
@@ -1325,6 +1395,9 @@ class _BattleCore:
             self.end_turn()
         elif action == "exposed" and actor.spec.character == "luna":
             self._luna_exposed(actor)
+            self.end_turn()
+        elif action == "arcane_acid" and actor.spec.character == "lily":
+            self._arcane_acid(actor)
             self.end_turn()
         elif action == "body_slam" and actor.spec.character == "tsunade":
             self._body_slam(actor, target_id)
@@ -1379,6 +1452,12 @@ class _BattleCore:
             self._consume_basic_buff(actor)
             self._change_energy(actor, 10, "dylan.basic_attack")
             self._change_sp(1, "dylan.basic_attack", actor.spec.unit_id)
+        elif actor.spec.character == "lily":
+            self._attack(actor, self._living_ids("enemy"), "magical", 2,
+                         mechanic_id="lily.basic_attack", distribution="full", target_shape="aoe")
+            self._consume_basic_buff(actor)
+            self._change_energy(actor, 10, "lily.basic_attack")
+            self._change_sp(1, "lily.basic_attack", actor.spec.unit_id)
         elif actor.spec.character == "tsunade":
             targets = self._selected_targets(actor, "enemy", target_id)
             self._attack(actor, targets, "physical", 4, mechanic_id="tsunade.basic_attack",
@@ -1419,6 +1498,21 @@ class _BattleCore:
             self._change_energy(actor, 10, f"{actor.spec.character}.basic_attack")
             if actor.spec.side == "ally":
                 self._change_sp(1, f"{actor.spec.character}.basic_attack", actor.spec.unit_id)
+
+    def _arcane_acid(self, actor: UnitState) -> None:
+        if self.skill_points < 1:
+            raise ValueError("Not enough Skill Points")
+        targets = self._living_ids("enemy")
+        if not targets:
+            raise ValueError("Arcane Acid requires a living enemy")
+        self._change_sp(-1, "lily.arcane_acid", actor.spec.unit_id)
+        action = self._attack(actor, targets, "magical", 3, mechanic_id="lily.arcane_acid",
+                              distribution="full", target_shape="aoe")
+        for uid in targets:
+            if self.units[uid].alive:
+                self.apply_shred(uid, 25, 2, actor.spec.unit_id, kind="magical",
+                                 mechanic_id="lily.arcane_acid.shred", caused_by=[action])
+        self._change_energy(actor, 20, "lily.arcane_acid")
 
     def _body_slam(self, actor: UnitState, target_id: str | None) -> None:
         if self.skill_points < 1:
@@ -1690,6 +1784,14 @@ class _BattleCore:
                            ["domain.turn_order", "trigger.action_advance"],
                            amount={"action_progress": f"{actor.action_progress.numerator}/{actor.action_progress.denominator}"},
                            caused_by=[action_id])
+        elif actor.spec.character == "lily":
+            targets = self._living_ids("enemy")
+            if not targets:
+                raise ValueError("Primordial Energy requires a living enemy")
+            self._change_energy(actor, -actor.spec.ultimate_cost, "lily.primordial_energy")
+            action = self._attack(actor, targets, "magical", 5, mechanic_id="lily.primordial_energy",
+                                  distribution="full", target_shape="aoe")
+            self._lily_amplify(actor, action)
         elif actor.spec.character == "tsunade":
             targets = self._living_ids("enemy")
             if not targets:
@@ -1769,6 +1871,9 @@ class _BattleCore:
         if not targets:
             raise ValueError("Attack requires at least one living target")
         sources = list(amplification_sources or [])
+        if damage_type == "magical" and actor.magical_amplification_turns:
+            sources.append({"source_id": actor.spec.unit_id, "percent": 25,
+                            "instance_id": actor.magical_amplification_instance})
         if mechanic_id.endswith(".basic_attack"):
             sources.extend(actor.basic_amplification_sources)
         if damage_increase_percent < 0:
@@ -1866,6 +1971,7 @@ class _BattleCore:
                     "magical": target.spec.stats.magical_defense,
                     "damage_type": damage_type,
                     "ignore_percent": actor.spec.defense_ignore_percent,
+                    "penetration_percentages": list(actor.spec.penetration()),
                 }
                 replay["shred_sources"] = [
                     {"source_id": e.source_id, "percent": e.percent, "kind": e.kind,
@@ -2154,6 +2260,9 @@ class _BattleCore:
             return raw_damage, Fraction(1)
 
         physical, magical = target.effective_defenses
+        physical, magical = penetrated_defenses(
+            target.spec.stats.physical_defense, target.spec.stats.magical_defense,
+            physical, magical, *attacker.spec.penetration())
         factor = defense_factor_for(attack, physical, magical, damage_type,
                                     attacker.spec.defense_ignore_percent)
         return round_value(raw_damage * factor), factor

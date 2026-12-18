@@ -1,0 +1,33 @@
+# Lily
+
+## Base stats
+
+| HP | Attack | Physical Defense | Magical Defense | Speed |
+|---:|---:|---:|---:|---:|
+| 75 | 15 | 3 | 6 | 25 |
+
+The stat allocation totals 500.
+
+## Passive — Diminishing Light
+
+Lily permanently has 25% Magical Penetration. Calculate the ignored amount from the target's original Magical Defense, before Shred. Apply whole-number rounding to each Defense reduction. See the [Penetration Standard](Penetration%20Standard.md).
+
+For example, a target with 20 Magical Defense and 25% Magical Shred has 15 Defense for other characters and 10 for Lily. Her passive does not affect Physical Defense or other characters' attacks.
+
+## Basic Attack
+
+Deals full AoE Magical damage at 0.5×. Restores 10 Energy and 1 shared SP. Magical is the assumed Basic Attack damage type.
+
+## Skill — Arcane Acid
+
+Costs 1 SP. Deals full AoE Magical damage at 0.75×, then applies 25% Magical Shred to each surviving target for two of that target's turns. Restores 20 Energy. Shred instances follow the standard stacking rules.
+
+## Ultimate — Primordial Energy
+
+Costs 100 Energy. Deals full AoE Magical damage at 1.25×, then amplifies Lily's Magical damage by 25% for two Lily turns.
+
+Reusing the Ultimate refreshes the existing amplification duration. The turn in which Lily applies it does not consume its duration. Stunned turns count toward expiration.
+
+## Benchmark
+
+Lily participates in the unified character and Rune benchmark. Her standard comparison loadout uses Aftermath. Her passive's Penetration is personal and permanent. Magical Shred is attributed to its source for the extra observed damage it enables.

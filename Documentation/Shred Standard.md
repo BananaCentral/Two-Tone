@@ -20,7 +20,7 @@ effective defense = round_nearest(base defense × (100 − shred percent) / 100)
 
 For example, 25% Shred changes 12 Physical and 8 Magical Defense to 9 and 6. A separate 25% Physical Shred changes those values to 6 and 6.
 
-Apply attacker Defense Ignore after Shred. Mixed damage averages the two resulting defenses. True damage bypasses both defenses and receives no benefit from Shred.
+Apply [Penetration](Penetration%20Standard.md) using the target's original Defense. Mixed damage averages the two resulting defenses. True damage bypasses both defenses and receives no benefit from Shred.
 
 ## Duration and stacking
 

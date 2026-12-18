@@ -11,7 +11,7 @@ from typing import Any, Iterable
 from battle_executor import BattleExecutor, default_workers
 from rating_runner import DEFAULT_SEEDS, TEST_PROFILES, run_grunt_suite
 from reference_quota import run_reference_grunt_suite
-from two_tone import UnitSpec, dawn_spec, dylan_spec, logan_spec, luna_spec, round_value, soul_spec, tsunade_spec
+from two_tone import UnitSpec, dawn_spec, dylan_spec, logan_spec, lily_spec, luna_spec, round_value, soul_spec, tsunade_spec
 
 PHASE1_LINEUPS = {
     "monkeys": ("monkey",) * 5,
@@ -25,7 +25,7 @@ PHASE1_LINEUPS = {
     "bear_tiger_slime_monkey": ("bear", "tiger", "slime", "monkey"),
 }
 PHASE1_ROSTER = (soul_spec, dawn_spec, dylan_spec, luna_spec)
-CHARACTER_FACTORIES = {factory().character: factory for factory in (*PHASE1_ROSTER, logan_spec, tsunade_spec)}
+CHARACTER_FACTORIES = {factory().character: factory for factory in (*PHASE1_ROSTER, logan_spec, tsunade_spec, lily_spec)}
 
 
 def mean(values: Iterable[Fraction | int]) -> Fraction:

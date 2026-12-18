@@ -16,7 +16,7 @@ The initial engine supports:
 - Phase 1 Grunt enemies Monkey, Goblin, and Slime, with Banana Peel, Pursuit, and Residue.
 - Basic Attacks, Soul's Enhance and Follow Up, Dawn's Sponsor and Investment,
   Dylan's First Strike, Lethality, and Ambush, and Luna's Ricochet, Exposed,
-  Vulnerability, and Meteor Shower, plus Tsunade's Momentum, Body Slam and Thrash.
+  Vulnerability, and Meteor Shower, plus Tsunade's Momentum, Body Slam and Thrash, and Lily's Magical Shred and amplification.
 - Physical, Magical, Mixed, and True damage; percentage-based defense;
   Vulnerability; hit energy; Skill Point and Ultimate energy changes.
 - Mark lifecycle, timed Vulnerability sources, threshold-based execution, and
@@ -139,3 +139,5 @@ The [Content Tag Standard](Documentation/Content%20Tag%20Standard.md) defines se
 ## Shred
 
 The [Shred Standard](Documentation/Shred%20Standard.md) defines general, Physical and Magical Shred. Sources supply their own percentage and duration through `Battle.apply_shred`.
+
+The [Penetration Standard](Documentation/Penetration%20Standard.md) defines general, Physical and Magical Penetration.

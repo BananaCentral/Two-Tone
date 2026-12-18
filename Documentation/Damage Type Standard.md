@@ -69,4 +69,4 @@ This standard defines the interaction with Physical and Magical Defense and Vuln
 
 ## Shred
 
-Apply [Shred](Shred%20Standard.md) to the target's Defense before attacker Defense Ignore and the damage-type calculation. True damage bypasses Defense and receives no benefit from Shred.
+Calculate [Penetration](Penetration%20Standard.md) from original Defense alongside [Shred](Shred%20Standard.md), then use the resulting Defense in the damage-type calculation. True damage bypasses Defense.

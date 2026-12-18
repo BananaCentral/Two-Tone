@@ -6,16 +6,17 @@ Character ratings use the standard loadouts across each character’s five disti
 
 | Character | Character rating | HPI | Character win rate | Best Rune build | Rune rating |
 |---|---:|---:|---:|---|---:|
-| Logan | 74 | 161 | 83% | 2 Unity + 2 Eternal Sun | 74.72% |
-| Dylan | 71 | 152 | 80% | 4 Eternal Sun | 74.05% |
-| Dawn | 70 | 141 | 83% | 4 Eternal Sun | 77.78% |
-| Tsunade | 69 | 127 | 86% | 4 Aftermath | 78.94% |
-| Soul | 68 | 132 | 82% | 4 Eternal Sun | 74.05% |
-| Luna | 67 | 130 | 81% | 2 Dark Matter + 2 Eternal Sun | 73.07% |
+| Logan | 73 | 169 | 78% | 4 Eternal Sun | 66.40% |
+| Dylan | 68 | 153 | 74% | 4 Eternal Sun | 66.75% |
+| Soul | 68 | 142 | 78% | 4 Dark Matter | 68.35% |
+| Dawn | 67 | 138 | 78% | 4 Eternal Sun | 70.22% |
+| Luna | 66 | 141 | 76% | 2 Dark Matter + 2 Eternal Sun | 66.27% |
+| Tsunade | 63 | 112 | 81% | 4 Eternal Sun | 71.51% |
+| Lily | 53 | 81 | 73% | 4 Eternal Sun | 62.71% |
 
 ## Method
 
-The default suite uses 25 seeds, nine enemy lineups and three action profiles. Each character uses five distinct four-person teams from the current six-character roster. The default maximum is five teams per character. No reordered duplicates are added. Main and substats use five rotations, each repeated five times across the 25 seeds.
+The default suite uses 25 seeds, nine enemy lineups and three action profiles. Each character uses five distinct four-person teams from the current seven-character roster. The default maximum is five teams per character. No reordered duplicates are added. Main and substats use five rotations, each repeated five times across the 25 seeds.
 
 Character rating combines the HPI score and all-tier win rate. The HPI quota in this run is 125. Rune rating averages Elite and Boss win rates. HPI incompletely captures defensive utility.
 

@@ -50,6 +50,7 @@ SKILL_ACTIONS = {
     "luna": "exposed",
     "logan": "blood_shield",
     "tsunade": "body_slam",
+    "lily": "arcane_acid",
 }
 ULTIMATE_ACTIONS = {
     "soul": "lethal_slash",
@@ -58,6 +59,7 @@ ULTIMATE_ACTIONS = {
     "luna": "meteor_shower",
     "logan": "blood_thirst",
     "tsunade": "thrash",
+    "lily": "primordial_energy",
 }
 
 
@@ -257,6 +259,9 @@ def _perform_ally_turn(battle: Phase1Battle, actor_id: str,
         return
     if choice == "skill" and character == "luna":
         battle.act(actor_id, "exposed")
+        return
+    if choice == "skill" and character == "lily":
+        battle.act(actor_id, "arcane_acid")
         return
     if choice == "skill" and character == "tsunade":
         battle.act(actor_id, "body_slam", target_id=choose_blast_center(battle, actor_id))

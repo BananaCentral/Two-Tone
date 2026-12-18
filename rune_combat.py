@@ -12,7 +12,7 @@ COOLDOWNS = {"amplify": 1, "recycle": 2, "aftermath": 1,
 
 # Public Basic Attack and Skill actions that can trigger Eternal Sun.
 ETERNAL_SUN_ACTIONS = frozenset({
-    "basic", "enhance", "sponsor", "first_strike", "exposed", "blood_shield", "body_slam",
+    "basic", "enhance", "sponsor", "first_strike", "exposed", "blood_shield", "body_slam", "arcane_acid",
 })
 
 
@@ -145,6 +145,11 @@ class RuneCombatMixin:
         self._rune_recycle(actor)
         return result
 
+    def _arcane_acid(self, actor):
+        result = super()._arcane_acid(actor)
+        self._rune_recycle(actor)
+        return result
+
     def _body_slam(self, actor, target_id):
         result = super()._body_slam(actor, target_id)
         self._rune_recycle(actor)
@@ -163,7 +168,7 @@ class RuneCombatMixin:
         return result
 
     def _attack(self, actor, target_ids, damage_type, multiplier_quarters, *, mechanic_id, **kwargs):
-        active = (mechanic_id in {"dylan.first_strike", "luna.exposed", "tsunade.body_slam"}
+        active = (mechanic_id in {"dylan.first_strike", "luna.exposed", "tsunade.body_slam", "lily.arcane_acid"}
                   and self._rune_ready(actor, "aftermath"))
         if active:
             kwargs["echo_percent"] = self._rune_strength(actor, "aftermath") // 2
