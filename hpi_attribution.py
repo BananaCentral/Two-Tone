@@ -3,10 +3,17 @@
 from __future__ import annotations
 
 from fractions import Fraction
+from functools import lru_cache
 from typing import Any, Iterable
 
 from two_tone import defense_factor_for, penetrated_defenses, round_ratio, shredded_defense
 from defensive_attribution import SurvivalShadows, defensive_metrics
+
+
+@lru_cache(maxsize=32768)
+def _event_time(stamp: str) -> Fraction:
+    """Reuse immutable exact timestamps across independent battle traces."""
+    return Fraction(stamp)
 
 
 def replay_damage(snapshot: dict[str, Any],
@@ -141,7 +148,7 @@ class _Dependencies:
     def observe(self, event: dict[str, Any]) -> None:
         stamp = event.get("elapsed_cycles_exact", "0")
         if stamp != self.last_stamp:
-            now = Fraction(stamp)
+            now = _event_time(stamp)
             # Cycle boundary events can carry earlier timestamps.
             if now > self.last_time:
                 delta = now - self.last_time
@@ -310,11 +317,11 @@ def attribute_hpi(events: Iterable[dict[str, Any]],
                 delay_action_gates.get(event["event_id"], ()))
         if shadows:
             kind, actor = event["event_type"], event["actor_id"]
-            gates = shadows.unavailable(actor, event["amount"].get("hp_cost", 0)
-                                        if kind == "action.resolved" else 0)
             if kind == "turn.started":
+                gates = shadows.unavailable(actor)
                 dependencies.turn_gates.setdefault(actor, set()).update(gates)
             elif kind == "action.resolved":
+                gates = shadows.unavailable(actor, event["amount"].get("hp_cost", 0))
                 eid = event["event_id"]
                 action_gates = dependencies.action_gates.get(eid, set()) | gates
                 dependencies.action_gates[eid] = action_gates

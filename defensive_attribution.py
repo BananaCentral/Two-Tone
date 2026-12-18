@@ -17,6 +17,7 @@ class SurvivalShadows:
         self.maximum = {s: dict(self.hp[s]) for s in allies}
         self.shields = {s: {u: [] for u in allies} for s in allies}
         self.skipped = {s: set() for s in allies}
+        self.any_skipped: set[str] = set()
         self.redirected = {s: set() for s in allies}
 
     def unavailable(self, actor: str, cost: int = 0) -> set[str]:
@@ -39,18 +40,28 @@ class SurvivalShadows:
         kind, actor, target = event["event_type"], event["actor_id"], event["target_id"]
         amount, change = event["amount"], event.get("state_change") or {}
         eid, causes = event["event_id"], event["caused_by"]
+        # Unrelated events can still carry a skipped cause to later events.
+        affects_shadow = (kind == "action.resolved" or
+                          (target in self.allies and kind in (
+                              "shield.granted", "health.damage", "health.drain",
+                              "health.revive_restore", "health.heal", "health.max_changed")))
+        if not affects_shadow and self.any_skipped.isdisjoint(causes):
+            return
         for source in self.allies:
             skipped = self.skipped[source]
             if any(cause in skipped for cause in causes):
                 skipped.add(eid)
+                self.any_skipped.add(eid)
                 continue
             if kind == "action.resolved":
                 if action_gates and source in action_gates:
                     skipped.add(eid)
+                    self.any_skipped.add(eid)
                     continue
                 cost = amount.get("hp_cost", 0)
                 if actor in self.allies and self.hp[source][actor] <= cost:
                     skipped.add(eid)
+                    self.any_skipped.add(eid)
                     continue
                 redirect = amount.get("taunt_redirect")
                 if redirect and redirect["source_id"] == source:

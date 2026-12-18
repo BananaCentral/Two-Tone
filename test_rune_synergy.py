@@ -7,6 +7,14 @@ from rating_report import CHARACTER_FACTORIES
 
 
 class RuneSynergyTests(unittest.TestCase):
+    def test_separate_shortlists_keep_three_of_each_when_available(self):
+        team = ("dawn", "logan", "luna", "soul")
+        for name in team:
+            builds = ranked_sets(name, team, limit=3, separate=True)
+            self.assertEqual(len(builds), len(set(builds)))
+            self.assertEqual(sum(build[0] == build[2] for build in builds), 3)
+            self.assertEqual(sum(build[0] != build[2] for build in builds), 3)
+
     def test_stat_shortlists_have_distinct_legal_totals(self):
         for name in CHARACTERS:
             candidates = stat_shortlist(name)

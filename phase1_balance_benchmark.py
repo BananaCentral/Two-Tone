@@ -11,7 +11,7 @@ from balance_cache import cached_batch, prepare_cache
 from content_tags import formation_rank, suggest_teams, validate_profiles
 from battle_executor import default_workers
 from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS, score_rating
-from rating_runner import DEFAULT_SEEDS, TEST_PROFILES, run_weighted_battle
+from rating_runner import TEST_PROFILES, run_weighted_battle
 from reference_quota import run_reference_battle
 from rune_mixed_benchmark import configurations
 from rune_benchmark import encounter_tier
@@ -20,11 +20,13 @@ from rune_synergy import recommend_team, stat_preferences, synergy_runes
 from two_tone import round_value
 from utility_benchmark import SETS, equipped_team
 
+FULL_TEST_SEEDS = tuple(range(10))
+
 DEFAULT_REPORT = Path(__file__).parent / "Reports/phase1-unified-balance.json"
 
 
 def formation_contexts(max_formations=5):
-    """Select up to the requested number of distinct four-character teams per wearer."""
+    """Select connected teams while spreading character appearances across contexts."""
     if not 1 <= max_formations <= 5:
         raise ValueError("Maximum formations must be between 1 and 5")
     validate_profiles()
@@ -32,11 +34,21 @@ def formation_contexts(max_formations=5):
     if len(roster) < 4:
         return {name: [] for name in roster}
     ranked = suggest_teams(size=4, candidates=roster, connected_only=True)
-    contexts = {}
-    for name in roster:
-        candidates = [row for row in ranked if name in row["team"]]
-        candidates.sort(key=formation_rank)
-        contexts[name] = [row["team"] for row in candidates[:max_formations]]
+    contexts = {name: [] for name in roster}
+    appearances = dict.fromkeys(roster, 0)
+    for round_index in range(max_formations):
+        # Rotate the first wearer to avoid a permanent alphabetical advantage.
+        order = roster[round_index % len(roster):] + roster[:round_index % len(roster)]
+        for name in order:
+            candidates = [row for row in ranked
+                          if name in row["team"] and row["team"] not in contexts[name]]
+            if not candidates:
+                continue
+            best = min(candidates, key=lambda row: (
+                sum(appearances[member] for member in row["team"]), formation_rank(row)))
+            contexts[name].append(best["team"])
+            for member in best["team"]:
+                appearances[member] += 1
     return contexts
 
 
@@ -88,7 +100,7 @@ def _map(function, jobs, workers):
             yield from pool.map(function, jobs)
 
 
-def run_exhaustive_balance(seeds=DEFAULT_SEEDS, workers=1, max_formations=5, *,
+def run_exhaustive_balance(seeds=FULL_TEST_SEEDS, workers=1, max_formations=5, *,
                 cache_path=None, detailed_rune_hpi=False):
     seeds = tuple(seeds)
     if not seeds or len(set(seeds)) != len(seeds) or workers < 1:
@@ -199,7 +211,7 @@ def _synergy_batch(job, *, cache=None):
         name: sum(hpi.get(name, 0) for _, hpi in values) for name in team}
 
 
-def run_recommended_balance(seeds=DEFAULT_SEEDS, workers=1, max_formations=5, *,
+def run_recommended_balance(seeds=FULL_TEST_SEEDS, workers=1, max_formations=5, *,
                 cache_path=None, detailed_rune_hpi=False, exhaustive_runes=False):
     if exhaustive_runes:
         return run_exhaustive_balance(seeds, workers, max_formations, cache_path=cache_path,
@@ -280,7 +292,7 @@ def run_recommended_balance(seeds=DEFAULT_SEEDS, workers=1, max_formations=5, *,
             "method": "Each team equips synergy-selected full or mixed sets and kit-based stats. Rune scores cover only teams where that build was selected. The representative build is the most frequently selected."}
 
 
-def run_balance(seeds=DEFAULT_SEEDS, workers=1, max_formations=5, *,
+def run_balance(seeds=FULL_TEST_SEEDS, workers=1, max_formations=5, *,
                 cache_path=None, stat_count=3, detailed_rune_hpi=False, exhaustive_runes=False):
     """Run the full benchmark once and return both character and Rune ratings."""
     if exhaustive_runes:
@@ -302,7 +314,7 @@ def view(report, name):
 def main(default_view="all"):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workers", type=int, default=default_workers())
-    parser.add_argument("--seed-count", type=int, default=len(DEFAULT_SEEDS))
+    parser.add_argument("--seed-count", type=int, default=len(FULL_TEST_SEEDS))
     parser.add_argument("--start-seed", type=int, default=0)
     parser.add_argument("--max-formations", type=int, default=5)
     parser.add_argument("--stat-count", type=int, choices=(1, 2, 3), default=3,

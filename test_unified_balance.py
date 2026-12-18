@@ -21,12 +21,16 @@ class UnifiedBalanceTests(unittest.TestCase):
         with patch("phase1_balance_benchmark.CHARACTER_FACTORIES", dict.fromkeys(roster)), \
              patch("content_tags.CHARACTERS", roster):
             contexts = formation_contexts()
-            ranked = suggest_teams(connected_only=True)
             self.assertTrue(all(len(teams) == 5 for teams in contexts.values()))
             for name, teams in contexts.items():
-                expected = sorted((r for r in ranked if name in r["team"]),
-                                  key=formation_rank)[:5]
-                self.assertEqual(teams, [r["team"] for r in expected])
+                self.assertEqual(len(set(teams)), 5)
+                self.assertTrue(all(name in team for team in teams))
+            self.assertEqual(contexts, formation_contexts())
+
+    def test_real_formations_share_exposure(self):
+        contexts = formation_contexts()
+        teams = {team for group in contexts.values() for team in group}
+        self.assertTrue(all(any(name not in team for team in teams) for name in contexts))
 
     def test_shared_baselines_and_separate_rune_scores(self):
         def combat(job, **kwargs):

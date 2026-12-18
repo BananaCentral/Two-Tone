@@ -89,8 +89,8 @@ def affinity_links(character, team, rune):
     return frozenset(links)
 
 
-def ranked_sets(character, team, limit=5):
-    """Shortlist legal full and mixed builds by contextual affinity links."""
+def ranked_sets(character, team, limit=5, *, separate=False):
+    """Rank legal builds by affinity, optionally taking `limit` of each kind."""
     if limit < 1:
         raise ValueError("The shortlist limit must be positive")
     compatible = {name for name in RUNES if rune_compatibility(character, [name] * 4)}
@@ -109,6 +109,10 @@ def ranked_sets(character, team, limit=5):
         coverage = len({(name, link) for name in (first, second) for link in links[name]})
         return (-votes, -coverage, sets)
 
+    if separate:
+        full = sorted((x for x in choices if x[0] == x[2]), key=rank)[:limit]
+        mixed = sorted((x for x in choices if x[0] != x[2]), key=rank)[:limit]
+        return tuple(sorted(full + mixed, key=rank))
     return tuple(sorted(choices, key=rank)[:limit])
 
 
