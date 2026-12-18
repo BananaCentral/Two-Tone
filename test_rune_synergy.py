@@ -1,12 +1,24 @@
 import unittest
 
 from content_tags import CHARACTERS, RUNES
-from rune_synergy import AFFINITIES, affinity_links, recommend_team, stat_preferences, synergy_runes
+from rune_synergy import AFFINITIES, affinity_links, ranked_sets, recommend_team, stat_layout, stat_preferences, synergy_runes
 from runes import equip_runes
 from rating_report import CHARACTER_FACTORIES
 
 
 class RuneSynergyTests(unittest.TestCase):
+    def test_shortlist_contains_distinct_legal_builds(self):
+        from content_tags import rune_compatibility
+        from rune_synergy import recommend_sets
+        team = ("dawn", "logan", "luna", "dylan")
+        builds = ranked_sets("logan", team)
+        self.assertEqual(len(builds), 5)
+        self.assertEqual(len(set(builds)), 5)
+        self.assertEqual(builds[0], recommend_sets("logan", team))
+        self.assertTrue(all(rune_compatibility("logan", build) for build in builds))
+        with self.assertRaises(ValueError):
+            ranked_sets("logan", team, limit=0)
+
     def test_rules_cover_sets_and_recommend_legal_loadouts(self):
         self.assertEqual(set(AFFINITIES), set(RUNES))
         team = ("dawn", "soul", "logan", "lily")
@@ -38,6 +50,13 @@ class RuneSynergyTests(unittest.TestCase):
         alone = affinity_links("soul", ("soul", "dylan", "luna", "lily"), "amplify")
         with_dawn = affinity_links("soul", ("soul", "dawn", "luna", "lily"), "amplify")
         self.assertGreater(len(with_dawn), len(alone))
+
+    def test_layout_responds_to_base_stats(self):
+        from two_tone import Stats
+        preferred = frozenset({"attack", "speed"})
+        slow = stat_layout(Stats(100, 20, 4, 4, 10), preferred, 0)
+        fast = stat_layout(Stats(100, 20, 4, 4, 40), preferred, 0)
+        self.assertNotEqual(slow, fast)
 
 
 if __name__ == "__main__":

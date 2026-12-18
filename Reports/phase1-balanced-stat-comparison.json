@@ -1,0 +1,2414 @@
+{
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
+  ],
+  "reference_quota": 125,
+  "lineup_quotas": {
+    "monkeys": 143,
+    "goblins": 143,
+    "slimes": 143,
+    "tiger_unicorn_monkey_goblin": 124,
+    "tiger_unicorn_goblin_slime": 122,
+    "tiger_unicorn_slime_monkey": 125,
+    "bear_tiger_monkey_goblin": 88,
+    "bear_unicorn_goblin_slime": 148,
+    "bear_tiger_slime_monkey": 90
+  },
+  "formations": {
+    "dawn": [
+      [
+        "dawn",
+        "lily",
+        "logan",
+        "luna"
+      ],
+      [
+        "dawn",
+        "dylan",
+        "lily",
+        "logan"
+      ],
+      [
+        "dawn",
+        "lily",
+        "logan",
+        "soul"
+      ],
+      [
+        "dawn",
+        "lily",
+        "logan",
+        "tsunade"
+      ],
+      [
+        "dawn",
+        "dylan",
+        "lily",
+        "luna"
+      ]
+    ],
+    "dylan": [
+      [
+        "dawn",
+        "dylan",
+        "lily",
+        "logan"
+      ],
+      [
+        "dawn",
+        "dylan",
+        "lily",
+        "luna"
+      ],
+      [
+        "dawn",
+        "dylan",
+        "logan",
+        "luna"
+      ],
+      [
+        "dawn",
+        "dylan",
+        "logan",
+        "soul"
+      ],
+      [
+        "dawn",
+        "dylan",
+        "logan",
+        "tsunade"
+      ]
+    ],
+    "lily": [
+      [
+        "dawn",
+        "lily",
+        "logan",
+        "luna"
+      ],
+      [
+        "dawn",
+        "dylan",
+        "lily",
+        "logan"
+      ],
+      [
+        "dawn",
+        "lily",
+        "logan",
+        "soul"
+      ],
+      [
+        "dawn",
+        "lily",
+        "logan",
+        "tsunade"
+      ],
+      [
+        "dawn",
+        "dylan",
+        "lily",
+        "luna"
+      ]
+    ],
+    "logan": [
+      [
+        "dawn",
+        "lily",
+        "logan",
+        "luna"
+      ],
+      [
+        "dawn",
+        "dylan",
+        "lily",
+        "logan"
+      ],
+      [
+        "dawn",
+        "lily",
+        "logan",
+        "soul"
+      ],
+      [
+        "dawn",
+        "lily",
+        "logan",
+        "tsunade"
+      ],
+      [
+        "dawn",
+        "dylan",
+        "logan",
+        "luna"
+      ]
+    ],
+    "luna": [
+      [
+        "dawn",
+        "lily",
+        "logan",
+        "luna"
+      ],
+      [
+        "dawn",
+        "dylan",
+        "lily",
+        "luna"
+      ],
+      [
+        "dawn",
+        "dylan",
+        "logan",
+        "luna"
+      ],
+      [
+        "dawn",
+        "lily",
+        "luna",
+        "soul"
+      ],
+      [
+        "dawn",
+        "lily",
+        "luna",
+        "tsunade"
+      ]
+    ],
+    "soul": [
+      [
+        "dawn",
+        "lily",
+        "logan",
+        "soul"
+      ],
+      [
+        "dawn",
+        "lily",
+        "luna",
+        "soul"
+      ],
+      [
+        "dawn",
+        "logan",
+        "luna",
+        "soul"
+      ],
+      [
+        "dawn",
+        "dylan",
+        "logan",
+        "soul"
+      ],
+      [
+        "dawn",
+        "dylan",
+        "luna",
+        "soul"
+      ]
+    ],
+    "tsunade": [
+      [
+        "dawn",
+        "lily",
+        "logan",
+        "tsunade"
+      ],
+      [
+        "dawn",
+        "lily",
+        "luna",
+        "tsunade"
+      ],
+      [
+        "dawn",
+        "logan",
+        "luna",
+        "tsunade"
+      ],
+      [
+        "dawn",
+        "dylan",
+        "logan",
+        "tsunade"
+      ],
+      [
+        "dawn",
+        "dylan",
+        "luna",
+        "tsunade"
+      ]
+    ]
+  },
+  "team_loadouts": {
+    "dawn,dylan,lily,logan": {
+      "dawn": [
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "dylan": [
+        "eternal_sun",
+        "eternal_sun",
+        "recycle",
+        "recycle"
+      ],
+      "lily": [
+        "aftermath",
+        "aftermath",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "logan": [
+        "eternal_sun",
+        "eternal_sun",
+        "recycle",
+        "recycle"
+      ]
+    },
+    "dawn,dylan,lily,luna": {
+      "dawn": [
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "dylan": [
+        "eternal_sun",
+        "eternal_sun",
+        "recycle",
+        "recycle"
+      ],
+      "lily": [
+        "aftermath",
+        "aftermath",
+        "dark_matter",
+        "dark_matter"
+      ],
+      "luna": [
+        "aftermath",
+        "aftermath",
+        "eternal_sun",
+        "eternal_sun"
+      ]
+    },
+    "dawn,dylan,logan,luna": {
+      "dawn": [
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "dylan": [
+        "eternal_sun",
+        "eternal_sun",
+        "recycle",
+        "recycle"
+      ],
+      "logan": [
+        "dark_matter",
+        "dark_matter",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "luna": [
+        "aftermath",
+        "aftermath",
+        "eternal_sun",
+        "eternal_sun"
+      ]
+    },
+    "dawn,dylan,logan,soul": {
+      "dawn": [
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "dylan": [
+        "eternal_sun",
+        "eternal_sun",
+        "recycle",
+        "recycle"
+      ],
+      "logan": [
+        "eternal_sun",
+        "eternal_sun",
+        "recycle",
+        "recycle"
+      ],
+      "soul": [
+        "amplify",
+        "amplify",
+        "eternal_sun",
+        "eternal_sun"
+      ]
+    },
+    "dawn,dylan,logan,tsunade": {
+      "dawn": [
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "dylan": [
+        "eternal_sun",
+        "eternal_sun",
+        "recycle",
+        "recycle"
+      ],
+      "logan": [
+        "eternal_sun",
+        "eternal_sun",
+        "recycle",
+        "recycle"
+      ],
+      "tsunade": [
+        "dark_matter",
+        "dark_matter",
+        "eternal_sun",
+        "eternal_sun"
+      ]
+    },
+    "dawn,dylan,luna,soul": {
+      "dawn": [
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "dylan": [
+        "eternal_sun",
+        "eternal_sun",
+        "recycle",
+        "recycle"
+      ],
+      "luna": [
+        "aftermath",
+        "aftermath",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "soul": [
+        "amplify",
+        "amplify",
+        "eternal_sun",
+        "eternal_sun"
+      ]
+    },
+    "dawn,dylan,luna,tsunade": {
+      "dawn": [
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "dylan": [
+        "eternal_sun",
+        "eternal_sun",
+        "recycle",
+        "recycle"
+      ],
+      "luna": [
+        "aftermath",
+        "aftermath",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "tsunade": [
+        "dark_matter",
+        "dark_matter",
+        "dark_matter",
+        "dark_matter"
+      ]
+    },
+    "dawn,lily,logan,luna": {
+      "dawn": [
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "lily": [
+        "aftermath",
+        "aftermath",
+        "dark_matter",
+        "dark_matter"
+      ],
+      "logan": [
+        "dark_matter",
+        "dark_matter",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "luna": [
+        "aftermath",
+        "aftermath",
+        "eternal_sun",
+        "eternal_sun"
+      ]
+    },
+    "dawn,lily,logan,soul": {
+      "dawn": [
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "lily": [
+        "aftermath",
+        "aftermath",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "logan": [
+        "eternal_sun",
+        "eternal_sun",
+        "recycle",
+        "recycle"
+      ],
+      "soul": [
+        "amplify",
+        "amplify",
+        "eternal_sun",
+        "eternal_sun"
+      ]
+    },
+    "dawn,lily,logan,tsunade": {
+      "dawn": [
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "lily": [
+        "aftermath",
+        "aftermath",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "logan": [
+        "eternal_sun",
+        "eternal_sun",
+        "recycle",
+        "recycle"
+      ],
+      "tsunade": [
+        "dark_matter",
+        "dark_matter",
+        "eternal_sun",
+        "eternal_sun"
+      ]
+    },
+    "dawn,lily,luna,soul": {
+      "dawn": [
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "lily": [
+        "aftermath",
+        "aftermath",
+        "dark_matter",
+        "dark_matter"
+      ],
+      "luna": [
+        "aftermath",
+        "aftermath",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "soul": [
+        "amplify",
+        "amplify",
+        "eternal_sun",
+        "eternal_sun"
+      ]
+    },
+    "dawn,lily,luna,tsunade": {
+      "dawn": [
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "lily": [
+        "aftermath",
+        "aftermath",
+        "dark_matter",
+        "dark_matter"
+      ],
+      "luna": [
+        "aftermath",
+        "aftermath",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "tsunade": [
+        "dark_matter",
+        "dark_matter",
+        "dark_matter",
+        "dark_matter"
+      ]
+    },
+    "dawn,logan,luna,soul": {
+      "dawn": [
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "logan": [
+        "dark_matter",
+        "dark_matter",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "luna": [
+        "aftermath",
+        "aftermath",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "soul": [
+        "amplify",
+        "amplify",
+        "eternal_sun",
+        "eternal_sun"
+      ]
+    },
+    "dawn,logan,luna,tsunade": {
+      "dawn": [
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "logan": [
+        "dark_matter",
+        "dark_matter",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "luna": [
+        "aftermath",
+        "aftermath",
+        "eternal_sun",
+        "eternal_sun"
+      ],
+      "tsunade": [
+        "dark_matter",
+        "dark_matter",
+        "dark_matter",
+        "dark_matter"
+      ]
+    }
+  },
+  "stat_priorities": {
+    "dawn": [
+      "hp",
+      "speed"
+    ],
+    "dylan": [
+      "attack",
+      "speed"
+    ],
+    "lily": [
+      "attack",
+      "speed"
+    ],
+    "logan": [
+      "hp",
+      "speed"
+    ],
+    "luna": [
+      "attack",
+      "hp",
+      "speed"
+    ],
+    "soul": [
+      "attack",
+      "speed"
+    ],
+    "tsunade": [
+      "attack",
+      "speed"
+    ]
+  },
+  "character_ratings": {
+    "dawn": {
+      "actual_hpi": 118,
+      "quota": 125,
+      "hpi_score": 47,
+      "win_rate": 72,
+      "overall_rating": 60,
+      "formation_count": 5,
+      "best_rune": {
+        "build": "dawn.eternal_sun",
+        "sets": [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "selected_team_count": 5,
+        "rune_rating": 57.82,
+        "elite_win_rate": 73.24,
+        "boss_win_rate": 42.4
+      }
+    },
+    "dylan": {
+      "actual_hpi": 172,
+      "quota": 125,
+      "hpi_score": 69,
+      "win_rate": 74,
+      "overall_rating": 72,
+      "formation_count": 5,
+      "best_rune": {
+        "build": "dylan.eternal_sun+recycle",
+        "sets": [
+          "eternal_sun",
+          "eternal_sun",
+          "recycle",
+          "recycle"
+        ],
+        "selected_team_count": 5,
+        "rune_rating": 61.06,
+        "elite_win_rate": 75.64,
+        "boss_win_rate": 46.49
+      }
+    },
+    "lily": {
+      "actual_hpi": 128,
+      "quota": 125,
+      "hpi_score": 51,
+      "win_rate": 72,
+      "overall_rating": 62,
+      "formation_count": 5,
+      "best_rune": {
+        "build": "lily.aftermath+eternal_sun",
+        "sets": [
+          "aftermath",
+          "aftermath",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "selected_team_count": 3,
+        "rune_rating": 64.3,
+        "elite_win_rate": 80.15,
+        "boss_win_rate": 48.44
+      }
+    },
+    "logan": {
+      "actual_hpi": 89,
+      "quota": 125,
+      "hpi_score": 36,
+      "win_rate": 75,
+      "overall_rating": 56,
+      "formation_count": 5,
+      "best_rune": {
+        "build": "logan.eternal_sun+recycle",
+        "sets": [
+          "eternal_sun",
+          "eternal_sun",
+          "recycle",
+          "recycle"
+        ],
+        "selected_team_count": 3,
+        "rune_rating": 64.3,
+        "elite_win_rate": 80.15,
+        "boss_win_rate": 48.44
+      }
+    },
+    "luna": {
+      "actual_hpi": 202,
+      "quota": 125,
+      "hpi_score": 81,
+      "win_rate": 72,
+      "overall_rating": 77,
+      "formation_count": 5,
+      "best_rune": {
+        "build": "luna.aftermath+eternal_sun",
+        "sets": [
+          "aftermath",
+          "aftermath",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "selected_team_count": 5,
+        "rune_rating": 58.04,
+        "elite_win_rate": 74.04,
+        "boss_win_rate": 42.04
+      }
+    },
+    "soul": {
+      "actual_hpi": 189,
+      "quota": 125,
+      "hpi_score": 76,
+      "win_rate": 78,
+      "overall_rating": 77,
+      "formation_count": 5,
+      "best_rune": {
+        "build": "soul.amplify+eternal_sun",
+        "sets": [
+          "amplify",
+          "amplify",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "selected_team_count": 5,
+        "rune_rating": 66.98,
+        "elite_win_rate": 78.58,
+        "boss_win_rate": 55.38
+      }
+    },
+    "tsunade": {
+      "actual_hpi": 147,
+      "quota": 125,
+      "hpi_score": 59,
+      "win_rate": 81,
+      "overall_rating": 70,
+      "formation_count": 5,
+      "best_rune": {
+        "build": "tsunade.dark_matter",
+        "sets": [
+          "dark_matter",
+          "dark_matter",
+          "dark_matter",
+          "dark_matter"
+        ],
+        "selected_team_count": 3,
+        "rune_rating": 68.44,
+        "elite_win_rate": 89.63,
+        "boss_win_rate": 47.26
+      }
+    }
+  },
+  "rune_results": {
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24
+    ],
+    "formations": {
+      "dawn": [
+        [
+          "dawn",
+          "lily",
+          "logan",
+          "luna"
+        ],
+        [
+          "dawn",
+          "dylan",
+          "lily",
+          "logan"
+        ],
+        [
+          "dawn",
+          "lily",
+          "logan",
+          "soul"
+        ],
+        [
+          "dawn",
+          "lily",
+          "logan",
+          "tsunade"
+        ],
+        [
+          "dawn",
+          "dylan",
+          "lily",
+          "luna"
+        ]
+      ],
+      "dylan": [
+        [
+          "dawn",
+          "dylan",
+          "lily",
+          "logan"
+        ],
+        [
+          "dawn",
+          "dylan",
+          "lily",
+          "luna"
+        ],
+        [
+          "dawn",
+          "dylan",
+          "logan",
+          "luna"
+        ],
+        [
+          "dawn",
+          "dylan",
+          "logan",
+          "soul"
+        ],
+        [
+          "dawn",
+          "dylan",
+          "logan",
+          "tsunade"
+        ]
+      ],
+      "lily": [
+        [
+          "dawn",
+          "lily",
+          "logan",
+          "luna"
+        ],
+        [
+          "dawn",
+          "dylan",
+          "lily",
+          "logan"
+        ],
+        [
+          "dawn",
+          "lily",
+          "logan",
+          "soul"
+        ],
+        [
+          "dawn",
+          "lily",
+          "logan",
+          "tsunade"
+        ],
+        [
+          "dawn",
+          "dylan",
+          "lily",
+          "luna"
+        ]
+      ],
+      "logan": [
+        [
+          "dawn",
+          "lily",
+          "logan",
+          "luna"
+        ],
+        [
+          "dawn",
+          "dylan",
+          "lily",
+          "logan"
+        ],
+        [
+          "dawn",
+          "lily",
+          "logan",
+          "soul"
+        ],
+        [
+          "dawn",
+          "lily",
+          "logan",
+          "tsunade"
+        ],
+        [
+          "dawn",
+          "dylan",
+          "logan",
+          "luna"
+        ]
+      ],
+      "luna": [
+        [
+          "dawn",
+          "lily",
+          "logan",
+          "luna"
+        ],
+        [
+          "dawn",
+          "dylan",
+          "lily",
+          "luna"
+        ],
+        [
+          "dawn",
+          "dylan",
+          "logan",
+          "luna"
+        ],
+        [
+          "dawn",
+          "lily",
+          "luna",
+          "soul"
+        ],
+        [
+          "dawn",
+          "lily",
+          "luna",
+          "tsunade"
+        ]
+      ],
+      "soul": [
+        [
+          "dawn",
+          "lily",
+          "logan",
+          "soul"
+        ],
+        [
+          "dawn",
+          "lily",
+          "luna",
+          "soul"
+        ],
+        [
+          "dawn",
+          "logan",
+          "luna",
+          "soul"
+        ],
+        [
+          "dawn",
+          "dylan",
+          "logan",
+          "soul"
+        ],
+        [
+          "dawn",
+          "dylan",
+          "luna",
+          "soul"
+        ]
+      ],
+      "tsunade": [
+        [
+          "dawn",
+          "lily",
+          "logan",
+          "tsunade"
+        ],
+        [
+          "dawn",
+          "lily",
+          "luna",
+          "tsunade"
+        ],
+        [
+          "dawn",
+          "logan",
+          "luna",
+          "tsunade"
+        ],
+        [
+          "dawn",
+          "dylan",
+          "logan",
+          "tsunade"
+        ],
+        [
+          "dawn",
+          "dylan",
+          "luna",
+          "tsunade"
+        ]
+      ]
+    },
+    "configurations": {
+      "dawn.eternal_sun": {
+        "wearer": "dawn",
+        "sets": [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "tiers": {
+          "grunt": {
+            "wins": 1125,
+            "battles": 1125,
+            "hpi_sum_by_actor": {
+              "dawn": 92051,
+              "dylan": 86865,
+              "lily": 176957,
+              "logan": 32028,
+              "luna": 99769,
+              "soul": 44972,
+              "tsunade": 29573
+            },
+            "win_rate_percent": 100.0,
+            "mean_hpi_by_actor": {
+              "dawn": 81.82,
+              "dylan": 77.21,
+              "lily": 157.3,
+              "logan": 28.47,
+              "luna": 88.68,
+              "soul": 39.98,
+              "tsunade": 26.29
+            }
+          },
+          "elite": {
+            "wins": 824,
+            "battles": 1125,
+            "hpi_sum_by_actor": {
+              "dawn": 141671,
+              "dylan": 59796,
+              "lily": 123242,
+              "logan": 82650,
+              "luna": 84962,
+              "soul": 46211,
+              "tsunade": 41637
+            },
+            "win_rate_percent": 73.24,
+            "mean_hpi_by_actor": {
+              "dawn": 125.93,
+              "dylan": 53.15,
+              "lily": 109.55,
+              "logan": 73.47,
+              "luna": 75.52,
+              "soul": 41.08,
+              "tsunade": 37.01
+            }
+          },
+          "boss": {
+            "wins": 477,
+            "battles": 1125,
+            "hpi_sum_by_actor": {
+              "dawn": 166015,
+              "dylan": 76039,
+              "lily": 131852,
+              "logan": 117905,
+              "luna": 100103,
+              "soul": 54646,
+              "tsunade": 48776
+            },
+            "win_rate_percent": 42.4,
+            "mean_hpi_by_actor": {
+              "dawn": 147.57,
+              "dylan": 67.59,
+              "lily": 117.2,
+              "logan": 104.8,
+              "luna": 88.98,
+              "soul": 48.57,
+              "tsunade": 43.36
+            }
+          }
+        },
+        "by_team": {
+          "dawn,dylan,lily,logan": {
+            "wins": 455,
+            "battles": 675,
+            "wearer_hpi": 73554
+          },
+          "dawn,dylan,lily,luna": {
+            "wins": 414,
+            "battles": 675,
+            "wearer_hpi": 56411
+          },
+          "dawn,lily,logan,luna": {
+            "wins": 469,
+            "battles": 675,
+            "wearer_hpi": 74028
+          },
+          "dawn,lily,logan,soul": {
+            "wins": 530,
+            "battles": 675,
+            "wearer_hpi": 83772
+          },
+          "dawn,lily,logan,tsunade": {
+            "wins": 558,
+            "battles": 675,
+            "wearer_hpi": 111972
+          }
+        },
+        "elite_boss_win_percent": 57.82
+      },
+      "dylan.eternal_sun+recycle": {
+        "wearer": "dylan",
+        "sets": [
+          "eternal_sun",
+          "eternal_sun",
+          "recycle",
+          "recycle"
+        ],
+        "tiers": {
+          "grunt": {
+            "wins": 1125,
+            "battles": 1125,
+            "hpi_sum_by_actor": {
+              "dawn": 94302,
+              "dylan": 235651,
+              "lily": 55175,
+              "logan": 27793,
+              "luna": 87858,
+              "soul": 39124,
+              "tsunade": 21111
+            },
+            "win_rate_percent": 100.0,
+            "mean_hpi_by_actor": {
+              "dawn": 83.82,
+              "dylan": 209.47,
+              "lily": 49.04,
+              "logan": 24.7,
+              "luna": 78.1,
+              "soul": 34.78,
+              "tsunade": 18.77
+            }
+          },
+          "elite": {
+            "wins": 851,
+            "battles": 1125,
+            "hpi_sum_by_actor": {
+              "dawn": 119593,
+              "dylan": 151903,
+              "lily": 41852,
+              "logan": 119650,
+              "luna": 70485,
+              "soul": 41036,
+              "tsunade": 35216
+            },
+            "win_rate_percent": 75.64,
+            "mean_hpi_by_actor": {
+              "dawn": 106.3,
+              "dylan": 135.02,
+              "lily": 37.2,
+              "logan": 106.36,
+              "luna": 62.65,
+              "soul": 36.48,
+              "tsunade": 31.3
+            }
+          },
+          "boss": {
+            "wins": 523,
+            "battles": 1125,
+            "hpi_sum_by_actor": {
+              "dawn": 142813,
+              "dylan": 193135,
+              "lily": 44289,
+              "logan": 133825,
+              "luna": 97889,
+              "soul": 53877,
+              "tsunade": 45627
+            },
+            "win_rate_percent": 46.49,
+            "mean_hpi_by_actor": {
+              "dawn": 126.94,
+              "dylan": 171.68,
+              "lily": 39.37,
+              "logan": 118.96,
+              "luna": 87.01,
+              "soul": 47.89,
+              "tsunade": 40.56
+            }
+          }
+        },
+        "by_team": {
+          "dawn,dylan,lily,logan": {
+            "wins": 455,
+            "battles": 675,
+            "wearer_hpi": 124693
+          },
+          "dawn,dylan,lily,luna": {
+            "wins": 414,
+            "battles": 675,
+            "wearer_hpi": 98007
+          },
+          "dawn,dylan,logan,luna": {
+            "wins": 522,
+            "battles": 675,
+            "wearer_hpi": 110163
+          },
+          "dawn,dylan,logan,soul": {
+            "wins": 546,
+            "battles": 675,
+            "wearer_hpi": 116646
+          },
+          "dawn,dylan,logan,tsunade": {
+            "wins": 562,
+            "battles": 675,
+            "wearer_hpi": 131180
+          }
+        },
+        "elite_boss_win_percent": 61.06
+      },
+      "lily.aftermath+eternal_sun": {
+        "wearer": "lily",
+        "sets": [
+          "aftermath",
+          "aftermath",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "tiers": {
+          "grunt": {
+            "wins": 675,
+            "battles": 675,
+            "hpi_sum_by_actor": {
+              "dawn": 69768,
+              "dylan": 51685,
+              "lily": 117048,
+              "logan": 24308,
+              "soul": 44972,
+              "tsunade": 29573
+            },
+            "win_rate_percent": 100.0,
+            "mean_hpi_by_actor": {
+              "dawn": 103.36,
+              "dylan": 76.57,
+              "lily": 173.4,
+              "logan": 36.01,
+              "soul": 66.63,
+              "tsunade": 43.81
+            }
+          },
+          "elite": {
+            "wins": 541,
+            "battles": 675,
+            "hpi_sum_by_actor": {
+              "dawn": 90534,
+              "dylan": 32436,
+              "lily": 78303,
+              "logan": 64597,
+              "soul": 46211,
+              "tsunade": 41637
+            },
+            "win_rate_percent": 80.15,
+            "mean_hpi_by_actor": {
+              "dawn": 134.12,
+              "dylan": 48.05,
+              "lily": 116.0,
+              "logan": 95.7,
+              "soul": 68.46,
+              "tsunade": 61.68
+            }
+          },
+          "boss": {
+            "wins": 327,
+            "battles": 675,
+            "hpi_sum_by_actor": {
+              "dawn": 108996,
+              "dylan": 40572,
+              "lily": 83778,
+              "logan": 92611,
+              "soul": 54646,
+              "tsunade": 48776
+            },
+            "win_rate_percent": 48.44,
+            "mean_hpi_by_actor": {
+              "dawn": 161.48,
+              "dylan": 60.11,
+              "lily": 124.12,
+              "logan": 137.2,
+              "soul": 80.96,
+              "tsunade": 72.26
+            }
+          }
+        },
+        "by_team": {
+          "dawn,dylan,lily,logan": {
+            "wins": 455,
+            "battles": 675,
+            "wearer_hpi": 76094
+          },
+          "dawn,lily,logan,soul": {
+            "wins": 530,
+            "battles": 675,
+            "wearer_hpi": 96440
+          },
+          "dawn,lily,logan,tsunade": {
+            "wins": 558,
+            "battles": 675,
+            "wearer_hpi": 106595
+          }
+        },
+        "elite_boss_win_percent": 64.3
+      },
+      "logan.eternal_sun+recycle": {
+        "wearer": "logan",
+        "sets": [
+          "eternal_sun",
+          "eternal_sun",
+          "recycle",
+          "recycle"
+        ],
+        "tiers": {
+          "grunt": {
+            "wins": 675,
+            "battles": 675,
+            "hpi_sum_by_actor": {
+              "dawn": 69768,
+              "dylan": 51685,
+              "lily": 117048,
+              "logan": 24308,
+              "soul": 44972,
+              "tsunade": 29573
+            },
+            "win_rate_percent": 100.0,
+            "mean_hpi_by_actor": {
+              "dawn": 103.36,
+              "dylan": 76.57,
+              "lily": 173.4,
+              "logan": 36.01,
+              "soul": 66.63,
+              "tsunade": 43.81
+            }
+          },
+          "elite": {
+            "wins": 541,
+            "battles": 675,
+            "hpi_sum_by_actor": {
+              "dawn": 90534,
+              "dylan": 32436,
+              "lily": 78303,
+              "logan": 64597,
+              "soul": 46211,
+              "tsunade": 41637
+            },
+            "win_rate_percent": 80.15,
+            "mean_hpi_by_actor": {
+              "dawn": 134.12,
+              "dylan": 48.05,
+              "lily": 116.0,
+              "logan": 95.7,
+              "soul": 68.46,
+              "tsunade": 61.68
+            }
+          },
+          "boss": {
+            "wins": 327,
+            "battles": 675,
+            "hpi_sum_by_actor": {
+              "dawn": 108996,
+              "dylan": 40572,
+              "lily": 83778,
+              "logan": 92611,
+              "soul": 54646,
+              "tsunade": 48776
+            },
+            "win_rate_percent": 48.44,
+            "mean_hpi_by_actor": {
+              "dawn": 161.48,
+              "dylan": 60.11,
+              "lily": 124.12,
+              "logan": 137.2,
+              "soul": 80.96,
+              "tsunade": 72.26
+            }
+          }
+        },
+        "by_team": {
+          "dawn,dylan,lily,logan": {
+            "wins": 455,
+            "battles": 675,
+            "wearer_hpi": 81559
+          },
+          "dawn,lily,logan,soul": {
+            "wins": 530,
+            "battles": 675,
+            "wearer_hpi": 49529
+          },
+          "dawn,lily,logan,tsunade": {
+            "wins": 558,
+            "battles": 675,
+            "wearer_hpi": 50428
+          }
+        },
+        "elite_boss_win_percent": 64.3
+      },
+      "lily.aftermath+dark_matter": {
+        "wearer": "lily",
+        "sets": [
+          "aftermath",
+          "aftermath",
+          "dark_matter",
+          "dark_matter"
+        ],
+        "tiers": {
+          "grunt": {
+            "wins": 450,
+            "battles": 450,
+            "hpi_sum_by_actor": {
+              "dawn": 22283,
+              "dylan": 35180,
+              "lily": 59909,
+              "luna": 99769,
+              "logan": 7720
+            },
+            "win_rate_percent": 100.0,
+            "mean_hpi_by_actor": {
+              "dawn": 49.52,
+              "dylan": 78.18,
+              "lily": 133.13,
+              "luna": 221.71,
+              "logan": 17.16
+            }
+          },
+          "elite": {
+            "wins": 283,
+            "battles": 450,
+            "hpi_sum_by_actor": {
+              "dawn": 51137,
+              "dylan": 27360,
+              "lily": 44939,
+              "luna": 84962,
+              "logan": 18053
+            },
+            "win_rate_percent": 62.89,
+            "mean_hpi_by_actor": {
+              "dawn": 113.64,
+              "dylan": 60.8,
+              "lily": 99.86,
+              "luna": 188.8,
+              "logan": 40.12
+            }
+          },
+          "boss": {
+            "wins": 150,
+            "battles": 450,
+            "hpi_sum_by_actor": {
+              "dawn": 57019,
+              "dylan": 35467,
+              "lily": 48074,
+              "luna": 100103,
+              "logan": 25294
+            },
+            "win_rate_percent": 33.33,
+            "mean_hpi_by_actor": {
+              "dawn": 126.71,
+              "dylan": 78.82,
+              "lily": 106.83,
+              "luna": 222.45,
+              "logan": 56.21
+            }
+          }
+        },
+        "by_team": {
+          "dawn,dylan,lily,luna": {
+            "wins": 414,
+            "battles": 675,
+            "wearer_hpi": 65222
+          },
+          "dawn,lily,logan,luna": {
+            "wins": 469,
+            "battles": 675,
+            "wearer_hpi": 87700
+          }
+        },
+        "elite_boss_win_percent": 48.11
+      },
+      "luna.aftermath+eternal_sun": {
+        "wearer": "luna",
+        "sets": [
+          "aftermath",
+          "aftermath",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "tiers": {
+          "grunt": {
+            "wins": 1125,
+            "battles": 1125,
+            "hpi_sum_by_actor": {
+              "dawn": 60615,
+              "dylan": 78278,
+              "lily": 123274,
+              "luna": 244071,
+              "logan": 14164,
+              "soul": 24972,
+              "tsunade": 16771
+            },
+            "win_rate_percent": 100.0,
+            "mean_hpi_by_actor": {
+              "dawn": 53.88,
+              "dylan": 69.58,
+              "lily": 109.58,
+              "luna": 216.95,
+              "logan": 12.59,
+              "soul": 22.2,
+              "tsunade": 14.91
+            }
+          },
+          "elite": {
+            "wins": 833,
+            "battles": 1125,
+            "hpi_sum_by_actor": {
+              "dawn": 122945,
+              "dylan": 57115,
+              "lily": 88656,
+              "luna": 196432,
+              "logan": 49343,
+              "soul": 37167,
+              "tsunade": 32801
+            },
+            "win_rate_percent": 74.04,
+            "mean_hpi_by_actor": {
+              "dawn": 109.28,
+              "dylan": 50.77,
+              "lily": 78.81,
+              "luna": 174.61,
+              "logan": 43.86,
+              "soul": 33.04,
+              "tsunade": 29.16
+            }
+          },
+          "boss": {
+            "wins": 473,
+            "battles": 1125,
+            "hpi_sum_by_actor": {
+              "dawn": 154964,
+              "dylan": 72777,
+              "lily": 95388,
+              "luna": 239573,
+              "logan": 55785,
+              "soul": 47422,
+              "tsunade": 36567
+            },
+            "win_rate_percent": 42.04,
+            "mean_hpi_by_actor": {
+              "dawn": 137.75,
+              "dylan": 64.69,
+              "lily": 84.79,
+              "luna": 212.95,
+              "logan": 49.59,
+              "soul": 42.15,
+              "tsunade": 32.5
+            }
+          }
+        },
+        "by_team": {
+          "dawn,dylan,lily,luna": {
+            "wins": 414,
+            "battles": 675,
+            "wearer_hpi": 133930
+          },
+          "dawn,dylan,logan,luna": {
+            "wins": 522,
+            "battles": 675,
+            "wearer_hpi": 122302
+          },
+          "dawn,lily,logan,luna": {
+            "wins": 469,
+            "battles": 675,
+            "wearer_hpi": 150904
+          },
+          "dawn,lily,luna,soul": {
+            "wins": 504,
+            "battles": 675,
+            "wearer_hpi": 130355
+          },
+          "dawn,lily,luna,tsunade": {
+            "wins": 522,
+            "battles": 675,
+            "wearer_hpi": 142585
+          }
+        },
+        "elite_boss_win_percent": 58.04
+      },
+      "logan.dark_matter+eternal_sun": {
+        "wearer": "logan",
+        "sets": [
+          "dark_matter",
+          "dark_matter",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "tiers": {
+          "grunt": {
+            "wins": 450,
+            "battles": 450,
+            "hpi_sum_by_actor": {
+              "dawn": 34411,
+              "dylan": 43098,
+              "logan": 14164,
+              "luna": 97721,
+              "lily": 35441
+            },
+            "win_rate_percent": 100.0,
+            "mean_hpi_by_actor": {
+              "dawn": 76.47,
+              "dylan": 95.77,
+              "logan": 31.48,
+              "luna": 217.16,
+              "lily": 78.76
+            }
+          },
+          "elite": {
+            "wins": 341,
+            "battles": 450,
+            "hpi_sum_by_actor": {
+              "dawn": 54337,
+              "dylan": 29755,
+              "logan": 49343,
+              "luna": 77941,
+              "lily": 24959
+            },
+            "win_rate_percent": 75.78,
+            "mean_hpi_by_actor": {
+              "dawn": 120.75,
+              "dylan": 66.12,
+              "logan": 109.65,
+              "luna": 173.2,
+              "lily": 55.46
+            }
+          },
+          "boss": {
+            "wins": 200,
+            "battles": 450,
+            "hpi_sum_by_actor": {
+              "dawn": 62384,
+              "dylan": 37310,
+              "logan": 55785,
+              "luna": 97544,
+              "lily": 27300
+            },
+            "win_rate_percent": 44.44,
+            "mean_hpi_by_actor": {
+              "dawn": 138.63,
+              "dylan": 82.91,
+              "logan": 123.97,
+              "luna": 216.76,
+              "lily": 60.67
+            }
+          }
+        },
+        "by_team": {
+          "dawn,dylan,logan,luna": {
+            "wins": 522,
+            "battles": 675,
+            "wearer_hpi": 68225
+          },
+          "dawn,lily,logan,luna": {
+            "wins": 469,
+            "battles": 675,
+            "wearer_hpi": 51067
+          }
+        },
+        "elite_boss_win_percent": 60.11
+      },
+      "soul.amplify+eternal_sun": {
+        "wearer": "soul",
+        "sets": [
+          "amplify",
+          "amplify",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "tiers": {
+          "grunt": {
+            "wins": 1125,
+            "battles": 1125,
+            "hpi_sum_by_actor": {
+              "dawn": 74368,
+              "dylan": 83181,
+              "logan": 21503,
+              "soul": 179913,
+              "luna": 128278,
+              "lily": 73044
+            },
+            "win_rate_percent": 100.0,
+            "mean_hpi_by_actor": {
+              "dawn": 66.1,
+              "dylan": 73.94,
+              "logan": 19.11,
+              "soul": 159.92,
+              "luna": 114.02,
+              "lily": 64.93
+            }
+          },
+          "elite": {
+            "wins": 884,
+            "battles": 1125,
+            "hpi_sum_by_actor": {
+              "dawn": 118672,
+              "dylan": 58401,
+              "logan": 53488,
+              "soul": 203375,
+              "luna": 98489,
+              "lily": 49180
+            },
+            "win_rate_percent": 78.58,
+            "mean_hpi_by_actor": {
+              "dawn": 105.49,
+              "dylan": 51.91,
+              "logan": 47.54,
+              "soul": 180.78,
+              "luna": 87.55,
+              "lily": 43.72
+            }
+          },
+          "boss": {
+            "wins": 623,
+            "battles": 1125,
+            "hpi_sum_by_actor": {
+              "dawn": 153573,
+              "dylan": 74526,
+              "logan": 76130,
+              "soul": 254204,
+              "luna": 123910,
+              "lily": 49775
+            },
+            "win_rate_percent": 55.38,
+            "mean_hpi_by_actor": {
+              "dawn": 136.51,
+              "dylan": 66.25,
+              "logan": 67.67,
+              "soul": 225.96,
+              "luna": 110.14,
+              "lily": 44.24
+            }
+          }
+        },
+        "by_team": {
+          "dawn,dylan,logan,soul": {
+            "wins": 546,
+            "battles": 675,
+            "wearer_hpi": 134037
+          },
+          "dawn,dylan,luna,soul": {
+            "wins": 507,
+            "battles": 675,
+            "wearer_hpi": 114504
+          },
+          "dawn,lily,logan,soul": {
+            "wins": 530,
+            "battles": 675,
+            "wearer_hpi": 145829
+          },
+          "dawn,lily,luna,soul": {
+            "wins": 504,
+            "battles": 675,
+            "wearer_hpi": 109561
+          },
+          "dawn,logan,luna,soul": {
+            "wins": 545,
+            "battles": 675,
+            "wearer_hpi": 133561
+          }
+        },
+        "elite_boss_win_percent": 66.98
+      },
+      "tsunade.dark_matter+eternal_sun": {
+        "wearer": "tsunade",
+        "sets": [
+          "dark_matter",
+          "dark_matter",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "tiers": {
+          "grunt": {
+            "wins": 450,
+            "battles": 450,
+            "hpi_sum_by_actor": {
+              "dawn": 54254,
+              "dylan": 59219,
+              "logan": 16413,
+              "tsunade": 50684,
+              "lily": 44430
+            },
+            "win_rate_percent": 100.0,
+            "mean_hpi_by_actor": {
+              "dawn": 120.56,
+              "dylan": 131.6,
+              "logan": 36.47,
+              "tsunade": 112.63,
+              "lily": 98.73
+            }
+          },
+          "elite": {
+            "wins": 420,
+            "battles": 450,
+            "hpi_sum_by_actor": {
+              "dawn": 60464,
+              "dylan": 31940,
+              "logan": 46556,
+              "tsunade": 76853,
+              "lily": 29100
+            },
+            "win_rate_percent": 93.33,
+            "mean_hpi_by_actor": {
+              "dawn": 134.36,
+              "dylan": 70.98,
+              "logan": 103.46,
+              "tsunade": 170.78,
+              "lily": 64.67
+            }
+          },
+          "boss": {
+            "wins": 250,
+            "battles": 450,
+            "hpi_sum_by_actor": {
+              "dawn": 77675,
+              "dylan": 40021,
+              "logan": 62984,
+              "tsunade": 94403,
+              "lily": 33065
+            },
+            "win_rate_percent": 55.56,
+            "mean_hpi_by_actor": {
+              "dawn": 172.61,
+              "dylan": 88.94,
+              "logan": 139.96,
+              "tsunade": 209.78,
+              "lily": 73.48
+            }
+          }
+        },
+        "by_team": {
+          "dawn,dylan,logan,tsunade": {
+            "wins": 562,
+            "battles": 675,
+            "wearer_hpi": 101954
+          },
+          "dawn,lily,logan,tsunade": {
+            "wins": 558,
+            "battles": 675,
+            "wearer_hpi": 119986
+          }
+        },
+        "elite_boss_win_percent": 74.44
+      },
+      "tsunade.dark_matter": {
+        "wearer": "tsunade",
+        "sets": [
+          "dark_matter",
+          "dark_matter",
+          "dark_matter",
+          "dark_matter"
+        ],
+        "tiers": {
+          "grunt": {
+            "wins": 675,
+            "battles": 675,
+            "hpi_sum_by_actor": {
+              "dawn": 48336,
+              "dylan": 40011,
+              "luna": 152064,
+              "tsunade": 56322,
+              "lily": 32232,
+              "logan": 8390
+            },
+            "win_rate_percent": 100.0,
+            "mean_hpi_by_actor": {
+              "dawn": 71.61,
+              "dylan": 59.28,
+              "luna": 225.28,
+              "tsunade": 83.44,
+              "lily": 47.75,
+              "logan": 12.43
+            }
+          },
+          "elite": {
+            "wins": 605,
+            "battles": 675,
+            "hpi_sum_by_actor": {
+              "dawn": 82265,
+              "dylan": 28527,
+              "luna": 114489,
+              "tsunade": 103927,
+              "lily": 21868,
+              "logan": 18307
+            },
+            "win_rate_percent": 89.63,
+            "mean_hpi_by_actor": {
+              "dawn": 121.87,
+              "dylan": 42.26,
+              "luna": 169.61,
+              "tsunade": 153.97,
+              "lily": 32.4,
+              "logan": 27.12
+            }
+          },
+          "boss": {
+            "wins": 319,
+            "battles": 675,
+            "hpi_sum_by_actor": {
+              "dawn": 115728,
+              "dylan": 35749,
+              "luna": 133210,
+              "tsunade": 114400,
+              "lily": 24737,
+              "logan": 25437
+            },
+            "win_rate_percent": 47.26,
+            "mean_hpi_by_actor": {
+              "dawn": 171.45,
+              "dylan": 52.96,
+              "luna": 197.35,
+              "tsunade": 169.48,
+              "lily": 36.65,
+              "logan": 37.68
+            }
+          }
+        },
+        "by_team": {
+          "dawn,dylan,luna,tsunade": {
+            "wins": 514,
+            "battles": 675,
+            "wearer_hpi": 88263
+          },
+          "dawn,lily,luna,tsunade": {
+            "wins": 522,
+            "battles": 675,
+            "wearer_hpi": 86139
+          },
+          "dawn,logan,luna,tsunade": {
+            "wins": 563,
+            "battles": 675,
+            "wearer_hpi": 100247
+          }
+        },
+        "elite_boss_win_percent": 68.44
+      }
+    },
+    "team_loadouts": {
+      "dawn,dylan,lily,logan": {
+        "dawn": [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "dylan": [
+          "eternal_sun",
+          "eternal_sun",
+          "recycle",
+          "recycle"
+        ],
+        "lily": [
+          "aftermath",
+          "aftermath",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "logan": [
+          "eternal_sun",
+          "eternal_sun",
+          "recycle",
+          "recycle"
+        ]
+      },
+      "dawn,dylan,lily,luna": {
+        "dawn": [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "dylan": [
+          "eternal_sun",
+          "eternal_sun",
+          "recycle",
+          "recycle"
+        ],
+        "lily": [
+          "aftermath",
+          "aftermath",
+          "dark_matter",
+          "dark_matter"
+        ],
+        "luna": [
+          "aftermath",
+          "aftermath",
+          "eternal_sun",
+          "eternal_sun"
+        ]
+      },
+      "dawn,dylan,logan,luna": {
+        "dawn": [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "dylan": [
+          "eternal_sun",
+          "eternal_sun",
+          "recycle",
+          "recycle"
+        ],
+        "logan": [
+          "dark_matter",
+          "dark_matter",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "luna": [
+          "aftermath",
+          "aftermath",
+          "eternal_sun",
+          "eternal_sun"
+        ]
+      },
+      "dawn,dylan,logan,soul": {
+        "dawn": [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "dylan": [
+          "eternal_sun",
+          "eternal_sun",
+          "recycle",
+          "recycle"
+        ],
+        "logan": [
+          "eternal_sun",
+          "eternal_sun",
+          "recycle",
+          "recycle"
+        ],
+        "soul": [
+          "amplify",
+          "amplify",
+          "eternal_sun",
+          "eternal_sun"
+        ]
+      },
+      "dawn,dylan,logan,tsunade": {
+        "dawn": [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "dylan": [
+          "eternal_sun",
+          "eternal_sun",
+          "recycle",
+          "recycle"
+        ],
+        "logan": [
+          "eternal_sun",
+          "eternal_sun",
+          "recycle",
+          "recycle"
+        ],
+        "tsunade": [
+          "dark_matter",
+          "dark_matter",
+          "eternal_sun",
+          "eternal_sun"
+        ]
+      },
+      "dawn,dylan,luna,soul": {
+        "dawn": [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "dylan": [
+          "eternal_sun",
+          "eternal_sun",
+          "recycle",
+          "recycle"
+        ],
+        "luna": [
+          "aftermath",
+          "aftermath",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "soul": [
+          "amplify",
+          "amplify",
+          "eternal_sun",
+          "eternal_sun"
+        ]
+      },
+      "dawn,dylan,luna,tsunade": {
+        "dawn": [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "dylan": [
+          "eternal_sun",
+          "eternal_sun",
+          "recycle",
+          "recycle"
+        ],
+        "luna": [
+          "aftermath",
+          "aftermath",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "tsunade": [
+          "dark_matter",
+          "dark_matter",
+          "dark_matter",
+          "dark_matter"
+        ]
+      },
+      "dawn,lily,logan,luna": {
+        "dawn": [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "lily": [
+          "aftermath",
+          "aftermath",
+          "dark_matter",
+          "dark_matter"
+        ],
+        "logan": [
+          "dark_matter",
+          "dark_matter",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "luna": [
+          "aftermath",
+          "aftermath",
+          "eternal_sun",
+          "eternal_sun"
+        ]
+      },
+      "dawn,lily,logan,soul": {
+        "dawn": [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "lily": [
+          "aftermath",
+          "aftermath",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "logan": [
+          "eternal_sun",
+          "eternal_sun",
+          "recycle",
+          "recycle"
+        ],
+        "soul": [
+          "amplify",
+          "amplify",
+          "eternal_sun",
+          "eternal_sun"
+        ]
+      },
+      "dawn,lily,logan,tsunade": {
+        "dawn": [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "lily": [
+          "aftermath",
+          "aftermath",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "logan": [
+          "eternal_sun",
+          "eternal_sun",
+          "recycle",
+          "recycle"
+        ],
+        "tsunade": [
+          "dark_matter",
+          "dark_matter",
+          "eternal_sun",
+          "eternal_sun"
+        ]
+      },
+      "dawn,lily,luna,soul": {
+        "dawn": [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "lily": [
+          "aftermath",
+          "aftermath",
+          "dark_matter",
+          "dark_matter"
+        ],
+        "luna": [
+          "aftermath",
+          "aftermath",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "soul": [
+          "amplify",
+          "amplify",
+          "eternal_sun",
+          "eternal_sun"
+        ]
+      },
+      "dawn,lily,luna,tsunade": {
+        "dawn": [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "lily": [
+          "aftermath",
+          "aftermath",
+          "dark_matter",
+          "dark_matter"
+        ],
+        "luna": [
+          "aftermath",
+          "aftermath",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "tsunade": [
+          "dark_matter",
+          "dark_matter",
+          "dark_matter",
+          "dark_matter"
+        ]
+      },
+      "dawn,logan,luna,soul": {
+        "dawn": [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "logan": [
+          "dark_matter",
+          "dark_matter",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "luna": [
+          "aftermath",
+          "aftermath",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "soul": [
+          "amplify",
+          "amplify",
+          "eternal_sun",
+          "eternal_sun"
+        ]
+      },
+      "dawn,logan,luna,tsunade": {
+        "dawn": [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "logan": [
+          "dark_matter",
+          "dark_matter",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "luna": [
+          "aftermath",
+          "aftermath",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        "tsunade": [
+          "dark_matter",
+          "dark_matter",
+          "dark_matter",
+          "dark_matter"
+        ]
+      }
+    },
+    "stat_priorities": {
+      "dawn": [
+        "hp",
+        "speed"
+      ],
+      "dylan": [
+        "attack",
+        "speed"
+      ],
+      "lily": [
+        "attack",
+        "speed"
+      ],
+      "logan": [
+        "hp",
+        "speed"
+      ],
+      "luna": [
+        "attack",
+        "hp",
+        "speed"
+      ],
+      "soul": [
+        "attack",
+        "speed"
+      ],
+      "tsunade": [
+        "attack",
+        "speed"
+      ]
+    }
+  },
+  "method": "Comparison only. Same synergy-selected teams and Rune sets as the unified benchmark, with balanced rotating main/substats for every ally. Reference quota uses balanced stats as usual.",
+  "stat_allocation": "balanced_runes, seed modulo 5"
+}

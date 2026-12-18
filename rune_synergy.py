@@ -4,10 +4,12 @@ Affinity rules describe useful kit interactions. Each matched rule contributes
 one vote. Combat results remain the measure of actual performance.
 """
 from dataclasses import dataclass
+from fractions import Fraction
+from functools import lru_cache
 from itertools import combinations
 
 from content_tags import CHARACTERS, RUNES, rune_compatibility
-from runes import Rune, STAT_NAMES
+from runes import BASE_VALUES, Rune, STAT_NAMES
 
 
 @dataclass(frozen=True)
@@ -77,11 +79,13 @@ def affinity_links(character, team, rune):
     return frozenset(links)
 
 
-def recommend_sets(character, team):
-    """Score full and mixed sets by equally counted, contextual affinity links."""
+def ranked_sets(character, team, limit=5):
+    """Shortlist legal full and mixed builds by contextual affinity links."""
+    if limit < 1:
+        raise ValueError("The shortlist limit must be positive")
     compatible = {name for name in RUNES if rune_compatibility(character, [name] * 4)}
     links = {name: affinity_links(character, team, name) for name in sorted(compatible)}
-    names = [name for name in links if links[name]]
+    names = list(links)
     if not names:
         raise ValueError(f"No compatible Rune affinity for {character}")
     choices = [(name,) * 4 for name in names]
@@ -95,7 +99,12 @@ def recommend_sets(character, team):
         coverage = len({(name, link) for name in (first, second) for link in links[name]})
         return (-votes, -coverage, sets)
 
-    return min(choices, key=rank)
+    return tuple(sorted(choices, key=rank)[:limit])
+
+
+def recommend_sets(character, team):
+    """Return the highest-ranked tag recommendation."""
+    return ranked_sets(character, team, limit=1)[0]
 
 
 def recommend_team(team):
@@ -115,37 +124,47 @@ def stat_preferences(character):
     return frozenset(preferred)
 
 
-def synergy_runes(character, sets, seed):
-    """Allocate legal main/substats to preferred stats with balanced budget coverage.
-
-    Each Rune has 50 main and 25+25 substat value. Nonpreferred stats
-    fill remaining distinct slots, with HP as the default survival stat.
-    """
-    sets = tuple(sets)
-    if len(sets) != 4:
-        raise ValueError("A benchmark loadout requires four Runes")
-    preferred = stat_preferences(character)
+@lru_cache(maxsize=None)
+def stat_layout(stats, preferred, rotation):
+    """Build one kit-focused layout using relative gains over base stats."""
     values = dict.fromkeys(STAT_NAMES, 0)
-    order = STAT_NAMES[seed % 5:] + STAT_NAMES[:seed % 5]
+    order = STAT_NAMES[rotation:] + STAT_NAMES[:rotation]
     triples = [(main, *subs) for main in STAT_NAMES
                for subs in combinations((s for s in STAT_NAMES if s != main), 2)]
-    result = []
-    for set_id in sets:
+    layout = []
+    for _ in range(4):
         def rank(triple):
             main, a, b = triple
             allocation = {main: 50, a: 25, b: 25}
             off = sum(v for stat, v in allocation.items() if stat not in preferred)
-            # Fill the remaining slot with the kit's secondary scaling stat.
             fallback = "attack" if "attack" not in preferred else "hp"
-            defense_fallback = sum(v for stat, v in allocation.items()
-                                   if stat not in preferred and stat != fallback)
-            balance = sum((values[s] + allocation.get(s, 0)) ** 2 for s in preferred)
+            secondary = sum(v for stat, v in allocation.items()
+                            if stat not in preferred and stat != fallback)
+            relative = sum(
+                Fraction((values[s] + allocation.get(s, 0)) * BASE_VALUES[s],
+                         max(1, getattr(stats, s))) ** 2 for s in preferred)
             tie = (order.index(main), *sorted((order.index(a), order.index(b))))
-            return off, defense_fallback, balance, tie
+            return off, secondary, relative, tie
 
         main, a, b = min(triples, key=rank)
-        result.append(Rune(set_id, main, (a, b)))
+        layout.append((main, (a, b)))
         values[main] += 50
         values[a] += 25
         values[b] += 25
-    return result
+    return tuple(layout)
+
+
+def synergy_runes(character, sets, seed):
+    """Allocate one character-focused layout across the four Rune slots.
+
+    Each Rune has 50 main and 25+25 substat value. Nonpreferred stats
+    fill remaining distinct slots. Base stats determine relative gains.
+    """
+    from rating_report import CHARACTER_FACTORIES
+    sets = tuple(sets)
+    if len(sets) != 4:
+        raise ValueError("A benchmark loadout requires four Runes")
+    preferred = stat_preferences(character)
+    stats = CHARACTER_FACTORIES[character]().stats
+    layout = stat_layout(stats, preferred, seed % 5)
+    return [Rune(set_id, main, subs) for set_id, (main, subs) in zip(sets, layout)]

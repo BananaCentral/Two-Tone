@@ -4,13 +4,13 @@
 
 | Character | Rating | HPI | Win rate | Representative Rune build | Rune rating | Teams selected |
 |---|---:|---:|---:|---|---:|---:|
-| Dylan | 97 | 241 | 98% | 2 Eternal Sun + 2 Recycle | 96.49% | 5 |
-| Luna | 95 | 229 | 98% | 2 Aftermath + 2 Eternal Sun | 96.94% | 5 |
-| Soul | 92 | 212 | 98% | 2 Amplify + 2 Eternal Sun | 97.60% | 5 |
-| Lily | 85 | 180 | 98% | 2 Aftermath + 2 Eternal Sun | 97.34% | 3 |
-| Tsunade | 82 | 162 | 99% | 4 Dark Matter | 98.30% | 3 |
-| Dawn | 73 | 120 | 98% | 4 Eternal Sun | 96.58% | 5 |
-| Logan | 61 | 60 | 98% | 2 Eternal Sun + 2 Recycle | 97.34% | 3 |
+| Luna | 99 | 253 | 97% | 2 Aftermath + 2 Eternal Sun | 96.22% | 5 |
+| Dylan | 92 | 216 | 97% | 2 Eternal Sun + 2 Recycle | 96.13% | 5 |
+| Soul | 89 | 199 | 98% | 2 Amplify + 2 Eternal Sun | 97.34% | 5 |
+| Lily | 84 | 174 | 98% | 2 Aftermath + 2 Eternal Sun | 96.52% | 5 |
+| Dawn | 78 | 143 | 98% | 4 Eternal Sun | 96.35% | 5 |
+| Tsunade | 71 | 108 | 98% | 4 Dark Matter | 96.66% | 5 |
+| Logan | 61 | 59 | 98% | 2 Eternal Sun + 2 Recycle | 96.52% | 5 |
 
 ## Method
 
