@@ -161,6 +161,7 @@ class ShredState:
     remaining_turns: int
     instance_id: str
     source_id: str
+    stack_group: str | None = None
 
 
 @dataclass
@@ -302,9 +303,9 @@ def lily_spec(unit_id: str = "lily") -> UnitSpec:
 
 
 def tsunade_spec(unit_id: str = "tsunade") -> UnitSpec:
-    return UnitSpec(unit_id, "Tsunade", "ally", Stats(150, 30, 4, 2, 10),
+    return UnitSpec(unit_id, "Tsunade", "ally", Stats(150, 25, 5, 3, 5),
                     character="tsunade", basic_damage_type="physical",
-                    basic_multiplier_quarters=4)
+                    basic_multiplier_quarters=3)
 
 
 def enemy_spec(unit_id: str, name: str, stats: Stats, *,
@@ -374,7 +375,7 @@ class _BattleCore:
         self.elapsed_cycles = Fraction(0)
         self.active_actor_id: str | None = None
         self.turn_counter = 0
-        self._emit("battle.started", "system.battle_start", None, None,
+        battle_started = self._emit("battle.started", "system.battle_start", None, None,
                    [],
                    amount={"cycle_value": self.cycle_value,
                            "skill_points": self.skill_points,
@@ -396,6 +397,8 @@ class _BattleCore:
                    ["domain.turn_order", "trigger.cycle_start"],
                    amount={"cycle_number": 1})
         for spec in ally_specs:
+            if spec.character == "tsunade":
+                self._momentum(self.units[spec.unit_id], 1, battle_started, "battle_start", percent=25)
             if spec.character == "lily" and "lily.diminishing_light" not in spec.disabled_mechanics:
                 self._emit("passive.active", "lily.diminishing_light", spec.unit_id, spec.unit_id,
                            ["trigger.passive", "effect.penetration", "effect.magical_penetration"],
@@ -767,7 +770,8 @@ class _BattleCore:
 
     def apply_shred(self, target_id: str, percent: int, turns: int, source_id: str,
                     *, kind: str = "both", mechanic_id: str = "status.shred",
-                    caused_by: list[str] | None = None) -> str:
+                    caused_by: list[str] | None = None,
+                    stack_group: str | None = None) -> str:
         """Apply a timed Defense reduction. Each source is tracked independently."""
         if kind not in {"both", "physical", "magical"}:
             raise ValueError("Shred kind must be both, physical, or magical")
@@ -778,7 +782,7 @@ class _BattleCore:
             raise ValueError("Shred requires a living target")
         before = target.effective_defenses
         instance_id = f"evt_{self.sequence + 1:05d}"
-        target.shred_effects.append(ShredState(kind, percent, turns, instance_id, source_id))
+        target.shred_effects.append(ShredState(kind, percent, turns, instance_id, source_id, stack_group))
         after = target.effective_defenses
         tags = ["domain.status", "effect.debuff", "effect.shred"]
         if kind in {"both", "physical"}:
@@ -1095,12 +1099,13 @@ class _BattleCore:
                            "roll": roll, "success": roll <= chance})
         return roll <= chance, event
 
-    def _momentum(self, unit: UnitState, count: int, cause: str, reason: str) -> None:
+    def _momentum(self, unit: UnitState, count: int, cause: str, reason: str,
+                  *, percent: int = 20) -> None:
         if (not unit.alive or count <= 0
                 or "tsunade.momentum" in unit.spec.disabled_mechanics):
             return
         before = unit.action_progress
-        advance = 20 * count
+        advance = percent * count
         unit.action_progress += Fraction(advance, 100)
         self._emit("turn.progress_changed", "tsunade.momentum", unit.spec.unit_id,
                    unit.spec.unit_id, ["domain.turn_order", "effect.action_advance", "target.self"],
@@ -1113,14 +1118,29 @@ class _BattleCore:
                        amount={"action_progress": str(unit.action_progress)}, caused_by=[cause])
 
     def _tsunade_boost(self, actor: UnitState, cause: str) -> None:
+        if not actor.alive:
+            return
+        if len(actor.timed_attack_boosts) >= 2:
+            for boost in actor.timed_attack_boosts:
+                before = boost.remaining_turns
+                boost.remaining_turns = 2
+                boost.applied_turn = self.turn_counter if self.active_actor_id == actor.spec.unit_id else -1
+                self._emit("status.refreshed", "tsunade.thrash.attack_boost",
+                           actor.spec.unit_id, actor.spec.unit_id,
+                           ["domain.status", "effect.buff", "effect.attack_boost"],
+                           amount={"percent": 20, "maximum_stacks": 2},
+                           state_change={"field": "attack_boost_duration", "before": before, "after": 2},
+                           duration={"value": 2, "unit": "target_turns", "tick_at": "turn_end", "remaining": 2},
+                           caused_by=[cause], effect_instance_id=boost.instance_id)
+            return
         instance = f"evt_{self.sequence + 1:05d}"
         before = actor.effective_attack
         actor.timed_attack_boosts.append(TimedAttackBoostState(
-            25, 2, instance, actor.spec.unit_id,
+            20, 2, instance, actor.spec.unit_id,
             self.turn_counter if self.active_actor_id == actor.spec.unit_id else -1))
         self._emit("status.applied", "tsunade.thrash.attack_boost", actor.spec.unit_id,
                    actor.spec.unit_id, ["domain.status", "effect.buff", "effect.attack_boost"],
-                   amount={"percent": 25}, state_change={"field": "effective_attack",
+                   amount={"percent": 20, "maximum_stacks": 2}, state_change={"field": "effective_attack",
                    "before": before, "after": actor.effective_attack},
                    duration={"value": 2, "unit": "target_turns", "tick_at": "turn_end",
                              "remaining": 2}, caused_by=[cause], effect_instance_id=instance)
@@ -1557,12 +1577,12 @@ class _BattleCore:
             self._change_sp(1, "lily.basic_attack", actor.spec.unit_id)
         elif actor.spec.character == "tsunade":
             targets = self._selected_targets(actor, "enemy", target_id)
-            self._attack(actor, targets, "physical", 4, mechanic_id="tsunade.basic_attack",
+            self._attack(actor, targets, "physical", 3, mechanic_id="tsunade.basic_attack",
                          distribution="full", target_shape="single")
             self._consume_basic_buff(actor)
             target = self.units[targets[0]]
             if target.alive and not target.stunned_turns:
-                success, event = self._tsunade_roll(actor, "tsunade.basic_attack.stun", 25, targets[0])
+                success, event = self._tsunade_roll(actor, "tsunade.basic_attack.stun", 40, targets[0])
                 if success:
                     self.apply_stun(targets[0], 1, actor.spec.unit_id, caused_by=[event])
             self._change_energy(actor, 10, "tsunade.basic_attack")
@@ -1616,14 +1636,28 @@ class _BattleCore:
             raise ValueError("Not enough Skill Points")
         targets = self._blast_targets(target_id)
         self._change_sp(-1, "tsunade.body_slam", actor.spec.unit_id)
-        attack = self._attack(actor, targets, "physical", 5, mechanic_id="tsunade.body_slam",
+        attack = self._attack(actor, targets, "physical", 4, mechanic_id="tsunade.body_slam",
                               distribution="full", target_shape="blast")
-        success, event = self._tsunade_roll(actor, "tsunade.body_slam.shred", 25)
+        success, event = self._tsunade_roll(actor, "tsunade.body_slam.shred", 40)
         if success:
             for uid in targets:
-                if self.units[uid].alive:
+                target = self.units[uid]
+                stacks = [e for e in target.shred_effects if e.source_id == actor.spec.unit_id
+                          and e.stack_group == "tsunade.body_slam.shred"]
+                if target.alive and len(stacks) >= 2:
+                    for stack in stacks:
+                        before = stack.remaining_turns
+                        stack.remaining_turns = 2
+                        self._emit("status.refreshed", "tsunade.body_slam.shred", actor.spec.unit_id, uid,
+                                   ["domain.status", "effect.debuff", "effect.shred", "effect.physical_shred"],
+                                   amount={"shred_kind": "physical", "shred_percent": 25, "maximum_stacks": 2},
+                                   state_change={"field": "shred_duration", "before": before, "after": 2},
+                                   duration={"value": 2, "unit": "target_turns", "tick_at": "turn_start", "remaining": 2},
+                                   caused_by=[attack, event], effect_instance_id=stack.instance_id)
+                elif target.alive:
                     self.apply_shred(uid, 25, 2, actor.spec.unit_id, kind="physical",
-                                     mechanic_id="tsunade.body_slam.shred", caused_by=[attack, event])
+                                     mechanic_id="tsunade.body_slam.shred", caused_by=[attack, event],
+                                     stack_group="tsunade.body_slam.shred")
         self._change_energy(actor, 20, "tsunade.body_slam")
 
     def _first_strike(self, actor: UnitState, target_id: str) -> None:
@@ -1894,9 +1928,9 @@ class _BattleCore:
             if not targets:
                 raise ValueError("Thrash requires at least one living enemy")
             self._change_energy(actor, -actor.spec.ultimate_cost, "tsunade.thrash")
-            attack = self._attack(actor, targets, "physical", 6, mechanic_id="tsunade.thrash",
+            attack = self._attack(actor, targets, "physical", 5, mechanic_id="tsunade.thrash",
                                   distribution="full", target_shape="aoe")
-            success, event = self._tsunade_roll(actor, "tsunade.thrash.attack_boost", 25,
+            success, event = self._tsunade_roll(actor, "tsunade.thrash.attack_boost", 40,
                                                  actor.spec.unit_id)
             if success and actor.alive:
                 self._tsunade_boost(actor, event)
@@ -2110,7 +2144,7 @@ class _BattleCore:
         for uid in dict.fromkeys(affected):
             target = self.units[uid]
             if target.spec.character == "tsunade" and target.spec.side != actor.spec.side:
-                self._momentum(target, 1, action_id, "attacked_by_entity")
+                self._momentum(target, 1, action_id, "attacked_by_entity", percent=10)
         return action_id
 
     def _remove_source_taunts(self, source: UnitState) -> None:
