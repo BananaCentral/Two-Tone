@@ -1,12 +1,29 @@
 import unittest
 
 from content_tags import CHARACTERS, RUNES
-from rune_synergy import AFFINITIES, affinity_links, ranked_sets, recommend_team, stat_layout, stat_preferences, synergy_runes
-from runes import equip_runes
+from rune_synergy import AFFINITIES, affinity_links, ranked_sets, recommend_team, stat_layout, stat_preferences, stat_shortlist, synergy_runes
+from runes import Rune, STAT_NAMES, equip_runes
 from rating_report import CHARACTER_FACTORIES
 
 
 class RuneSynergyTests(unittest.TestCase):
+    def test_stat_shortlists_have_distinct_legal_totals(self):
+        for name in CHARACTERS:
+            candidates = stat_shortlist(name)
+            self.assertEqual(len(candidates), 3)
+            totals = set()
+            for _, layout in candidates:
+                self.assertEqual(len(layout), 4)
+                bonus = dict.fromkeys(STAT_NAMES, 0)
+                for main, subs in layout:
+                    for stat, value in Rune("test", main, subs).bonuses().items():
+                        bonus[stat] += value
+                totals.add(tuple(bonus.values()))
+            self.assertEqual(len(totals), 3)
+            self.assertEqual(len(stat_shortlist(name, 1)), 1)
+        with self.assertRaises(ValueError):
+            stat_shortlist("logan", 4)
+
     def test_shortlist_contains_distinct_legal_builds(self):
         from content_tags import rune_compatibility
         from rune_synergy import recommend_sets

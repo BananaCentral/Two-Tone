@@ -168,3 +168,38 @@ def synergy_runes(character, sets, seed):
     stats = CHARACTER_FACTORIES[character]().stats
     layout = stat_layout(stats, preferred, seed % 5)
     return [Rune(set_id, main, subs) for set_id, (main, subs) in zip(sets, layout)]
+
+
+def stat_shortlist(character, limit=3):
+    """Offer distinct kit-focused stat totals for combat comparison."""
+    from rating_report import CHARACTER_FACTORIES
+    if not 1 <= limit <= 3:
+        raise ValueError("Stat shortlist limit must be between 1 and 3")
+    preferred = stat_preferences(character)
+    stats = CHARACTER_FACTORIES[character]().stats
+    current = stat_layout(stats, preferred, 0)
+    primary = "attack" if "attack" in preferred else "hp" if "hp" in preferred else "speed"
+    core = ("hp", "attack", "speed")
+
+    def focused(main):
+        subs = tuple(s for s in core if s != main)
+        return tuple((main, subs) for _ in range(4))
+
+    split = tuple(focused(primary if i % 2 == 0 else "speed")[i] for i in range(4))
+    proposals = [("character_focus", current), (primary + "_main", focused(primary)),
+                 ("speed_main", focused("speed")), ("split", split)]
+    proposals += [(s + "_main", focused(s)) for s in core]
+    seen, result = set(), []
+    for label, layout in proposals:
+        bonuses = dict.fromkeys(STAT_NAMES, 0)
+        for main, subs in layout:
+            for stat, value in Rune("stat_only", main, subs).bonuses().items():
+                bonuses[stat] += value
+        signature = tuple(bonuses.values())
+        if signature in seen:
+            continue
+        seen.add(signature)
+        result.append((label, layout))
+        if len(result) == limit:
+            break
+    return tuple(result)

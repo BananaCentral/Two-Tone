@@ -22,8 +22,10 @@ Extend `AFFINITIES` when adding a Rune or a new interaction. Ability requirement
 
 ## Combat shortlist experiment
 
-Run `python rune_shortlist_benchmark.py --workers 8 --cache-path .cache/rune-shortlist.sqlite3` to test up to five tag-ranked full or mixed builds per wearer and formation. Each candidate replaces only that wearer's build. The other three allies retain their recommended, fully equipped loadouts. Identical team loadouts share battles.
+Run `python rune_shortlist_benchmark.py --workers 8 --cache-path .cache/rune-shortlist.sqlite3` to test up to five tag-ranked full or mixed builds and three distinct stat allocations per wearer and formation. Each candidate replaces only that wearer's build and stats. The other three allies retain their recommended, fully equipped loadouts. Identical team loadouts share battles. Use `--stat-count 1` or `--stat-count 2` for a smaller comparison.
+
+Stat candidates start with the character-focused allocation. Additional candidates emphasize the kit's primary stat, Speed, or a split of those stats. Duplicate total bonuses are removed. Each candidate uses four legal Runes with one main and two distinct substats each.
 
 Candidates rank by the same combined HPI and win-rate score used for characters, with raw HPI, win rate and tag rank breaking ties. Character ratings pool the winning candidate from each formation. The report lists every tested candidate and the winners by team. The representative winner's Rune rating averages Elite and Boss wins in its winning contexts.
 
-The experiment selects and reports on the same seeds. Scores can be optimistic. Winning builds are not jointly resimulated, so the character ratings describe one-wearer changes against the baseline teammates. The existing unified benchmark remains available unchanged.
+The experiment selects the best Rune and stat combination using the same seeds used for reporting. Scores can be optimistic. Winning builds are not jointly resimulated, so the character ratings describe one-wearer changes against the baseline teammates. The existing unified benchmark remains available unchanged.
