@@ -3,7 +3,7 @@ from dataclasses import replace
 from unittest.mock import patch
 
 from content_tags import CHARACTERS, formation_rank, suggest_teams
-from phase1_balance_benchmark import formation_contexts, run_balance, view
+from phase1_balance_benchmark import formation_contexts, run_recommended_balance, view
 from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS
 from rating_runner import TEST_PROFILES
 
@@ -35,7 +35,7 @@ class UnifiedBalanceTests(unittest.TestCase):
 
         with patch("phase1_balance_benchmark._synergy_batch", side_effect=combat) as battles, \
              patch("phase1_balance_benchmark._reference_batch", side_effect=lambda job, **kw: (job[0], 1000)):
-            report = run_balance([0], workers=1)
+            report = run_recommended_balance([0], workers=1)
         self.assertEqual(battles.call_count % (len(PHASE1_LINEUPS) * len(TEST_PROFILES)), 0)
         character = view(report, "character")["ratings"]["dawn"]
         self.assertEqual(character["formation_count"], 5)

@@ -9,7 +9,7 @@ from hpi_attribution import attribute_hpi
 class EternalSunTests(unittest.TestCase):
     def battle(self, pieces=4, cost=100, disabled=False):
         unit = equip_runes(replace(soul_spec(), ultimate_cost=cost),
-                           [Rune("Eternal Sun", "hp", ("speed", "physical_defense"))] * pieces).unit
+                           [Rune("Eternal Sun", ("hp", "speed", "physical_defense"))] * pieces).unit
         if disabled:
             unit = replace(unit, disabled_mechanics=("rune.eternal_sun",))
         return Battle([unit], [enemy_spec("enemy", "Enemy", Stats(10000, 20, 4, 4, 20))])

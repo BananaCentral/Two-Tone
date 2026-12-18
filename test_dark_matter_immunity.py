@@ -5,7 +5,7 @@ from two_tone import Battle, Stats, dawn_spec, enemy_spec, lily_spec, soul_spec
 
 
 def dark(spec, pieces=4):
-    return equip_runes(spec, [Rune("Dark Matter", "hp", ("speed", "physical_defense"))] * pieces).unit
+    return equip_runes(spec, [Rune("Dark Matter", ("hp", "speed", "physical_defense"))] * pieces).unit
 
 
 class DarkMatterImmunityTests(unittest.TestCase):

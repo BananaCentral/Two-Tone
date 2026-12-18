@@ -6,19 +6,19 @@
 
 Each character can equip up to four Runes. Every Rune belongs to one Rune Set. Runes from the same set are interchangeable for set bonuses. Mixed sets and multiple Runes from the same set are allowed.
 
-Each Rune has one Main Stat and two Substats. The three stats on a Rune must be distinct. Different Runes may select the same stats.
+Each Rune has three distinct stats of equal value. Different Runes may select the same stats.
 
 ## 2. Stat values
 
-The Main Stat grants 50% of its Base Mechanics value. Each Substat grants 25%.
+Each selected stat grants 25% of its Base Mechanics value.
 
-| Stat | Base value | Main Stat | Substat |
-|---|---:|---:|---:|
-| HP | 100 | +50 | +25 |
-| Attack | 20 | +10 | +5 |
-| Physical Defense | 4 | +2 | +1 |
-| Magical Defense | 4 | +2 | +1 |
-| Speed | 20 | +10 | +5 |
+| Stat | Base value | Bonus per Rune |
+|---|---:|---:|
+| HP | 100 | +25 |
+| Attack | 20 | +5 |
+| Physical Defense | 4 | +1 |
+| Magical Defense | 4 | +1 |
+| Speed | 20 | +5 |
 
 ## 3. Equipped base stats
 
@@ -28,7 +28,7 @@ Rune bonuses add directly to the character's base stats. Percentage-based combat
 Equipped base stat = character base stat + sum of equipped Rune bonuses
 ```
 
-Four Runes with HP as the Main Stat and Attack and Speed as Substats grant +200 HP, +20 Attack and +20 Speed. A character with 20 base Attack has 40 equipped base Attack. A 50% Attack Boost raises it to 60.
+Four Runes with HP, Attack and Speed grant +100 HP, +20 Attack and +20 Speed. A character with 20 base Attack has 40 equipped base Attack. A 50% Attack Boost raises it to 60.
 
 ## 4. Rune Set abilities
 
@@ -62,17 +62,17 @@ Each set's ability definition must specify how its effects work at both strength
 
 ## 6. Stat value budget
 
-The Main Stat contributes 50 stat value and each Substat contributes 25.
+Each selected stat contributes 25 stat value.
 
 | Component | Stat value |
 |---|---:|
-| Main Stat | 50 |
-| Substat 1 | 25 |
-| Substat 2 | 25 |
-| One Rune | 100 |
-| Four Runes | 400 |
+| Stat 1 | 25 |
+| Stat 2 | 25 |
+| Stat 3 | 25 |
+| One Rune | 75 |
+| Four Runes | 300 |
 | Character base budget | 500 |
-| Fully equipped budget | 900 |
+| Fully equipped budget | 800 |
 
 Set abilities do not change the Rune's stat value budget. Their effects are tracked separately during combat.
 
@@ -82,4 +82,4 @@ Set abilities do not change the Rune's stat value budget. Their effects are trac
 
 ## 8. Stat-only benchmark
 
-Run `python rune_benchmark.py` to compare four-Rune builds against the expanded Phase 1 roster. The default benchmark uses 25 paired seeds per profile and excludes set effects. Older reports used the previous two-stat Rune system and are historical. Use `python rune_set_benchmark.py` to test the implemented set effects separately. See [rune-four-stat-benchmark.json](../Reports/rune-four-stat-benchmark.json) for results. The earlier three-Rune benchmark is a historical comparison.
+Run `python rune_benchmark.py` to compare four-Rune builds against the expanded Phase 1 roster. The default benchmark uses 25 paired seeds per profile and excludes set effects. Older reports used previous Rune stat rules and are historical. Use `python rune_set_benchmark.py` to test the implemented set effects separately. See [rune-four-stat-benchmark.json](../Reports/rune-four-stat-benchmark.json) for results. The earlier three-Rune benchmark is a historical comparison.

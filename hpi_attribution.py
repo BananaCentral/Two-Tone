@@ -5,7 +5,7 @@ from __future__ import annotations
 from fractions import Fraction
 from typing import Any, Iterable
 
-from two_tone import defense_factor_for, penetrated_defenses, round_value, shredded_defense
+from two_tone import defense_factor_for, penetrated_defenses, round_ratio, shredded_defense
 from defensive_attribution import SurvivalShadows, defensive_metrics
 
 
@@ -17,13 +17,13 @@ def replay_damage(snapshot: dict[str, Any],
             source_loss = sum(0 if removed_sources.intersection(item["gates"])
                               else replay_damage(item["snapshot"], removed_sources)
                               for item in snapshot["upstream"])
-            pool = round_value(Fraction(source_loss * snapshot["echo_percent"], 100))
+            pool = round_ratio(source_loss * snapshot["echo_percent"], 100)
             base, remainder = divmod(pool, snapshot["echo_target_count"])
             after_defense = base + (snapshot["echo_target_index"] < remainder)
         elif "upstream" in snapshot:
-            after_defense = sum(round_value(Fraction(
+            after_defense = sum(round_ratio(
                 0 if removed_sources.intersection(item["gates"])
-                else replay_damage(item["snapshot"], removed_sources), 10))
+                else replay_damage(item["snapshot"], removed_sources), 10)
                 for item in snapshot["upstream"])
         else:
             after_defense = snapshot["amount"]
@@ -33,20 +33,20 @@ def replay_damage(snapshot: dict[str, Any],
                               if source in removed_sources)
         if "amplification_sources" in snapshot:
             quarters = max(0, snapshot["base_multiplier_quarters"] - 3 * missing_enhance)
-            total = round_value(Fraction(snapshot["attack"] * quarters, 4))
-            total = round_value(Fraction(total * (100 + snapshot.get("damage_increase_percent", 0)), 100))
+            total = round_ratio(snapshot["attack"] * quarters, 4)
+            total = round_ratio(total * (100 + snapshot.get("damage_increase_percent", 0)), 100)
             amplification = sum(item["percent"] for item in snapshot["amplification_sources"]
                                 if item["source_id"] not in removed_sources
                                 and not removed_sources.intersection(item.get("enabled_by", [])))
-            total = round_value(Fraction(total * (100 + amplification), 100))
+            total = round_ratio(total * (100 + amplification), 100)
         else:
             # Historical snapshots encoded Sponsor as an additive multiplier.
             bonus = sum(item["percent"] for item in snapshot["sponsor_sources"]
                         if item["source_id"] not in removed_sources
                         and not removed_sources.intersection(item.get("enabled_by", [])))
-            quarters = max(0, snapshot["base_multiplier_quarters"] - 3 * missing_enhance) + round_value(Fraction(
-                snapshot["sponsor_quarters_per_100"] * bonus, 100))
-            total = round_value(Fraction(snapshot["attack"] * quarters, 4))
+            quarters = max(0, snapshot["base_multiplier_quarters"] - 3 * missing_enhance)
+            quarters += round_ratio(snapshot["sponsor_quarters_per_100"] * bonus, 100)
+            total = round_ratio(snapshot["attack"] * quarters, 4)
         count = snapshot["target_count"]
         if snapshot["distribution"] == "distributed" and count > 1:
             base, remainder = divmod(total, count)
@@ -66,21 +66,21 @@ def replay_damage(snapshot: dict[str, Any],
                 base_defense["physical"], base_defense["magical"], physical, magical,
                 *base_defense.get("penetration_percentages", [0, 0]))
             # Older logs recorded Lily's original magical-only ignore field.
-            magical -= round_value(Fraction(base_defense["magical"] *
-                                            base_defense.get("magical_base_ignore_percent", 0), 100))
+            magical -= round_ratio(
+                base_defense["magical"] * base_defense.get("magical_base_ignore_percent", 0), 100)
             factor = defense_factor_for(snapshot["attack"], physical, magical,
                                         base_defense["damage_type"], base_defense["ignore_percent"])
         else:
             stored_factor = snapshot["defense_factor"]
             factor = Fraction(stored_factor["numerator"], stored_factor["denominator"])
-        after_defense = round_value(raw * factor)
+        after_defense = round_ratio(raw * factor.numerator, factor.denominator)
     else:
         raise ValueError(f"Unknown HPI replay kind: {snapshot['kind']}")
     vulnerability = sum(item["percent"] for item in snapshot["vulnerability_sources"]
                         if item["source_id"] not in removed_sources
                         and not removed_sources.intersection(item.get("enabled_by", [])))
-    final = round_value(Fraction(after_defense * (100 + vulnerability), 100))
-    final = round_value(Fraction(final * (100 - snapshot.get("fortified_percent", 0)), 100))
+    final = round_ratio(after_defense * (100 + vulnerability), 100)
+    final = round_ratio(final * (100 - snapshot.get("fortified_percent", 0)), 100)
     return min(snapshot["hp_before"], max(0, final - snapshot.get("shield_before", 0)))
 
 
@@ -272,6 +272,7 @@ class _Dependencies:
 def attribute_hpi(events: Iterable[dict[str, Any]],
                   ally_ids: Iterable[str], enemy_ids: Iterable[str], *,
                   include_records: bool = True,
+                  verify_replays: bool = True,
                   delay_action_gates: dict[str, set[str]] | None = None) -> dict[str, Any]:
     """Attribute enemy HP loss using damage and fixed-path eligibility shadows.
 
@@ -368,15 +369,20 @@ def attribute_hpi(events: Iterable[dict[str, Any]],
             if len(snapshot["upstream"]) != len(snapshot["source_damage_event_ids"]):
                 dependencies.pending.add("missing_upstream_damage_source")
                 snapshot.pop("upstream")
-        replayed = replay_damage(snapshot)
-        if replayed != applied:
+        replayed = replay_damage(snapshot) if verify_replays else applied
+        if verify_replays and replayed != applied:
             raise ValueError(f"HPI replay mismatch for {event['event_id']}")
         replays[event["event_id"]] = {"snapshot": snapshot, "gates": sorted(gates)}
         sources = _snapshot_sources(snapshot) & allies - {actor}
         sources.update(gates)
 
+        replay_cache = {frozenset(): replayed}
+
         def replay_without(removed: frozenset[str]) -> int:
-            return 0 if gates.intersection(removed) else replay_damage(snapshot, removed)
+            if removed not in replay_cache:
+                replay_cache[removed] = (0 if gates.intersection(removed)
+                                         else replay_damage(snapshot, removed))
+            return replay_cache[removed]
 
         # The full replay was already validated above. With no external
         # sources or gates, it is also the baseline.

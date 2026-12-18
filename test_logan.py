@@ -159,7 +159,7 @@ class LoganTests(unittest.TestCase):
     def test_rune_recycle_and_unity_on_blood_shield(self):
         from runes import Rune, equip_runes
         for rune in ("recycle", "unity"):
-            spec = equip_runes(logan_spec(), [Rune(rune, "hp", ("speed", "physical_defense"))] * 4).unit
+            spec = equip_runes(logan_spec(), [Rune(rune, ("hp", "speed", "physical_defense"))] * 4).unit
             battle = Battle([spec, dawn_spec()],
                             [enemy_spec("e", "Enemy", Stats(1000, 20, 4, 4, 20))])
             begin(battle, "logan")

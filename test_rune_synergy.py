@@ -15,8 +15,8 @@ class RuneSynergyTests(unittest.TestCase):
             for _, layout in candidates:
                 self.assertEqual(len(layout), 4)
                 bonus = dict.fromkeys(STAT_NAMES, 0)
-                for main, subs in layout:
-                    for stat, value in Rune("test", main, subs).bonuses().items():
+                for triple in layout:
+                    for stat, value in Rune("test", triple).bonuses().items():
                         bonus[stat] += value
                 totals.add(tuple(bonus.values()))
             self.assertEqual(len(totals), 3)
@@ -56,10 +56,10 @@ class RuneSynergyTests(unittest.TestCase):
             for seed in range(5):
                 first = synergy_runes(name, ("amplify",) * 4, seed)
                 mixed = synergy_runes(name, ("amplify", "amplify", "dark_matter", "dark_matter"), seed)
-                self.assertEqual([(r.main_stat, r.sub_stats) for r in first],
-                                 [(r.main_stat, r.sub_stats) for r in mixed])
+                self.assertEqual([r.stats for r in first],
+                                 [r.stats for r in mixed])
                 for rune in first:
-                    self.assertEqual(len({rune.main_stat, *rune.sub_stats}), 3)
+                    self.assertEqual(len(set(rune.stats)), 3)
                 self.assertEqual(equip_runes(CHARACTER_FACTORIES[name](), first).unit.rune_set_strengths,
                                  (("amplify", 100),))
 
@@ -68,12 +68,12 @@ class RuneSynergyTests(unittest.TestCase):
         with_dawn = affinity_links("soul", ("soul", "dawn", "luna", "lily"), "amplify")
         self.assertGreater(len(with_dawn), len(alone))
 
-    def test_layout_responds_to_base_stats(self):
+    def test_layout_prioritizes_kit_stats(self):
         from two_tone import Stats
         preferred = frozenset({"attack", "speed"})
-        slow = stat_layout(Stats(100, 20, 4, 4, 10), preferred, 0)
-        fast = stat_layout(Stats(100, 20, 4, 4, 40), preferred, 0)
-        self.assertNotEqual(slow, fast)
+        for rotation in range(5):
+            layout = stat_layout(Stats(100, 20, 4, 4, 20), preferred, rotation)
+            self.assertTrue(all(preferred <= set(triple) for triple in layout))
 
 
 if __name__ == "__main__":

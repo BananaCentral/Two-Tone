@@ -10,7 +10,7 @@ from typing import Any, Iterable
 
 from enemy_controller import Phase1Battle, phase1_enemies, run_enemy_turn
 from hpi_attribution import attribute_hpi
-from two_tone import UnitSpec, round_value
+from two_tone import UnitSpec, round_ratio, round_value
 
 
 TEST_PROFILES = {
@@ -40,7 +40,7 @@ def quota_face_value(attack: int, ability_category: str) -> int:
         quarters = QUOTA_MULTIPLIER_QUARTERS[ability_category]
     except KeyError as exc:
         raise ValueError(f"Unknown ability category: {ability_category}") from exc
-    return round_value(Fraction(attack * quarters, 4))
+    return round_ratio(attack * quarters, 4)
 
 
 SKILL_ACTIONS = {
@@ -285,7 +285,8 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
                         include_state: bool = False,
                         dawn_target_policy: str = "highest_attack",
                         _trace_only: bool = False,
-                        outcome_only: bool = False) -> dict[str, Any]:
+                        outcome_only: bool = False,
+                        fast_attribution: bool = False) -> dict[str, Any]:
     """Run one Phase 1 battle under one approved weighted action profile.
 
     Returns direct HP loss and fixed-path HPI attribution alongside the
@@ -297,8 +298,9 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
         raise ValueError("Unknown Dawn Ultimate targeting policy")
     allies, grunt_kinds = tuple(allies), tuple(grunt_kinds)
     profile = TEST_PROFILES[profile_name]
-    battle = Phase1Battle(allies, phase1_enemies(grunt_kinds), seed=seed,
-                          compact_events=outcome_only and not (_trace_only or include_events))
+    compact = (True if outcome_only and not (_trace_only or include_events)
+               else "attribution" if fast_attribution and not include_events else False)
+    battle = Phase1Battle(allies, phase1_enemies(grunt_kinds), seed=seed, compact_events=compact)
     # Independent streams keep action-policy draws from shifting enemy and
     # target draws. The same seed set can be paired across the three profiles.
     battle.action_rng = random.Random(seed + 1_000_003)
@@ -333,7 +335,12 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
 
     enemy_ids = set(battle.formation["enemy"])
     if _trace_only:
-        return {"events": battle.events}
+        events = battle.events
+        if fast_attribution:
+            # Shadow attribution only reads enemy actions, damage and revives.
+            events = [e for e in events if e["event_type"] in
+                      ("action.resolved", "health.damage", "health.revive_restore")]
+        return {"events": events}
     if outcome_only:
         return {"outcome": battle.outcome or "turn_limit", "completed_turns": completed_turns}
     from delay_attribution import delay_gates, delay_sources, stun_gates, stun_sources
@@ -344,7 +351,7 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
             if unit.unit_id == source else unit for unit in allies]
         shadow = run_weighted_battle(
             shadow_team, grunt_kinds, profile_name, seed=seed, max_turns=max_turns,
-            dawn_target_policy=dawn_target_policy, _trace_only=True)
+            dawn_target_policy=dawn_target_policy, _trace_only=True, fast_attribution=fast_attribution)
         for event_id, sources in delay_gates(
                 battle.events, shadow["events"], source, battle.formation["ally"], enemy_ids).items():
             gates.setdefault(event_id, set()).update(sources)
@@ -353,12 +360,13 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
                        if unit.unit_id == source else unit for unit in allies]
         shadow = run_weighted_battle(
             shadow_team, grunt_kinds, profile_name, seed=seed, max_turns=max_turns,
-            dawn_target_policy=dawn_target_policy, _trace_only=True)
+            dawn_target_policy=dawn_target_policy, _trace_only=True, fast_attribution=fast_attribution)
         for event_id, sources in stun_gates(
                 battle.events, shadow["events"], source, battle.formation["ally"], enemy_ids).items():
             gates.setdefault(event_id, set()).update(sources)
     attribution = attribute_hpi(battle.events, battle.formation["ally"], enemy_ids,
-                                include_records=include_events, delay_action_gates=gates)
+                                include_records=include_events, delay_action_gates=gates,
+                                verify_replays=not fast_attribution or include_events)
     hp_loss_by_actor: dict[str, int] = {}
     enemy_hp_removed = 0
     for event in battle.events:

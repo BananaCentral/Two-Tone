@@ -40,7 +40,7 @@ class UltimateTimingTests(unittest.TestCase):
         self.assertFalse(any(e["event_type"] == "ultimate.check" for e in battle.events))
 
     def test_delay_refreshes_ready_units(self):
-        luna = equip_runes(luna_spec(), [Rune("dark_matter", "hp", ("speed", "physical_defense"))] * 4).unit
+        luna = equip_runes(luna_spec(), [Rune("dark_matter", ("hp", "speed", "physical_defense"))] * 4).unit
         enemy = enemy_spec("enemy", "Enemy", Stats(10000, 20, 4, 4, 20))
         battle = timed_battle([luna], [enemy])
         battle.units["enemy"].action_progress = 1

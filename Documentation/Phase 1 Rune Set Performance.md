@@ -5,9 +5,9 @@ This snapshot predates the shared-team comparison. The unified suite records cha
 The published results predate Dawn’s 80-energy, single-ally Investment. Rerun for current results.
 
 
-## Main Stat and Substat run
+## Historical main and substat run
 
-Seeds 0–24 were run across nine lineups and three action profiles. The benchmark tested 39 configurations and completed 26,325 battles. Four Runes per ally rotate one 50% Main Stat and two 25% Substats across the five stats by seed. Each configuration changes one wearer’s set strength with matched stats and seeds.
+Seeds 0–24 were run across nine lineups and three action profiles. The benchmark tested 39 configurations and completed 26,325 battles. Four Runes per ally rotate three distinct 25% stats across the five stats by seed. Each configuration changes one wearer’s set strength with matched stats and seeds.
 
 Grunt groups contain five Grunts. Elite groups contain Tiger, Unicorn and two Grunts. Boss groups contain Bear, one Elite and two Grunts. The three Boss lineups use Tiger twice and Unicorn once.
 

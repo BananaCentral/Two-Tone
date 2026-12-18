@@ -123,7 +123,7 @@ def run_mixed_benchmark(seeds=DEFAULT_SEEDS, workers=1, *, include_totals=False)
                                     if margin is not None else None)})
     for result in results.values():
         del result["score_by_seed"]
-    return {"seeds": seeds, "stats": "Balanced main and substats rotate by seed across five stats",
+    return {"seeds": seeds, "stats": "Three equal-value stats rotate by seed across five stats",
             "method": "One wearer at a time; HPI enabled; equal Elite and Boss lineup weights",
             "interval_note": "Exploratory paired seed intervals, unadjusted for multiple comparisons",
             "configurations": results, "comparisons": comparisons}

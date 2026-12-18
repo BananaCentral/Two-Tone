@@ -5,10 +5,9 @@ rolls. A shadow never invents replacement actions or unobserved Taunt rolls.
 """
 from __future__ import annotations
 
-from fractions import Fraction
 from typing import Any
 
-from two_tone import round_value
+from two_tone import round_ratio
 
 
 class SurvivalShadows:
@@ -81,7 +80,7 @@ class SurvivalShadows:
                 if "source_ids" in amount:
                     remaining = [uid for uid in amount["source_ids"] if uid != source]
                     percent = amount["percent"] * len(remaining) // len(amount["source_ids"])
-                    requested = round_value(Fraction(amount["source_hp_lost"] * percent, 100))
+                    requested = round_ratio(amount["source_hp_lost"] * percent, 100)
                 elif actor == source:
                     requested = 0
                 else:
@@ -91,9 +90,9 @@ class SurvivalShadows:
             elif kind == "health.max_changed" and target in self.allies and actor != source:
                 old = change["before"]
                 new = change["after"]
-                maximum = max(1, round_value(Fraction(self.maximum[source][target] * new, old)))
-                self.hp[source][target] = round_value(Fraction(
-                    self.hp[source][target] * maximum, self.maximum[source][target]))
+                maximum = max(1, round_ratio(self.maximum[source][target] * new, old))
+                self.hp[source][target] = round_ratio(
+                    self.hp[source][target] * maximum, self.maximum[source][target])
                 self.maximum[source][target] = maximum
 
 

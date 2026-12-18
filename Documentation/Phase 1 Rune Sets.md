@@ -4,7 +4,7 @@
 
 ## 1. Equipment and strength
 
-The [Rune System Standard](Rune%20System%20Standard.md) defines four equipment slots, with one 50% Main Stat and two 25% Substats per Rune. Two matching Runes activate a set at 50% strength. Four matching Runes activate it at 100% strength. A single Rune grants no set ability.
+The [Rune System Standard](Rune%20System%20Standard.md) defines four equipment slots, with three distinct 25% stats per Rune. Two matching Runes activate a set at 50% strength. Four matching Runes activate it at 100% strength. A single Rune grants no set ability.
 
 The following values follow the existing half-strength rule. Cooldown lengths remain unchanged at both strengths in this draft.
 

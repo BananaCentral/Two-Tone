@@ -80,7 +80,7 @@ The approved design rules for Recoil, Attack Boost, Fortified, and Bleed are in 
 
 ## Rune system
 
-The approved [Rune System Standard](Documentation/Rune%20System%20Standard.md) defines four Rune slots, one 50% Main Stat and two 25% Substats per Rune, and two- and four-Rune set abilities. [runes.py](runes.py) validates equipment and calculates stat bonuses and set strengths. Phase 1 set effects are implemented.
+The approved [Rune System Standard](Documentation/Rune%20System%20Standard.md) defines four Rune slots, three distinct 25% stats per Rune, and two- and four-Rune set abilities. [runes.py](runes.py) validates equipment and calculates stat bonuses and set strengths. Phase 1 set effects are implemented.
 
 Run `python rune_benchmark.py` for the stat-only Phase 1 comparison. Results are in [rune-four-stat-benchmark.json](Reports/rune-four-stat-benchmark.json).
 
@@ -130,7 +130,7 @@ Use `--seed-count 50` for a larger validation run. The five balanced Rune stat r
 
 Run `python phase1_balance_benchmark.py --workers 4` once to save both character and Rune results in `Reports/phase1-unified-balance.json`. Use `--view character`, `--view runes`, or `--view all` to choose the displayed results. Add `--from-report Reports/phase1-unified-balance.json` to display saved results without simulating again.
 
-The unified benchmark equips each team with kit- and teammate-based Rune recommendations and allocates main and substats by character stat affinity. See the [Rune Synergy Standard](Documentation/Rune%20Synergy%20Standard.md). Use `--exhaustive-runes` for the legacy single-wearer comparison. The benchmark caches battles by configuration and seed. Use `--no-cache` to disable caching. See [Phase 1 Balanced Character Performance](Documentation/Phase%201%20Balanced%20Character%20Performance.md) for details.
+The full benchmark tests up to five Rune builds and three stat allocations per character and formation. Character and Rune ratings reuse the same battles. See the [Rune Synergy Standard](Documentation/Rune%20Synergy%20Standard.md). The benchmark caches battles by configuration and seed. Use `--no-cache` to disable caching. See [Phase 1 Balanced Character Performance](Documentation/Phase%201%20Balanced%20Character%20Performance.md) for details.
 
 ## Content tags and team suggestions
 

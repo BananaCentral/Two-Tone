@@ -4,7 +4,7 @@ This snapshot predates the shared-team comparison. The unified suite records cha
 
 ## Balanced 25-seed run
 
-Seeds 0–24 cover nine lineups and three action profiles. The benchmark tests 72 configurations, including 24 full sets, 46 mixed sets and two controls, for 48,600 battles. Each ally equips four Runes with one 50% Main Stat and two 25% Substats. Stats rotate evenly across seeds.
+Seeds 0–24 cover nine lineups and three action profiles. The benchmark tests 72 configurations, including 24 full sets, 46 mixed sets and two controls, for 48,600 battles. Each ally equips four Runes with three distinct 25% stats. Stats rotate evenly across seeds.
 
 One wearer changes sets at a time. Soul, Dawn, Dylan and Luna use the original team. Logan’s trials replace Luna with Logan and use a matching no-set control. Four matching Runes grant full strength. Two of each set grant half strength. Compare builds within each wearer’s team context.
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
+from functools import lru_cache
 import random
 from typing import Any, Iterable
 from rune_combat import RuneCombatMixin
@@ -19,7 +20,7 @@ LUNA_EXPOSED_DURATION = 2
 
 def shredded_defense(base: int, percent: int) -> int:
     """Resolve an additive Defense reduction into a whole-number stat."""
-    return base if percent == 0 else round_value(Fraction(base * (100 - percent), 100))
+    return base if percent == 0 else round_ratio(base * (100 - percent), 100)
 
 
 def penetrated_defenses(base_physical: int, base_magical: int, physical: int,
@@ -30,6 +31,7 @@ def penetrated_defenses(base_physical: int, base_magical: int, physical: int,
             magical - round_ratio(base_magical * magical_percent, 100))
 
 
+@lru_cache(maxsize=32768)
 def defense_factor_for(attack: int, physical: int, magical: int,
                        damage_type: str, ignore_percent: int = 0) -> Fraction:
     if damage_type == "true" or attack == 0:
@@ -217,7 +219,8 @@ class UnitState:
 
     @property
     def effective_attack(self) -> int:
-        return round_ratio(self.spec.stats.attack * (100 + self.attack_boost_percent + sum(b.percent for b in self.timed_attack_boosts)), 100)
+        boost = self.attack_boost_percent + sum(b.percent for b in self.timed_attack_boosts)
+        return round_ratio(self.spec.stats.attack * (100 + boost), 100)
 
     @property
     def effective_speed(self) -> int:
@@ -324,8 +327,7 @@ class _BattleCore:
             raise ValueError("A battle requires at least one enemy")
 
         ally_specs = [spec for spec in specs if spec.side == "ally"]
-        self.cycle_value = round_value(Fraction(
-            sum(spec.stats.speed for spec in ally_specs), len(ally_specs)))
+        self.cycle_value = round_ratio(sum((spec.stats.speed for spec in ally_specs)), len(ally_specs))
         if self.cycle_value <= 0:
             raise ValueError("Average ally Speed must produce a positive Cycle Value")
         dawn_count = sum(spec.character == "dawn" and
@@ -339,7 +341,7 @@ class _BattleCore:
             "enemy": [spec.unit_id for spec in specs if spec.side == "enemy"],
         }
         for spec in specs:
-            energy = (round_value(Fraction(original_ultimate_costs[spec.unit_id] * 40, 100))
+            energy = (round_ratio(original_ultimate_costs[spec.unit_id] * 40, 100)
                       if spec.side == "ally" else 0)
             self.units[spec.unit_id] = UnitState(
                 spec=spec, current_hp=spec.stats.hp, energy=energy,
@@ -401,10 +403,19 @@ class _BattleCore:
         if getattr(self, "compact_events", False):
             # Combat still reads IDs, causes, tags and amounts for Echo, Rune
             # triggers and enemy passives. Timeline/report metadata is omitted.
-            self.events.append({"event_id": event_id, "event_type": event_type,
-                                "mechanic_id": mechanic_id, "actor_id": actor_id,
-                                "target_id": target_id, "tags": tags,
-                                "amount": amount or {}, "caused_by": caused_by or []})
+            event = {"event_id": event_id, "event_type": event_type,
+                     "mechanic_id": mechanic_id, "actor_id": actor_id,
+                     "target_id": target_id, "tags": tags,
+                     "amount": amount or {}, "caused_by": caused_by or []}
+            if self.compact_events == "attribution":
+                # Attribution needs timeline and causal state, but not the
+                # presentation metadata in the public event log.
+                if getattr(self, "_event_time_value", None) is not self.elapsed_cycles:
+                    self._event_time_value = self.elapsed_cycles
+                    self._event_time_text = str(self.elapsed_cycles)
+                event.update(elapsed_cycles_exact=self._event_time_text,
+                             state_change=state_change, effect_instance_id=effect_instance_id)
+            self.events.append(event)
             return event_id
         cycle_number = (cycle_number if cycle_number is not None else
                         self.elapsed_cycles.numerator // self.elapsed_cycles.denominator + 1)
@@ -639,7 +650,7 @@ class _BattleCore:
         if not sources:
             return
         percent = 20 * len(sources)
-        requested = round_value(Fraction(hp_lost * percent, 100))
+        requested = round_ratio(hp_lost * percent, 100)
         before = actor.current_hp
         applied = min(requested, max(0, actor.spec.stats.hp - before))
         actor.current_hp += applied
@@ -743,9 +754,9 @@ class _BattleCore:
         """Resolve fixed True damage, including Vulnerability and Fortified."""
         if not target.alive:
             return 0
-        after_vulnerability = round_value(Fraction(amount * (100 + target.vulnerability_percent), 100))
+        after_vulnerability = round_ratio(amount * (100 + target.vulnerability_percent), 100)
         fortified = min(50, target.fortified_percent)
-        final = round_value(Fraction(after_vulnerability * (100 - fortified), 100))
+        final = round_ratio(after_vulnerability * (100 - fortified), 100)
         before = target.current_hp
         shield_before = sum(shield.amount for shield in target.shields)
         remaining = self._absorb_shields(target, final, (caused_by or ["system"])[0])
@@ -789,8 +800,15 @@ class _BattleCore:
         source = self.units[source_id]
         if not damage_event_ids or len(set(damage_event_ids)) != len(damage_event_ids):
             raise ValueError("Echo requires unique damage events from one attack")
-        events = {event["event_id"]: event for event in self.events}
-        hits = [events.get(uid) for uid in damage_event_ids]
+        def event_by_id(uid):
+            try:
+                index = int(uid.removeprefix("evt_")) - 1
+                event = self.events[index] if 0 <= index < len(self.events) else None
+                return event if event and event["event_id"] == uid else None
+            except (ValueError, TypeError, AttributeError):
+                return None
+
+        hits = [event_by_id(uid) for uid in damage_event_ids]
         opposing_side = "enemy" if source.spec.side == "ally" else "ally"
         if any(hit is None or hit["event_type"] != "health.damage"
                or hit["target_id"] not in self.units
@@ -800,11 +818,12 @@ class _BattleCore:
             raise ValueError("Echo requires original attack damage against opponents")
         if len({hit["caused_by"][0] for hit in hits}) != 1:
             raise ValueError("Echo damage events must belong to one attack")
-        action = events.get(hits[0]["caused_by"][0])
+        action = event_by_id(hits[0]["caused_by"][0])
         if action is None or action["event_type"] != "action.resolved":
             raise ValueError("Echo requires damage from a resolved attack")
         action_id = action["event_id"]
-        all_hits = {event["event_id"] for event in self.events
+        action_index = int(action_id.removeprefix("evt_")) - 1
+        all_hits = {event["event_id"] for event in self.events[action_index + 1:]
                     if event["event_type"] == "health.damage"
                     and event["caused_by"] == [action_id]
                     and event["target_id"] in self.units
@@ -843,7 +862,7 @@ class _BattleCore:
         if percent < 0:
             raise ValueError("Recoil percentage cannot be negative")
         target = self.units[target_id]
-        amount = round_value(Fraction(target.spec.stats.hp * percent, 100))
+        amount = round_ratio(target.spec.stats.hp * percent, 100)
         return self._fixed_hp_damage(target, amount, source_id, "toll.recoil", caused_by=caused_by)
 
     def _tick_bleed(self, target: UnitState) -> None:
@@ -856,7 +875,7 @@ class _BattleCore:
                           amount={"remaining": before - 1, "percent": 2},
                           state_change={"field": "bleed_stacks", "before": before, "after": before - 1},
                           caused_by=[stack["instance_id"]])
-        amount = round_value(Fraction(target.spec.stats.hp * 2, 100))
+        amount = round_ratio(target.spec.stats.hp * 2, 100)
         lost = self._fixed_hp_damage(target, amount, stack["source_id"], "status.bleed", caused_by=[tick])
         source = self.units.get(stack["source_id"])
         if source is not None:
@@ -887,7 +906,7 @@ class _BattleCore:
         target = self.units[target_id]
         if not target.alive:
             raise ValueError("Downed or removed units cannot be healed")
-        requested = round_value(Fraction(target.spec.stats.hp * percent, 100))
+        requested = round_ratio(target.spec.stats.hp * percent, 100)
         before = target.current_hp
         applied = min(requested, max(0, target.spec.stats.hp - before))
         target.current_hp += applied
@@ -909,7 +928,7 @@ class _BattleCore:
         maximum = target.spec.stats.hp
         if target.current_hp > maximum:
             raise ValueError("Overheal can only be applied at or below maximum HP")
-        requested = round_value(Fraction(maximum * percent, 100))
+        requested = round_ratio(maximum * percent, 100)
         before = target.current_hp
         hp_filled = min(requested, maximum - before)
         overheal_added = requested - hp_filled
@@ -930,7 +949,7 @@ class _BattleCore:
         target = self.units[target_id]
         if target.spec.side != "ally" or not target.downed:
             raise ValueError("Only a downed ally can be revived")
-        restored = round_value(Fraction(target.spec.stats.hp * percent, 100))
+        restored = round_ratio(target.spec.stats.hp * percent, 100)
         if restored <= 0:
             raise ValueError("Revive must restore at least 1 HP")
         before = target.current_hp
@@ -956,7 +975,7 @@ class _BattleCore:
         if target.removed:
             raise ValueError("Removed enemies cannot receive Vitality")
         old_max = target.spec.stats.hp
-        new_max = round_value(Fraction(old_max * (100 + percent), 100))
+        new_max = round_ratio(old_max * (100 + percent), 100)
         return self._set_max_hp(target, new_max, source_id, percent)
 
     def _set_max_hp(self, target: UnitState, new_max: int, source_id: str,
@@ -968,7 +987,7 @@ class _BattleCore:
                 return old_max, target.current_hp
         before_current = target.current_hp
         new_current = (0 if target.downed else
-                       round_value(Fraction(before_current * new_max, old_max)))
+                       round_ratio(before_current * new_max, old_max))
         target.spec = replace(target.spec, stats=replace(target.spec.stats, hp=new_max))
         target.current_hp = new_current
         event_id = self._emit("health.max_changed", source_id, source_id, target_id,
@@ -988,8 +1007,7 @@ class _BattleCore:
         if before == 0:
             actor.blood_vitality_base = actor.spec.stats.hp
         actor.blood_vitality_stacks = min(5, before + 1)
-        new_bonus = round_value(Fraction(
-            actor.blood_vitality_base * 10 * actor.blood_vitality_stacks, 100))
+        new_bonus = round_ratio(actor.blood_vitality_base * 10 * actor.blood_vitality_stacks, 100)
         new_max = actor.spec.stats.hp - actor.blood_vitality_hp + new_bonus
         actor.blood_vitality_hp = new_bonus
         actor.blood_vitality_turns = 2
@@ -1359,7 +1377,7 @@ class _BattleCore:
                                 "targets": self._living_ids("enemy")})
             elif actor.spec.character == "logan" and self.skill_points >= 1 and self._can_blood_shield(actor):
                 actions.append({"action": "blood_shield", "skill_point_cost": 1,
-                                "hp_cost": round_value(Fraction(actor.spec.stats.hp, 5))})
+                                "hp_cost": round_ratio(actor.spec.stats.hp, 5)})
         if actor.energy >= actor.spec.ultimate_cost:
             if actor.spec.character == "soul":
                 actions.append({"action": "lethal_slash", "targets": self._living_ids("enemy")})
@@ -1697,12 +1715,12 @@ class _BattleCore:
         self._change_sp(1, "dawn.sponsor", actor.spec.unit_id)
 
     def _can_blood_shield(self, actor: UnitState) -> bool:
-        return actor.alive and actor.current_hp > round_value(Fraction(actor.spec.stats.hp, 5))
+        return actor.alive and actor.current_hp > round_ratio(actor.spec.stats.hp, 5)
 
     def _blood_shield(self, actor: UnitState) -> None:
         if self.skill_points < 1 or not self._can_blood_shield(actor):
             raise ValueError("Blood Shield requires 1 SP and enough HP to survive Drain")
-        cost = round_value(Fraction(actor.spec.stats.hp, 5))
+        cost = round_ratio(actor.spec.stats.hp, 5)
         activation = self._emit("action.resolved", "logan.blood_shield", actor.spec.unit_id,
                                 None, ["trigger.action", "target.allies", "effect.shield"],
                                 amount={"outcome": "activated", "hp_cost": cost})
@@ -1900,7 +1918,7 @@ class _BattleCore:
             sources.extend(actor.basic_amplification_sources)
         if damage_increase_percent < 0:
             raise ValueError("Damage increase cannot be negative")
-        base = round_value(Fraction(actor.effective_attack * multiplier_quarters, 4))
+        base = round_ratio(actor.effective_attack * multiplier_quarters, 4)
         increased = round_ratio(base * (100 + damage_increase_percent), 100)
         amplification = sum(source["percent"] for source in sources)
         total = round_ratio(increased * (100 + amplification), 100)
@@ -1930,10 +1948,8 @@ class _BattleCore:
                 for uid, raw in zip(alternate, raw_values):
                     target = self.units[uid]
                     defended, _ = self._apply_defense(actor, target, raw, damage_type)
-                    vulnerable = round_value(Fraction(
-                        defended * (100 + target.vulnerability_percent), 100))
-                    incoming = round_value(Fraction(
-                        vulnerable * (100 - min(50, target.fortified_percent)), 100))
+                    vulnerable = round_ratio(defended * (100 + target.vulnerability_percent), 100)
+                    incoming = round_ratio(vulnerable * (100 - min(50, target.fortified_percent)), 100)
                     hits.append({"target_id": uid, "incoming": incoming})
                 redirect_replay = dict(redirect, alternate_hits=hits)
         context_tags = [f"target.{target_shape}", f"distribution.{distribution}"]
@@ -1963,10 +1979,9 @@ class _BattleCore:
             after_defense, defense_factor = self._apply_defense(
                 actor, target, amount, damage_type)
             vulnerability_percent = target.vulnerability_percent
-            after_vulnerability = round_value(
-                Fraction(after_defense * (100 + vulnerability_percent), 100))
+            after_vulnerability = round_ratio(after_defense * (100 + vulnerability_percent), 100)
             fortified = min(50, target.fortified_percent)
-            final_damage = round_value(Fraction(after_vulnerability * (100 - fortified), 100))
+            final_damage = round_ratio(after_vulnerability * (100 - fortified), 100)
             shield_before = sum(shield.amount for shield in target.shields)
             remaining_damage = self._absorb_shields(target, final_damage, action_id)
             applied = min(target.current_hp, remaining_damage)
@@ -2129,7 +2144,7 @@ class _BattleCore:
                                damage_type: str, caused_by: str,
                                damage_events: list[str]) -> None:
         ricochet_amount = sum(
-            round_value(Fraction(applied, 10)) for _, applied in source_damage)
+            round_ratio(applied, 10) for _, applied in source_damage)
         if ricochet_amount <= 0:
             return
         recipients = [self.units[uid] for uid in self._living_ids("enemy")
@@ -2150,9 +2165,8 @@ class _BattleCore:
         for target in recipients:
             before = target.current_hp
             vulnerability_percent = target.vulnerability_percent
-            final_amount = round_value(Fraction(
-                ricochet_amount * (100 + vulnerability_percent), 100))
-            final_amount = round_value(Fraction(final_amount * (100 - min(50, target.fortified_percent)), 100))
+            final_amount = round_ratio(ricochet_amount * (100 + vulnerability_percent), 100)
+            final_amount = round_ratio(final_amount * (100 - min(50, target.fortified_percent)), 100)
             shield_before = sum(shield.amount for shield in target.shields)
             remaining_damage = self._absorb_shields(target, final_amount, reaction_id)
             applied = min(before, remaining_damage)
@@ -2296,7 +2310,7 @@ class _BattleCore:
             physical, magical, *attacker.spec.penetration())
         factor = defense_factor_for(attack, physical, magical, damage_type,
                                     attacker.spec.defense_ignore_percent)
-        return round_value(raw_damage * factor), factor
+        return round_ratio(raw_damage * factor.numerator, factor.denominator), factor
 
     def _soul_basic_targets(self, primary: str | None) -> list[str]:
         enemies = self._living_ids("enemy")

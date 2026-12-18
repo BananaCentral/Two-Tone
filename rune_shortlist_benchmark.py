@@ -1,12 +1,12 @@
 """Test up to five Rune builds and three stat allocations per wearer."""
-import argparse
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import nullcontext
 from fractions import Fraction
-import json
-from pathlib import Path
+from functools import partial
 
 from balance_cache import cached_batch, prepare_cache
+from battle_executor import default_workers
 from phase1_balance_benchmark import _reference_batch, formation_contexts
 from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS, score_rating
 from rating_runner import DEFAULT_SEEDS, TEST_PROFILES, run_weighted_battle
@@ -19,24 +19,41 @@ from two_tone import round_value
 def _battle_batch(job):
     team, loadouts, override, label, profile, seeds, cache = job
 
-    # Keep the full HPI payload for each seed in the cache.
-    def battle(seed):
+    equipped = {}
+
+    def equipped_team(seed):
+        rotation = seed % 5
+        if rotation in equipped:
+            return equipped[rotation]
         allies = []
         for n in team:
             if override and n == override[0]:
-                runes = [Rune(s, main, subs) for s, (main, subs) in zip(loadouts[n], override[1])]
+                runes = [Rune(s, triple) for s, triple in zip(loadouts[n], override[1])]
             else:
-                runes = synergy_runes(n, loadouts[n], seed)
+                runes = synergy_runes(n, loadouts[n], rotation)
             allies.append(equip_runes(CHARACTER_FACTORIES[n](), runes).unit)
-        result = run_weighted_battle(allies, PHASE1_LINEUPS[label], profile, seed=seed)
+        equipped[rotation] = tuple(allies)
+        return equipped[rotation]
+
+    # Keep the full HPI payload for each seed in the cache.
+    def battle(seed):
+        result = run_weighted_battle(equipped_team(seed), PHASE1_LINEUPS[label], profile, seed=seed,
+                                     fast_attribution=True)
         if result["outcome"] not in ("ally_victory", "enemy_victory"):
             raise RuntimeError("Incomplete shortlist battle")
         return result["outcome"] == "ally_victory", result["hpi_attribution"]["hpi_by_actor"]
 
-    identity = (["all", "shortlist_stats_v1", team, loadouts, override, label, profile] if override
-                else ["all", "shortlist_v1", team, loadouts, label, profile])
+    identity = (["shortlist", "stats_v1", team, loadouts, override, label, profile] if override
+                else ["shortlist", "baseline_v1", team, loadouts, label, profile])
     values = cached_batch(cache, identity, seeds, battle)
-    return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), values
+    # Send one aggregate per batch to the parent. The cache retains each seed.
+    wins = 0
+    hpi = dict.fromkeys(team, 0)
+    for win, actors in values:
+        wins += win
+        for name, value in actors.items():
+            hpi[name] += value
+    return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), wins, len(values), hpi
 
 
 def _metrics(wins, count, hpi, quota):
@@ -57,14 +74,45 @@ def representative_winner(selections):
             "elite_boss_win_rate": round(sum(r["elite_boss_win_rate"] for r in rows) / len(rows), 2)}
 
 
-def run_shortlist(seeds=DEFAULT_SEEDS, workers=8, cache_path=None, stat_count=3):
+def summarize_runes(details):
+    """Pool each build's best tested stat allocation per formation."""
+    configurations = {}
+    for wearer, teams in details.items():
+        for team, rows in teams.items():
+            seen = set()
+            for row in rows:
+                sets = tuple(row["sets"])
+                if sets in seen:
+                    continue
+                seen.add(sets)
+                key = wearer + "." + "+".join(dict.fromkeys(sets))
+                build = configurations.setdefault(key, {
+                    "wearer": wearer, "sets": sets, "tiers": {}, "by_team": {}})
+                build["by_team"][team] = {
+                    "stat_bonuses": row["stat_bonuses"], "rating": row["overall_rating"]}
+                for tier, values in row["tier_results"].items():
+                    total = build["tiers"].setdefault(tier, {"wins": 0, "battles": 0, "wearer_hpi": 0})
+                    for field in total:
+                        total[field] += values[field]
+    for build in configurations.values():
+        for tier in build["tiers"].values():
+            tier["win_rate_percent"] = round(100 * tier["wins"] / tier["battles"], 2)
+            tier["mean_hpi"] = round(tier["wearer_hpi"] / tier["battles"], 2)
+        build["elite_boss_win_percent"] = round(sum(
+            build["tiers"][tier]["win_rate_percent"] for tier in ("elite", "boss")) / 2, 2)
+        build["team_count"] = len(build["by_team"])
+    return configurations
+
+
+def run_shortlist(seeds=DEFAULT_SEEDS, workers=None, cache_path=None, stat_count=3, max_formations=5):
     seeds = tuple(seeds)
+    workers = default_workers() if workers is None else workers
     if not seeds or len(set(seeds)) != len(seeds) or workers < 1:
         raise ValueError("Provide distinct seeds and a positive worker count")
     if not 1 <= stat_count <= 3:
         raise ValueError("Stat shortlist limit must be between 1 and 3")
     cache = prepare_cache(cache_path) if cache_path else None
-    contexts = formation_contexts()
+    contexts = formation_contexts(max_formations)
     teams = sorted({team for group in contexts.values() for team in group})
     baseline = {team: recommend_team(team) for team in teams}
     candidates = {(n, team): ranked_sets(n, team) for n, group in contexts.items() for team in group}
@@ -84,22 +132,24 @@ def run_shortlist(seeds=DEFAULT_SEEDS, workers=8, cache_path=None, stat_count=3)
             for (team, _, _), (loadouts, override) in variants.items()
             for label in PHASE1_LINEUPS for profile in TEST_PROFILES]
     aggregates = defaultdict(lambda: defaultdict(lambda: [0, 0, defaultdict(int)]))
-    with ProcessPoolExecutor(workers) as pool:
-        refs = list(pool.map(_reference_batch, [
+    with (ProcessPoolExecutor(workers) if workers > 1 else nullcontext()) as pool:
+        map_jobs = pool.map if pool is not None else map
+        refs = list(map_jobs(partial(_reference_batch, cache=cache), [
             (label, profile, seeds) for label in PHASE1_LINEUPS for profile in TEST_PROFILES]))
         sums = defaultdict(int)
         for label, value in refs:
             sums[label] += value
         quotas = [round_value(Fraction(v, 4 * len(seeds) * len(TEST_PROFILES))) for v in sums.values()]
         quota = round_value(Fraction(sum(quotas), len(quotas)))
-        for team, loadouts, override, tier, values in pool.map(_battle_batch, jobs):
+        battles = (pool.map(_battle_batch, jobs, chunksize=4) if pool is not None
+                   else map(_battle_batch, jobs))
+        for team, loadouts, override, tier, wins, count, hpi in battles:
             key = (team, tuple((n, loadouts[n]) for n in team), override)
             row = aggregates[key][tier]
-            for win, hpi in values:
-                row[0] += win
-                row[1] += 1
-                for name, value in hpi.items():
-                    row[2][name] += value
+            row[0] += wins
+            row[1] += count
+            for name, value in hpi.items():
+                row[2][name] += value
     details = {}
     ratings = {}
     for name, group in contexts.items():
@@ -116,13 +166,16 @@ def run_shortlist(seeds=DEFAULT_SEEDS, workers=8, cache_path=None, stat_count=3)
                     metrics = _metrics(wins, count, hpi, quota)
                     elite_boss = sum(100 * tiers[t][0] / tiers[t][1] for t in ("elite", "boss")) / 2
                     bonuses = dict.fromkeys(STAT_NAMES, 0)
-                    for main, subs in layout:
-                        for stat, value in Rune("stat_only", main, subs).bonuses().items():
+                    for triple in layout:
+                        for stat, value in Rune("stat_only", triple).bonuses().items():
                             bonuses[stat] += value
                     rows.append({"sets": build, "rank_by_tags": rank + 1,
                                  "stat_label": stat_label, "stat_rank": stat_rank + 1,
                                  "stat_layout": layout, "stat_bonuses": bonuses, **metrics,
                                  "elite_boss_win_rate": round(elite_boss, 2),
+                                 "tier_results": {tier: {"wins": v[0], "battles": v[1],
+                                                         "wearer_hpi": v[2][name]}
+                                                  for tier, v in tiers.items()},
                                  "wins": wins, "battles": count, "hpi_sum": hpi})
             # Prefer higher measured rating, then HPI, then win rate, then tag rank.
             rows.sort(key=lambda r: (-r["overall_rating"], -r["actual_hpi"],
@@ -139,25 +192,18 @@ def run_shortlist(seeds=DEFAULT_SEEDS, workers=8, cache_path=None, stat_count=3)
                          "winning_stats_by_team": {
                              team: rows[0]["stat_bonuses"] for team, rows in selections.items()}}
         details[name] = selections
+    rune_results = {"seeds": seeds, "formations": contexts, "configurations": summarize_runes(details),
+                    "method": "Elite/Boss win rates pool each build's highest-rated stat allocation "
+                              "per tested formation. Builds can have different formation coverage."}
     return {"seeds": seeds, "reference_quota": quota, "formations": contexts,
             "stat_shortlists": layouts,
             "unique_team_loadouts": len(variants), "scored_battles": len(jobs) * len(seeds),
-            "character_ratings": ratings, "candidate_results": details,
+            "character_ratings": ratings, "rune_results": rune_results, "candidate_results": details,
             "method": "Each Rune and stat combination replaces one wearer on a synergy-equipped baseline team. "
                       "Winners are selected per formation by rating on the same seeds used for reporting. "
                       "Winning loadouts are not jointly resimulated. Scores may be optimistic."}
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--workers", type=int, default=8)
-    parser.add_argument("--seed-count", type=int, default=len(DEFAULT_SEEDS))
-    parser.add_argument("--stat-count", type=int, choices=(1, 2, 3), default=3)
-    parser.add_argument("--cache-path", type=Path)
-    parser.add_argument("--output", type=Path,
-                        default=Path("Reports/phase1-rune-stat-shortlist.json"))
-    args = parser.parse_args()
-    report = run_shortlist(range(args.seed_count), args.workers, args.cache_path, args.stat_count)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, indent=2) + "\n")
-    print(json.dumps(report["character_ratings"], indent=2))
+    from phase1_balance_benchmark import main
+    main()

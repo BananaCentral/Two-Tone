@@ -26,7 +26,7 @@ class ContentTagTests(unittest.TestCase):
         self.assertIn("buff.basic_attack", dict(dawn.abilities)["sponsor"])
         self.assertEqual([p.id for p in find_content("rune", ["effect.action_delay"])],
                          ["dark_matter"])
-        self.assertIn("effect.action_delay", Rune("Dark Matter", "hp", ("attack", "speed")).content_tags)
+        self.assertIn("effect.action_delay", Rune("Dark Matter", ("hp", "attack", "speed")).content_tags)
         with self.assertRaises(ValueError):
             find_content("character", ["role.typo"])
 

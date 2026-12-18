@@ -199,7 +199,7 @@ def _synergy_batch(job, *, cache=None):
         name: sum(hpi.get(name, 0) for _, hpi in values) for name in team}
 
 
-def run_balance(seeds=DEFAULT_SEEDS, workers=1, max_formations=5, *,
+def run_recommended_balance(seeds=DEFAULT_SEEDS, workers=1, max_formations=5, *,
                 cache_path=None, detailed_rune_hpi=False, exhaustive_runes=False):
     if exhaustive_runes:
         return run_exhaustive_balance(seeds, workers, max_formations, cache_path=cache_path,
@@ -280,6 +280,16 @@ def run_balance(seeds=DEFAULT_SEEDS, workers=1, max_formations=5, *,
             "method": "Each team equips synergy-selected full or mixed sets and kit-based stats. Rune scores cover only teams where that build was selected. The representative build is the most frequently selected."}
 
 
+def run_balance(seeds=DEFAULT_SEEDS, workers=1, max_formations=5, *,
+                cache_path=None, stat_count=3, detailed_rune_hpi=False, exhaustive_runes=False):
+    """Run the full benchmark once and return both character and Rune ratings."""
+    if exhaustive_runes:
+        return run_exhaustive_balance(seeds, workers, max_formations, cache_path=cache_path,
+                                      detailed_rune_hpi=detailed_rune_hpi)
+    from rune_shortlist_benchmark import run_shortlist
+    return run_shortlist(seeds, workers, cache_path, stat_count, max_formations)
+
+
 def view(report, name):
     if name == "character":
         return {key: report[key] for key in ("seeds", "reference_quota", "formations", "method")} | {
@@ -295,10 +305,12 @@ def main(default_view="all"):
     parser.add_argument("--seed-count", type=int, default=len(DEFAULT_SEEDS))
     parser.add_argument("--start-seed", type=int, default=0)
     parser.add_argument("--max-formations", type=int, default=5)
+    parser.add_argument("--stat-count", type=int, choices=(1, 2, 3), default=3,
+                        help="Number of distinct stat allocations per Rune build")
     parser.add_argument("--view", choices=("all", "character", "runes"), default=default_view)
     parser.add_argument("--from-report", type=Path, help="Render saved results without running battles")
     parser.add_argument("--output", type=Path, default=DEFAULT_REPORT)
-    parser.add_argument("--cache-path", type=Path, default=Path(".cache/phase1-balance.sqlite3"))
+    parser.add_argument("--cache-path", type=Path, default=Path(".cache/equal-stat-shortlist.sqlite3"))
     parser.add_argument("--no-cache", action="store_true")
     parser.add_argument("--detailed-rune-hpi", action="store_true",
                         help="Also calculate HPI for every alternative Rune build")
@@ -310,10 +322,10 @@ def main(default_view="all"):
     else:
         if args.seed_count < 1 or args.workers < 1 or not 1 <= args.max_formations <= 5:
             parser.error("Seeds and workers must be positive and formations must be 1–5")
-        report = run_balance(range(args.start_seed, args.start_seed + args.seed_count),
-                             args.workers, args.max_formations,
-                             cache_path=None if args.no_cache else args.cache_path,
-                             detailed_rune_hpi=args.detailed_rune_hpi,
+        seeds = range(args.start_seed, args.start_seed + args.seed_count)
+        cache_path = None if args.no_cache else args.cache_path
+        report = run_balance(seeds, args.workers, args.max_formations, cache_path=cache_path,
+                             stat_count=args.stat_count, detailed_rune_hpi=args.detailed_rune_hpi,
                              exhaustive_runes=args.exhaustive_runes)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, indent=2) + "\n")

@@ -126,48 +126,37 @@ def stat_preferences(character):
 
 @lru_cache(maxsize=None)
 def stat_layout(stats, preferred, rotation):
-    """Build one kit-focused layout using relative gains over base stats."""
-    values = dict.fromkeys(STAT_NAMES, 0)
+    """Select three equally valued stats per Rune using kit priorities."""
     order = STAT_NAMES[rotation:] + STAT_NAMES[:rotation]
-    triples = [(main, *subs) for main in STAT_NAMES
-               for subs in combinations((s for s in STAT_NAMES if s != main), 2)]
+    triples = list(combinations(STAT_NAMES, 3))
+    values = dict.fromkeys(STAT_NAMES, 0)
+    fallback = "attack" if "attack" not in preferred else "hp"
     layout = []
     for _ in range(4):
         def rank(triple):
-            main, a, b = triple
-            allocation = {main: 50, a: 25, b: 25}
-            off = sum(v for stat, v in allocation.items() if stat not in preferred)
-            fallback = "attack" if "attack" not in preferred else "hp"
-            secondary = sum(v for stat, v in allocation.items()
-                            if stat not in preferred and stat != fallback)
-            relative = sum(
-                Fraction((values[s] + allocation.get(s, 0)) * BASE_VALUES[s],
-                         max(1, getattr(stats, s))) ** 2 for s in preferred)
-            tie = (order.index(main), *sorted((order.index(a), order.index(b))))
-            return off, secondary, relative, tie
+            missing = len(preferred - set(triple))
+            fallback_missing = int(fallback not in triple)
+            relative = sum(Fraction((values[s] + 25) * BASE_VALUES[s],
+                                    max(1, getattr(stats, s))) ** 2
+                           for s in triple if s in preferred)
+            return missing, fallback_missing, relative, tuple(sorted(order.index(s) for s in triple))
 
-        main, a, b = min(triples, key=rank)
-        layout.append((main, (a, b)))
-        values[main] += 50
-        values[a] += 25
-        values[b] += 25
+        triple = min(triples, key=rank)
+        layout.append(triple)
+        for stat in triple:
+            values[stat] += 25
     return tuple(layout)
 
 
 def synergy_runes(character, sets, seed):
-    """Allocate one character-focused layout across the four Rune slots.
-
-    Each Rune has 50 main and 25+25 substat value. Nonpreferred stats
-    fill remaining distinct slots. Base stats determine relative gains.
-    """
+    """Allocate three equal stat bonuses per Rune across four slots."""
     from rating_report import CHARACTER_FACTORIES
     sets = tuple(sets)
     if len(sets) != 4:
         raise ValueError("A benchmark loadout requires four Runes")
-    preferred = stat_preferences(character)
     stats = CHARACTER_FACTORIES[character]().stats
-    layout = stat_layout(stats, preferred, seed % 5)
-    return [Rune(set_id, main, subs) for set_id, (main, subs) in zip(sets, layout)]
+    layout = stat_layout(stats, stat_preferences(character), seed % 5)
+    return [Rune(set_id, triple) for set_id, triple in zip(sets, layout)]
 
 
 def stat_shortlist(character, limit=3):
@@ -178,22 +167,21 @@ def stat_shortlist(character, limit=3):
     preferred = stat_preferences(character)
     stats = CHARACTER_FACTORIES[character]().stats
     current = stat_layout(stats, preferred, 0)
-    primary = "attack" if "attack" in preferred else "hp" if "hp" in preferred else "speed"
     core = ("hp", "attack", "speed")
+    fallback = "attack" if "attack" not in preferred else "hp"
 
-    def focused(main):
-        subs = tuple(s for s in core if s != main)
-        return tuple((main, subs) for _ in range(4))
+    def with_defense(defense):
+        alternate = tuple(s for s in core if s != fallback) + (defense,)
+        return tuple(current[i] if i % 2 == 0 else alternate for i in range(4))
 
-    split = tuple(focused(primary if i % 2 == 0 else "speed")[i] for i in range(4))
-    proposals = [("character_focus", current), (primary + "_main", focused(primary)),
-                 ("speed_main", focused("speed")), ("split", split)]
-    proposals += [(s + "_main", focused(s)) for s in core]
+    proposals = [("character_focus", current),
+                 ("physical_defense_mix", with_defense("physical_defense")),
+                 ("magical_defense_mix", with_defense("magical_defense"))]
     seen, result = set(), []
     for label, layout in proposals:
         bonuses = dict.fromkeys(STAT_NAMES, 0)
-        for main, subs in layout:
-            for stat, value in Rune("stat_only", main, subs).bonuses().items():
+        for triple in layout:
+            for stat, value in Rune("stat_only", triple).bonuses().items():
                 bonuses[stat] += value
         signature = tuple(bonuses.values())
         if signature in seen:

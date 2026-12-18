@@ -104,14 +104,17 @@ def source_fingerprint(root, kind):
     root = Path(root)
     files = _source_files(root)
     all_digest = _all_sources_digest(files)
-    wrappers = {"combat": "_combat_batch", "reference": "_reference_batch"}
+    wrappers = {"combat": ("phase1_balance_benchmark", "_combat_batch"),
+                "reference": ("phase1_balance_benchmark", "_reference_batch"),
+                "shortlist": ("rune_shortlist_benchmark", "_battle_batch")}
     digest = hashlib.sha256(f"{SCHEMA_VERSION}:{sys.version}:{kind}".encode())
     if kind not in wrappers:
         digest.update(all_digest.encode())
         return digest.hexdigest()
     try:
-        wrapper_tree = ast.parse(files["phase1_balance_benchmark"].read_text())
-        wrapper, pending = _wrapper_inputs(wrapper_tree, wrappers[kind])
+        module, function = wrappers[kind]
+        wrapper_tree = ast.parse(files[module].read_text())
+        wrapper, pending = _wrapper_inputs(wrapper_tree, function)
         digest.update(wrapper.encode())
         pending = set(pending) | {"balance_cache"}
         visited = set()
@@ -141,7 +144,8 @@ def prepare_cache(path):
     path = Path(path).resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
     root = Path(__file__).resolve().parent
-    versions = {kind: source_fingerprint(root, kind) for kind in ("combat", "reference", "all")}
+    versions = {kind: source_fingerprint(root, kind)
+                for kind in ("combat", "reference", "shortlist", "all")}
     with closing(sqlite3.connect(path, timeout=60)) as db:
         db.execute("PRAGMA journal_mode=WAL")
         db.execute("""CREATE TABLE IF NOT EXISTS battles (

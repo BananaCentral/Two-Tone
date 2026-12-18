@@ -15,8 +15,7 @@ BASE_VALUES = dict(zip(STAT_NAMES, (100, 20, 4, 4, 20)))
 @dataclass(frozen=True)
 class Rune:
     set_id: str
-    main_stat: str
-    sub_stats: tuple[str, str]
+    stats: tuple[str, str, str]
 
     @property
     def content_tags(self) -> frozenset[str]:
@@ -27,16 +26,14 @@ class Rune:
     def __post_init__(self) -> None:
         if not isinstance(self.set_id, str) or not self.set_id.strip():
             raise ValueError("A Rune requires a set ID")
-        stats = (self.main_stat, *self.sub_stats)
-        if len(self.sub_stats) != 2 or len(set(stats)) != 3:
-            raise ValueError("A Rune requires one main stat and two distinct substats")
-        if any(stat not in BASE_VALUES for stat in stats):
+        if len(self.stats) != 3 or len(set(self.stats)) != 3:
+            raise ValueError("A Rune requires three distinct stats")
+        if any(stat not in BASE_VALUES for stat in self.stats):
             raise ValueError("Unknown Rune stat")
 
     def bonuses(self) -> dict[str, int]:
         result = dict.fromkeys(STAT_NAMES, 0)
-        result[self.main_stat] = BASE_VALUES[self.main_stat] // 2
-        for stat in self.sub_stats:
+        for stat in self.stats:
             result[stat] = BASE_VALUES[stat] // 4
         return result
 
@@ -45,13 +42,12 @@ STAT_TRIPLES = ((0, 1, 2), (1, 2, 3), (2, 3, 4), (4, 0, 1))
 
 
 def balanced_runes(set_ids: Iterable[str], seed: int) -> list[Rune]:
-    """Rotate main and substats evenly over each five-seed block."""
+    """Rotate three equally valued stats over each five-seed block."""
     ids = list(set_ids)
     if len(ids) > len(STAT_TRIPLES):
         raise ValueError("A character can equip at most four Runes")
     rotation = seed % len(STAT_NAMES)
-    return [Rune(key, STAT_NAMES[(triple[0] + rotation) % 5],
-                 tuple(STAT_NAMES[(i + rotation) % 5] for i in triple[1:]))
+    return [Rune(key, tuple(STAT_NAMES[(i + rotation) % 5] for i in triple))
             for key, triple in zip(ids, STAT_TRIPLES)]
 
 
