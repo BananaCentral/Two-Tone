@@ -30,24 +30,19 @@ class RuneShortlistBenchmarkTests(unittest.TestCase):
 
     def test_selection_and_scoring_are_disjoint(self):
         self.assertEqual(FULL_TEST_SEEDS, tuple(range(20)))
-        seen, joint = set(), set()
+        seen = set()
         def batch(job):
             team, loadouts, override, label, profile, seeds, cache = job
             seen.add(seeds)
             return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), len(seeds), len(seeds)
-        def validate(job):
-            joint.add(job[5])
-            return job[0], len(job[5]), len(job[5])
-        with patch("rune_shortlist_benchmark._battle_batch", side_effect=batch), \
-             patch("rune_shortlist_benchmark._joint_batch", side_effect=validate):
+        with patch("rune_shortlist_benchmark._battle_batch", side_effect=batch):
             report = run_balance(workers=1, stat_count=1, max_formations=1)
         self.assertEqual(seen, {FULL_TEST_SEEDS[:10], FULL_TEST_SEEDS[10:]})
-        self.assertEqual(joint, {FULL_TEST_SEEDS[10:]})
         self.assertFalse(set(report["selection_seeds"]) & set(report["scoring_seeds"]))
         self.assertGreater(report["candidate_battles"]["scoring"], 0)
         self.assertTrue(view(report, "character")["ratings"])
-        self.assertTrue(view(report, "runes")["configurations"])
-        self.assertTrue(report["joint_validation"]["teams"])
+        self.assertTrue(view(report, "runes")["ratings"])
+        self.assertNotIn("joint_validation", report)
         for rating in report["character_ratings"].values():
             self.assertEqual(rating["overall_rating"], rating["win_rate"])
 
@@ -60,20 +55,63 @@ class RuneShortlistBenchmarkTests(unittest.TestCase):
             return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), won, 1
         with patch("rune_shortlist_benchmark.formation_contexts", return_value={"dawn": [team]}), \
              patch("rune_shortlist_benchmark.ranked_sets", return_value=builds), \
-             patch("rune_shortlist_benchmark._battle_batch", side_effect=battle), \
-             patch("rune_shortlist_benchmark._joint_batch",
-                   side_effect=lambda job: (team, 0, len(job[5]))):
+             patch("rune_shortlist_benchmark._battle_batch", side_effect=battle):
             report = run_shortlist([0, 1], workers=1, stat_count=1)
         self.assertEqual(report["character_ratings"]["dawn"]["win_rate"], 0)
         self.assertEqual(report["character_ratings"]["dawn"]["winning_builds_by_team"][",".join(team)], builds[0])
+
+    def test_published_order_uses_scoring_rate_without_changing_selection(self):
+        team = ("dawn", "logan", "luna", "soul")
+        builds = (("amplify",) * 4, ("recycle",) * 4)
+        def battle(job):
+            _, loadouts, override, label, _, seeds, _ = job
+            first = loadouts["dawn"] == builds[0]
+            wins = int(first if seeds[0] == 0 else not first)
+            return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), wins, 1
+        with patch("rune_shortlist_benchmark.formation_contexts", return_value={"dawn": [team]}), \
+             patch("rune_shortlist_benchmark.ranked_sets", return_value=builds), \
+             patch("rune_shortlist_benchmark._battle_batch", side_effect=battle):
+            report = run_shortlist([0, 1], workers=1, stat_count=1)
+        rows = report["candidate_results"]["dawn"][",".join(team)]
+        self.assertEqual([r["win_rate"] for r in rows], [100, 0])
+        self.assertFalse(rows[0]["selected_for_formation"])
+        self.assertTrue(rows[1]["selected_for_formation"])
+        self.assertEqual(list(report["rune_results"]["configurations"]), ["dawn.recycle", "dawn.amplify"])
+
+    def test_character_view_shows_ranked_overall_win_rates(self):
+        report = {"scoring_seeds": [1], "character_ratings": {
+            "dawn": {"win_rate": 50, "wins": 5, "battles": 10},
+            "logan": {"win_rate": 80, "wins": 8, "battles": 10}}}
+        ratings = view(report, "character")["ratings"]
+        self.assertEqual(list(ratings), ["logan", "dawn"])
+        self.assertEqual(ratings["logan"]["rank"], 1)
+        self.assertEqual(ratings["logan"]["win_rate"], 80)
+
+    def test_rune_ratings_use_all_encounters(self):
+        from rune_shortlist_benchmark import rune_configurations_by_win_rate, rune_rating_table
+        configs = {
+            "a": {"wearer": "a", "sets": ["amplify"] * 4, "team_count": 1,
+                  "elite_boss_win_percent": 100, "tiers": {
+                      "grunt": {"wins": 0, "battles": 10},
+                      "elite": {"wins": 10, "battles": 10},
+                      "boss": {"wins": 10, "battles": 10}}},
+            "b": {"wearer": "b", "sets": ["recycle"] * 4, "team_count": 1,
+                  "elite_boss_win_percent": 80, "tiers": {
+                      "grunt": {"wins": 10, "battles": 10},
+                      "elite": {"wins": 8, "battles": 10},
+                      "boss": {"wins": 8, "battles": 10}}}}
+        normalized = rune_configurations_by_win_rate(configs)
+        ratings = rune_rating_table(normalized)
+        self.assertEqual(list(ratings), ["b", "a"])
+        self.assertEqual(ratings["b"]["win_rate"], 86.67)
+        self.assertNotIn("elite_boss_win_percent", normalized["b"])
+        self.assertNotIn("tiers", normalized["b"])
 
     def test_only_selection_best_stats_are_reported_as_scored(self):
         def batch(job):
             team, loadouts, override, label, _, seeds, _ = job
             return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), len(seeds), len(seeds)
-        with patch("rune_shortlist_benchmark._battle_batch", side_effect=batch), \
-             patch("rune_shortlist_benchmark._joint_batch",
-                   side_effect=lambda job: (job[0], 0, len(job[5]))):
+        with patch("rune_shortlist_benchmark._battle_batch", side_effect=batch):
             report = run_shortlist([0, 1], workers=1, max_formations=1)
         self.assertLess(report["candidate_battles"]["scoring"], report["candidate_battles"]["selection"])
         for teams in report["candidate_results"].values():

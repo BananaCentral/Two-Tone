@@ -37,12 +37,11 @@ class UnifiedBalanceTests(unittest.TestCase):
             from rune_benchmark import encounter_tier
             team, loadouts, override, label, profile, seeds, cache = job
             return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), len(seeds), len(seeds)
-        with patch("rune_shortlist_benchmark._battle_batch", side_effect=batch), \
-             patch("rune_shortlist_benchmark._joint_batch",
-                   side_effect=lambda job: (job[0], len(job[5]), len(job[5]))):
+        with patch("rune_shortlist_benchmark._battle_batch", side_effect=batch):
             report = run_balance([0, 1], workers=1, stat_count=1)
         character = view(report, "character")["ratings"]["dawn"]
         self.assertEqual(character["formation_count"], 5)
         self.assertEqual(character["win_rate"], 100)
-        self.assertEqual(character["overall_rating"], 100)
-        self.assertTrue(view(report, "runes")["configurations"])
+        self.assertEqual(character["win_rate"], 100)
+        self.assertGreaterEqual(character["rank"], 1)
+        self.assertTrue(view(report, "runes")["ratings"])

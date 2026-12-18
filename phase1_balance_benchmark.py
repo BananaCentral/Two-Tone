@@ -5,7 +5,7 @@ from pathlib import Path
 
 from content_tags import formation_rank, suggest_teams, validate_profiles
 from battle_executor import default_workers
-from rating_report import CHARACTER_FACTORIES
+from rating_report import CHARACTER_FACTORIES, ranked_character_ratings, character_rating_table
 
 FULL_TEST_SEEDS = tuple(range(20))
 
@@ -46,12 +46,39 @@ def run_balance(seeds=FULL_TEST_SEEDS, workers=1, max_formations=5, *,
     return run_shortlist(seeds, workers, cache_path, stat_count, max_formations)
 
 
+def _without_tier_scores(value):
+    """Keep public reports focused on overall win rate, including older reports."""
+    if isinstance(value, dict):
+        hidden = {"tier_results", "elite_boss_win_rate", "elite_boss_win_percent"}
+        return {k: _without_tier_scores(v) for k, v in value.items() if k not in hidden}
+    if isinstance(value, (list, tuple)):
+        return [_without_tier_scores(v) for v in value]
+    return value
+
+
 def view(report, name):
+    """Present current or saved benchmark ratings in descending win-rate order."""
+    from rune_shortlist_benchmark import rune_configurations_by_win_rate, rune_rating_table
+    report = dict(report)
+    report.pop("joint_validation", None)
+    if "character_ratings" in report:
+        report["character_ratings"] = ranked_character_ratings(report["character_ratings"])
+    if "rune_results" in report:
+        runes = dict(report["rune_results"])
+        configs = rune_configurations_by_win_rate(runes["configurations"])
+        runes["configurations"] = configs
+        runes["ratings"] = rune_rating_table(configs)
+        runes["method"] = ("Overall win rate across all encounters, scored using independent seeds. "
+                           "Builds can have different formation coverage.")
+        report["rune_results"] = runes
+    report = _without_tier_scores(report)
     if name == "character":
-        return {key: report[key] for key in ("seeds", "selection_seeds", "scoring_seeds", "formations", "method")} | {
-            "ratings": report["character_ratings"]}
+        return {"seeds": report["scoring_seeds"],
+                "method": "Overall win rate across all encounters on independent scoring seeds.",
+                "ratings": character_rating_table(report["character_ratings"])}
     if name == "runes":
-        return report["rune_results"]
+        runes = report["rune_results"]
+        return {"seeds": runes["seeds"], "method": runes["method"], "ratings": runes["ratings"]}
     return report
 
 
@@ -79,7 +106,7 @@ def main(default_view="all"):
         report = run_balance(seeds, args.workers, args.max_formations, cache_path=cache_path,
                              stat_count=args.stat_count)
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(report, indent=2) + "\n")
+        args.output.write_text(json.dumps(view(report, "all"), indent=2) + "\n")
     print(json.dumps(view(report, args.view), indent=2))
 
 

@@ -4,7 +4,7 @@ from concurrent.futures import ProcessPoolExecutor
 from itertools import combinations
 import json
 
-from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS
+from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS, rank_ratings
 from rating_runner import DEFAULT_SEEDS, TEST_PROFILES, run_weighted_battle
 from runes import STAT_TRIPLES
 from utility_benchmark import SETS, equipped_team
@@ -58,7 +58,7 @@ def run_benchmark(seeds=DEFAULT_SEEDS, workers=1, rune_report=None):
             if encounter_tier(PHASE1_LINEUPS[label]) == tier])
             for tier in ("grunt", "elite", "boss")}
     return {"seeds": seeds, "rune_sets": SETS, "stat_triples": STAT_TRIPLES,
-            "ratings_by_tier": ratings_by_tier, "ratings": ratings,
+            "ratings_by_tier": ratings_by_tier, "ratings": rank_ratings(ratings),
             "teams": [{"team": t, **totals[t]} for t in teams]}
 
 

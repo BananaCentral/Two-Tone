@@ -46,7 +46,7 @@ class BalanceOptimizationTests(unittest.TestCase):
             copy = Path(directory)
             for source in root.glob("*.py"):
                 shutil.copy(source, copy / source.name)
-            before = {kind: source_fingerprint(copy, kind) for kind in ("win_only_v1", "win_joint_v1")}
+            before = {kind: source_fingerprint(copy, kind) for kind in ("win_only_v1",)}
             (copy / "unrelated.py").write_text("VALUE = 1\n")
             for kind in before:
                 self.assertEqual(before[kind], source_fingerprint(copy, kind))

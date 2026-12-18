@@ -1,4 +1,4 @@
-"""Test separate full and mixed Rune shortlists on shared seeds."""
+"""Test full and mixed Rune shortlists with independent scoring seeds."""
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import nullcontext
@@ -7,7 +7,7 @@ from functools import lru_cache
 from balance_cache import cached_batch, prepare_cache
 from battle_executor import default_workers
 from phase1_balance_benchmark import FULL_TEST_SEEDS, formation_contexts
-from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS
+from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS, rank_ratings, ranked_character_ratings
 from rating_runner import TEST_PROFILES, run_weighted_battle
 from rune_benchmark import encounter_tier
 from rune_synergy import ranked_sets, recommend_team, stat_shortlist, synergy_runes
@@ -45,31 +45,6 @@ def _battle_batch(job):
     return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), sum(values), len(values)
 
 
-@lru_cache(maxsize=8192)
-def _joint_team(team, loadout_key, overrides, rotation):
-    loadouts, layouts = dict(loadout_key), dict(overrides)
-    return tuple(equip_runes(
-        CHARACTER_FACTORIES[n](),
-        [Rune(s, triple) for s, triple in zip(loadouts[n], layouts[n])]
-        if n in layouts else synergy_runes(n, loadouts[n], rotation)).unit for n in team)
-
-
-def _joint_batch(job):
-    team, loadout_key, overrides, label, profile, seeds, cache = job
-
-    def battle(seed):
-        allies = _joint_team(team, loadout_key, overrides, seed % 5)
-        result = run_weighted_battle(allies, PHASE1_LINEUPS[label], profile,
-                                     seed=seed, outcome_only=True)
-        if result["outcome"] not in ("ally_victory", "enemy_victory"):
-            raise RuntimeError("Incomplete joint battle")
-        return result["outcome"] == "ally_victory"
-
-    values = cached_batch(cache, ["win_joint_v1", team, loadout_key, overrides, label, profile],
-                          seeds, battle)
-    return team, sum(values), len(values)
-
-
 def _candidate_row(name, build, rank, stat_rank, layout_entry, tiers):
     stat_label, layout = layout_entry
     wins = sum(v[0] for v in tiers.values())
@@ -78,10 +53,9 @@ def _candidate_row(name, build, rank, stat_rank, layout_entry, tiers):
     for triple in layout:
         for stat, value in Rune("stat_only", triple).bonuses().items():
             bonuses[stat] += value
-    elite_boss = sum(100 * tiers[t][0] / tiers[t][1] for t in ("elite", "boss")) / 2
     return {"sets": build, "rank_by_tags": rank + 1, "stat_label": stat_label,
             "stat_rank": stat_rank + 1, "stat_layout": layout, "stat_bonuses": bonuses,
-            **_metrics(wins, count), "elite_boss_win_rate": round(elite_boss, 2),
+            **_metrics(wins, count),
             "tier_results": {tier: {"wins": v[0], "battles": v[1]} for tier, v in tiers.items()},
             "wins": wins, "battles": count}
 
@@ -102,13 +76,13 @@ def representative_winner(selections):
     for rows in selections.values():
         winner = rows[0]
         builds[tuple(winner["sets"])].append(winner)
-    def selection_elite(row):
-        return row.get("selection_metrics", row)["elite_boss_win_rate"]
+    def selection_rate(row):
+        return row.get("selection_metrics", row)["win_rate"]
 
     sets, rows = min(builds.items(), key=lambda item: (
-        -len(item[1]), -sum(selection_elite(r) for r in item[1]) / len(item[1]), item[0]))
+        -len(item[1]), -sum(selection_rate(r) for r in item[1]) / len(item[1]), item[0]))
     return {"sets": sets, "winning_team_count": len(rows),
-            "elite_boss_win_rate": round(sum(r["elite_boss_win_rate"] for r in rows) / len(rows), 2)}
+            "win_rate": round(sum(r["win_rate"] for r in rows) / len(rows), 2)}
 
 
 def summarize_runes(details):
@@ -131,13 +105,33 @@ def summarize_runes(details):
                     total = build["tiers"].setdefault(tier, {"wins": 0, "battles": 0})
                     for field in total:
                         total[field] += values[field]
-    for build in configurations.values():
-        for tier in build["tiers"].values():
-            tier["win_rate_percent"] = round(100 * tier["wins"] / tier["battles"], 2)
-        build["elite_boss_win_percent"] = round(sum(
-            build["tiers"][tier]["win_rate_percent"] for tier in ("elite", "boss")) / 2, 2)
-        build["team_count"] = len(build["by_team"])
-    return configurations
+    return rune_configurations_by_win_rate(configurations)
+
+
+def rune_configurations_by_win_rate(configurations):
+    """Publish overall win rates, including every encounter tier."""
+    normalized = {}
+    for key, original in configurations.items():
+        build = dict(original)
+        tiers = build.pop("tiers", None)
+        build.pop("elite_boss_win_percent", None)
+        build.setdefault("team_count", len(build.get("by_team", {})))
+        if tiers is not None:
+            wins = sum(t["wins"] for t in tiers.values())
+            battles = sum(t["battles"] for t in tiers.values())
+            build.update(wins=wins, battles=battles,
+                         win_rate=round(100 * wins / battles, 2) if battles else 0.0)
+        normalized[key] = build
+    return rank_ratings(normalized)
+
+
+def rune_rating_table(configurations):
+    """Compact, descending Rune ratings for the public report."""
+    return {key: {"rank": rank, "wearer": row["wearer"], "sets": row["sets"],
+                  "win_rate": row["win_rate"], "wins": row["wins"],
+                  "battles": row["battles"], "team_count": row["team_count"]}
+            for rank, (key, row) in enumerate(
+                rune_configurations_by_win_rate(configurations).items(), 1)}
 
 
 def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_count=3, max_formations=5):
@@ -202,7 +196,6 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
         scoring_jobs = phase_jobs((key for key in variants if key in scoring_keys), scoring_seeds)
         scoring_totals = run_phase(pool, scoring_jobs)
     details, ratings = {}, {}
-    joint_members = defaultdict(dict)
     for name, group in contexts.items():
         total = [0, 0]
         selections = {}
@@ -218,8 +211,7 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
                         scoring["scoring_evaluated"] = True
                     else:
                         scoring = dict(selection)
-                        for field in ("win_rate", "overall_rating", "elite_boss_win_rate",
-                                      "tier_results", "wins", "battles"):
+                        for field in ("win_rate", "overall_rating", "tier_results", "wins", "battles"):
                             scoring[field] = None
                         scoring["scoring_evaluated"] = False
                     scoring["selection_metrics"] = selection
@@ -228,7 +220,6 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
             rows = [scoring for _, scoring in ranked]
             selections[",".join(team)] = rows
             winner = rows[0]
-            joint_members[team][name] = (winner["sets"], winner["stat_rank"] - 1)
             total[0] += winner["wins"]
             total[1] += winner["battles"]
         ratings[name] = {**_metrics(*total), "formation_count": len(group),
@@ -238,42 +229,25 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
                          "winning_stats_by_team": {
                              team: rows[0]["stat_bonuses"] for team, rows in selections.items()}}
         details[name] = selections
-    rune_results = {"seeds": scoring_seeds, "formations": contexts,
-                    "configurations": summarize_runes(details),
-                    "method": "Elite/Boss wins score each build's stat allocation selected on "
-                              "selection seeds and scored on independent seeds. "
+    configurations = summarize_runes(details)
+    rune_results = {"seeds": scoring_seeds, "ratings": rune_rating_table(configurations),
+                    "formations": contexts, "configurations": configurations,
+                    "method": "Overall wins across all encounters score each build's stat allocation "
+                              "selected on selection seeds and scored on independent seeds. "
                               "Builds can have different formation coverage."}
-    joint_seeds = scoring_seeds
-    joint_jobs = []
-    for team, members in sorted(joint_members.items()):
-        loadouts = recommend_team(team)
-        overrides = []
-        for name, (build, stat_rank) in members.items():
-            loadouts[name] = build
-            if stat_rank:
-                overrides.append((name, layouts[name][stat_rank][1]))
-        key = tuple((name, loadouts[name]) for name in team)
-        for label in PHASE1_LINEUPS:
-            for profile in TEST_PROFILES:
-                joint_jobs.append((team, key, tuple(sorted(overrides)), label, profile,
-                                   joint_seeds, cache))
-    joint = defaultdict(lambda: [0, 0])
-    with (ProcessPoolExecutor(workers) if workers > 1 else nullcontext()) as pool:
-        results = (pool.map(_joint_batch, joint_jobs, chunksize=1) if pool is not None
-                   else map(_joint_batch, joint_jobs))
-        for team, wins, count in results:
-            joint[team][0] += wins
-            joint[team][1] += count
-    joint_validation = {
-        ",".join(team): {**_metrics(wins, count), "win_rate_percent": round(100 * wins / count, 2),
-                         "optimized_members": sorted(joint_members[team])}
-        for team, (wins, count) in joint.items()}
-    joint_totals = defaultdict(lambda: [0, 0])
-    for team, (wins, count) in joint.items():
-        for name in joint_members[team]:
-            joint_totals[name][0] += wins
-            joint_totals[name][1] += count
-    joint_ratings = {name: _metrics(*total) for name, total in joint_totals.items()}
+    ratings = ranked_character_ratings(ratings)
+    # Selection remains based on selection seeds. Present scored candidates by
+    # their final win rate and retain the selection rank for auditability.
+    for teams in details.values():
+        for team, rows in teams.items():
+            for selection_rank, row in enumerate(rows, 1):
+                row.pop("tier_results", None)
+                row["selection_metrics"].pop("tier_results", None)
+                row["selection_rank"] = selection_rank
+                row["selected_for_formation"] = selection_rank == 1
+            teams[team] = sorted(rows, key=lambda row: (
+                row["win_rate"] is None, -(row["win_rate"] or 0),
+                row["selection_rank"]))
     return {"seeds": seeds, "selection_seeds": selection_seeds, "scoring_seeds": scoring_seeds,
             "formations": contexts,
             "stat_shortlists": layouts,
@@ -281,15 +255,10 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
             "scored_battles": sum(len(job[5]) for job in selection_jobs + scoring_jobs),
             "candidate_battles": {"selection": sum(len(job[5]) for job in selection_jobs),
                                   "scoring": sum(len(job[5]) for job in scoring_jobs)},
-            "joint_validation": {"seeds": joint_seeds,
-                                 "battles": sum(len(job[5]) for job in joint_jobs),
-                                 "teams": joint_validation, "character_ratings": joint_ratings},
             "character_ratings": ratings, "rune_results": rune_results, "candidate_results": details,
             "method": "Connected teams are balanced by character exposure. Up to five full "
                       "and five mixed builds are ranked separately. Builds and stats are selected "
-                      "on selection seeds. Each build's selected stats are scored on disjoint seeds. Joint testing uses "
-                      "scoring seeds for members with a tested context. "
-                      "Other members keep recommended builds."}
+                      "on selection seeds. Each build's selected stats are scored on disjoint seeds."}
 
 
 if __name__ == "__main__":

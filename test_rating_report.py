@@ -1,7 +1,7 @@
 import unittest
 from fractions import Fraction
 
-from rating_report import PHASE1_LINEUPS, aggregate_team_ratings, evaluate_team
+from rating_report import PHASE1_LINEUPS, aggregate_team_ratings, evaluate_team, rank_ratings
 from two_tone import dawn_spec, dylan_spec, luna_spec, soul_spec
 
 
@@ -18,6 +18,11 @@ class RatingReportTests(unittest.TestCase):
             self.assertEqual(sum(x in ("tiger", "unicorn") for x in lineup),
                              1 if "bear" in lineup else 2)
             self.assertEqual(sum(x in ("monkey", "goblin", "slime") for x in lineup), 2)
+
+    def test_ratings_are_sorted_by_win_rate(self):
+        rows = {"z": {"win_rate": 20}, "b": {"win_rate": 90},
+                "a": {"win_rate": 90}, "missing": {"win_rate": None}}
+        self.assertEqual(list(rank_ratings(rows)), ["a", "b", "z", "missing"])
 
     def test_team_contexts_have_equal_weight(self):
         teams = [

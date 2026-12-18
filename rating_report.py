@@ -25,6 +25,28 @@ PHASE1_ROSTER = (soul_spec, dawn_spec, dylan_spec, luna_spec)
 CHARACTER_FACTORIES = {factory().character: factory for factory in (*PHASE1_ROSTER, logan_spec, tsunade_spec, lily_spec)}
 
 
+def rank_ratings(ratings, field="win_rate"):
+    """Order published ratings by descending win rate, then by name."""
+    return dict(sorted(ratings.items(), key=lambda item: (
+        item[1].get(field) is None,
+        -(item[1].get(field) or 0),
+        item[0],
+    )))
+
+
+def ranked_character_ratings(ratings):
+    """Keep character details while adding the overall win-rate rank."""
+    return {name: {**row, "rank": rank}
+            for rank, (name, row) in enumerate(rank_ratings(ratings).items(), 1)}
+
+
+def character_rating_table(ratings):
+    """Match the compact Rune ratings view using overall win rate."""
+    return {name: {key: row[key] for key in ("rank", "win_rate", "wins", "battles", "formation_count")
+                   if key in row}
+            for name, row in ranked_character_ratings(ratings).items()}
+
+
 def evaluate_team(allies: Iterable[UnitSpec], lineups: dict[str, tuple[str, ...]],
                   seeds: Iterable[int] = DEFAULT_SEEDS, *, workers: int = 1) -> dict[str, Any]:
     """Evaluate a complete team using its observed win rate."""
@@ -51,7 +73,7 @@ def _evaluate_team(allies, lineups, seeds, *, executor):
         details[label] = {"enemies": list(kinds), "profiles": profiles}
     rate = round(100 * wins / count, 2)
     rating = {"win_rate": rate, "overall_rating": rate, "wins": wins, "battles": count}
-    return {"ratings": {u.unit_id: dict(rating) for u in team}, "lineups": details,
+    return {"ratings": rank_ratings({u.unit_id: dict(rating) for u in team}), "lineups": details,
             "team_ids": sorted(u.unit_id for u in team),
             "benchmark": {"lineups": {k: list(v) for k, v in lineups.items()},
                           "seeds": seeds, "profiles": list(TEST_PROFILES)},
@@ -71,9 +93,9 @@ def aggregate_team_ratings(teams):
     for team in teams:
         for name, row in team["ratings"].items():
             contexts.setdefault(name, []).append(row["win_rate"])
-    return {name: {"win_rate": round(sum(values) / len(values), 2),
-                   "overall_rating": round(sum(values) / len(values), 2),
-                   "team_contexts": len(values)} for name, values in sorted(contexts.items())}
+    return rank_ratings({name: {"win_rate": round(sum(values) / len(values), 2),
+                                "overall_rating": round(sum(values) / len(values), 2),
+                                "team_contexts": len(values)} for name, values in contexts.items()})
 
 
 def run_phase1(seeds: Iterable[int] = DEFAULT_SEEDS, *, workers: int = 1,

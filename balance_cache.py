@@ -104,8 +104,7 @@ def source_fingerprint(root, kind):
     root = Path(root)
     files = _source_files(root)
     all_digest = _all_sources_digest(files)
-    wrappers = {"win_only_v1": ("rune_shortlist_benchmark", "_battle_batch"),
-                "win_joint_v1": ("rune_shortlist_benchmark", "_joint_batch")}
+    wrappers = {"win_only_v1": ("rune_shortlist_benchmark", "_battle_batch")}
     digest = hashlib.sha256(f"{SCHEMA_VERSION}:{sys.version}:{kind}".encode())
     if kind not in wrappers:
         digest.update(all_digest.encode())
@@ -144,7 +143,7 @@ def prepare_cache(path):
     path.parent.mkdir(parents=True, exist_ok=True)
     root = Path(__file__).resolve().parent
     versions = {kind: source_fingerprint(root, kind)
-                for kind in ("win_only_v1", "win_joint_v1", "all")}
+                for kind in ("win_only_v1", "all")}
     with closing(sqlite3.connect(path, timeout=60)) as db:
         db.execute("PRAGMA journal_mode=WAL")
         db.execute("""CREATE TABLE IF NOT EXISTS battles (
