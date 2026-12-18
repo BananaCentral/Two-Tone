@@ -234,7 +234,7 @@ class _Dependencies:
             mechanic = event["mechanic_id"]
             missing = self.spent_enhance.pop(target, {}) if mechanic == "soul.basic_attack" else {}
             for source in self.allies:
-                if mechanic == "dawn.investment_ultimate.energy" and any(
+                if change > 0 and any(
                         source in self.action_gates.get(cause, set()) for cause in event["caused_by"]):
                     continue
                 if source in self.turn_gates.get(target, set()) and actor == target:

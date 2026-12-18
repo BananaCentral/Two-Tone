@@ -162,8 +162,8 @@ RUNES = {
         advance="effect.action_advance target.team"),
     "dark_matter": _profile("rune", "dark_matter", "rune.ultimate",
         delay="effect.action_delay target.team"),
-    "eternal_sun": _profile("rune", "eternal_sun", "rune.ultimate resource.energy",
-        cost_reduction="resource.energy"),
+    "eternal_sun": _profile("rune", "eternal_sun", "rune.basic_attack rune.skill rune.ultimate resource.energy",
+        cost_reduction="resource.energy", action_energy="resource.energy"),
 }
 
 @dataclass(frozen=True)
@@ -181,7 +181,7 @@ RUNE_ACTIVATION = {
     "aftermath": RuneActivation("skill_attack", 1),
     "unity": RuneActivation("skill_targets_other_ally", 1),
     "dark_matter": RuneActivation("ultimate_used", 1),
-    "eternal_sun": RuneActivation("passive", 0),
+    "eternal_sun": RuneActivation("basic_or_skill", 1),
 }
 
 
@@ -192,6 +192,7 @@ RUNE_TRIGGER_ACTIONS = {
     "skill_targets_other_ally": "action.skill_ally",
     "ultimate_used": "action.ultimate",
     "passive": None,
+    "basic_or_skill": None,
 }
 
 

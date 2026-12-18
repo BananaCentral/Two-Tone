@@ -1,6 +1,6 @@
-"""Conservative paired-trace evidence for enemy Action Delay survival credit.
+"""Conservative paired-trace evidence for enemy Action Delay and Stun credit.
 
-A removed-delay trace can diverge in targets and rolls. Only direct enemy
+A trace with control removed can diverge in targets and rolls. Only direct enemy
 knockouts from an earlier matching enemy action are eligible for credit.
 """
 from collections import defaultdict
@@ -29,23 +29,51 @@ def _enemy_actions(events, enemies):
     return actions, by_id
 
 
-def delay_gates(baseline, without_delay, source, allies, enemies):
-    """Map observed allied actions to the delay source when a paired enemy
-    action knocked the actor out earlier. Preserve observed targets and rolls.
-    """
+def _stun_skips(events, allies, enemies):
+    applications = {e["event_id"]: e["actor_id"] for e in events
+                    if e["event_type"] == "status.applied"
+                    and e["mechanic_id"] == "status.stun"
+                    and e["actor_id"] in allies and e["target_id"] in enemies}
+    skips = defaultdict(lambda: defaultdict(list))
+    for event in events:
+        if event["event_type"] != "status.ticked" or event["mechanic_id"] != "status.stun":
+            continue
+        source = applications.get(event.get("effect_instance_id"))
+        if source is not None and event["target_id"] in enemies:
+            skips[source][event["target_id"]].append(_time(event))
+    return skips
+
+
+def stun_sources(events, allies, enemies):
+    return set(_stun_skips(events, set(allies), set(enemies)))
+
+
+def stun_gates(baseline, without_stun, source, allies, enemies):
+    """Credit later allied damage only when a skipped enemy action would kill its actor."""
     allies, enemies = set(allies), set(enemies)
-    original, _ = _enemy_actions(baseline, enemies)
-    _, shadow_by_id = _enemy_actions(without_delay, enemies)
+    skips = _stun_skips(baseline, allies, enemies).get(source, {})
+    return _survival_gates(baseline, without_stun, source, allies, enemies, skips, stun=True)
+
+
+def delay_gates(baseline, without_delay, source, allies, enemies):
+    """Map observed allied actions to a delay source using earlier knockout evidence."""
+    allies, enemies = set(allies), set(enemies)
     delays = defaultdict(list)
     for event in baseline:
         if (event["event_type"] == "turn.progress_changed"
                 and event["actor_id"] == source and event["target_id"] in enemies
                 and event["mechanic_id"] == "rune.dark_matter"):
             delays[event["target_id"]].append(_time(event))
+    return _survival_gates(baseline, without_delay, source, allies, enemies, delays)
+
+
+def _survival_gates(baseline, shadow, source, allies, enemies, controls, *, stun=False):
+    original, _ = _enemy_actions(baseline, enemies)
+    _, shadow_by_id = _enemy_actions(shadow, enemies)
 
     intervals = defaultdict(list)
     active = {}
-    for event in without_delay:
+    for event in shadow:
         kind, actor, target = event["event_type"], event["actor_id"], event["target_id"]
         if kind == "health.revive_restore" and target in active:
             start = active.pop(target)
@@ -57,12 +85,19 @@ def delay_gates(baseline, without_delay, source, allies, enemies):
             continue
         matches = [shadow_by_id[cause] for cause in event["caused_by"] if cause in shadow_by_id]
         for enemy, ordinal, action in matches:
-            if enemy != actor or not any(t < _time(action) for t in delays[enemy]):
+            if enemy != actor:
+                continue
+            if stun:
+                if _time(action) not in controls.get(enemy, ()):
+                    continue
+            elif not any(t < _time(action) for t in controls.get(enemy, ())):
                 continue
             observed = original[enemy]
             if ordinal < len(observed):
                 later = observed[ordinal]
-                if later["mechanic_id"] != action["mechanic_id"] or _time(later) <= _time(action):
+                if _time(later) <= _time(action):
+                    continue
+                if not stun and later["mechanic_id"] != action["mechanic_id"]:
                     continue
             # The observed enemy may never have taken this action before battle end.
             active.setdefault(target, _time(event))

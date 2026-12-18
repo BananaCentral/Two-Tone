@@ -227,3 +227,23 @@ after an effect is removed. Validate on separate seeds before revising credit
 rules. Action Delay replay remains subject to the limitations in section 10.
 
 Routine runs use 25 seeds. Use `--seed-count 50` or a larger count for additional validation. Five balanced Rune rotations receive five seeds each in the default run.
+
+
+## Stun and Shred
+
+Stun records the source of each skipped enemy turn. The defensive metrics report
+`enemy_turns_stunned` even when no offensive HPI can be established.
+
+For a consumed Stun, run a paired trace with that source's Stun disabled.
+When the skipped enemy action would have knocked out an ally, credit the
+Stun source for subsequent observed damage by that ally during the shadow's
+downed interval. This uses the same conservative survival rule as Action Delay.
+The credit is transferred from the attacker's HPI and is shared with other
+enabling sources through the existing allocation rules. A nonlethal skipped
+turn receives no offensive HPI under this rule. Divergent traces can also
+prevent credit. No fixed value is assigned per Stun.
+
+Shred is replayed on each Physical or Magical damage event using the relevant
+Defense with and without the source's Shred. The source receives only the
+additional observed HP loss. Its own unassisted damage remains direct credit.
+True damage receives no Shred benefit. See the [Shred Standard](Shred%20Standard.md).

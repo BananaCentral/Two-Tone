@@ -100,12 +100,20 @@ class SurvivalShadows:
 def defensive_metrics(events: list[dict[str, Any]], allies: set[str]) -> dict[str, dict[str, int]]:
     """Report observed defensive HP separately from enemy-HP HPI."""
     result = {uid: {"hp_restored": 0, "shield_absorbed": 0, "shield_granted": 0,
-                    "hp_spent": 0, "taunt_redirects": 0,
+                    "hp_spent": 0, "taunt_redirects": 0, "enemy_turns_stunned": 0,
                     "redirected_hp_lost_by_taunter": 0} for uid in allies}
     redirects: dict[str, str] = {}
+    stuns: dict[str, str] = {}
     for event in events:
         kind, actor, amount = event["event_type"], event["actor_id"], event["amount"]
-        if kind == "health.heal" and actor in allies:
+        if (kind == "status.applied" and event["mechanic_id"] == "status.stun"
+                and actor in allies and event["target_id"] not in allies):
+            stuns[event["event_id"]] = actor
+        elif kind == "status.ticked" and event["mechanic_id"] == "status.stun":
+            source = stuns.get(event.get("effect_instance_id"))
+            if source:
+                result[source]["enemy_turns_stunned"] += 1
+        elif kind == "health.heal" and actor in allies:
             sources = [uid for uid in amount.get("source_ids", [actor]) if uid in allies]
             if sources:
                 base, remainder = divmod(amount.get("applied", 0), len(sources))

@@ -280,7 +280,7 @@ class _BattleCore:
         for index, spec in enumerate(specs):
             strength = dict(spec.rune_set_strengths).get("eternal_sun", 0)
             if strength in (50, 100) and "rune.eternal_sun" not in spec.disabled_mechanics:
-                cost = max(1, spec.ultimate_cost - 20 * strength // 100)
+                cost = max(1, spec.ultimate_cost - 10 * strength // 100)
                 eternal_sun_reductions[spec.unit_id] = spec.ultimate_cost - cost
                 specs[index] = replace(spec, ultimate_cost=cost)
         if not specs:
@@ -459,6 +459,9 @@ class _BattleCore:
 
     def apply_stun(self, target_id: str, turns: int, source_id: str, *,
                    caused_by: list[str] | None = None) -> None:
+        source = self.units.get(source_id)
+        if source and "status.stun" in source.spec.disabled_mechanics:
+            return
         if turns <= 0:
             raise ValueError("Stun duration must be a positive whole number")
         target = self.units[target_id]

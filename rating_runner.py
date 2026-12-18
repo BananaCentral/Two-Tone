@@ -331,7 +331,7 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
         return {"events": battle.events}
     if outcome_only:
         return {"outcome": battle.outcome or "turn_limit", "completed_turns": completed_turns}
-    from delay_attribution import delay_gates, delay_sources
+    from delay_attribution import delay_gates, delay_sources, stun_gates, stun_sources
     gates = {}
     for source in sorted(delay_sources(battle.events, enemy_ids)):
         shadow_team = [replace(unit, disabled_mechanics=(
@@ -341,6 +341,15 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
             shadow_team, grunt_kinds, profile_name, seed=seed, max_turns=max_turns,
             dawn_target_policy=dawn_target_policy, _trace_only=True)
         for event_id, sources in delay_gates(
+                battle.events, shadow["events"], source, battle.formation["ally"], enemy_ids).items():
+            gates.setdefault(event_id, set()).update(sources)
+    for source in sorted(stun_sources(battle.events, battle.formation["ally"], enemy_ids)):
+        shadow_team = [replace(unit, disabled_mechanics=(*unit.disabled_mechanics, "status.stun"))
+                       if unit.unit_id == source else unit for unit in allies]
+        shadow = run_weighted_battle(
+            shadow_team, grunt_kinds, profile_name, seed=seed, max_turns=max_turns,
+            dawn_target_policy=dawn_target_policy, _trace_only=True)
+        for event_id, sources in stun_gates(
                 battle.events, shadow["events"], source, battle.formation["ally"], enemy_ids).items():
             gates.setdefault(event_id, set()).update(sources)
     attribution = attribute_hpi(battle.events, battle.formation["ally"], enemy_ids,

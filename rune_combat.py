@@ -7,7 +7,13 @@ from fractions import Fraction
 
 
 COOLDOWNS = {"amplify": 1, "recycle": 2, "aftermath": 1,
-             "unity": 1, "dark_matter": 1}
+             "unity": 1, "dark_matter": 1, "eternal_sun": 1}
+
+
+# Public Basic Attack and Skill actions that can trigger Eternal Sun.
+ETERNAL_SUN_ACTIONS = frozenset({
+    "basic", "enhance", "sponsor", "first_strike", "exposed", "blood_shield", "body_slam",
+})
 
 
 class RuneCombatMixin:
@@ -25,9 +31,7 @@ class RuneCombatMixin:
         return {name: {"strength": strength,
                        "cooldown": min(COOLDOWNS[name], max(0, self.rune_ready_at[uid].get(name, 0)
                                                            - self.rune_turns[uid]))}
-                for name, strength in unit.spec.rune_set_strengths if name in COOLDOWNS} | {
-                    name: {"strength": strength, "cooldown": 0}
-                    for name, strength in unit.spec.rune_set_strengths if name == "eternal_sun"}
+                for name, strength in unit.spec.rune_set_strengths if name in COOLDOWNS}
 
     def _rune_strength(self, actor, name):
         return dict(actor.spec.rune_set_strengths).get(name, 0)
@@ -60,6 +64,21 @@ class RuneCombatMixin:
                            amount={"resource": "rune_cooldown", "set": name,
                                    "turns": 0, "ready": True})
         return super().start_turn(unit_id)
+
+    def act(self, actor_id, action, target_id=None):
+        # Resolve the action first, including its normal resource costs and gains.
+        first_event = len(self.events)
+        result = super().act(actor_id, action, target_id)
+        actor = self.units[actor_id]
+        if (action in ETERNAL_SUN_ACTIONS and self._rune_ready(actor, "eternal_sun")):
+            cause = next((e["event_id"] for e in self.events[first_event:]
+                          if e["event_type"] == "action.resolved"
+                          and e["actor_id"] == actor_id), None)
+            causes = [cause] if cause else []
+            self._change_energy(actor, 10 * self._rune_strength(actor, "eternal_sun") // 100,
+                                "rune.eternal_sun", caused_by=causes)
+            self._rune_cooldown(actor, "eternal_sun", causes)
+        return result
 
     def _rune_recycle(self, actor):
         if not self._rune_ready(actor, "recycle"):

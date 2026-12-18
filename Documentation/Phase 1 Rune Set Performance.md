@@ -36,6 +36,6 @@ The table selects the wearer with the highest sum of Elite and Boss win rates fo
 
 ## Method
 
-Eternal Sun reduces cost by 10 or 20 and preserves starting energy based on the original cost. HPI uses fixed-path attribution and incompletely captures defensive utility. Previous reports used the two-stat Rune system.
+The results above used the previous Eternal Sun cost reduction of 10 or 20. The current Rune reduces cost by 5 or 10 and restores 5 or 10 Energy after a Basic Attack or Skill. Starting Energy uses the original cost. HPI uses fixed-path attribution and incompletely captures defensive utility. Previous reports used the two-stat Rune system.
 
 Run `python rune_set_benchmark.py --seed-count 25 --workers 4`. The [raw report](../Reports/phase1-rune-set-benchmark.json) includes per-lineup and profile results and mean HPI by actor.

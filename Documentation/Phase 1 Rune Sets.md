@@ -15,7 +15,7 @@ The following values follow the existing half-strength rule. Cooldown lengths re
 | Aftermath | 50% Echo | 25% Echo | 1 turn |
 | Unity | 25% Action Advance | 13% Action Advance | 1 turn |
 | Dark Matter | 100% Action Delay | 50% Action Delay | 1 turn |
-| Eternal Sun | Reduce Ultimate energy cost by 20 | Reduce by 10 | None |
+| Eternal Sun | Reduce Ultimate cost by 10, restore 10 Energy after a Basic Attack or Skill | Reduce cost by 5, restore 5 Energy | 1 turn |
 
 Unity's half-strength value is 12.5% before rounding. The [Value Standard](Value%20Standard.md) rounds it to 13%.
 
@@ -47,7 +47,7 @@ When the wearer uses an Ultimate, Action Delay all living enemies by 100%. Dark 
 
 ## 7. Eternal Sun
 
-Eternal Sun permanently reduces the wearer's Ultimate energy cost by 20 at full strength or 10 at half strength. It has no trigger or cooldown. The effective cost is at least 1 energy. Starting energy uses the original cost, and the energy cap uses the reduced cost. For a default 100-cost Ultimate, full strength gives an 80-cost Ultimate and 40 starting energy.
+Eternal Sun permanently reduces the wearer's Ultimate energy cost by 10 at full strength or 5 at half strength. After the wearer completes a Basic Attack or Skill, it restores 10 Energy at full strength or 5 at half strength, then enters a one-turn cooldown. The effect triggers even if Energy is already capped. The effective cost is at least 1. Starting Energy uses the original cost, and the cap uses the reduced cost. A default 100-cost Ultimate therefore costs 90 at full strength, with 40 starting Energy. Ultimates do not trigger the Energy restoration. Soul's free Enhance counts as a Skill.
 
 ## 8. Cooldowns and timing
 

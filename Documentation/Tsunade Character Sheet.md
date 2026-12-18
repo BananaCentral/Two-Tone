@@ -27,3 +27,5 @@ Full AoE Physical damage, 1.5×. Costs 100 Energy. After dealing damage, has a 2
 Slow Start begins at zero stacks. Its roll occurs after the action resolves, including Ultimates used outside Tsunade's turn. Stun does not refresh an existing Stun. Thrash's Attack boosts stack additively with independent durations. They expire at the end of Tsunade's second subsequent turn, and the turn in which she applies one does not consume its duration. Stunned turns count. Random rolls use a separate seeded stream.
 
 Tsunade is registered as a DPS with Basic Attack, Skill Point and Ultimate damage tags. Her ability tags also include Speed Boost, Stun, Physical Shred and Attack Boost. The unified benchmark compares eligible full and mixed Rune sets. Its standard comparison loadout uses Aftermath.
+
+Stun and Physical Shred use the source-based HPI rules in the [HPI Rating Standard](Character%20Performance%20and%20HPI%20Rating%20Standard.md).
