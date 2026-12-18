@@ -4,7 +4,7 @@
 
 | HP | Attack | Physical Defense | Magical Defense | Speed |
 |---:|---:|---:|---:|---:|
-| 75 | 15 | 3 | 6 | 25 |
+| 100 | 15 | 3 | 5 | 25 |
 
 The stat allocation totals 500.
 
@@ -24,10 +24,12 @@ Costs 1 SP. Deals full AoE Magical damage at 0.75×, then applies 25% Magical Sh
 
 ## Ultimate — Primordial Energy
 
-Costs 100 Energy. Deals full AoE Magical damage at 1.25×, then amplifies Lily's Magical damage by 25% for two Lily turns.
+Costs 100 Energy. Deals full AoE Magical damage at 1.25×, then amplifies Lily's Magical damage by 25% for two Lily turns. Each other living ally receives 25% amplification on their next Magical attack.
+
+The ally buff lasts until a Magical attack is used. Physical, Mixed and True attacks leave it in place. A full AoE Magical attack benefits on every target and consumes the buff once. Reapplying the buff from the same Lily refreshes it without stacking.
 
 Reusing the Ultimate refreshes the existing amplification duration. The turn in which Lily applies it does not consume its duration. Stunned turns count toward expiration.
 
 ## Benchmark
 
-Lily participates in the unified character and Rune benchmark. Her standard comparison loadout uses Aftermath. Her passive's Penetration is personal and permanent. Magical Shred is attributed to its source for the extra observed damage it enables.
+Lily is tagged as a secondary DPS. Her Magical Shred and ally amplification are attributed to her for the extra observed damage they enable. The unified benchmark includes Lily and her eligible Rune builds.

@@ -33,10 +33,10 @@ A Skill Point DPS spends shared SP to increase damage, including when a Skill en
 | Soul | `role.dps`, `dps.basic_attack`, `dps.skill_point`, `dps.follow_up` |
 | Dylan | `role.dps`, `dps.skill`, `dps.skill_point`, `dps.ultimate` |
 | Luna | `role.dps`, `support.debuffer`, `dps.skill`, `effect.vulnerability` |
-| Lily | `role.dps`, `dps.skill_point`, `effect.magical_penetration`, `effect.magical_shred` |
+| Lily | `role.dps`, `role.sub_dps`, `buff.magical_attack`, `effect.magical_penetration`, `effect.magical_shred` |
 | Tsunade | `role.dps`, `dps.skill_point`, `effect.stun`, `effect.physical_shred` |
 | Logan | `role.sustain`, `role.tank`, `effect.shield`, `effect.siphon` |
-| Dark Matter | `rune.ultimate`, `effect.action_delay` |
+| Dark Matter | `rune.ultimate`, `effect.action_delay`, `effect.dark_matter_immunity` |
 | Bear | `tier.boss`, `effect.dot`, `target.aoe` |
 
 ## Search and team suggestions
@@ -77,8 +77,8 @@ For new Rune sets, add activation metadata to `RUNE_ACTIVATION` and implement th
 
 The catalog includes Siphon as a party benefit. Each damaging ally can receive a Siphon match from Logan. Matches represent eligibility and do not guarantee healing when HP is full.
 
-`rune_compatibility(character, set_ids)` checks active set strength and whether the wearer can supply the Rune's trigger. Aftermath requires a damaging Skill. Unity requires a Skill targeting another ally, including a team-targeting Skill. Eternal Sun triggers after a Basic Attack or Skill. A single Rune does not activate a set.
+`rune_compatibility(character, set_ids)` checks active set strength and whether the wearer can supply the Rune's trigger. Aftermath requires a damaging Skill. Unity requires a Skill targeting another ally, including a team-targeting Skill. Eternal Sun triggers after a Skill. A single Rune does not activate a set.
 
 `encounter_coverage(team, enemies, loadouts)` lists potential responses to tagged enemy threats. Responses can mitigate a threat without preventing it. Empty responses identify gaps, such as Stun and enemy healing. Rune and enemy coverage is informational and does not change the whole-team character synergy score.
 
-The default benchmark uses seeds 0–24. Five stat rotations receive five seeds each. Use `--seed-count 10` for a shorter preview with two seeds per rotation.
+The default benchmark uses seeds 0–24. The [Rune Synergy Standard](Rune%20Synergy%20Standard.md) describes kit-based stat allocation and seed rotations. Use `--seed-count 10` for a shorter preview.

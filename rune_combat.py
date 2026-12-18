@@ -7,12 +7,12 @@ from fractions import Fraction
 
 
 COOLDOWNS = {"amplify": 1, "recycle": 2, "aftermath": 1,
-             "unity": 1, "dark_matter": 1, "eternal_sun": 1}
+             "unity": 1, "dark_matter": 0, "eternal_sun": 1}
 
 
-# Public Basic Attack and Skill actions that can trigger Eternal Sun.
+# Public Skill actions that can trigger Eternal Sun.
 ETERNAL_SUN_ACTIONS = frozenset({
-    "basic", "enhance", "sponsor", "first_strike", "exposed", "blood_shield", "body_slam", "arcane_acid",
+    "enhance", "sponsor", "first_strike", "exposed", "blood_shield", "body_slam", "arcane_acid",
 })
 
 
@@ -20,6 +20,7 @@ class RuneCombatMixin:
     def __init__(self, *args, **kwargs):
         self.rune_turns = {}
         self.rune_ready_at = {}
+        self.dark_matter_immunity = {}
         super().__init__(*args, **kwargs)
         for uid, unit in self.units.items():
             self.rune_turns[uid] = 0
@@ -63,7 +64,24 @@ class RuneCombatMixin:
                            ["domain.resource", "trigger.turn_start"],
                            amount={"resource": "rune_cooldown", "set": name,
                                    "turns": 0, "ready": True})
-        return super().start_turn(unit_id)
+        started = super().start_turn(unit_id)
+        if not started:
+            self._expire_dark_matter_immunity(unit_id)
+        return started
+
+    def _expire_dark_matter_immunity(self, unit_id):
+        applied = self.dark_matter_immunity.get(unit_id)
+        if applied is not None and self.rune_turns[unit_id] > applied:
+            del self.dark_matter_immunity[unit_id]
+            self._emit("status.expired", "rune.dark_matter.immunity", unit_id, unit_id,
+                       ["domain.status", "trigger.turn_end"],
+                       amount={"reason": "duration_elapsed"})
+
+    def end_turn(self):
+        unit_id = self.active_actor_id
+        result = super().end_turn()
+        self._expire_dark_matter_immunity(unit_id)
+        return result
 
     def act(self, actor_id, action, target_id=None):
         # Resolve the action first, including its normal resource costs and gains.
@@ -183,7 +201,14 @@ class RuneCombatMixin:
         result = super()._ultimate(actor, target_id)
         if self._rune_ready(actor, "dark_matter"):
             percent = self._rune_strength(actor, "dark_matter")
-            events = [self._rune_progress(actor, self.units[uid], "dark_matter", percent, -1)
-                      for uid in self._living_ids(self._opposing_side(actor))]
-            self._rune_cooldown(actor, "dark_matter", events)
+            for uid in self._living_ids(self._opposing_side(actor)):
+                if uid in self.dark_matter_immunity:
+                    continue
+                event = self._rune_progress(actor, self.units[uid], "dark_matter", percent, -1)
+                self.dark_matter_immunity[uid] = self.rune_turns[uid]
+                self._emit("status.applied", "rune.dark_matter.immunity",
+                           actor.spec.unit_id, uid, ["domain.status", "effect.dark_matter_immunity"],
+                           amount={"turns": 1},
+                           duration={"value": 1, "unit": "target_turns", "remaining": 1},
+                           caused_by=[event])
         return result

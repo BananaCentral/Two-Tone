@@ -10,6 +10,7 @@ from rating_runner import DEFAULT_SEEDS, TEST_PROFILES, run_weighted_battle
 from rune_benchmark import encounter_tier
 from runes import STAT_NAMES, balanced_runes, equip_runes
 from battle_executor import default_workers
+from utility_benchmark import benchmark_runes
 
 ELIGIBLE = {
     "amplify": ("soul", "dawn", "dylan", "luna"),
@@ -41,10 +42,8 @@ def _run_group(job):
         team = []
         for factory in PHASE1_ROSTER:
             unit = factory()
-            keys = ([name] * (4 if strength == 100 else 2)
-                    if unit.unit_id == wearer else [])
-            keys += [f"blank_{i}" for i in range(4 - len(keys))]
-            runes = balanced_runes(keys, rotation)
+            keys = [name] * (4 if strength == 100 else 2) if unit.unit_id == wearer else []
+            runes = benchmark_runes(unit.unit_id, wearer, keys, rotation)
             team.append(equip_runes(unit, runes).unit)
         for seed in group:
             result = run_weighted_battle(team, enemies, profile, seed=seed)
@@ -90,7 +89,7 @@ def run_set_benchmark(seeds=DEFAULT_SEEDS, workers=1):
             row["mean_hpi_by_actor"] = {uid: round(value / count, 2)
                                         for uid, value in row.pop("hpi_sum").items()}
     return {"seeds": seeds, "stats": "Four Runes per ally, stat pairs rotated by seed modulo five",
-            "method": "One eligible wearer at a time; other stats fixed; HPI enabled",
+            "method": "One eligible wearer at a time; teammates use active standard Rune sets; HPI enabled",
             "timing": "Cooldown blocks next N full wearer turns, including stunned turns",
             "configurations": results}
 

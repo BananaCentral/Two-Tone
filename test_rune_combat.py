@@ -79,7 +79,8 @@ class RuneCombatTests(unittest.TestCase):
         b.act("dawn", "investment_ultimate", "soul")
         self.assertEqual(b.units["e1"].action_progress, -1)
         self.assertEqual(b.units["e2"].action_progress, -1)
-        self.assertFalse(b._rune_ready(b.units["dawn"], "dark_matter"))
+        self.assertTrue(b._rune_ready(b.units["dawn"], "dark_matter"))
+        self.assertEqual(set(b.dark_matter_immunity), {"e1", "e2"})
 
     def test_vitality_preserves_equipment(self):
         b = battle_with(equipped(luna_spec(), "amplify"))

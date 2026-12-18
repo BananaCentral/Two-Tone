@@ -16,6 +16,7 @@ from reference_quota import run_reference_battle
 from rune_mixed_benchmark import configurations
 from rune_benchmark import encounter_tier
 from runes import balanced_runes, equip_runes
+from rune_synergy import recommend_team, stat_preferences, synergy_runes
 from two_tone import round_value
 from utility_benchmark import SETS, equipped_team
 
@@ -87,7 +88,7 @@ def _map(function, jobs, workers):
             yield from pool.map(function, jobs)
 
 
-def run_balance(seeds=DEFAULT_SEEDS, workers=1, max_formations=5, *,
+def run_exhaustive_balance(seeds=DEFAULT_SEEDS, workers=1, max_formations=5, *,
                 cache_path=None, detailed_rune_hpi=False):
     seeds = tuple(seeds)
     if not seeds or len(set(seeds)) != len(seeds) or workers < 1:
@@ -181,6 +182,104 @@ def run_balance(seeds=DEFAULT_SEEDS, workers=1, max_formations=5, *,
             "method": "Character ratings average standard-loadout battles across distinct teams. Rune ratings average Elite and Boss wins across each wearer's same teams. Other allies retain standard loadouts."}
 
 
+def _synergy_batch(job, *, cache=None):
+    team, loadouts, label, profile, seeds = job
+
+    def compute(seed):
+        allies = [equip_runes(CHARACTER_FACTORIES[name](),
+                              synergy_runes(name, loadouts[name], seed)).unit
+                  for name in team]
+        result = run_weighted_battle(allies, PHASE1_LINEUPS[label], profile, seed=seed)
+        if result["outcome"] not in ("ally_victory", "enemy_victory"):
+            raise RuntimeError("Incomplete synergy battle")
+        return [result["outcome"] == "ally_victory", result["hpi_attribution"]["hpi_by_actor"]]
+
+    values = cached_batch(cache, ["all", "synergy", team, loadouts, label, profile], seeds, compute)
+    return team, loadouts, label, sum(win for win, _ in values), len(seeds), {
+        name: sum(hpi.get(name, 0) for _, hpi in values) for name in team}
+
+
+def run_balance(seeds=DEFAULT_SEEDS, workers=1, max_formations=5, *,
+                cache_path=None, detailed_rune_hpi=False, exhaustive_runes=False):
+    if exhaustive_runes:
+        return run_exhaustive_balance(seeds, workers, max_formations, cache_path=cache_path,
+                                      detailed_rune_hpi=detailed_rune_hpi)
+    seeds = tuple(seeds)
+    if not seeds or len(set(seeds)) != len(seeds) or workers < 1:
+        raise ValueError("Provide unique seeds and a positive worker count")
+    cache = prepare_cache(cache_path) if cache_path is not None else None
+    contexts = formation_contexts(max_formations)
+    if any(not group for group in contexts.values()):
+        raise ValueError("Each character needs a connected four-person team")
+    teams = sorted({team for group in contexts.values() for team in group})
+    loadouts = {team: recommend_team(team) for team in teams}
+    jobs = [(team, loadouts[team], label, profile, seeds) for team in teams
+            for label in PHASE1_LINEUPS for profile in TEST_PROFILES]
+    results = {}
+    totals = {name: {"wins": 0, "hpi": 0, "battles": 0} for name in contexts}
+    for team, sets_by_name, label, wins, count, hpi in _map(partial(_synergy_batch, cache=cache), jobs, workers):
+        tier = encounter_tier(PHASE1_LINEUPS[label])
+        for name in team:
+            if team not in contexts[name]:
+                continue
+            total = totals[name]
+            total["wins"] += wins
+            total["hpi"] += hpi[name]
+            total["battles"] += count
+            sets = sets_by_name[name]
+            build = "+".join(dict.fromkeys(sets))
+            key = f"{name}.{build}"
+            row = results.setdefault(key, {"wearer": name, "sets": list(sets), "tiers": {}, "by_team": {}})
+            stats = row["tiers"].setdefault(tier, {"wins": 0, "battles": 0, "hpi_sum_by_actor": {}})
+            stats["wins"] += wins
+            stats["battles"] += count
+            for uid, value in hpi.items():
+                stats["hpi_sum_by_actor"][uid] = stats["hpi_sum_by_actor"].get(uid, 0) + value
+            team_row = row["by_team"].setdefault(",".join(team), {"wins": 0, "battles": 0, "wearer_hpi": 0})
+            team_row["wins"] += wins
+            team_row["battles"] += count
+            team_row["wearer_hpi"] += hpi[name]
+
+    for row in results.values():
+        for stats in row["tiers"].values():
+            count = stats["battles"]
+            stats["win_rate_percent"] = round(100 * stats["wins"] / count, 2)
+            stats["mean_hpi_by_actor"] = {uid: round(v / count, 2)
+                                          for uid, v in stats["hpi_sum_by_actor"].items()}
+        row["elite_boss_win_percent"] = round(mean(
+            row["tiers"][tier]["win_rate_percent"] for tier in ("elite", "boss")), 2)
+
+    sums = dict.fromkeys(PHASE1_LINEUPS, 0)
+    for label, value in _map(partial(_reference_batch, cache=cache), [
+            (label, profile, seeds) for label in PHASE1_LINEUPS for profile in TEST_PROFILES], workers):
+        sums[label] += value
+    quotas = {label: round_value(Fraction(total, 4 * len(seeds) * len(TEST_PROFILES)))
+              for label, total in sums.items()}
+    quota = round_value(Fraction(sum(quotas.values()), len(quotas)))
+    ratings = {}
+    for name, total in totals.items():
+        candidates = [(key, row) for key, row in results.items() if row["wearer"] == name]
+        # Representative build is the most frequently selected one.
+        key, best = min(candidates, key=lambda item: (-len(item[1]["by_team"]), item[0]))
+        hpi = round_value(Fraction(total["hpi"], total["battles"]))
+        win = round_value(Fraction(100 * total["wins"], total["battles"]))
+        ratings[name] = {"actual_hpi": hpi, "quota": quota, **score_rating(hpi, quota, win),
+                         "formation_count": len(contexts[name]),
+                         "best_rune": {"build": key, "sets": best["sets"],
+                                       "selected_team_count": len(best["by_team"]),
+                                       "rune_rating": best["elite_boss_win_percent"],
+                                       "elite_win_rate": best["tiers"]["elite"]["win_rate_percent"],
+                                       "boss_win_rate": best["tiers"]["boss"]["win_rate_percent"]}}
+    team_loadouts = {",".join(t): v for t, v in loadouts.items()}
+    stat_priorities = {name: sorted(stat_preferences(name)) for name in contexts}
+    return {"seeds": seeds, "reference_quota": quota, "lineup_quotas": quotas,
+            "formations": contexts, "team_loadouts": team_loadouts, "stat_priorities": stat_priorities,
+            "character_ratings": ratings,
+            "rune_results": {"seeds": seeds, "formations": contexts, "configurations": results,
+                             "team_loadouts": team_loadouts, "stat_priorities": stat_priorities},
+            "method": "Each team equips synergy-selected full or mixed sets and kit-based stats. Rune scores cover only teams where that build was selected. The representative build is the most frequently selected."}
+
+
 def view(report, name):
     if name == "character":
         return {key: report[key] for key in ("seeds", "reference_quota", "formations", "method")} | {
@@ -203,6 +302,8 @@ def main(default_view="all"):
     parser.add_argument("--no-cache", action="store_true")
     parser.add_argument("--detailed-rune-hpi", action="store_true",
                         help="Also calculate HPI for every alternative Rune build")
+    parser.add_argument("--exhaustive-runes", action="store_true",
+                        help="Use the legacy exhaustive single-wearer comparison")
     args = parser.parse_args()
     if args.from_report:
         report = json.loads(args.from_report.read_text())
@@ -212,7 +313,8 @@ def main(default_view="all"):
         report = run_balance(range(args.start_seed, args.start_seed + args.seed_count),
                              args.workers, args.max_formations,
                              cache_path=None if args.no_cache else args.cache_path,
-                             detailed_rune_hpi=args.detailed_rune_hpi)
+                             detailed_rune_hpi=args.detailed_rune_hpi,
+                             exhaustive_runes=args.exhaustive_runes)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(view(report, args.view), indent=2))

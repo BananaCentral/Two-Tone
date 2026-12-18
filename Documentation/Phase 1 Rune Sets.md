@@ -14,8 +14,8 @@ The following values follow the existing half-strength rule. Cooldown lengths re
 | Recycle | Restore 2 shared Skill Points | Restore 1 | 2 turns |
 | Aftermath | 50% Echo | 25% Echo | 1 turn |
 | Unity | 25% Action Advance | 13% Action Advance | 1 turn |
-| Dark Matter | 100% Action Delay | 50% Action Delay | 1 turn |
-| Eternal Sun | Reduce Ultimate cost by 10, restore 10 Energy after a Basic Attack or Skill | Reduce cost by 5, restore 5 Energy | 1 turn |
+| Dark Matter | 100% Action Delay on Ultimate | 50% Action Delay | 1 target turn immunity |
+| Eternal Sun | Reduce Ultimate cost by 10, restore 10 Energy after a Skill | Reduce cost by 5, restore 5 Energy | 1 wearer turn |
 
 Unity's half-strength value is 12.5% before rounding. The [Value Standard](Value%20Standard.md) rounds it to 13%.
 
@@ -43,17 +43,18 @@ When the wearer targets another ally with a Skill, Action Advance all living all
 
 ## 6. Dark Matter
 
-When the wearer uses an Ultimate, Action Delay all living enemies by 100%. Dark Matter then enters its one-turn cooldown. Other allies using Ultimates do not activate the wearer’s Dark Matter.
+When the wearer uses an Ultimate, Action Delay all eligible living enemies by 100% at full strength or 50% at half strength. Each affected entity gains immunity to Dark Matter for one turn. Immunity is shared across wearers and expires after the target completes its next turn, including a stunned turn. Other enemies remain eligible. The wearer has no additional cooldown.
 
 ## 7. Eternal Sun
 
-Eternal Sun permanently reduces the wearer's Ultimate energy cost by 10 at full strength or 5 at half strength. After the wearer completes a Basic Attack or Skill, it restores 10 Energy at full strength or 5 at half strength, then enters a one-turn cooldown. The effect triggers even if Energy is already capped. The effective cost is at least 1. Starting Energy uses the original cost, and the cap uses the reduced cost. A default 100-cost Ultimate therefore costs 90 at full strength, with 40 starting Energy. Ultimates do not trigger the Energy restoration. Soul's free Enhance counts as a Skill.
+Eternal Sun permanently reduces the wearer's Ultimate energy cost by 10 at full strength or 5 at half strength. After the wearer completes a Skill, it restores 10 Energy at full strength or 5 at half strength, then enters a one-turn cooldown. The effect triggers even if Energy is already capped. The effective cost is at least 1. Starting Energy uses the original cost, and the cap uses the reduced cost. A default 100-cost Ultimate therefore costs 90 at full strength, with 40 starting Energy. Basic Attacks and Ultimates do not trigger Energy restoration. Soul's free Enhance counts as a Skill.
 
 ## 8. Cooldowns and timing
 
 Each Rune Set can be activated only by its wearer unless the set explicitly states otherwise. Cooldowns count the wearer’s turns. The remaining timing details below are proposed for implementation.
 
 - Each equipped set has its own cooldown on its wearer. Different wearers track their own copies.
+- Dark Matter instead tracks immunity on each affected target across all wearers.
 - Sets begin ready at battle start.
 - Cooldowns count the wearer's turns. The draft proposes counting turns lost to Stun.
 - A cooldown begins after its trigger resolves. The turn in which it activates does not consume a cooldown turn.

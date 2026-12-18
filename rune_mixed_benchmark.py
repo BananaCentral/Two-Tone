@@ -14,6 +14,7 @@ from rating_runner import DEFAULT_SEEDS, TEST_PROFILES, run_weighted_battle
 from rune_benchmark import encounter_tier
 from rune_set_benchmark import ELIGIBLE
 from runes import balanced_runes, equip_runes
+from utility_benchmark import benchmark_runes
 
 MIXED_ELIGIBLE = {
     name: (*wearers, "logan") if name in {
@@ -51,8 +52,8 @@ def _group(job):
                   (*PHASE1_ROSTER[:3], lily_spec) if wearer == "lily" else PHASE1_ROSTER)
         for factory in roster:
             unit = factory()
-            ids = sets if unit.unit_id == wearer and sets else ("blank_0", "blank_1", "blank_2", "blank_3")
-            team.append(equip_runes(unit, balanced_runes(ids, seed)).unit)
+            team.append(equip_runes(unit, benchmark_runes(
+                unit.unit_id, wearer, sets, seed)).unit)
         result = run_weighted_battle(team, enemies, profile, seed=seed)
         if result["outcome"] not in ("ally_victory", "enemy_victory"):
             raise RuntimeError(f"Incomplete battle {key} {label} {profile} {seed}")

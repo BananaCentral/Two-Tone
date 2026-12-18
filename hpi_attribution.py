@@ -224,7 +224,7 @@ class _Dependencies:
                 gates.update(self.action_gates.get(cause, set()))
             self.action_gates[event["event_id"]] = gates
             self.last_action[actor] = (event["mechanic_id"], gates)
-        elif kind == "status.applied":
+        elif kind in ("status.applied", "status.refreshed"):
             gates = set(self.turn_gates.get(actor, set()))
             for cause in event["caused_by"]:
                 gates.update(self.action_gates.get(cause, set()))

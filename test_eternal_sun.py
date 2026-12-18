@@ -28,29 +28,31 @@ class EternalSunTests(unittest.TestCase):
         self.assertEqual(self.battle(cost=5).units["soul"].spec.ultimate_cost, 1)
         self.assertEqual(self.battle(disabled=True).units["soul"].spec.ultimate_cost, 100)
 
-    def test_basic_energy_and_cooldown(self):
+    def test_basic_does_not_trigger_and_skill_cooldown(self):
         b = self.battle()
         soul = b.units["soul"]
         self.begin(b)
         b.act("soul", "basic", "enemy")
-        self.assertEqual(soul.energy, 60)  # 40 + 10 + 10
+        self.assertEqual(soul.energy, 50)
+        self.assertEqual(b.rune_state("soul")["eternal_sun"]["cooldown"], 0)
+        self.begin(b)
+        b.act("soul", "enhance")
+        self.assertEqual(soul.energy, 60)  # 50 + 10
         self.assertEqual(b.rune_state("soul")["eternal_sun"]["cooldown"], 1)
+        b.end_turn()
         self.begin(b)
         b.act("soul", "basic", "enemy")
-        self.assertEqual(soul.energy, 70)
-        self.begin(b)
-        b.act("soul", "basic", "enemy")
-        self.assertEqual(soul.energy, 90)  # capped at reduced cost
+        self.assertEqual(soul.energy, 90)  # Basic releases the pending Enhance refund.
 
     def test_skill_and_free_repeated_skill(self):
         b = self.battle(pieces=2)
         self.begin(b)
         b.act("soul", "enhance")
-        self.assertEqual(b.units["soul"].energy, 45)  # half-strength bonus
+        self.assertEqual(b.units["soul"].energy, 45)  # 40 + 5
         b.act("soul", "enhance")
         self.assertEqual(b.units["soul"].energy, 45)
         b.act("soul", "basic", "enemy")
-        self.assertGreater(b.units["soul"].energy, 45)
+        self.assertEqual(b.units["soul"].energy, 95)  # Basic releases both pending Enhance refunds.
 
     def test_ultimate_does_not_trigger_energy_or_cooldown(self):
         b = self.battle()

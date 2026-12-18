@@ -1,0 +1,151 @@
+"""Deterministic Rune and stat recommendations for complete teams.
+
+Affinity rules describe useful kit interactions. Each matched rule contributes
+one vote. Combat results remain the measure of actual performance.
+"""
+from dataclasses import dataclass
+from itertools import combinations
+
+from content_tags import CHARACTERS, RUNES, rune_compatibility
+from runes import Rune, STAT_NAMES
+
+
+@dataclass(frozen=True)
+class Affinity:
+    id: str
+    character: frozenset[str] = frozenset()
+    ability: frozenset[str] = frozenset()
+    teammate: frozenset[str] = frozenset()
+
+
+def rule(id, character="", ability="", teammate=""):
+    return Affinity(id, frozenset(character.split()), frozenset(ability.split()),
+                    frozenset(teammate.split()))
+
+
+# Ability conditions must all occur on the same ability. Teammate conditions
+# match another member of the selected team.
+AFFINITIES = {
+    "amplify": (
+        rule("basic_damage", character="dps.basic_attack", ability="action.basic_attack"),
+        rule("basic_enhancement", ability="action.skill effect.amplification"),
+        rule("basic_support", character="dps.basic_attack", teammate="buff.basic_attack"),
+    ),
+    "recycle": (
+        rule("skill_use", ability="action.skill"),
+        rule("sp_demand", character="dps.skill_point"),
+        rule("team_sp_demand", ability="action.skill", teammate="dps.skill_point"),
+    ),
+    "aftermath": (
+        rule("skill_hit", ability="action.skill_attack"),
+        rule("area_skill", ability="action.skill_attack target.aoe"),
+        rule("skill_damage", character="dps.skill", ability="action.skill_attack"),
+    ),
+    "unity": (
+        rule("ally_skill", ability="action.skill_ally"),
+        rule("ally_damage", ability="action.skill_ally", teammate="role.dps"),
+    ),
+    "dark_matter": (
+        rule("ultimate_use", ability="action.ultimate"),
+        rule("extend_shred_window", ability="effect.shred"),
+        rule("extend_vulnerability_window", ability="effect.vulnerability"),
+        rule("combine_control", ability="effect.stun"),
+        rule("team_debuff_window", ability="action.ultimate", teammate="support.debuffer"),
+    ),
+    "eternal_sun": (
+        rule("skill_use", ability="action.skill"),
+        rule("skill_energy", ability="action.skill resource.energy"),
+        rule("ultimate_cost", ability="action.ultimate resource.energy"),
+    ),
+}
+
+
+def affinity_links(character, team, rune):
+    profile = CHARACTERS[character]
+    links = set()
+    for affinity in AFFINITIES[rune]:
+        if not affinity.character <= profile.tags:
+            continue
+        if affinity.ability and not any(affinity.ability <= tags for _, tags in profile.abilities):
+            continue
+        if affinity.teammate:
+            if any(other != character and affinity.teammate <= CHARACTERS[other].tags
+                   for other in team):
+                links.add((affinity.id, "team"))
+        else:
+            links.add((affinity.id, character))
+    return frozenset(links)
+
+
+def recommend_sets(character, team):
+    """Score full and mixed sets by equally counted, contextual affinity links."""
+    compatible = {name for name in RUNES if rune_compatibility(character, [name] * 4)}
+    links = {name: affinity_links(character, team, name) for name in sorted(compatible)}
+    names = [name for name in links if links[name]]
+    if not names:
+        raise ValueError(f"No compatible Rune affinity for {character}")
+    choices = [(name,) * 4 for name in names]
+    choices += [(a, a, b, b) for a, b in combinations(names, 2)]
+
+    def rank(sets):
+        first, second = sets[0], sets[2]
+        # Two half-strength sets each contribute their links. A full set
+        # contributes twice. Distinct links break equal-score ties.
+        votes = len(links[first]) + len(links[second])
+        coverage = len({(name, link) for name in (first, second) for link in links[name]})
+        return (-votes, -coverage, sets)
+
+    return min(choices, key=rank)
+
+
+def recommend_team(team):
+    if len(set(team)) != len(team):
+        raise ValueError("Team members must be distinct")
+    return {name: recommend_sets(name, team) for name in team}
+
+
+def stat_preferences(character):
+    """Prioritize damage scaling or support durability, plus turn frequency."""
+    tags = CHARACTERS[character].tags
+    preferred = {"speed"}
+    if "effect.damage" in tags and "role.dps" in tags:
+        preferred.add("attack")
+    if "role.support" in tags or "effect.shield" in tags or "effect.vitality" in tags:
+        preferred.add("hp")
+    return frozenset(preferred)
+
+
+def synergy_runes(character, sets, seed):
+    """Allocate legal main/substats to preferred stats with balanced budget coverage.
+
+    Each Rune has 50 main and 25+25 substat value. Nonpreferred stats
+    fill remaining distinct slots, with HP as the default survival stat.
+    """
+    sets = tuple(sets)
+    if len(sets) != 4:
+        raise ValueError("A benchmark loadout requires four Runes")
+    preferred = stat_preferences(character)
+    values = dict.fromkeys(STAT_NAMES, 0)
+    order = STAT_NAMES[seed % 5:] + STAT_NAMES[:seed % 5]
+    triples = [(main, *subs) for main in STAT_NAMES
+               for subs in combinations((s for s in STAT_NAMES if s != main), 2)]
+    result = []
+    for set_id in sets:
+        def rank(triple):
+            main, a, b = triple
+            allocation = {main: 50, a: 25, b: 25}
+            off = sum(v for stat, v in allocation.items() if stat not in preferred)
+            # Fill the remaining slot with the kit's secondary scaling stat.
+            fallback = "attack" if "attack" not in preferred else "hp"
+            defense_fallback = sum(v for stat, v in allocation.items()
+                                   if stat not in preferred and stat != fallback)
+            balance = sum((values[s] + allocation.get(s, 0)) ** 2 for s in preferred)
+            tie = (order.index(main), *sorted((order.index(a), order.index(b))))
+            return off, defense_fallback, balance, tie
+
+        main, a, b = min(triples, key=rank)
+        result.append(Rune(set_id, main, (a, b)))
+        values[main] += 50
+        values[a] += 25
+        values[b] += 25
+    return result

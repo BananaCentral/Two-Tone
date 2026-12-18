@@ -188,6 +188,7 @@ class UnitState:
     follow_up_charges: int = 0
     next_basic_amplification_percent: int = 0
     basic_amplification_sources: list[dict[str, Any]] = field(default_factory=list)
+    next_magical_amplification_sources: list[dict[str, Any]] = field(default_factory=list)
     ricochet_owner_id: str | None = None
     stun_instance_id: str | None = None
     marks: dict[str, int] = field(default_factory=dict)
@@ -271,7 +272,7 @@ def logan_spec(unit_id: str = "logan") -> UnitSpec:
 
 
 def lily_spec(unit_id: str = "lily") -> UnitSpec:
-    return UnitSpec(unit_id, "Lily", "ally", Stats(75, 15, 3, 6, 25),
+    return UnitSpec(unit_id, "Lily", "ally", Stats(100, 15, 3, 5, 25),
                     character="lily", basic_damage_type="magical",
                     basic_multiplier_quarters=2, magical_penetration_percent=25)
 
@@ -455,6 +456,8 @@ class _BattleCore:
                     "stunned_turns": unit.stunned_turns,
                     "enhance_stacks": unit.enhance_stacks,
                     "next_basic_amplification_percent": unit.next_basic_amplification_percent,
+                    "next_magical_amplification_percent": sum(
+                        s["percent"] for s in unit.next_magical_amplification_sources),
                     "rune_sets": self.rune_state(unit_id),
                     "follow_up_charges": unit.follow_up_charges,
                     "marks": dict(unit.marks),
@@ -1070,6 +1073,22 @@ class _BattleCore:
                    amount={"percent": 25, "damage_type": "magical"},
                    duration={"value": 2, "unit": "target_turns", "tick_at": "turn_end", "remaining": 2},
                    caused_by=[cause], effect_instance_id=instance)
+        for uid in self._living_ids(actor.spec.side):
+            if uid == actor.spec.unit_id:
+                continue
+            ally = self.units[uid]
+            existing = next((s for s in ally.next_magical_amplification_sources
+                             if s["source_id"] == actor.spec.unit_id), None)
+            if existing:
+                ally.next_magical_amplification_sources.remove(existing)
+            event = self._emit("status.refreshed" if existing else "status.applied",
+                               "lily.primordial_energy.ally_amplification",
+                               actor.spec.unit_id, uid,
+                               ["domain.status", "effect.buff", "effect.amplification", "damage.magical"],
+                               amount={"percent": 25, "damage_type": "magical", "uses": 1},
+                               caused_by=[cause])
+            ally.next_magical_amplification_sources.append(
+                {"source_id": actor.spec.unit_id, "percent": 25, "instance_id": event})
 
     def _tick_lily_amplification(self, unit: UnitState) -> None:
         if (not unit.magical_amplification_turns
@@ -1871,6 +1890,9 @@ class _BattleCore:
         if not targets:
             raise ValueError("Attack requires at least one living target")
         sources = list(amplification_sources or [])
+        next_magical = (list(actor.next_magical_amplification_sources)
+                        if damage_type == "magical" else [])
+        sources.extend(next_magical)
         if damage_type == "magical" and actor.magical_amplification_turns:
             sources.append({"source_id": actor.spec.unit_id, "percent": 25,
                             "instance_id": actor.magical_amplification_instance})
@@ -2036,6 +2058,15 @@ class _BattleCore:
                 target = self.units[target_id]
                 if target.alive and target.spec.side == "enemy":
                     self._apply_ricochet_mark(actor, target, action_id)
+        if next_magical:
+            for source in next_magical:
+                if source in actor.next_magical_amplification_sources:
+                    actor.next_magical_amplification_sources.remove(source)
+            self._emit("status.removed", "system.next_magical_amplification",
+                       actor.spec.unit_id, actor.spec.unit_id,
+                       ["domain.status", "effect.buff", "effect.amplification"],
+                       amount={"reason": "next_magical_attack_used"},
+                       caused_by=[s["instance_id"] for s in next_magical])
         if ricochet_trigger:
             self._resolve_ricochet(actor, source_damage_applied, damage_type, action_id,
                                    source_damage_events)

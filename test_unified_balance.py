@@ -29,12 +29,12 @@ class UnifiedBalanceTests(unittest.TestCase):
                 self.assertEqual(teams, [r["team"] for r in expected])
 
     def test_shared_baselines_and_separate_rune_scores(self):
-        def combat(job):
-            team, wearer, sets, label, profile, seeds = job
-            return team, wearer, sets, label, 1, len(seeds), dict.fromkeys(team, 100 if wearer is None else 200)
+        def combat(job, **kwargs):
+            team, loadouts, label, profile, seeds = job
+            return team, loadouts, label, len(seeds), len(seeds), dict.fromkeys(team, 100)
 
-        with patch("phase1_balance_benchmark._combat_batch", side_effect=combat) as battles, \
-             patch("phase1_balance_benchmark._reference_batch", side_effect=lambda job: (job[0], 1000)):
+        with patch("phase1_balance_benchmark._synergy_batch", side_effect=combat) as battles, \
+             patch("phase1_balance_benchmark._reference_batch", side_effect=lambda job, **kw: (job[0], 1000)):
             report = run_balance([0], workers=1)
         self.assertEqual(battles.call_count % (len(PHASE1_LINEUPS) * len(TEST_PROFILES)), 0)
         character = view(report, "character")["ratings"]["dawn"]

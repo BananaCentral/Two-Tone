@@ -8,6 +8,7 @@ from itertools import combinations
 # Descriptions are also the validation catalog. Add new tags here before use.
 CATALOG = {
     "role.dps": "Primary or secondary damage dealer",
+    "role.sub_dps": "Secondary damage dealer",
     "role.support": "Provides meaningful benefits to allies",
     "role.sustain": "Keeps allies alive through healing or shields",
     "role.tank": "Absorbs pressure or redirects enemy attacks",
@@ -25,6 +26,7 @@ CATALOG = {
 
     "support.debuffer": "Weakens enemies or increases damage taken",
     "buff.basic_attack": "Amplifies the next Basic Attack",
+    "buff.magical_attack": "Amplifies an ally's next Magical attack",
     "dps.basic_attack": "Basic Attacks are a meaningful damage source",
     "dps.skill": "Skills directly deal damage",
     "dps.skill_point": "Spending shared Skill Points increases damage output",
@@ -43,6 +45,7 @@ CATALOG = {
     "effect.stun": "Can prevent a target's turn",
     "effect.action_advance": "Advances action progress",
     "effect.action_delay": "Delays action progress",
+    "effect.dark_matter_immunity": "Temporarily prevents Dark Matter from delaying the entity",
     "effect.speed_boost": "Increases Speed",
     "effect.fortified": "Reduces incoming damage through Fortified",
     "effect.defense_ignore": "Ignores a portion of target Defense",
@@ -124,11 +127,11 @@ CHARACTERS = {
         basic="effect.damage damage.mixed target.aoe resource.energy resource.sp action.basic_attack",
         exposed="effect.damage damage.mixed target.aoe target.enemy effect.mark effect.debuff effect.vulnerability support.vulnerability resource.sp resource.energy action.skill action.skill_attack",
         meteor_shower="effect.damage damage.mixed target.aoe resource.energy action.ultimate"),
-    "lily": _profile("character", "lily", "role.dps dps.basic_attack dps.skill dps.skill_point dps.ultimate",
+    "lily": _profile("character", "lily", "role.dps role.sub_dps dps.basic_attack dps.skill dps.skill_point dps.ultimate",
         diminishing_light="effect.penetration effect.magical_penetration damage.magical",
         basic="effect.damage damage.magical target.aoe resource.energy resource.sp action.basic_attack",
         arcane_acid="effect.damage damage.magical target.aoe effect.debuff effect.shred effect.magical_shred resource.sp resource.energy action.skill action.skill_attack",
-        primordial_energy="effect.damage damage.magical target.aoe effect.amplification resource.energy action.ultimate"),
+        primordial_energy="effect.damage damage.magical target.aoe target.team effect.amplification buff.magical_attack resource.energy action.ultimate"),
     "tsunade": _profile("character", "tsunade", "role.dps dps.basic_attack dps.skill dps.skill_point dps.ultimate",
         momentum="effect.action_advance",
         basic="effect.damage damage.physical target.single resource.energy resource.sp effect.stun action.basic_attack",
@@ -169,8 +172,8 @@ RUNES = {
     "unity": _profile("rune", "unity", "rune.skill rune.ally_target",
         advance="effect.action_advance target.team"),
     "dark_matter": _profile("rune", "dark_matter", "rune.ultimate",
-        delay="effect.action_delay target.team"),
-    "eternal_sun": _profile("rune", "eternal_sun", "rune.basic_attack rune.skill rune.ultimate resource.energy",
+        delay="effect.action_delay effect.dark_matter_immunity target.team"),
+    "eternal_sun": _profile("rune", "eternal_sun", "rune.skill rune.ultimate resource.energy",
         cost_reduction="resource.energy", action_energy="resource.energy"),
 }
 
@@ -188,8 +191,8 @@ RUNE_ACTIVATION = {
     "recycle": RuneActivation("skill_used", 2),
     "aftermath": RuneActivation("skill_attack", 1),
     "unity": RuneActivation("skill_targets_other_ally", 1),
-    "dark_matter": RuneActivation("ultimate_used", 1),
-    "eternal_sun": RuneActivation("basic_or_skill", 1),
+    "dark_matter": RuneActivation("ultimate_used", 0),
+    "eternal_sun": RuneActivation("skill_used", 1),
 }
 
 
@@ -200,7 +203,6 @@ RUNE_TRIGGER_ACTIONS = {
     "skill_targets_other_ally": "action.skill_ally",
     "ultimate_used": "action.ultimate",
     "passive": None,
-    "basic_or_skill": None,
 }
 
 
@@ -250,6 +252,8 @@ class SynergyRule:
 # One equal vote per matching rule and ordered character pair.
 # Provider tags must appear on an ability with an eligible target.
 SYNERGIES = (
+    SynergyRule("magical_amplification", "buff.magical_attack", "damage.magical",
+                frozenset({"target.ally", "target.team"})),
     SynergyRule("basic_amplification", "buff.basic_attack", "dps.basic_attack",
                 frozenset({"target.ally", "target.team"})),
     SynergyRule("ally_advance", "support.action_advance", "role.dps",

@@ -30,6 +30,16 @@ EFFECTS = {"dawn.investment_passive": "dawn",
 }}
 
 
+def benchmark_runes(unit_id, wearer, sets, seed):
+    """Keep teammates in active standard sets during a wearer's Rune comparison."""
+    if unit_id == wearer:
+        keys = list(sets)
+        keys.extend(f"stat_only_{i}" for i in range(4 - len(keys)))
+    else:
+        keys = [SETS[unit_id]] * 4
+    return balanced_runes(keys, seed)
+
+
 def equipped_team(team, seed, disabled=None):
     units = []
     for name in team:

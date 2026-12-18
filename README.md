@@ -130,7 +130,7 @@ Use `--seed-count 50` for a larger validation run. The five balanced Rune stat r
 
 Run `python phase1_balance_benchmark.py --workers 4` once to save both character and Rune results in `Reports/phase1-unified-balance.json`. Use `--view character`, `--view runes`, or `--view all` to choose the displayed results. Add `--from-report Reports/phase1-unified-balance.json` to display saved results without simulating again.
 
-The unified benchmark caches battles by configuration and seed. Use `--no-cache` to disable caching or `--detailed-rune-hpi` to include HPI attribution for every alternative Rune build. See [Phase 1 Balanced Character Performance](Documentation/Phase%201%20Balanced%20Character%20Performance.md) for details.
+The unified benchmark equips each team with kit- and teammate-based Rune recommendations and allocates main and substats by character stat affinity. See the [Rune Synergy Standard](Documentation/Rune%20Synergy%20Standard.md). Use `--exhaustive-runes` for the legacy single-wearer comparison. The benchmark caches battles by configuration and seed. Use `--no-cache` to disable caching. See [Phase 1 Balanced Character Performance](Documentation/Phase%201%20Balanced%20Character%20Performance.md) for details.
 
 ## Content tags and team suggestions
 
