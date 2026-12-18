@@ -18,12 +18,12 @@ from utility_benchmark import benchmark_runes
 
 MIXED_ELIGIBLE = {
     name: (*wearers, "logan") if name in {
-        "amplify", "recycle", "unity", "dark_matter", "eternal_sun"
+        "amplify", "recycle", "unity", "dark_matter", "eternal_sun", "thorns"
     } else wearers
     for name, wearers in ELIGIBLE.items()
 }
 # Tsunade can use attack, skill and ultimate runes.
-for name in ("amplify", "recycle", "aftermath", "dark_matter", "eternal_sun"):
+for name in ("amplify", "recycle", "aftermath", "dark_matter", "eternal_sun", "thorns"):
     MIXED_ELIGIBLE[name] = (*MIXED_ELIGIBLE[name], "tsunade", "lily")
 
 

@@ -18,6 +18,8 @@ Character ratings pool the winning combination from each formation. Rune ratings
 
 Extend `AFFINITIES` when adding a Rune or a new interaction. Ability requirements must occur on the same ability. Update kit tags when mechanics change and verify the recommendations with controlled combat tests as needed.
 
+Thorns gains affinities when the wearer can Shield themselves, Taunt, increase their own maximum HP through Vitality, or heal through Siphon. Self-targeting effects are identified by their effect tag and `target.self` on the same ability. Taunt draws eligible attacks toward the shielded wearer, creating more opportunities for Reflect. Reflected damage that removes HP can trigger Siphon. Shields from other teammates remain a separate affinity.
+
 ## Full benchmark
 
 Run `python phase1_balance_benchmark.py` to test up to five tag-ranked full or mixed builds and three distinct stat allocations per wearer and formation. Each candidate replaces only that wearer's build and stats. The other three allies retain their recommended, fully equipped loadouts. Identical team loadouts share battles. Use `--stat-count 1` or `--stat-count 2` for a smaller comparison.

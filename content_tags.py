@@ -17,6 +17,9 @@ CATALOG = {
     "support.sp": "Grants or increases shared Skill Points for the party",
     "support.shield": "Grants Shields to other allies",
     "support.siphon": "Grants Siphon to other allies",
+    "support.physical_shred": "Reduces enemy Physical Defense for the party",
+    "support.magical_shred": "Reduces enemy Magical Defense for the party",
+    "trigger.ally_attack": "Benefits when another ally attacks, subject to ability conditions",
     "action.basic_attack": "Can use a Basic Attack",
     "action.skill": "Can use a Skill",
     "action.skill_attack": "Can deal damage with a Skill",
@@ -58,6 +61,7 @@ CATALOG = {
     "effect.attack_boost": "Increases Attack",
     "effect.dot": "Deals damage over time",
     "effect.siphon": "Restores HP from damage dealt",
+    "effect.reflect": "Returns a portion of incoming attack damage to the attacker",
     "resource.sp": "Changes shared Skill Points",
     "resource.energy": "Changes Ultimate energy or its cost",
     "damage.physical": "Physical damage",
@@ -70,6 +74,7 @@ CATALOG = {
     "target.ally": "Targets allies",
     "target.enemy": "Targets enemies",
     "target.team": "Affects a team",
+    "target.self": "Affects the user of the ability",
     "tier.grunt": "Grunt enemy",
     "tier.elite": "Elite enemy",
     "tier.boss": "Boss enemy",
@@ -78,7 +83,7 @@ CATALOG = {
     "rune.ultimate": "Rune triggers on or modifies Ultimates",
     "rune.ally_target": "Rune triggers when targeting another ally",
 }
-TAG_SCHEMA_VERSION = 4
+TAG_SCHEMA_VERSION = 5
 
 
 def _tags(text):
@@ -113,9 +118,9 @@ CHARACTERS = {
         sponsor="buff.basic_attack effect.amplification target.ally resource.energy resource.sp action.skill action.skill_ally",
         investment="support.action_advance effect.action_advance target.ally resource.energy resource.sp support.sp action.ultimate"),
     "soul": _profile("character", "soul", "role.dps dps.basic_attack dps.skill_point dps.follow_up dps.ultimate",
-        follow_up="effect.damage damage.true",
+        follow_up="effect.damage damage.true trigger.ally_attack",
         basic="effect.damage damage.true target.single resource.energy resource.sp action.basic_attack",
-        enhance="dps.skill_point effect.amplification resource.sp resource.energy action.skill",
+        enhance="dps.skill_point effect.amplification target.self resource.sp resource.energy action.skill",
         lethal_slash="effect.damage damage.true target.aoe resource.energy action.ultimate"),
     "dylan": _profile("character", "dylan", "role.dps dps.basic_attack dps.skill dps.skill_point dps.ultimate",
         lethality="effect.mark effect.execute",
@@ -123,25 +128,25 @@ CHARACTERS = {
         first_strike="effect.damage damage.physical target.single resource.sp resource.energy action.skill action.skill_attack",
         ambush="effect.damage damage.physical target.aoe effect.action_advance resource.energy action.ultimate"),
     "luna": _profile("character", "luna", "role.dps role.support support.debuffer dps.basic_attack dps.skill dps.skill_point dps.ultimate dps.follow_up",
-        ricochet="effect.mark effect.damage",
+        ricochet="effect.mark effect.damage trigger.ally_attack",
         basic="effect.damage damage.mixed target.aoe resource.energy resource.sp action.basic_attack",
         exposed="effect.damage damage.mixed target.aoe target.enemy effect.mark effect.debuff effect.vulnerability support.vulnerability resource.sp resource.energy action.skill action.skill_attack",
         meteor_shower="effect.damage damage.mixed target.aoe resource.energy action.ultimate"),
     "lily": _profile("character", "lily", "role.dps role.sub_dps dps.basic_attack dps.skill dps.skill_point dps.ultimate",
         diminishing_light="effect.penetration effect.magical_penetration damage.magical",
         basic="effect.damage damage.magical target.aoe resource.energy resource.sp action.basic_attack",
-        arcane_acid="effect.damage damage.magical target.aoe effect.debuff effect.shred effect.magical_shred resource.sp resource.energy action.skill action.skill_attack",
+        arcane_acid="effect.damage damage.magical target.aoe target.enemy effect.debuff effect.shred effect.magical_shred support.magical_shred resource.sp resource.energy action.skill action.skill_attack",
         primordial_energy="effect.damage damage.magical target.aoe target.team effect.amplification buff.magical_attack resource.energy action.ultimate"),
     "tsunade": _profile("character", "tsunade", "role.dps dps.basic_attack dps.skill dps.skill_point dps.ultimate",
         momentum="effect.action_advance",
         basic="effect.damage damage.physical target.single resource.energy resource.sp effect.stun action.basic_attack",
-        body_slam="effect.damage damage.physical target.blast effect.debuff effect.shred effect.physical_shred resource.sp resource.energy action.skill action.skill_attack",
+        body_slam="effect.damage damage.physical target.blast target.enemy effect.debuff effect.shred effect.physical_shred support.physical_shred resource.sp resource.energy action.skill action.skill_attack",
         thrash="effect.damage damage.physical target.aoe effect.attack_boost resource.energy action.ultimate"),
     "logan": _profile("character", "logan", "role.support role.sustain role.tank dps.ultimate",
-        blood_pact="effect.siphon support.siphon effect.heal target.team",
+        blood_pact="effect.siphon support.siphon effect.heal target.team target.self",
         basic="effect.damage damage.magical target.blast resource.energy resource.sp action.basic_attack",
-        blood_shield="effect.shield support.shield target.team resource.sp action.skill action.skill_ally",
-        blood_thirst="effect.damage damage.magical target.aoe effect.vitality effect.taunt resource.energy action.ultimate"),
+        blood_shield="effect.shield support.shield target.team target.self resource.sp action.skill action.skill_ally",
+        blood_thirst="effect.damage damage.magical target.aoe target.self effect.vitality effect.taunt resource.energy action.ultimate"),
 }
 ENEMIES = {
     "monkey": _profile("enemy", "monkey", "tier.grunt",
@@ -175,6 +180,8 @@ RUNES = {
         delay="effect.action_delay effect.dark_matter_immunity target.team"),
     "eternal_sun": _profile("rune", "eternal_sun", "rune.skill rune.ultimate resource.energy",
         cost_reduction="resource.energy", action_energy="resource.energy"),
+    "thorns": _profile("rune", "thorns", "rune.basic_attack",
+        shield="effect.shield", reflect="effect.reflect damage.true"),
 }
 
 @dataclass(frozen=True)
@@ -193,11 +200,13 @@ RUNE_ACTIVATION = {
     "unity": RuneActivation("skill_targets_other_ally", 1),
     "dark_matter": RuneActivation("ultimate_used", 0),
     "eternal_sun": RuneActivation("skill_used", 1),
+    "thorns": RuneActivation("basic_used", 1),
 }
 
 
 RUNE_TRIGGER_ACTIONS = {
     "basic_hit": "action.basic_attack",
+    "basic_used": "action.basic_attack",
     "skill_used": "action.skill",
     "skill_attack": "action.skill_attack",
     "skill_targets_other_ally": "action.skill_ally",
@@ -254,18 +263,28 @@ class SynergyRule:
 SYNERGIES = (
     SynergyRule("magical_amplification", "buff.magical_attack", "damage.magical",
                 frozenset({"target.ally", "target.team"})),
-    SynergyRule("basic_amplification", "buff.basic_attack", "dps.basic_attack",
+    SynergyRule("basic_amplification", "buff.basic_attack", "action.basic_attack",
                 frozenset({"target.ally", "target.team"})),
     SynergyRule("ally_advance", "support.action_advance", "role.dps",
                 frozenset({"target.ally", "target.team"})),
     SynergyRule("shared_sp", "support.sp", "dps.skill_point",
                 frozenset({"target.ally", "target.team"})),
-    SynergyRule("vulnerability", "support.vulnerability", "role.dps",
+    SynergyRule("vulnerability", "support.vulnerability", "effect.damage",
                 frozenset({"target.enemy"})),
     SynergyRule("ally_siphon", "support.siphon", "effect.damage",
                 frozenset({"target.ally", "target.team"})),
     SynergyRule("ally_shield", "support.shield", "role.dps",
                 frozenset({"target.ally", "target.team"})),
+    SynergyRule("ally_attack_trigger", "effect.damage", "trigger.ally_attack",
+                frozenset({"target.single", "target.blast", "target.aoe"})),
+    SynergyRule("physical_shred", "support.physical_shred", "damage.physical",
+                frozenset({"target.enemy"})),
+    SynergyRule("physical_shred_mixed", "support.physical_shred", "damage.mixed",
+                frozenset({"target.enemy"})),
+    SynergyRule("magical_shred", "support.magical_shred", "damage.magical",
+                frozenset({"target.enemy"})),
+    SynergyRule("magical_shred_mixed", "support.magical_shred", "damage.mixed",
+                frozenset({"target.enemy"})),
 )
 
 
@@ -277,7 +296,8 @@ def validate_rules(rules=None):
         _tags(" ".join((rule.provider, rule.recipient, *rule.targets)))
         if not rule.id or rule.id in ids or (rule.provider, rule.recipient) in pairs:
             raise ValueError(f"Duplicate or empty synergy rule: {rule.id}")
-        if not rule.provider.startswith(("support.", "buff.")) or not rule.targets:
+        attack_trigger = rule.provider == "effect.damage" and rule.recipient == "trigger.ally_attack"
+        if (not rule.provider.startswith(("support.", "buff.")) and not attack_trigger) or not rule.targets:
             raise ValueError(f"Invalid provider or targets for {rule.id}")
         ids.add(rule.id)
         pairs.add((rule.provider, rule.recipient))
@@ -313,6 +333,8 @@ def validate_profiles(registries=None, rules=None):
                     raise ValueError(f"Provider must be ability-scoped: {key}/{rule.id}")
                 for ability, tags in profile.abilities:
                     if rule.provider in tags and not tags & rule.targets:
+                        if rule.provider == "effect.damage":
+                            continue  # Passive/reaction damage does not supply an active attack.
                         raise ValueError(f"Invalid provider target: {key}/{ability}/{rule.id}")
     return True
 

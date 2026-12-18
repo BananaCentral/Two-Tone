@@ -25,6 +25,8 @@ Add a catalog definition before introducing a tag. Attach tags to the ability th
 
 A Skill Point DPS spends shared SP to increase damage, including when a Skill enhances a later Basic Attack. `dps.skill` specifically means the Skill deals damage. A character that only spends SP on support does not receive a DPS tag. `buff.basic_attack` means the character or set amplifies a Basic Attack. Self-only enhancement is recorded as `effect.amplification`.
 
+Use `target.self` for effects that include the caster, including team Shields and self Vitality. `trigger.ally_attack` identifies follow-up or marked-target effects that benefit from allied attacks. Physical and Magical Shred use separate support tags so Mixed damage can benefit from both.
+
 ## Phase 1 examples
 
 | Content | Selected tags |
@@ -63,13 +65,15 @@ Each eligible directed provider–recipient rule contributes one match. Teams ra
 
 Providers are declared on individual abilities with eligible target tags. Self-only effects do not provide team synergy. The catalog validates rule IDs, tag names, provider scope and Rune activation metadata. Rune activation metadata records trigger, cooldown and required pieces. Rune bonuses and enemy threats are available as tags for future encounter-aware selection. The current team score uses character interactions only.
 
-With the current five-character roster, each character has four distinct possible teams and all four qualify. Larger rosters use the highest-ranked qualifying teams up to the cap. If fewer qualify, the benchmark uses the available teams. A character with no qualifying formation causes the benchmark to stop with an explanatory error.
+The benchmark uses the highest-ranked qualifying teams up to the configured cap. If fewer qualify, it uses the available ones. A character with no qualifying formation causes the benchmark to stop with an explanatory error.
 
 Run `python content_tags.py teams --connected-only` to inspect qualifying teams and their links. Selection uses tags as a heuristic and does not predict win rates.
 
 ## Extending the catalog
 
 Add new content to its registry with stable IDs and ability-level tags. Add new complementary pairs to `SYNERGIES` with the provider's eligible target tags. Declare provider tags only on abilities that actually benefit another ally or debuff enemies for the party. A rule contributes at most once per ordered character pair, even when multiple abilities supply it.
+
+Active attacks also provide opportunities for `trigger.ally_attack` recipients such as Soul and Luna. Luna requires a marked enemy. Shred links match the damage type reduced by the affected Defense, including Mixed damage. These links indicate potential interactions and do not measure proc probability, uptime or damage.
 
 For new Rune sets, add activation metadata to `RUNE_ACTIVATION` and implement the combat hook. Update the Rune cooldown consistency test when adding a set. Run `python -m unittest discover -q` to check the catalog and benchmark selection.
 

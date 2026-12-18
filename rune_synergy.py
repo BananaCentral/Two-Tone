@@ -29,8 +29,9 @@ def rule(id, character="", ability="", teammate=""):
 # match another member of the selected team.
 AFFINITIES = {
     "amplify": (
+        rule("basic_use", ability="action.basic_attack"),
         rule("basic_damage", character="dps.basic_attack", ability="action.basic_attack"),
-        rule("basic_enhancement", ability="action.skill effect.amplification"),
+        rule("basic_enhancement", ability="action.skill effect.amplification target.self"),
         rule("basic_support", character="dps.basic_attack", teammate="buff.basic_attack"),
     ),
     "recycle": (
@@ -58,6 +59,15 @@ AFFINITIES = {
         rule("skill_use", ability="action.skill"),
         rule("skill_energy", ability="action.skill resource.energy"),
         rule("ultimate_cost", ability="action.ultimate resource.energy"),
+    ),
+    "thorns": (
+        rule("basic_use", ability="action.basic_attack"),
+        rule("self_shield", ability="effect.shield target.self"),
+        rule("taunt_reflect", ability="effect.taunt"),
+        rule("vitality_shield", ability="effect.vitality target.self"),
+        rule("self_siphon", ability="effect.siphon target.self"),
+        rule("shield_support", teammate="support.shield"),
+        rule("durability", character="role.tank"),
     ),
 }
 

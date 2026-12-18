@@ -144,7 +144,7 @@ class Phase1Battle(Battle):
         damage = sum(e["amount"]["applied"] for e in self.events[start:]
                      if e["event_type"] == "health.damage" and
                      e["mechanic_id"] == f"{kind}.special_attack")
-        if kind == "tiger":
+        if kind == "tiger" and actor.alive:
             self.apply_attack_boost(actor.spec.unit_id, 10, actor.spec.unit_id, maximum_stacks=5)
         elif kind == "unicorn":
             # Heal is based on actual HP removed across all targets.
@@ -222,7 +222,7 @@ class Phase1Battle(Battle):
                             caused_by=[roll_event])
                     else:
                         self._apply_passive_stun(actor, target, roll_event)
-            elif actor.spec.character == "goblin":
+            elif actor.spec.character == "goblin" and actor.alive:
                 roll_event = self._passive_roll(actor, target, "goblin.pursuit",
                                                 action_id, chance=25)
                 roll = self.events[-1]["amount"]["roll"]

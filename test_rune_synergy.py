@@ -48,6 +48,19 @@ class RuneSynergyTests(unittest.TestCase):
             self.assertTrue(all(affinity_links(name, team, s) for s in sets))
         self.assertEqual(loadouts, recommend_team(tuple(reversed(team))))
 
+    def test_every_eligible_rune_has_a_matching_affinity(self):
+        from content_tags import rune_compatibility
+        team = tuple(CHARACTERS)
+        for name in CHARACTERS:
+            for rune in RUNES:
+                if rune_compatibility(name, [rune] * 4):
+                    with self.subTest(character=name, rune=rune):
+                        self.assertTrue(affinity_links(name, team, rune))
+
+    def test_logan_recommends_thorns_for_shield_taunt_and_vitality(self):
+        team = ("logan", "dawn", "luna", "soul")
+        self.assertEqual(recommend_team(team)["logan"], ("thorns",) * 4)
+
     def test_stats_follow_kit_and_remain_legal(self):
         self.assertEqual(stat_preferences("logan"), {"hp", "speed"})
         self.assertEqual(stat_preferences("soul"), {"attack", "speed"})
@@ -67,6 +80,20 @@ class RuneSynergyTests(unittest.TestCase):
         alone = affinity_links("soul", ("soul", "dylan", "luna", "lily"), "amplify")
         with_dawn = affinity_links("soul", ("soul", "dawn", "luna", "lily"), "amplify")
         self.assertGreater(len(with_dawn), len(alone))
+
+    def test_thorns_recognizes_logans_self_shield_and_taunt(self):
+        team = ("logan", "soul", "dylan", "luna")
+        logan = affinity_links("logan", team, "thorns")
+        self.assertIn(("self_shield", "logan"), logan)
+        self.assertIn(("taunt_reflect", "logan"), logan)
+        self.assertIn(("vitality_shield", "logan"), logan)
+        self.assertIn(("self_siphon", "logan"), logan)
+        self.assertNotIn(("shield_support", "team"), logan)
+        soul = affinity_links("soul", team, "thorns")
+        self.assertNotIn(("self_shield", "soul"), soul)
+        self.assertNotIn(("taunt_reflect", "soul"), soul)
+        self.assertNotIn(("vitality_shield", "soul"), soul)
+        self.assertIn(("shield_support", "team"), soul)
 
     def test_layout_prioritizes_kit_stats(self):
         from two_tone import Stats

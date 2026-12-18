@@ -132,6 +132,8 @@ Run `python phase1_balance_benchmark.py --workers 4` once to save both character
 
 The full benchmark tests up to five Rune builds and three stat allocations per character and formation. Character and Rune ratings reuse the same battles. See the [Rune Synergy Standard](Documentation/Rune%20Synergy%20Standard.md). The benchmark caches battles by configuration and seed. Use `--no-cache` to disable caching. See [Phase 1 Balanced Character Performance](Documentation/Phase%201%20Balanced%20Character%20Performance.md) for details.
 
+Fresh runs reuse bounded, process-local caches for immutable equipped teams and exact speed-timeline transitions. These caches last only for the current process and do not reuse battle results. To simulate every battle again, run `python phase1_balance_benchmark.py --no-cache --workers 4`.
+
 ## Content tags and team suggestions
 
 The [Content Tag Standard](Documentation/Content%20Tag%20Standard.md) defines searchable character, Rune and enemy tags. Run `python content_tags.py character --tag role.support` to find supports or `python content_tags.py teams --size 4 --tag role.sustain --tag dps.basic_attack` to suggest teams from declared synergies.

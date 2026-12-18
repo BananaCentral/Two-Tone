@@ -7,7 +7,7 @@ from fractions import Fraction
 
 
 COOLDOWNS = {"amplify": 1, "recycle": 2, "aftermath": 1,
-             "unity": 1, "dark_matter": 0, "eternal_sun": 1}
+             "unity": 1, "dark_matter": 0, "eternal_sun": 1, "thorns": 1}
 
 
 # Public Skill actions that can trigger Eternal Sun.
@@ -131,12 +131,46 @@ class RuneCombatMixin:
                                            actor.spec.unit_id, mechanic_id="rune.amplify")
         start = len(self.events)
         result = super()._basic(actor, target_id)
+        if actor.alive and self._rune_ready(actor, "thorns"):
+            from two_tone import round_ratio
+            cause = next((e["event_id"] for e in self.events[start:]
+                          if e["event_type"] == "action.resolved"
+                          and e["actor_id"] == actor.spec.unit_id
+                          and e["mechanic_id"].endswith(".basic_attack")), None)
+            if cause:
+                percent = self._rune_strength(actor, "thorns") // 10
+                shield = round_ratio(actor.spec.stats.hp * percent, 100)
+                self.grant_shield(actor.spec.unit_id, shield, actor.spec.unit_id,
+                                  caused_by=[cause], mechanic_id="rune.thorns")
+                self._rune_cooldown(actor, "thorns", [cause])
         if active and any(e["event_type"] == "health.damage"
                           and e["actor_id"] == actor.spec.unit_id
                           and e["mechanic_id"].endswith(".basic_attack")
-                          and e["amount"]["applied"] > 0 for e in self.events[start:]):
+                          and e["amount"]["applied"] + e["amount"].get("shield_absorbed", 0) > 0
+                          for e in self.events[start:]):
             self._rune_cooldown(actor, "amplify")
         return result
+
+    def _on_attack_received(self, attacker, defender, damage_event_id, hp_lost, shield_absorbed):
+        super()._on_attack_received(attacker, defender, damage_event_id, hp_lost, shield_absorbed)
+        strength = self._rune_strength(defender, "thorns")
+        if (strength not in (50, 100) or "rune.thorns" in defender.spec.disabled_mechanics
+                or shield_absorbed <= 0 or not attacker.alive or attacker is defender):
+            return
+        from two_tone import round_ratio
+        percent = round_ratio(25 * strength, 100)
+        amount = round_ratio(shield_absorbed * percent, 100)
+        if not amount:
+            return
+        reaction = self._emit(
+            "action.resolved", "rune.thorns", defender.spec.unit_id, attacker.spec.unit_id,
+            ["trigger.reaction", "effect.reflect", "damage.true"],
+            amount={"shield_absorbed": shield_absorbed, "reflect_percent": percent,
+                    "strength": strength, "requested": amount},
+            caused_by=[damage_event_id])
+        lost = self._fixed_hp_damage(attacker, amount, defender.spec.unit_id, "rune.thorns.reflect",
+                                     caused_by=[reaction], reaction=True)
+        self._siphon(defender, lost, reaction)
 
     def _enhance(self, actor):
         result = super()._enhance(actor)

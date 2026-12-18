@@ -20,6 +20,14 @@ def begin(battle, uid):
 
 
 class RuneCombatTests(unittest.TestCase):
+    def test_amplify_cooldown_when_basic_only_hits_shield(self):
+        b = battle_with(equipped(soul_spec(), "amplify"))
+        b.grant_shield("e1", 1000, "e1")
+        begin(b, "soul")
+        b.act("soul", "basic", "e1")
+        self.assertFalse(b._rune_ready(b.units["soul"], "amplify"))
+        self.assertEqual(b.units["e1"].current_hp, 1000)
+
     def test_amplify_and_cooldown(self):
         b = battle_with(equipped(soul_spec(), "Amplify"), dawn_spec())
         b.apply_basic_amplification("soul", 100, "dawn")

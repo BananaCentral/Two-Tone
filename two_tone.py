@@ -14,8 +14,19 @@ from typing import Any, Iterable
 from rune_combat import RuneCombatMixin
 
 LUNA_EXPOSED_MAX_STACKS = 2
-LUNA_EXPOSED_VULNERABILITY_PERCENT = 25
+LUNA_EXPOSED_VULNERABILITY_PERCENT = 20
 LUNA_EXPOSED_DURATION = 2
+LOGAN_BLOOD_VITALITY_PERCENT = 5
+
+
+@lru_cache(maxsize=32768)
+def _advance_timeline(cycle_value: int, state: tuple) -> tuple:
+    """Reuse exact timeline transitions for identical speed/progress states."""
+    rates = tuple(Fraction(speed, cycle_value) for speed, _ in state)
+    elapsed = max(Fraction(0), min((1 - progress) / rate
+                  for (_, progress), rate in zip(state, rates)))
+    return elapsed, tuple(progress + rate * elapsed
+                          for (_, progress), rate in zip(state, rates))
 
 
 def shredded_defense(base: int, percent: int) -> int:
@@ -177,6 +188,15 @@ class TauntState:
 
 
 @dataclass
+class ReflectState:
+    source_id: str
+    percent: int
+    remaining_turns: int
+    instance_id: str
+    applied_turn: int
+
+
+@dataclass
 class UnitState:
     spec: UnitSpec
     current_hp: int
@@ -202,6 +222,7 @@ class UnitState:
     meteor_shower_instance_id: str | None = None
     shields: list[ShieldState] = field(default_factory=list)
     taunts: list[TauntState] = field(default_factory=list)
+    reflect_effects: list[ReflectState] = field(default_factory=list)
     blood_vitality_stacks: int = 0
     blood_vitality_turns: int = 0
     blood_vitality_base: int = 0
@@ -491,6 +512,7 @@ class _BattleCore:
                     "shield": sum(shield.amount for shield in unit.shields),
                     "shield_sources": [vars(shield).copy() for shield in unit.shields],
                     "taunts": [vars(taunt).copy() for taunt in unit.taunts],
+                    "reflect_sources": [vars(effect).copy() for effect in unit.reflect_effects],
                     "blood_vitality_stacks": unit.blood_vitality_stacks,
                     "blood_vitality_turns": unit.blood_vitality_turns,
                 } for unit_id, unit in self.units.items()
@@ -527,7 +549,8 @@ class _BattleCore:
         target.stun_instance_id = instance_id
 
     def grant_shield(self, target_id: str, amount: int, source_id: str,
-                     *, caused_by: list[str] | None = None) -> int:
+                     *, caused_by: list[str] | None = None,
+                     mechanic_id: str = "logan.blood_shield") -> int:
         if amount < 0:
             raise ValueError("Shield cannot be negative")
         target = self.units[target_id]
@@ -537,13 +560,73 @@ class _BattleCore:
             return 0
         before = sum(s.amount for s in target.shields)
         instance = self._emit(
-            "shield.granted", "logan.blood_shield", source_id, target_id,
+            "shield.granted", mechanic_id, source_id, target_id,
             ["domain.health", "effect.shield"],
             amount={"granted": amount, "unit": "HP"},
             state_change={"field": "shield", "before": before, "after": before + amount},
             caused_by=caused_by, duration={"unit": "until_depleted"})
         target.shields.append(ShieldState(amount, source_id, instance))
         return amount
+
+    def apply_reflect(self, target_id: str, percent: int, turns: int, source_id: str,
+                      *, caused_by: list[str] | None = None) -> str:
+        """Grant a timed Reflect source. Each source is tracked independently."""
+        if type(percent) is not int or percent <= 0 or type(turns) is not int or turns <= 0:
+            raise ValueError("Reflect percentage and duration must be positive whole numbers")
+        target = self.units[target_id]
+        if not target.alive:
+            raise ValueError("Reflect requires a living target")
+        if source_id not in self.units:
+            raise ValueError("Reflect requires a valid source")
+        instance = self._emit(
+            "status.applied", "status.reflect", source_id, target_id,
+            ["domain.status", "effect.buff", "effect.reflect"],
+            amount={"reflect_percent": percent}, caused_by=caused_by,
+            duration={"value": turns, "unit": "target_turns",
+                      "tick_at": "turn_end", "remaining": turns})
+        target.reflect_effects.append(ReflectState(
+            source_id, percent, turns, instance, self.turn_counter))
+        return instance
+
+    def _tick_reflect(self, target: UnitState) -> None:
+        for effect in list(target.reflect_effects):
+            if effect.applied_turn == self.turn_counter:
+                continue
+            effect.remaining_turns -= 1
+            self._emit("status.ticked", "status.reflect", effect.source_id,
+                       target.spec.unit_id, ["domain.status", "effect.buff", "effect.reflect"],
+                       amount={"remaining": effect.remaining_turns},
+                       effect_instance_id=effect.instance_id)
+            if effect.remaining_turns <= 0:
+                target.reflect_effects.remove(effect)
+                self._emit("status.expired", "status.reflect", effect.source_id,
+                           target.spec.unit_id, ["domain.status", "effect.buff", "effect.reflect"],
+                           amount={"reason": "duration_elapsed"},
+                           effect_instance_id=effect.instance_id)
+
+    def _resolve_reflect(self, attacker: UnitState, defender: UnitState,
+                         damage_event_id: str, absorbed: int) -> None:
+        if absorbed <= 0 or not attacker.alive or attacker is defender:
+            return
+        for effect in defender.reflect_effects:
+            if not attacker.alive:
+                break
+            amount = round_ratio(absorbed * effect.percent, 100)
+            if not amount:
+                continue
+            reaction = self._emit(
+                "action.resolved", "mechanic.reflect", defender.spec.unit_id, attacker.spec.unit_id,
+                ["trigger.reaction", "effect.reflect", "damage.true"],
+                amount={"source_damage": absorbed, "reflect_percent": effect.percent,
+                        "requested": amount, "grant_source_id": effect.source_id},
+                caused_by=[damage_event_id, effect.instance_id])
+            lost = self._fixed_hp_damage(attacker, amount, defender.spec.unit_id, "mechanic.reflect",
+                                         caused_by=[reaction], reaction=True)
+            self._siphon(defender, lost, reaction)
+
+    def _on_attack_received(self, attacker: UnitState, defender: UnitState,
+                            damage_event_id: str, hp_lost: int, shield_absorbed: int) -> None:
+        self._resolve_reflect(attacker, defender, damage_event_id, hp_lost + shield_absorbed)
 
     def _absorb_shields(self, target: UnitState, damage: int,
                         caused_by: str) -> int:
@@ -750,7 +833,7 @@ class _BattleCore:
                          mechanic_id: str, *, caused_by: list[str] | None = None,
                          replay_extra: dict[str, Any] | None = None,
                          amount_extra: dict[str, Any] | None = None,
-                         distributed: bool = False) -> int:
+                         distributed: bool = False, reaction: bool = False) -> int:
         """Resolve fixed True damage, including Vulnerability and Fortified."""
         if not target.alive:
             return 0
@@ -767,7 +850,8 @@ class _BattleCore:
                 target.downed = True
             else:
                 target.removed = True
-        context = ["target.aoe", "distribution.distributed", "trigger.reaction"] if distributed else []
+        context = (["target.aoe", "distribution.distributed", "trigger.reaction"] if distributed
+                   else ["trigger.reaction"] if reaction else [])
         self._emit("health.damage", mechanic_id, source_id, target.spec.unit_id,
                    ["domain.health", "effect.damage", "damage.true", "metric.hp_loss",
                     f"target.{target.spec.side}", *context],
@@ -1007,13 +1091,14 @@ class _BattleCore:
         if before == 0:
             actor.blood_vitality_base = actor.spec.stats.hp
         actor.blood_vitality_stacks = min(5, before + 1)
-        new_bonus = round_ratio(actor.blood_vitality_base * 10 * actor.blood_vitality_stacks, 100)
+        total_percent = LOGAN_BLOOD_VITALITY_PERCENT * actor.blood_vitality_stacks
+        new_bonus = round_ratio(actor.blood_vitality_base * total_percent, 100)
         new_max = actor.spec.stats.hp - actor.blood_vitality_hp + new_bonus
         actor.blood_vitality_hp = new_bonus
         actor.blood_vitality_turns = 2
         actor.blood_vitality_applied_turn = (
             self.turn_counter if self.active_actor_id == actor.spec.unit_id else -1)
-        self._set_max_hp(actor, new_max, actor.spec.unit_id, 10 * actor.blood_vitality_stacks)
+        self._set_max_hp(actor, new_max, actor.spec.unit_id, total_percent)
         self._emit("status.refreshed" if before else "status.applied",
                    "logan.blood_thirst", actor.spec.unit_id, actor.spec.unit_id,
                    ["domain.status", "effect.buff", "effect.vitality"],
@@ -1125,6 +1210,7 @@ class _BattleCore:
         self._tick_lily_amplification(unit)
         self._tick_timed_attack_boosts(unit)
         self._tick_taunts(unit)
+        self._tick_reflect(unit)
         if not unit.blood_vitality_turns or unit.blood_vitality_applied_turn == self.turn_counter:
             return
         unit.blood_vitality_turns -= 1
@@ -1150,23 +1236,17 @@ class _BattleCore:
                      if unit.alive and unit.action_progress >= 1]
             if ready:
                 return ready
-            rates = {
-                uid: Fraction(unit.effective_speed, self.cycle_value)
-                for uid, unit in self.units.items() if unit.alive and unit.effective_speed > 0
-            }
-            if not rates:
+            moving = [(uid, unit) for uid, unit in self.units.items()
+                      if unit.alive and unit.effective_speed > 0]
+            if not moving:
                 raise RuntimeError("No active unit has positive Speed")
-            time_to_ready = min(
-                (1 - self.units[uid].action_progress) / rate
-                for uid, rate in rates.items()
-            )
-            if time_to_ready < 0:
-                time_to_ready = Fraction(0)
+            state = tuple((unit.effective_speed, unit.action_progress) for _, unit in moving)
+            time_to_ready, progress = _advance_timeline(self.cycle_value, state)
             old_time = self.elapsed_cycles
             new_time = old_time + time_to_ready
             old_progress = {uid: unit.action_progress for uid, unit in self.units.items()}
-            for uid, rate in rates.items():
-                self.units[uid].action_progress += rate * time_to_ready
+            for (_, unit), value in zip(moving, progress):
+                unit.action_progress = value
             for uid, unit in self.units.items():
                 if (unit.alive and old_progress[uid] < 1 <= unit.action_progress):
                     self._emit("turn.ready", "system.turn", uid, uid,
@@ -1970,6 +2050,7 @@ class _BattleCore:
         affected: list[str] = []
         source_damage_applied: list[tuple[str, int]] = []
         source_damage_events: list[str] = []
+        reflect_hits: list[tuple[UnitState, str, int, int]] = []
         for target_index, (target, amount) in enumerate(zip(targets, amounts)):
             had_lethality_mark = (
                 actor.spec.character == "dylan" and
@@ -2056,6 +2137,8 @@ class _BattleCore:
                        damage_distribution=distribution,
                        multiplier_quarters=multiplier_quarters)
             source_damage_events.append(damage_event_id)
+            if target.reflect_effects or final_damage > remaining_damage:
+                reflect_hits.append((target, damage_event_id, applied, final_damage - remaining_damage))
             if knockout:
                 self._emit(knockout, mechanic_id, actor.spec.unit_id, target.spec.unit_id,
                            ["domain.health", "effect.knockout"], caused_by=[action_id])
@@ -2067,6 +2150,8 @@ class _BattleCore:
             source_damage_applied.append((target.spec.unit_id, applied))
             if target.spec.side == "ally":
                 self._change_energy(target, 5, "trigger.hit", actor.spec.unit_id)
+        for defender, hit_id, hp_lost, shield_absorbed in reflect_hits:
+            self._on_attack_received(actor, defender, hit_id, hp_lost, shield_absorbed)
         self._siphon(actor, sum(value for _, value in source_damage_applied), action_id)
         if actor.spec.character == "luna":
             for target_id in affected:

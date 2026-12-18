@@ -19,6 +19,7 @@ ELIGIBLE = {
     "unity": ("dawn",),
     "dark_matter": ("soul", "dawn", "dylan", "luna"),
     "eternal_sun": ("soul", "dawn", "dylan", "luna"),
+    "thorns": ("soul", "dawn", "dylan", "luna"),
 }
 
 

@@ -81,7 +81,8 @@ class LoganTests(unittest.TestCase):
         for count in range(1, 7):
             logan.energy = 100
             battle.act("logan", "blood_thirst")
-            self.assertEqual(logan.spec.stats.hp, 100 + 10 * min(count, 5))
+            self.assertEqual(logan.spec.stats.hp, 100 + 5 * min(count, 5))
+            self.assertEqual(logan.blood_vitality_stacks, min(count, 5))
             self.assertEqual(logan.blood_vitality_turns, 2)
             self.assertEqual(len(battle.units["e1"].taunts), 1)
             self.assertEqual(battle.units["e1"].taunts[0].remaining_turns, 3)

@@ -44,7 +44,7 @@ Shields stack and last until depleted by default.
 
 Costs 100 energy. Deals full AoE Magical Damage at a 1.25× multiplier.
 
-After use, Logan gains one 10% Vitality stack, up to five stacks. Vitality percentages add together and preserve his current HP ratio. All stacks share a two-turn duration. Gaining a stack refreshes the duration. At five stacks, using Blood Thirst refreshes the duration without adding a stack. All stacks expire together.
+After use, Logan gains one 5% Vitality stack, up to five stacks. Vitality percentages add together, reaching 25% at five stacks, and preserve his current HP ratio. All stacks share a two-turn duration. Gaining a stack refreshes the duration. At five stacks, using Blood Thirst refreshes the duration without adding a stack. All stacks expire together.
 
 Blood Thirst applies 25% Taunt to every enemy on the field for three turns. Reapplying Blood Thirst refreshes Logan's existing Taunt duration on each affected enemy. It does not add another Taunt roll.
 

@@ -34,7 +34,7 @@ class ContentTagTests(unittest.TestCase):
         teams = suggest_teams(["role.support", "dps.basic_attack"], size=3)
         self.assertTrue(teams)
         self.assertEqual(len({r["team"] for r in teams}), len(teams))
-        self.assertTrue(any(("dawn", "soul", "buff.basic_attack", "dps.basic_attack")
+        self.assertTrue(any(("dawn", "soul", "buff.basic_attack", "action.basic_attack")
                             in r["links"] for r in teams))
         self.assertEqual([r["score"] for r in teams],
                          sorted((r["score"] for r in teams), reverse=True))
@@ -44,7 +44,7 @@ class ContentTagTests(unittest.TestCase):
     def test_team_ranking_counts_all_links_equally(self):
         from content_tags import formation_rank, synergy_links
         links = synergy_links(("dawn", "soul", "logan", "luna"))
-        self.assertIn(("dawn", "soul", "buff.basic_attack", "dps.basic_attack"), links)
+        self.assertIn(("dawn", "soul", "buff.basic_attack", "action.basic_attack"), links)
         self.assertFalse(any(source == target for source, target, *_ in links))
         more = {"team": ("a", "b", "c", "d"), "score": 3,
                 "links": [("b", "c", "x", "y"), ("c", "d", "x", "y"),
@@ -93,3 +93,13 @@ class ContentTagTests(unittest.TestCase):
         self.assertTrue(any(r["threat"] == "effect.stun" and not r["responses"] for r in rows))
         self.assertTrue(any(r["enemy"] == "tiger" and "dawn:dark_matter" in r["responses"]
                             for r in rows))
+
+    def test_attack_triggers_and_shred_match_eligible_allies(self):
+        from content_tags import synergy_links
+        links = synergy_links(("soul", "luna", "lily", "tsunade", "dylan"))
+        self.assertIn(("dylan", "soul", "effect.damage", "trigger.ally_attack"), links)
+        self.assertIn(("lily", "luna", "effect.damage", "trigger.ally_attack"), links)
+        self.assertIn(("lily", "luna", "support.magical_shred", "damage.mixed"), links)
+        self.assertIn(("tsunade", "dylan", "support.physical_shred", "damage.physical"), links)
+        self.assertNotIn(("lily", "soul", "support.magical_shred", "damage.true"), links)
+        self.assertFalse(any(source == target for source, target, *_ in links))

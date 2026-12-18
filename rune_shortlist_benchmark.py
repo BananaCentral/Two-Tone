@@ -4,6 +4,7 @@ from concurrent.futures import ProcessPoolExecutor
 from contextlib import nullcontext
 from fractions import Fraction
 from functools import partial
+from functools import lru_cache
 
 from balance_cache import cached_batch, prepare_cache
 from battle_executor import default_workers
@@ -16,28 +17,28 @@ from runes import Rune, STAT_NAMES, equip_runes
 from two_tone import round_value
 
 
+@lru_cache(maxsize=8192)
+def _equipped_team(team, loadout_key, override, rotation):
+    """Reuse immutable unit specs across encounter/profile batches in each worker."""
+    loadouts = dict(loadout_key)
+    allies = []
+    for n in team:
+        if override and n == override[0]:
+            runes = [Rune(s, triple) for s, triple in zip(loadouts[n], override[1])]
+        else:
+            runes = synergy_runes(n, loadouts[n], rotation)
+        allies.append(equip_runes(CHARACTER_FACTORIES[n](), runes).unit)
+    return tuple(allies)
+
+
 def _battle_batch(job):
     team, loadouts, override, label, profile, seeds, cache = job
-
-    equipped = {}
-
-    def equipped_team(seed):
-        rotation = seed % 5
-        if rotation in equipped:
-            return equipped[rotation]
-        allies = []
-        for n in team:
-            if override and n == override[0]:
-                runes = [Rune(s, triple) for s, triple in zip(loadouts[n], override[1])]
-            else:
-                runes = synergy_runes(n, loadouts[n], rotation)
-            allies.append(equip_runes(CHARACTER_FACTORIES[n](), runes).unit)
-        equipped[rotation] = tuple(allies)
-        return equipped[rotation]
+    loadout_key = tuple((n, tuple(loadouts[n])) for n in team)
 
     # Keep the full HPI payload for each seed in the cache.
     def battle(seed):
-        result = run_weighted_battle(equipped_team(seed), PHASE1_LINEUPS[label], profile, seed=seed,
+        allies = _equipped_team(team, loadout_key, override, seed % 5)
+        result = run_weighted_battle(allies, PHASE1_LINEUPS[label], profile, seed=seed,
                                      fast_attribution=True)
         if result["outcome"] not in ("ally_victory", "enemy_victory"):
             raise RuntimeError("Incomplete shortlist battle")

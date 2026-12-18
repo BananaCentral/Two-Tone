@@ -1,7 +1,7 @@
 # Two-Tone Phase 1 Mechanics Standard
 
 **Status** — Approved design standard  
-**Scope** — Recoil, Attack Boost, Fortified, Bleed, Echo, Amplification, Siphon, Drain, Taunt, and Shield
+**Scope** — Recoil, Attack Boost, Fortified, Bleed, Echo, Amplification, Siphon, Drain, Taunt, Shield, and Reflect
 
 ## 1. Shared rules
 
@@ -158,3 +158,17 @@ Record Shield granted, absorbed damage, remaining Shield and source. Detailed in
 ## 14. Implementation status
 
 Siphon, Drain, Taunt, and default stacking Shields are implemented in combat. Fixed-path HPI attribution tracks survival-enabled damage and reports raw defensive metrics separately. See the Character Performance and HPI Rating Standard for replay limitations.
+
+## 15. Reflect
+
+Reflect returns a source-specified percentage of the final damage an entity receives from an attack to the attacker as True Damage. Count actual HP lost and Shield absorbed after damage reductions. Exclude overkill.
+
+```text
+Reflect damage = round_nearest((HP lost + Shield absorbed) × Reflect percent / 100)
+```
+
+At 50% Reflect, an attack that removes 60 Shield and 40 HP returns 50 True Damage. Reflect damage cannot trigger Reflect on its recipient. Normal Vulnerability, Fortified, and Shield rules apply to the returned damage.
+
+The simulator tracks each timed Reflect source independently. Sources resolve in application order after the primary attack's damage, and expire at the end of the target's turns. An effect applied during the target's turn first ticks at the end of its next turn. No Phase 1 character receives Reflect by default.
+
+Use `Battle.apply_reflect` to grant Reflect. Record the granting source, effect instance, incoming damage event, HP loss, Shield absorption, percentage and resulting True Damage for event tracking.
