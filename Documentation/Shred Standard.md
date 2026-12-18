@@ -26,10 +26,10 @@ Apply [Penetration](Penetration%20Standard.md) using the target's original Defen
 
 Each application is an independent debuff instance with its own source and duration. The duration ticks at the start of the target's turns. Expired instances are removed. The current implementation adds percentages with no global cap. Individual sources can enforce their own stacking or refresh rules.
 
-## Events and attribution
+## Events and source tracking
 
 Record `effect.debuff` and `effect.shred` with `effect.physical_shred`, `effect.magical_shred`, or both. Record the source, target, percentage, duration and effective Defense changes. Link the instance to the originating ability.
 
-Damage replay records active Shred sources so HPI can credit the source for additional observed damage. Use `Battle.apply_shred(target_id, percent, turns, source_id, kind="both")` to apply it. Valid kinds are `both`, `physical` and `magical`.
+Damage events retain active Shred sources for inspection. Use `Battle.apply_shred(target_id, percent, turns, source_id, kind="both")` to apply it. Valid kinds are `both`, `physical` and `magical`.
 
 No existing character or enemy receives Shred automatically.

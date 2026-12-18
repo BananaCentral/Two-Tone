@@ -3,7 +3,6 @@ from dataclasses import replace
 
 from runes import Rune, equip_runes
 from two_tone import Battle, Stats, enemy_spec, soul_spec
-from hpi_attribution import attribute_hpi
 
 
 class EternalSunTests(unittest.TestCase):
@@ -63,7 +62,6 @@ class EternalSunTests(unittest.TestCase):
         self.assertTrue(b._rune_ready(soul, "eternal_sun"))
         with self.assertRaises(ValueError):
             b.act("soul", "lethal_slash")
-        attribute_hpi(b.events, {"soul"}, {"enemy"})
 
     def test_disabled_and_invalid_actions_do_not_trigger(self):
         b = self.battle(disabled=True)

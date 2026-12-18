@@ -1,7 +1,6 @@
 import unittest
 from two_tone import Battle, Stats, dawn_spec, dylan_spec, enemy_spec, luna_spec, soul_spec
 from runes import Rune, equip_runes
-from hpi_attribution import attribute_hpi
 
 
 def equipped(spec, name, strength=100):
@@ -43,7 +42,6 @@ class RuneCombatTests(unittest.TestCase):
         begin(b, "soul")
         self.assertTrue(b._rune_ready(b.units["soul"], "amplify"))
         b.end_turn()
-        attribute_hpi(b.events, b.formation["ally"], b.formation["enemy"])
 
     def test_recycle_enhance_and_half_strength(self):
         b = battle_with(equipped(soul_spec(), "recycle", 50))
@@ -69,7 +67,6 @@ class RuneCombatTests(unittest.TestCase):
                              if e["mechanic_id"] == "mechanic.echo"),
                          (events[0]["amount"]["applied"] + 2) // 4)
         self.assertFalse(b._rune_ready(b.units["dylan"], "aftermath"))
-        attribute_hpi(b.events, b.formation["ally"], b.formation["enemy"])
 
     def test_unity_only_on_wearer_targeting_other_ally(self):
         b = battle_with(equipped(dawn_spec(), "unity", 50), soul_spec())

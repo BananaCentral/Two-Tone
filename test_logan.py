@@ -2,7 +2,6 @@ import unittest
 from fractions import Fraction
 
 from enemy_controller import Phase1Battle, monkey_spec
-from hpi_attribution import attribute_hpi
 from rating_runner import run_weighted_battle
 from two_tone import Battle, Stats, dawn_spec, enemy_spec, logan_spec
 
@@ -114,14 +113,15 @@ class LoganTests(unittest.TestCase):
         battle.resolve_taunt("e1", "dawn")
         self.assertFalse(battle.units["e1"].taunts)
 
-    def test_hpi_replay_with_enemy_shield(self):
+    def test_basic_hits_shield_before_hp(self):
         battle = battle_with_logan()
         battle.grant_shield("e1", 3, "logan")
         begin(battle, "logan")
         battle.act("logan", "basic", "e1")
-        report = attribute_hpi(battle.events, battle.formation["ally"], battle.formation["enemy"])
-        self.assertEqual(report["enemy_hp_removed"], 3)
-        self.assertEqual(report["pending_mechanisms"], [])
+        absorbed = [e["amount"]["absorbed"] for e in battle.events
+                    if e["event_type"] == "shield.absorbed" and e["target_id"] == "e1"]
+        self.assertEqual(sum(absorbed), 3)
+        self.assertEqual(battle.units["e1"].current_hp, battle.units["e1"].spec.stats.hp)
 
     def test_benchmark_runs_reproducibly(self):
         def run():
@@ -155,7 +155,6 @@ class LoganTests(unittest.TestCase):
         heals = [e for e in events if e["event_type"] == "health.heal"
                  and e["mechanic_id"] == "logan.blood_pact"]
         self.assertEqual([e["amount"]["source_hp_lost"] for e in heals], [18, 9])
-        attribute_hpi(battle.events, battle.formation["ally"], battle.formation["enemy"])
 
     def test_rune_recycle_and_unity_on_blood_shield(self):
         from runes import Rune, equip_runes

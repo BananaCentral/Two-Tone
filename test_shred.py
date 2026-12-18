@@ -1,6 +1,5 @@
 import unittest
 
-from hpi_attribution import attribute_hpi
 from two_tone import Battle, Stats, dawn_spec, dylan_spec, enemy_spec
 
 
@@ -34,14 +33,14 @@ class ShredTests(unittest.TestCase):
         from two_tone import defense_factor_for
         self.assertEqual(defense_factor_for(20, 5, 6, "physical", 50).numerator, 7)
 
-    def test_hpi_credits_shred_source(self):
+    def test_shred_increases_physical_damage(self):
         b = self.battle()
         b.apply_shred("target", 50, 2, "dawn", kind="physical")
         b._attack(b.units["dylan"], ["target"], "physical", 4,
                   mechanic_id="test.attack", distribution="full", trigger_follow_up=False)
-        result = attribute_hpi(b.events, ("dawn", "dylan"), ("target",))
-        self.assertEqual(result["hpi_by_actor"]["dawn"], 5)
-        self.assertEqual(result["hpi_by_actor"]["dylan"], 25)
+        hit = [e for e in b.events if e["event_type"] == "health.damage"][-1]
+        self.assertEqual(hit["amount"]["applied"], 30)
+        self.assertEqual(b.units["target"].shred_effects[0].source_id, "dawn")
 
     def test_invalid_shred(self):
         b = self.battle()

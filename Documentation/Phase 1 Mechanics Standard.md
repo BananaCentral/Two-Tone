@@ -83,7 +83,7 @@ damage after amplification = round_nearest(
 
 For example, 100 base damage with a 20% damage increase and 50% Amplification becomes 180 damage. Adding another 25% Amplification gives 210 damage. The two Amplification sources total 75%.
 
-A source defines which damage it amplifies and how long it applies. Record the applicable damage increases and Amplification sources separately so their contributions can be traced for HPI. Use the [Value Standard](Value%20Standard.md) when a calculated result becomes a whole-number gameplay value.
+A source defines which damage it amplifies and how long it applies. Record the applicable damage increases and Amplification sources separately in the event log. Use the [Value Standard](Value%20Standard.md) when a calculated result becomes a whole-number gameplay value.
 
 ## 8. Event tracking
 
@@ -96,13 +96,13 @@ A source defines which damage it amplifies and how long it applies. Record the a
 | Echo | Damage mechanic | Source, original damage event IDs, combined actual HP loss, percentage, pool, recipient shares and actual HP lost |
 | Amplification | Damage modifier | Source, affected damage, individual and combined percentages, damage before and after amplification |
 
-Track separate sources and causal links so the [HPI rating standard](Character%20Performance%20and%20HPI%20Rating%20Standard.md) can attribute effects. Record actual HP loss after applicable reductions and HP caps. Bleed ticks consume one stack even when rounding produces zero damage.
+Track separate sources and causal links in the event log. Record actual HP loss after applicable reductions and HP caps. Bleed ticks consume one stack even when rounding produces zero damage.
 
 ## 9. Implementation scope
 
 The simulator implements Recoil, Attack Boost, Fortified, Bleed, Echo, and Amplification. Sponsor applies Amplification to the next Basic Attack. Effect durations for individual sources and the ordering of simultaneous start-of-turn effects remain to be specified where needed.
 
-Echo is available through `Battle.apply_echo` or the optional `echo_percent` argument to the attack resolver. Its damage and upstream HP loss are linked in the event log and included in HPI attribution. The source mechanic must explicitly invoke Echo.
+Echo is available through `Battle.apply_echo` or the optional `echo_percent` argument to the attack resolver. Its damage and upstream HP loss are linked in the event log. The source mechanic must explicitly invoke Echo.
 
 ## 10. Siphon
 
@@ -114,7 +114,7 @@ Siphon healing = round_nearest(sum of actual HP lost × Siphon percent / 100)
 
 For example, 100 HP lost with 20% Siphon restores 20 HP before normal Heal rules. Siphon cannot heal a downed entity.
 
-Record the source, recipient, contributing damage events, percentage, calculated healing and actual HP restored for HPI attribution.
+Record the source, recipient, contributing damage events, percentage, calculated healing and actual HP restored in the event log.
 
 ## 11. Drain
 
@@ -128,7 +128,7 @@ An entity with 200 maximum HP pays 40 HP for a 20% Drain. Pay once per activatio
 
 An ability cannot be activated if its Drain cost would reduce the user to zero HP or below. The failed activation pays no HP.
 
-Record the source, user, maximum HP, percentage, calculated cost, actual HP paid and linked ability activation for HPI attribution.
+Record the source, user, maximum HP, percentage, calculated cost, actual HP paid and linked ability activation in the event log.
 
 ## 12. Taunt
 
@@ -151,13 +151,13 @@ Record the source, affected enemy, chance, duration, application order, reapplic
 
 A Shield provides a pool of protection that absorbs incoming damage. By default it lasts until depleted. A source may specify a duration or different stacking behavior.
 
-Shields add together by default. For example, an ally with 20 Shield who receives 15 more has 35 Shield. Track each source and its remaining amount and duration so protection can be attributed for HPI.
+Shields add together by default. For example, an ally with 20 Shield who receives 15 more has 35 Shield. Track each source and its remaining amount and duration.
 
 Record Shield granted, absorbed damage, remaining Shield and source. Detailed interaction and consumption order for multiple timed Shields remain to be specified when needed.
 
 ## 14. Implementation status
 
-Siphon, Drain, Taunt, and default stacking Shields are implemented in combat. Fixed-path HPI attribution tracks survival-enabled damage and reports raw defensive metrics separately. See the Character Performance and HPI Rating Standard for replay limitations.
+Siphon, Drain, Taunt, and default stacking Shields are implemented in combat. The event log records source effects and resolved damage and healing.
 
 ## 15. Reflect
 

@@ -44,7 +44,6 @@ def _group(job):
     config, label, enemies, profile, seeds = job
     key, wearer, sets = config
     outcomes = []
-    hpi = defaultdict(int)
     for seed in seeds:
         team = []
         roster = ((*PHASE1_ROSTER[:3], logan_spec) if wearer == "logan" else
@@ -54,13 +53,12 @@ def _group(job):
             unit = factory()
             team.append(equip_runes(unit, benchmark_runes(
                 unit.unit_id, wearer, sets, seed)).unit)
-        result = run_weighted_battle(team, enemies, profile, seed=seed)
+        result = run_weighted_battle(team, enemies, profile, seed=seed, outcome_only=True)
         if result["outcome"] not in ("ally_victory", "enemy_victory"):
             raise RuntimeError(f"Incomplete battle {key} {label} {profile} {seed}")
         outcomes.append(result["outcome"] == "ally_victory")
-        for uid, value in result["hpi_attribution"]["hpi_by_actor"].items():
-            hpi[uid] += value
-    return key, label, encounter_tier(enemies), profile, outcomes, dict(hpi)
+    return key, label, encounter_tier(enemies), profile, outcomes
+
 
 
 def run_mixed_benchmark(seeds=DEFAULT_SEEDS, workers=1, *, include_totals=False):
@@ -76,15 +74,13 @@ def run_mixed_benchmark(seeds=DEFAULT_SEEDS, workers=1, *, include_totals=False)
             for profile in TEST_PROFILES]
 
     def collect(rows):
-        for key, label, tier, profile, outcomes, hpi in rows:
+        for key, label, tier, profile, outcomes in rows:
             result = results[key]
             result["lineups"].setdefault(label, {})[profile] = {
                 "wins": sum(outcomes), "battles": len(seeds)}
-            row = result["tiers"].setdefault(tier, {"wins": 0, "battles": 0, "hpi_sum": {}})
+            row = result["tiers"].setdefault(tier, {"wins": 0, "battles": 0})
             row["wins"] += sum(outcomes)
             row["battles"] += len(seeds)
-            for uid, value in hpi.items():
-                row["hpi_sum"][uid] = row["hpi_sum"].get(uid, 0) + value
             if tier in ("elite", "boss"):
                 for i, win in enumerate(outcomes):
                     result["score_by_seed"][i] += int(win)
@@ -102,11 +98,6 @@ def run_mixed_benchmark(seeds=DEFAULT_SEEDS, workers=1, *, include_totals=False)
         for row in result["tiers"].values():
             count = row["battles"]
             row["win_rate_percent"] = round(100 * row["wins"] / count, 2)
-            hpi_sum = row.pop("hpi_sum")
-            row["mean_hpi_by_actor"] = {uid: round(value / count, 2)
-                                        for uid, value in hpi_sum.items()}
-            if include_totals:
-                row["hpi_sum_by_actor"] = hpi_sum
     comparisons = []
     for key, wearer, sets in configs:
         if len(set(sets)) != 2:
@@ -124,7 +115,7 @@ def run_mixed_benchmark(seeds=DEFAULT_SEEDS, workers=1, *, include_totals=False)
     for result in results.values():
         del result["score_by_seed"]
     return {"seeds": seeds, "stats": "Three equal-value stats rotate by seed across five stats",
-            "method": "One wearer at a time; HPI enabled; equal Elite and Boss lineup weights",
+            "method": "One wearer at a time; equal Elite and Boss lineup weights",
             "interval_note": "Exploratory paired seed intervals, unadjusted for multiple comparisons",
             "configurations": results, "comparisons": comparisons}
 

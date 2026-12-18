@@ -35,7 +35,6 @@ def _run_group(job):
     config, label, enemies, profile, seeds = job
     _, name, wearer, strength = config
     wins = 0
-    hpi = defaultdict(int)
     for rotation in range(len(STAT_NAMES)):
         group = [seed for seed in seeds if seed % len(STAT_NAMES) == rotation]
         if not group:
@@ -47,13 +46,12 @@ def _run_group(job):
             runes = benchmark_runes(unit.unit_id, wearer, keys, rotation)
             team.append(equip_runes(unit, runes).unit)
         for seed in group:
-            result = run_weighted_battle(team, enemies, profile, seed=seed)
+            result = run_weighted_battle(team, enemies, profile, seed=seed, outcome_only=True)
             if result["outcome"] not in ("ally_victory", "enemy_victory"):
                 raise RuntimeError(f"Incomplete battle {config[0]} {label} {profile} {seed}")
             wins += result["outcome"] == "ally_victory"
-            for uid, value in result["hpi_attribution"]["hpi_by_actor"].items():
-                hpi[uid] += value
-    return config[0], label, encounter_tier(enemies), profile, wins, len(seeds), dict(hpi)
+    return config[0], label, encounter_tier(enemies), profile, wins, len(seeds)
+
 
 
 def run_set_benchmark(seeds=DEFAULT_SEEDS, workers=1):
@@ -69,14 +67,13 @@ def run_set_benchmark(seeds=DEFAULT_SEEDS, workers=1):
                for key, name, wearer, strength in configs}
 
     def collect(rows):
-        for key, label, tier, profile, wins, count, hpi in rows:
+        for key, label, tier, profile, wins, count in rows:
             result = results[key]
             result["lineups"].setdefault(label, {})[profile] = {"wins": wins, "battles": count}
-            row = result["tiers"].setdefault(tier, {"wins": 0, "battles": 0, "hpi_sum": {}})
+            row = result["tiers"].setdefault(tier, {"wins": 0, "battles": 0})
             row["wins"] += wins
             row["battles"] += count
-            for uid, value in hpi.items():
-                row["hpi_sum"][uid] = row["hpi_sum"].get(uid, 0) + value
+
 
     if workers == 1:
         collect(map(_run_group, jobs))
@@ -87,10 +84,9 @@ def run_set_benchmark(seeds=DEFAULT_SEEDS, workers=1):
         for row in result["tiers"].values():
             count = row["battles"]
             row["win_rate_percent"] = round(100 * row["wins"] / count, 2)
-            row["mean_hpi_by_actor"] = {uid: round(value / count, 2)
-                                        for uid, value in row.pop("hpi_sum").items()}
+
     return {"seeds": seeds, "stats": "Four Runes per ally, stat pairs rotated by seed modulo five",
-            "method": "One eligible wearer at a time; teammates use active standard Rune sets; HPI enabled",
+            "method": "One eligible wearer at a time; teammates use active standard Rune sets",
             "timing": "Cooldown blocks next N full wearer turns, including stunned turns",
             "configurations": results}
 

@@ -2,7 +2,6 @@ import unittest
 from fractions import Fraction
 from dataclasses import replace
 
-from hpi_attribution import attribute_hpi
 from two_tone import Battle, Stats, dawn_spec, enemy_spec, lily_spec, soul_spec
 
 
@@ -26,9 +25,7 @@ class LilyTests(unittest.TestCase):
         self.assertEqual(b._apply_defense(lily, enemy, 15, "physical")[0], 3)
         b._attack(lily, ["e0"], "magical", 4, mechanic_id="test.hit",
                   distribution="full", trigger_follow_up=False)
-        report = attribute_hpi(b.events, {"lily", "soul"}, {"e0", "e1", "e2"})
-        self.assertGreater(report["hpi_by_actor"]["soul"], 0)
-        self.assertEqual(sum(report["hpi_by_actor"].values()), report["enemy_hp_removed"])
+        self.assertEqual(enemy.current_hp, 995)
 
     def test_skill_applies_shred_after_damage_and_expires(self):
         b = self.battle()
@@ -59,7 +56,6 @@ class LilyTests(unittest.TestCase):
         b._tick_lily_amplification(lily)
         b._tick_lily_amplification(lily)
         self.assertEqual(lily.magical_amplification_turns, 0)
-        attribute_hpi(b.events, {"lily", "soul"}, {"e0", "e1", "e2"})
 
     def test_passive_ablation(self):
         b = self.battle()
@@ -90,8 +86,7 @@ class LilyTests(unittest.TestCase):
         hit = [e for e in b.events if e["mechanic_id"] == "test.next"
                and e["event_type"] == "health.damage"][-1]
         self.assertEqual(hit["amount"]["amplification_percent"], 0)
-        report = attribute_hpi(b.events, {"lily", "dawn"}, {"e0", "e1"})
-        self.assertGreater(report["hpi_by_actor"]["lily"], 0)
+        self.assertEqual(b.units["lily"].magical_amplification_turns, 2)
 
 
 if __name__ == "__main__":

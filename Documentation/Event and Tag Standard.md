@@ -213,6 +213,6 @@ Echo uses `mechanic.echo` with `trigger.reaction`, `target.aoe`, and `distributi
 
 ## Phase 1 Amplification
 
-Use `effect.amplification` on Amplification application and removal events. Record each source and percentage. Damage events retain the combined Amplification percentage and the damage before Amplification for HPI replay.
+Use `effect.amplification` on Amplification application and removal events. Record each source and percentage. Damage events retain the combined Amplification percentage and the damage before Amplification for inspection.
 
-Shred uses `effect.debuff` and `effect.shred`. Physical and Magical Shred also use `effect.physical_shred` and `effect.magical_shred` respectively. General Shred uses both subtype tags. See the [Shred Standard](Shred%20Standard.md) for lifecycle and attribution.
+Shred uses `effect.debuff` and `effect.shred`. Physical and Magical Shred also use `effect.physical_shred` and `effect.magical_shred` respectively. General Shred uses both subtype tags. See the [Shred Standard](Shred%20Standard.md) for lifecycle and source tracking.

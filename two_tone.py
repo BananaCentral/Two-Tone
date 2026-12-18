@@ -428,14 +428,6 @@ class _BattleCore:
                      "mechanic_id": mechanic_id, "actor_id": actor_id,
                      "target_id": target_id, "tags": tags,
                      "amount": amount or {}, "caused_by": caused_by or []}
-            if self.compact_events == "attribution":
-                # Attribution needs timeline and causal state, but not the
-                # presentation metadata in the public event log.
-                if getattr(self, "_event_time_value", None) is not self.elapsed_cycles:
-                    self._event_time_value = self.elapsed_cycles
-                    self._event_time_text = str(self.elapsed_cycles)
-                event.update(elapsed_cycles_exact=self._event_time_text,
-                             state_change=state_change, effect_instance_id=effect_instance_id)
             self.events.append(event)
             return event_id
         cycle_number = (cycle_number if cycle_number is not None else
@@ -630,7 +622,7 @@ class _BattleCore:
 
     def _absorb_shields(self, target: UnitState, damage: int,
                         caused_by: str) -> int:
-        # Consume older pools first while retaining each source for attribution.
+        # Consume older pools first while retaining each shield source.
         remaining = damage
         for shield in list(target.shields):
             if remaining <= 0:
@@ -831,7 +823,6 @@ class _BattleCore:
 
     def _fixed_hp_damage(self, target: UnitState, amount: int, source_id: str,
                          mechanic_id: str, *, caused_by: list[str] | None = None,
-                         replay_extra: dict[str, Any] | None = None,
                          amount_extra: dict[str, Any] | None = None,
                          distributed: bool = False, reaction: bool = False) -> int:
         """Resolve fixed True damage, including Vulnerability and Fortified."""
@@ -841,7 +832,6 @@ class _BattleCore:
         fortified = min(50, target.fortified_percent)
         final = round_ratio(after_vulnerability * (100 - fortified), 100)
         before = target.current_hp
-        shield_before = sum(shield.amount for shield in target.shields)
         remaining = self._absorb_shields(target, final, (caused_by or ["system"])[0])
         applied = min(before, remaining)
         target.current_hp -= applied
@@ -858,14 +848,7 @@ class _BattleCore:
                    amount={"calculated": amount, "after_defense": amount, "applied": applied,
                            "final_before_hp_cap": final, "overkill": remaining - applied,
                            "shield_absorbed": final - remaining,
-                           "fortified_percent": fortified, "unit": "HP",
-                           "hpi_replay": {"kind": "fixed_after_defense", "amount": amount,
-                               "hp_before": before, "fortified_percent": fortified,
-                               "shield_before": shield_before,
-                               "vulnerability_sources": [
-                                   {"source_id": e.source_id, "percent": e.percent,
-                                    "instance_id": e.instance_id} for e in target.vulnerability_effects],
-                               **(replay_extra or {})}, **(amount_extra or {})},
+                           "fortified_percent": fortified, "unit": "HP", **(amount_extra or {})},
                    state_change={"field": "current_hp", "before": before, "after": target.current_hp},
                    caused_by=caused_by, damage_type="true",
                    target_shape="aoe" if distributed else None,
@@ -934,9 +917,6 @@ class _BattleCore:
             echo_lost += self._fixed_hp_damage(
                 target, share, source_id, "mechanic.echo", caused_by=[echo_id],
                 distributed=True,
-                replay_extra={"source_damage_event_ids": damage_event_ids,
-                              "echo_percent": percent, "echo_target_index": index,
-                              "echo_target_count": len(recipients)},
                 amount_extra={"echo_percent": percent, "source_hp_lost": total_lost,
                               "echo_pool": total_echo})
         self._siphon(source, echo_lost, echo_id)
@@ -2010,28 +1990,6 @@ class _BattleCore:
         if target_shape is None:
             target_shape = "single" if len(targets) == 1 else "aoe"
         redirect = self._taunt_redirects.pop(actor.spec.unit_id, None)
-        redirect_replay = None
-        if redirect and target_shape != "aoe":
-            normal = redirect["normal_target"]
-            side = self._opposing_side(actor)
-            living = self._living_ids(side)
-            if normal in living:
-                order = self.formation[side]
-                index = order.index(normal)
-                alternate = ([uid for uid in order[max(0, index - 1):index + 2]
-                              if uid in living] if target_shape == "blast" else [normal])
-                raw_values = [total] * len(alternate)
-                if distribution == "distributed" and len(alternate) > 1:
-                    base, remainder = divmod(total, len(alternate))
-                    raw_values = [base + (i < remainder) for i in range(len(alternate))]
-                hits = []
-                for uid, raw in zip(alternate, raw_values):
-                    target = self.units[uid]
-                    defended, _ = self._apply_defense(actor, target, raw, damage_type)
-                    vulnerable = round_ratio(defended * (100 + target.vulnerability_percent), 100)
-                    incoming = round_ratio(vulnerable * (100 - min(50, target.fortified_percent)), 100)
-                    hits.append({"target_id": uid, "incoming": incoming})
-                redirect_replay = dict(redirect, alternate_hits=hits)
         context_tags = [f"target.{target_shape}", f"distribution.{distribution}"]
         ricochet_trigger = (
             actor.spec.side == "ally" and
@@ -2042,7 +2000,7 @@ class _BattleCore:
                                amount={"outcome": "hit", "target_ids": target_ids,
                                        "multiplier_quarters": multiplier_quarters,
                                        "damage_distribution": distribution,
-                                       "taunt_redirect": redirect_replay},
+                                       "taunt_redirect": redirect},
                                caused_by=caused_by, damage_type=damage_type,
                                target_shape=target_shape,
                                damage_distribution=distribution,
@@ -2063,37 +2021,9 @@ class _BattleCore:
             after_vulnerability = round_ratio(after_defense * (100 + vulnerability_percent), 100)
             fortified = min(50, target.fortified_percent)
             final_damage = round_ratio(after_vulnerability * (100 - fortified), 100)
-            shield_before = sum(shield.amount for shield in target.shields)
             remaining_damage = self._absorb_shields(target, final_damage, action_id)
             applied = min(target.current_hp, remaining_damage)
             before = target.current_hp
-            replay = {
-                "kind": "attack", "attack": actor.effective_attack,
-                "base_multiplier_quarters": multiplier_quarters,
-                "damage_increase_percent": damage_increase_percent,
-                "amplification_sources": sources,
-                "vulnerability_sources": [
-                    {"source_id": effect.source_id, "percent": effect.percent,
-                     "instance_id": effect.instance_id}
-                    for effect in target.vulnerability_effects],
-                "target_index": target_index, "target_count": len(targets),
-                "distribution": distribution,
-                "defense_factor": {"numerator": defense_factor.numerator,
-                                   "denominator": defense_factor.denominator},
-                "hp_before": before, "fortified_percent": fortified,
-                "shield_before": shield_before,
-            }
-            if target.shred_effects and damage_type != "true":
-                replay["defense_base"] = {
-                    "physical": target.spec.stats.physical_defense,
-                    "magical": target.spec.stats.magical_defense,
-                    "damage_type": damage_type,
-                    "ignore_percent": actor.spec.defense_ignore_percent,
-                    "penetration_percentages": list(actor.spec.penetration()),
-                }
-                replay["shred_sources"] = [
-                    {"source_id": e.source_id, "percent": e.percent, "kind": e.kind,
-                     "instance_id": e.instance_id} for e in target.shred_effects]
             target.current_hp -= applied
             if target.current_hp == 0:
                 if target.spec.side == "ally":
@@ -2129,8 +2059,7 @@ class _BattleCore:
                                "overkill": remaining_damage - applied, "applied": applied,
                                "damage_type": damage_type, "target_shape": target_shape,
                                "damage_distribution": distribution,
-                               "multiplier_quarters": multiplier_quarters, "unit": "HP",
-                               "hpi_replay": replay},
+                               "multiplier_quarters": multiplier_quarters, "unit": "HP"},
                        state_change={"field": "current_hp", "before": before,
                                      "after": target.current_hp}, caused_by=[action_id],
                        damage_type=damage_type, target_shape=target_shape,
@@ -2252,7 +2181,6 @@ class _BattleCore:
             vulnerability_percent = target.vulnerability_percent
             final_amount = round_ratio(ricochet_amount * (100 + vulnerability_percent), 100)
             final_amount = round_ratio(final_amount * (100 - min(50, target.fortified_percent)), 100)
-            shield_before = sum(shield.amount for shield in target.shields)
             remaining_damage = self._absorb_shields(target, final_amount, reaction_id)
             applied = min(before, remaining_damage)
             total_hp_lost += applied
@@ -2283,16 +2211,7 @@ class _BattleCore:
                         "applied": applied,
                         "source_damage_percent": 10,
                         "source_damage_total": sum(value for _, value in source_damage),
-                        "unit": "HP",
-                        "hpi_replay": {
-                            "kind": "fixed_after_defense", "amount": ricochet_amount,
-                            "fortified_percent": min(50, target.fortified_percent),
-                            "source_damage_event_ids": damage_events,
-                            "hp_before": before, "shield_before": shield_before,
-                            "vulnerability_sources": [
-                                {"source_id": effect.source_id, "percent": effect.percent,
-                                 "instance_id": effect.instance_id}
-                                for effect in target.vulnerability_effects]}},
+                        "unit": "HP"},
                 state_change={"field": "current_hp", "before": before,
                               "after": target.current_hp},
                 caused_by=[reaction_id], damage_type=damage_type,

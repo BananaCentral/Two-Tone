@@ -50,8 +50,8 @@ Blood Thirst applies 25% Taunt to every enemy on the field for three turns. Reap
 
 ## Event and tag tracking
 
-Record Siphon healing, Drain paid, Shields granted and absorbed, Vitality stack changes and expiration, and Taunt applications, refreshes and targeting rolls under the Event and Tag Standard. Link effects to their originating ability and source for HPI attribution.
+Record Siphon healing, Drain paid, Shields granted and absorbed, Vitality stack changes and expiration, and Taunt applications, refreshes and targeting rolls under the Event and Tag Standard. Link effects to their originating ability and source in the event log.
 
 ## Implementation status
 
-Logan's combat hooks and regression tests are implemented. Fixed-path HPI attribution credits healing, Shields and Taunt when they enable later observed damage. Raw defensive metrics are reported separately.
+Logan's combat hooks and regression tests are implemented. The event log records healing, Shields and Taunt.

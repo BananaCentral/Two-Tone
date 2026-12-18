@@ -33,7 +33,10 @@ weights. General Slow, Action Delay and Shields remain future work.
 
 ## Character rating
 
-The draft method for testing full team compositions, averaging individual character ratings across teams, calculating HPI quotas, applying three weighted action tests, and combining HPI with Win Rate is documented in [Character Performance and HPI Rating Standard](Documentation/Character%20Performance%20and%20HPI%20Rating%20Standard.md). The [rating_runner.py](rating_runner.py) runs Phase 1 battles under the three weighted action profiles. It uses the standardized allied single-target weights, paired seeds, independent random streams, compact aggregates, and a Wilson interval for Win Rate. Detailed event traces are optional. The Phase 1 default uses 25 paired seeds (0–24) per profile. The [reference_quota.py](reference_quota.py) runner calculates Base Mechanics face-value quotas using the same 25-seed default. Run `python reference_quota.py --grunts monkey monkey monkey monkey monkey` to inspect the result. It models reference actions as single-target True Damage using shape-averaged multipliers. The [hpi_attribution.py](hpi_attribution.py) layer attributes observed HP loss to direct damage and enabling sources using fixed-path replays. It covers Sponsor, Vulnerability, shared SP, energy, and action advances. It preserves observed targets and does not simulate alternative actions. Phase 1 scoring is available through `rating_report.py`. The expanded report covers Grunts, Elites and Bosses.
+Character and Rune ratings use observed team win rate. The three weighted action
+profiles and fixed Phase 1 enemy lineups are defined in [rating_runner.py](rating_runner.py)
+and [rating_report.py](rating_report.py). The default is 25 seeds per profile.
+Detailed event traces and Wilson win-rate intervals are available.
 
 ## Programmatic interface
 
@@ -64,11 +67,12 @@ controller selects one of them, leaving the unresolved tie-break rule explicit.
 
 ## Tests
 
-Run `python -m unittest -v` to verify reference quotas and HPI attribution.
+Run `python -m unittest discover` to verify combat and benchmark behavior.
 
 ## Phase 1 ratings
 
-Run `python rating_report.py` to calculate HPI and win-rate ratings across the expanded Phase 1 encounters. See [Phase 1 Character Ratings](Documentation/Phase%201%20Character%20Ratings.md) for results and benchmark limitations.
+Run `python rating_report.py` for win-rate ratings of a selected team across
+Phase 1 encounters. Use `--team` to choose four characters.
 
 ## Phase 1 mechanics
 
@@ -88,21 +92,13 @@ The earlier three-Rune results remain in [rune-stat-benchmark.json](Reports/rune
 
 ## Benchmark performance
 
-Both benchmark commands run independent seeded battles in a process pool by
-default, using up to four workers. Set the worker count explicitly as needed.
+Benchmark commands support process pools. Set `--workers 1` for serial execution
+or specify a larger worker count. Results preserve seed order.
 
 ```sh
 python rating_report.py --workers 4
 python rune_benchmark.py --workers 4
-python rating_report.py --workers 1  # serial execution
 ```
-
-The pool preserves seed order and uses the same battle engine, HPI attribution,
-and reference quotas as serial execution. Exact integer ratio rounding avoids
-floating-point differences. Runtime depends on available CPU capacity and
-process startup overhead. The Python APIs default to one worker; pass
-`workers=4` to `evaluate_team`, `run_phase1`, or `run_rune_benchmark` to
-enable parallel execution.
 
 ## Phase 1 Rune Set performance
 
@@ -112,7 +108,7 @@ Compare four-piece and two-plus-two sets with `python rune_mixed_benchmark.py --
 
 Run `python utility_benchmark.py --workers 4` to measure how disabling a
 support passive or equipped Rune effect changes win rate. The benchmark uses
-balanced Rune stats and paired seeds. Results are separate from HPI scores.
+balanced Rune stats and paired seeds.
 See [Phase 1 utility results](Reports/phase1-utility-benchmark.json).
 
 The rating controller checks every living, unstunned ally's Ultimate at each
@@ -120,7 +116,7 @@ turn opportunity, including enemy turns. Each ready Ultimate receives one
 weighted roll per opportunity. Enemy action categories retain their own policy.
 
 Run `python balanced_rating_benchmark.py --workers 4` for the full roster
-rating with evenly rotated Rune stats and a matching Rune-stat reference quota.
+rating with evenly rotated Rune stats.
 See [Phase 1 balanced ratings](Reports/phase1-balanced-character-ratings.json).
 
 Use `--seed-count 50` for a larger validation run. The five balanced Rune stat rotations each receive five seeds at the default count.
@@ -130,7 +126,7 @@ Use `--seed-count 50` for a larger validation run. The five balanced Rune stat r
 
 Run `python phase1_balance_benchmark.py --workers 4` once to save both character and Rune results in `Reports/phase1-unified-balance.json`. Use `--view character`, `--view runes`, or `--view all` to choose the displayed results. Add `--from-report Reports/phase1-unified-balance.json` to display saved results without simulating again.
 
-The full benchmark tests up to three full and three mixed Rune builds, each with three stat allocations per character and formation. Ally teams are balanced by character exposure. The default 10 seeds are split into five for selection and five for scoring. Scoring battles cover each build’s selection-best stats. A joint run checks selected builds together on the scoring seeds. Character and Rune ratings reuse the same battles. See the [Rune Synergy Standard](Documentation/Rune%20Synergy%20Standard.md). The benchmark caches battles by configuration and seed. Use `--no-cache` to disable caching. See [Phase 1 Balanced Character Performance](Documentation/Phase%201%20Balanced%20Character%20Performance.md) for details.
+The full benchmark tests up to five full and five mixed Rune builds, each with three stat allocations per character and formation. Ally teams are balanced by character exposure. The full benchmark uses 20 distinct seeds, with 10 for selection and 10 for independent scoring. Scoring battles cover each build’s selection-best stats. A joint run checks selected builds together on the scoring seeds. Character and Rune ratings reuse the same battles. See the [Rune Synergy Standard](Documentation/Rune%20Synergy%20Standard.md). The benchmark caches battles by configuration and seed. Use `--no-cache` to disable caching. See [Phase 1 Balanced Character Performance](Documentation/Phase%201%20Balanced%20Character%20Performance.md) for details.
 
 Fresh runs reuse bounded, process-local caches for immutable equipped teams and exact speed-timeline transitions. These caches last only for the current process and do not reuse battle results. To simulate every battle again, run `python phase1_balance_benchmark.py --no-cache --workers 4`.
 

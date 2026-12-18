@@ -1,7 +1,6 @@
 import unittest
 from fractions import Fraction
 
-from hpi_attribution import attribute_hpi
 from enemy_controller import Phase1Battle, phase1_enemies
 from runes import Rune, equip_runes
 from two_tone import Battle, Stats, enemy_spec, logan_spec, soul_spec
@@ -57,7 +56,6 @@ class ThornsTests(unittest.TestCase):
             self.assertEqual(hits[0]["amount"]["applied"], (20 * percent + 50) // 100)
             self.assertEqual(hits[0]["damage_type"], "true")
             self.assertEqual(b.units["soul"].shields, [])
-            attribute_hpi(b.events, b.formation["ally"], b.formation["enemy"])
 
     def test_no_shield_no_reflect_and_reflect_works_during_cooldown(self):
         b = battle_with_thorns()

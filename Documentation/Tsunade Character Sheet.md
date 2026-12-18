@@ -28,4 +28,3 @@ Slow Start begins at zero stacks. Its roll occurs after the action resolves, inc
 
 Tsunade is registered as a DPS with Basic Attack, Skill Point and Ultimate damage tags. Her ability tags also include Action Advance, Stun, Physical Shred and Attack Boost. The unified benchmark compares eligible full and mixed Rune sets. Its standard comparison loadout uses Aftermath.
 
-Stun and Physical Shred use the source-based HPI rules in the [HPI Rating Standard](Character%20Performance%20and%20HPI%20Rating%20Standard.md).

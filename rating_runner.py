@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-from fractions import Fraction
-from dataclasses import replace
 from math import sqrt
 import random
 from typing import Any, Iterable
 
 from enemy_controller import Phase1Battle, phase1_enemies, run_enemy_turn
-from hpi_attribution import attribute_hpi
-from two_tone import UnitSpec, round_ratio, round_value
+from two_tone import UnitSpec
 
 
 TEST_PROFILES = {
@@ -24,24 +21,6 @@ DEFAULT_SEEDS = tuple(range(25))
 
 SINGLE_TARGET_WEIGHTS = {"lowest_hp": 50, "highest_hp": 30, "random": 20}
 SOUL_ENHANCE_WEIGHTS = {1: 40, 3: 30, 5: 20, 7: 10}
-
-# Arithmetic mean of each category's Single, Blast, and AoE multiplier.
-QUOTA_MULTIPLIER_QUARTERS = {
-    "passive": 2,
-    "basic": 3,
-    "skill": 5,
-    "ultimate": 7,
-}
-
-
-def quota_face_value(attack: int, ability_category: str) -> int:
-    """Return one action's shape-averaged face-value quota contribution."""
-    try:
-        quarters = QUOTA_MULTIPLIER_QUARTERS[ability_category]
-    except KeyError as exc:
-        raise ValueError(f"Unknown ability category: {ability_category}") from exc
-    return round_ratio(attack * quarters, 4)
-
 
 SKILL_ACTIONS = {
     "soul": "enhance",
@@ -61,10 +40,6 @@ ULTIMATE_ACTIONS = {
     "tsunade": "thrash",
     "lily": "primordial_energy",
 }
-
-
-def _fraction_text(value: Any) -> str:
-    return f"{value.numerator}/{value.denominator}"
 
 
 def _log_choice(battle: Phase1Battle, actor_id: str, target_id: str,
@@ -284,13 +259,11 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
                         max_turns: int = 10000, include_events: bool = False,
                         include_state: bool = False,
                         dawn_target_policy: str = "highest_attack",
-                        _trace_only: bool = False,
                         outcome_only: bool = False,
-                        fast_attribution: bool = False) -> dict[str, Any]:
+                        ) -> dict[str, Any]:
     """Run one Phase 1 battle under one approved weighted action profile.
 
-    Returns direct HP loss and fixed-path HPI attribution alongside the
-    optional event trace.
+    Returns the outcome and optional state or event trace.
     """
     if profile_name not in TEST_PROFILES:
         raise ValueError(f"Unknown test profile: {profile_name}")
@@ -298,8 +271,7 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
         raise ValueError("Unknown Dawn Ultimate targeting policy")
     allies, grunt_kinds = tuple(allies), tuple(grunt_kinds)
     profile = TEST_PROFILES[profile_name]
-    compact = (True if outcome_only and not (_trace_only or include_events)
-               else "attribution" if fast_attribution and not include_events else False)
+    compact = bool(outcome_only and not include_events)
     battle = Phase1Battle(allies, phase1_enemies(grunt_kinds), seed=seed, compact_events=compact)
     # Independent streams keep action-policy draws from shifting enemy and
     # target draws. The same seed set can be paired across the three profiles.
@@ -333,64 +305,13 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
             _perform_ally_turn(battle, actor_id, profile)
         completed_turns += 1
 
-    enemy_ids = set(battle.formation["enemy"])
-    if _trace_only:
-        events = battle.events
-        if fast_attribution:
-            # Shadow attribution only reads enemy actions, damage and revives.
-            events = [e for e in events if e["event_type"] in
-                      ("action.resolved", "health.damage", "health.revive_restore")]
-        return {"events": events}
-    if outcome_only:
-        return {"outcome": battle.outcome or "turn_limit", "completed_turns": completed_turns}
-    from delay_attribution import delay_gates, delay_sources, stun_gates, stun_sources
-    gates = {}
-    for source in sorted(delay_sources(battle.events, enemy_ids)):
-        shadow_team = [replace(unit, disabled_mechanics=(
-            *unit.disabled_mechanics, "rune.dark_matter"))
-            if unit.unit_id == source else unit for unit in allies]
-        shadow = run_weighted_battle(
-            shadow_team, grunt_kinds, profile_name, seed=seed, max_turns=max_turns,
-            dawn_target_policy=dawn_target_policy, _trace_only=True, fast_attribution=fast_attribution)
-        for event_id, sources in delay_gates(
-                battle.events, shadow["events"], source, battle.formation["ally"], enemy_ids).items():
-            gates.setdefault(event_id, set()).update(sources)
-    for source in sorted(stun_sources(battle.events, battle.formation["ally"], enemy_ids)):
-        shadow_team = [replace(unit, disabled_mechanics=(*unit.disabled_mechanics, "status.stun"))
-                       if unit.unit_id == source else unit for unit in allies]
-        shadow = run_weighted_battle(
-            shadow_team, grunt_kinds, profile_name, seed=seed, max_turns=max_turns,
-            dawn_target_policy=dawn_target_policy, _trace_only=True, fast_attribution=fast_attribution)
-        for event_id, sources in stun_gates(
-                battle.events, shadow["events"], source, battle.formation["ally"], enemy_ids).items():
-            gates.setdefault(event_id, set()).update(sources)
-    attribution = attribute_hpi(battle.events, battle.formation["ally"], enemy_ids,
-                                include_records=include_events, delay_action_gates=gates,
-                                verify_replays=not fast_attribution or include_events)
-    hp_loss_by_actor: dict[str, int] = {}
-    enemy_hp_removed = 0
-    for event in battle.events:
-        if event["event_type"] != "health.damage":
-            continue
-        applied = int(event["amount"].get("applied", 0))
-        if event["target_id"] in enemy_ids:
-            enemy_hp_removed += applied
-            if event["actor_id"] is not None:
-                hp_loss_by_actor[event["actor_id"]] = (
-                    hp_loss_by_actor.get(event["actor_id"], 0) + applied)
     return {
         "profile": profile_name,
         "seed": seed,
         "outcome": battle.outcome or "turn_limit",
         "completed_turns": completed_turns,
-        "enemy_hp_removed": enemy_hp_removed,
-        "direct_hp_loss_by_actor": hp_loss_by_actor,
-        "hpi_attribution": {key: value for key, value in attribution.items()
-                            if key != "records" or include_events},
         "state": battle.state() if include_state else None,
         "events": battle.events if include_events else None,
-        "delay_action_gates": {key: sorted(value) for key, value in gates.items()}
-                              if include_events else None,
     }
 
 
@@ -439,50 +360,7 @@ def run_grunt_suite(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
                      if row["outcome"] in {"ally_victory", "enemy_victory"}]
         wins = sum(row["outcome"] == "ally_victory" for row in completed)
         count = len(completed)
-        hpi_values = [row["enemy_hp_removed"] for row in completed]
-        actor_ids = [unit.unit_id for unit in roster]
-        means = {
-            actor_id: (sum(row["direct_hp_loss_by_actor"].get(actor_id, 0)
-                           for row in completed) / count if count else 0.0)
-            for actor_id in actor_ids
-        }
         win_rate = 100 * wins / count if count else 0.0
-        hpi_mean = sum(hpi_values) / count if count else 0.0
-        hpi_se = (sqrt(sum((value - hpi_mean) ** 2 for value in hpi_values)
-                       / (count - 1) / count)
-                  if count > 1 else None)
-        hpi_ci = ([max(0.0, hpi_mean - 1.96 * hpi_se),
-                   hpi_mean + 1.96 * hpi_se]
-                  if hpi_se is not None else None)
-        actor_hpi_stats = {}
-        for actor_id in actor_ids:
-            values = [row["direct_hp_loss_by_actor"].get(actor_id, 0)
-                      for row in completed]
-            mean = sum(values) / count if count else 0.0
-            se = (sqrt(sum((value - mean) ** 2 for value in values)
-                       / (count - 1) / count)
-                  if count > 1 else None)
-            actor_hpi_stats[actor_id] = {
-                "mean": round(mean, 2),
-                "standard_error": round(se, 2) if se is not None else None,
-                "approx_95_percent_interval": (
-                    [round(max(0.0, mean - 1.96 * se), 2),
-                     round(mean + 1.96 * se, 2)]
-                    if se is not None else None),
-            }
-        attributed_means = {
-            actor_id: (sum(row["hpi_attribution"]["hpi_by_actor"].get(actor_id, 0)
-                           for row in completed) / count if count else 0.0)
-            for actor_id in actor_ids}
-        defensive_means = {
-            actor_id: {
-                metric: round(sum(row["hpi_attribution"]["defensive_by_actor"]
-                                 .get(actor_id, {}).get(metric, 0)
-                                 for row in completed) / count, 2) if count else 0.0
-                for metric in ("hp_restored", "shield_absorbed", "shield_granted",
-                               "hp_spent", "taunt_redirects",
-                               "redirected_hp_lost_by_taunter")}
-            for actor_id in actor_ids}
         profiles[profile_name] = {
             "completed_battles": count,
             "incomplete_battles": len(trials) - count,
@@ -491,24 +369,8 @@ def run_grunt_suite(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
             "win_rate_percent": round(win_rate, 2),
             "win_rate_95_percent_wilson_interval": (
                 [round(value, 2) for value in interval]
-                if (interval := _wilson_interval(wins, count)) is not None
-                else None),
-            "mean_enemy_hp_removed": round(hpi_mean, 2),
-            "enemy_hp_removed_standard_error": (
-                round(hpi_se, 2) if hpi_se is not None else None),
-            "enemy_hp_removed_approx_95_percent_interval": (
-                [round(value, 2) for value in hpi_ci] if hpi_ci else None),
-            "mean_direct_hp_loss_by_actor": {
-                actor_id: round(value, 2) for actor_id, value in means.items()},
-            "mean_attributed_hpi_by_actor": {
-                actor_id: round(value, 2) for actor_id, value in attributed_means.items()},
-            "mean_defensive_metrics_by_actor": defensive_means,
-            "pending_hpi_mechanisms": sorted({
-                mechanism for row in completed
-                for mechanism in row["hpi_attribution"]["pending_mechanisms"]}),
-            "direct_hp_loss_uncertainty_by_actor": actor_hpi_stats,
-            "mean_turns": round(
-                sum(row["completed_turns"] for row in completed) / count, 2)
+                if (interval := _wilson_interval(wins, count)) is not None else None),
+            "mean_turns": round(sum(row["completed_turns"] for row in completed) / count, 2)
                 if count else 0.0,
         }
         if include_trials:
@@ -518,5 +380,5 @@ def run_grunt_suite(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
         "seed_set": seed_list,
         "paired_profiles": True,
         "profiles": profiles,
-        "rating_status": "fixed-path HPI attribution applied; quota scoring not applied",
+        "rating_status": "win_rate",
     }

@@ -7,13 +7,19 @@ from rating_report import CHARACTER_FACTORIES
 
 
 class RuneSynergyTests(unittest.TestCase):
-    def test_separate_shortlists_keep_three_of_each_when_available(self):
+    def test_logan_thorns_unity_is_covered_in_current_formations(self):
+        from phase1_balance_benchmark import formation_contexts
+        for team in formation_contexts()["logan"]:
+            self.assertIn(("thorns", "thorns", "unity", "unity"),
+                          ranked_sets("logan", team, limit=5, separate=True))
+
+    def test_separate_shortlists_keep_five_of_each_when_available(self):
         team = ("dawn", "logan", "luna", "soul")
         for name in team:
-            builds = ranked_sets(name, team, limit=3, separate=True)
+            builds = ranked_sets(name, team, limit=5, separate=True)
             self.assertEqual(len(builds), len(set(builds)))
-            self.assertEqual(sum(build[0] == build[2] for build in builds), 3)
-            self.assertEqual(sum(build[0] != build[2] for build in builds), 3)
+            self.assertEqual(sum(build[0] == build[2] for build in builds), 5)
+            self.assertEqual(sum(build[0] != build[2] for build in builds), 5)
 
     def test_stat_shortlists_have_distinct_legal_totals(self):
         for name in CHARACTERS:

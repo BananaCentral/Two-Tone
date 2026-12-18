@@ -22,18 +22,15 @@ class BattleExecutorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             round_ratio(1, 0)
 
-    def test_parallel_preserves_hpi_and_full_event_traces(self):
+    def test_parallel_preserves_full_event_traces(self):
         team = [soul_spec(), dawn_spec(), dylan_spec(), luna_spec()]
         enemies = ("bear", "tiger", "unicorn")
         seeds = [7, 2, 11]
         with BattleExecutor(2) as executor:
             actual = executor.weighted(team, enemies, "balanced", seeds, include_events=True)
-            reference = executor.reference(enemies, "balanced", seeds)
         expected = [run_weighted_battle(team, enemies, "balanced", seed=seed, include_events=True)
                     for seed in seeds]
         self.assertEqual(actual, expected)
-        with BattleExecutor(1) as executor:
-            self.assertEqual(reference, executor.reference(enemies, "balanced", seeds))
 
     def test_parallel_reports_match_serial(self):
         team = [soul_spec(), dawn_spec(), dylan_spec(), luna_spec()]

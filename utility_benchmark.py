@@ -1,7 +1,6 @@
 """Measure the outcome sensitivity to individual support and Rune effects.
 
-This supplements HPI. A paired win-rate difference is not HP Influence and
-must not be added to HPI. Each trial reruns combat with one effect disabled.
+Each trial reruns combat with one effect disabled.
 """
 from __future__ import annotations
 
@@ -74,9 +73,7 @@ def _trials(team, seeds, executor, disabled=None):
                     if row["outcome"] not in ("ally_victory", "enemy_victory"):
                         raise RuntimeError("Incomplete utility benchmark battle")
                     key = (label, profile, row["seed"])
-                    results[key] = (int(row["outcome"] == "ally_victory"),
-                                    row["enemy_hp_removed"],
-                                    row["hpi_attribution"]["hpi_by_actor"])
+                    results[key] = int(row["outcome"] == "ally_victory")
     return results
 
 
@@ -96,22 +93,18 @@ def run_utility_benchmark(seeds=DEFAULT_SEEDS, workers=1, effects=None):
         for effect in selected:
             wearer = EFFECTS[effect]
             win_deltas = {seed: [] for seed in seeds}
-            hp_deltas = []
-            actor_deltas = []
             by_tier = {}
             wins_on = wins_off = count = 0
             for team in teams:
                 if wearer not in team:
                     continue
                 off = _trials(team, seeds, executor, effect)
-                for key, (win, hp, hpi) in baselines[team].items():
-                    off_win, off_hp, off_hpi = off[key]
+                for key, win in baselines[team].items():
+                    off_win = off[key]
                     wins_on += win
                     wins_off += off_win
                     count += 1
                     win_deltas[key[2]].append(100 * (win - off_win))
-                    hp_deltas.append(hp - off_hp)
-                    actor_deltas.append(hpi.get(wearer, 0) - off_hpi.get(wearer, 0))
                     kinds = PHASE1_LINEUPS[key[0]]
                     tier = "boss" if "bear" in kinds else (
                         "elite" if "tiger" in kinds or "unicorn" in kinds else "grunt")
@@ -128,13 +121,10 @@ def run_utility_benchmark(seeds=DEFAULT_SEEDS, workers=1, effects=None):
                 "paired_seed_approx_95_interval_pp": _interval(paired),
                 "win_rate_delta_pp_by_tier": {k: round(100 * v[0] / v[1], 2)
                                                for k, v in by_tier.items()},
-                "mean_enemy_hp_removed_delta": round(mean(hp_deltas), 2),
-                "mean_wearer_hpi_delta": round(mean(actor_deltas), 2),
             }
     return {"seeds": seeds, "sets": SETS, "teams": len(teams),
             "method": "One effect disabled at a time, same team, stats and seed. "
-                      "Intervals cluster by seed and are exploratory. "
-                      "Win-rate deltas are separate from HPI.",
+                      "Intervals cluster by seed and are exploratory.",
             "effects": results}
 
 

@@ -25,20 +25,13 @@ def _weighted_batch(job):
     from rating_runner import run_weighted_battle
     allies, enemies, profile, seeds, include_events = job
     return [run_weighted_battle(allies, enemies, profile, seed=seed,
-                                include_events=include_events) for seed in seeds]
-
-
-def _reference_batch(job):
-    from reference_quota import run_reference_battle
-    enemies, profile, seeds = job
-    return [run_reference_battle(enemies, profile, seed=seed) for seed in seeds]
+                                include_events=include_events, outcome_only=not include_events) for seed in seeds]
 
 
 class BattleExecutor:
     """Reuse a process pool across profiles and encounters.
 
     Results retain input seed order. Each battle owns its random streams.
-    HPI attribution is always performed by run_weighted_battle.
     """
 
     def __init__(self, workers: int = 1):
@@ -72,6 +65,3 @@ class BattleExecutor:
                  seeds: Iterable[int], *, include_events: bool = False):
         return self._map(_weighted_batch, (list(allies), list(enemies), profile),
                          seeds, (include_events,))
-
-    def reference(self, enemies: Iterable[str], profile: str, seeds: Iterable[int]):
-        return self._map(_reference_batch, (list(enemies), profile), seeds)

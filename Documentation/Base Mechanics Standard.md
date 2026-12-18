@@ -29,9 +29,8 @@ The 500-point budget is distributed across the five stats for character builds a
 | Skill | 1.5 | 1.25 | 1.0 |
 | Ultimate | 2.0 | 1.75 | 1.5 |
 
-For the Base Mechanics HPI quota, count one Passive budget contribution per turn taken by each reference character: `0.5 × Attack`. At baseline Attack 20, this is 10 face-value quota per turn. This is quota cadence, not an instruction to force every character's actual Passive to trigger each turn; actual passive effects follow their own conditions and are credited from recorded HP impact.
 
-These are multiplier budgets for damage. For the Base Mechanics HPI quota, first average each ability category's Single, Blast, and AoE multipliers equally. The resulting shape-averaged quota multipliers are Passive 0.5, Basic Attack 0.75, Skill 1.25, and Ultimate 1.75. Calculate face value from Attack and the shape-averaged multiplier before Defense, Vulnerability, and HP caps. This scalar quota is independent of target count and damage distribution; actual HPI still uses each ability's real target shape and Full or Distributed mode. The quota calculation is damage-type-neutral, equivalent to True Damage for this calculation only; it does not change actual combat damage. Damage resolution follows the [Damage Type Standard](Damage%20Type%20Standard.md). Non-damaging effects use their own values.
+These are multiplier budgets for damage. Damage resolution follows the [Damage Type Standard](Damage%20Type%20Standard.md). Non-damaging effects use their own values.
 
 ## 4. Enemy tiers
 
@@ -96,4 +95,4 @@ Monkey, Goblin, and Slime are Grunts. Tiger and Unicorn are Elites. Bear is a Bo
 
 ## 10. Rating benchmark use
 
-The Base Mechanics profile is the reference for the HPI quota in the [Character Performance and HPI Rating Standard](Character%20Performance%20and%20HPI%20Rating%20Standard.md). Enemy tier stats and action-category probabilities are standardized here. The rating suite uses 5 Grunts, 2 Elites and 2 Grunts, and 1 Boss, 1 Elite and 2 Grunts.
+Enemy tier stats and action-category probabilities are standardized here. The rating suite uses fixed Phase 1 encounter lineups.

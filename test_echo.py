@@ -1,7 +1,6 @@
 import unittest
 from dataclasses import replace
 
-from hpi_attribution import attribute_hpi
 from two_tone import Battle, Stats, enemy_spec, soul_spec
 
 
@@ -23,9 +22,8 @@ class EchoTests(unittest.TestCase):
         self.assertEqual([e["amount"]["applied"] for e in echo], [20, 20, 20])
         self.assertTrue(all(e["damage_type"] == "true" for e in echo))
         self.assertTrue(all(e["amount"]["source_hp_lost"] == 300 for e in echo))
-        report = attribute_hpi(battle.events, ["soul"], ["e0", "e1", "e2"])
-        self.assertEqual(report["enemy_hp_removed"], 360)
-        self.assertEqual(report["hpi_by_actor"]["soul"], 360)
+        self.assertEqual(sum(e["amount"]["applied"] for e in battle.events
+                             if e["event_type"] == "health.damage"), 360)
         with self.assertRaises(ValueError):
             battle.apply_echo("soul", [echo[0]["event_id"]], 20)
 
@@ -40,8 +38,8 @@ class EchoTests(unittest.TestCase):
         self.assertEqual([e["target_id"] for e in echo], ["e1", "e2"])
         self.assertEqual([e["amount"]["applied"] for e in echo], [21, 20])
         self.assertEqual(echo[0]["amount"]["source_hp_lost"], 205)
-        report = attribute_hpi(battle.events, ["soul"], ["e0", "e1", "e2"])
-        self.assertEqual(report["enemy_hp_removed"], 246)
+        self.assertEqual(sum(e["amount"]["applied"] for e in battle.events
+                             if e["event_type"] == "health.damage"), 246)
 
     def test_no_echo_without_a_source_and_no_living_targets(self):
         battle = make_battle()

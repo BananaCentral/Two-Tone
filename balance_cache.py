@@ -8,7 +8,7 @@ from pathlib import Path
 import sqlite3
 import sys
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def _source_files(root):
@@ -104,9 +104,8 @@ def source_fingerprint(root, kind):
     root = Path(root)
     files = _source_files(root)
     all_digest = _all_sources_digest(files)
-    wrappers = {"combat": ("phase1_balance_benchmark", "_combat_batch"),
-                "reference": ("phase1_balance_benchmark", "_reference_batch"),
-                "shortlist": ("rune_shortlist_benchmark", "_battle_batch")}
+    wrappers = {"win_only_v1": ("rune_shortlist_benchmark", "_battle_batch"),
+                "win_joint_v1": ("rune_shortlist_benchmark", "_joint_batch")}
     digest = hashlib.sha256(f"{SCHEMA_VERSION}:{sys.version}:{kind}".encode())
     if kind not in wrappers:
         digest.update(all_digest.encode())
@@ -140,12 +139,12 @@ def source_fingerprint(root, kind):
 
 
 def prepare_cache(path):
-    """Initialize the cache and fingerprint combat and reference dependencies."""
+    """Initialize the cache and fingerprint battle dependencies."""
     path = Path(path).resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
     root = Path(__file__).resolve().parent
     versions = {kind: source_fingerprint(root, kind)
-                for kind in ("combat", "reference", "shortlist", "all")}
+                for kind in ("win_only_v1", "win_joint_v1", "all")}
     with closing(sqlite3.connect(path, timeout=60)) as db:
         db.execute("PRAGMA journal_mode=WAL")
         db.execute("""CREATE TABLE IF NOT EXISTS battles (

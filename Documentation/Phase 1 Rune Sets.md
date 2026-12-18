@@ -62,11 +62,11 @@ Each Rune Set can be activated only by its wearer unless the set explicitly stat
 - A one-turn cooldown blocks the next full wearer turn and becomes ready afterward. A two-turn cooldown blocks the next two full wearer turns.
 - Action Advance and Action Delay use the [Turn and Cycle Standard](Turn%20and%20Cycle%20Standard.md). They change progress by the specified fraction of one full turn.
 
-## 9. Events and HPI
+## 9. Events
 
 Record the set ID, wearer, triggering action, strength, effect amount, affected units, and cooldown before and after each activation or tick. Link effect events to the triggering action using the [Event and Tag Standard](Event%20and%20Tag%20Standard.md).
 
-Track actual SP restored, HP damage from Echo, and progress changes from Action Advance or Action Delay. HPI attribution should preserve causal links to the Rune source.
+Track actual SP restored, HP damage from Echo, and progress changes from Action Advance or Action Delay. Preserve causal links to the Rune source.
 
 ## 10. Decisions before implementation
 

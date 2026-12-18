@@ -2,7 +2,6 @@ import unittest
 from fractions import Fraction
 
 from enemy_controller import Phase1Battle, phase1_enemies, run_enemy_turn
-from hpi_attribution import replay_damage
 from two_tone import Stats, UnitSpec
 
 
@@ -67,7 +66,6 @@ class Phase1EnemyTests(unittest.TestCase):
                        mechanic_id="test", distribution="full")
         hit = [e for e in battle.events if e["event_type"] == "health.damage"][-1]
         self.assertEqual(hit["amount"]["applied"], 15)
-        self.assertEqual(replay_damage(hit["amount"]["hpi_replay"]), 15)
         raw, factor = battle._apply_defense(bear, unicorn, 75, "physical")
         self.assertEqual(factor, Fraction(94, 100))
         self.assertEqual(raw, 71)

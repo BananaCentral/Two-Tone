@@ -1,7 +1,6 @@
 import unittest
 from dataclasses import replace
 
-from hpi_attribution import attribute_hpi, replay_damage
 from two_tone import Battle, Stats, enemy_spec, lily_spec, soul_spec
 
 
@@ -34,16 +33,12 @@ class PenetrationTests(unittest.TestCase):
         self.assertEqual(self.damage(self.lily, "mixed"), 13)
         self.assertEqual(self.damage(self.lily, "true"), 20)
 
-    def test_shred_attribution_replays_personal_penetration(self):
+    def test_shred_increases_magical_damage(self):
         self.b.apply_shred("target", 25, 2, "soul", kind="magical")
         self.b._attack(self.lily, ["target"], "magical", 4, mechanic_id="test",
                        distribution="full", trigger_follow_up=False)
         hit = [e for e in self.b.events if e["event_type"] == "health.damage"][-1]
-        snapshot = hit["amount"]["hpi_replay"]
-        self.assertEqual(replay_damage(snapshot), hit["amount"]["applied"])
-        self.assertGreater(replay_damage(snapshot), replay_damage(snapshot, frozenset({"soul"})))
-        report = attribute_hpi(self.b.events, {"lily", "soul"}, {"target"})
-        self.assertGreater(report["hpi_by_actor"]["soul"], 0)
+        self.assertEqual(hit["amount"]["applied"], 10)
 
     def test_invalid_percentages(self):
         for percent in (-1, 0.5):
