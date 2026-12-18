@@ -22,7 +22,7 @@ Thorns gains affinities when the wearer can Shield themselves, Taunt, increase t
 
 ## Full benchmark
 
-Run `python phase1_balance_benchmark.py` to test up to five tag-ranked full builds, five tag-ranked mixed builds, and three distinct stat allocations per wearer and formation. Each candidate replaces only that wearer's build and stats. The other three allies retain their recommended, fully equipped loadouts. Identical team loadouts share battles. Connected teams are selected by balancing character appearances across contexts, using synergy scores to break ties. Use `--stat-count 1` or `--stat-count 2` for a smaller comparison.
+Run `python phase1_balance_benchmark.py` to test up to five tag-ranked full builds, five tag-ranked mixed builds, and three distinct stat allocations per wearer and formation. Each candidate replaces only that wearer's build and stats. The other three allies retain their recommended, fully equipped loadouts. Identical team loadouts share battles. A shared pool of connected teams maximizes total synergy subject to even appearance limits. Every selected appearance counts toward each member’s rating. With seven characters, nine four-person teams give six characters five appearances and one character six. All six appearances count for that character. Use `--stat-count 1` or `--stat-count 2` for a smaller comparison.
 
 The shortlist caches individual seeds by default in `.cache/equal-stat-shortlist.sqlite3`. Use `--no-cache` for a fresh run or `--cache-path` to choose another database. Worker count defaults to the available CPU budget, capped at eight. Workers return aggregated results while the cache retains individual seeds. The full benchmark defaults to 20 seeds.
 

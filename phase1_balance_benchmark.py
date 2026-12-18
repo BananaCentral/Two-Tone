@@ -1,9 +1,11 @@
-"""Run shared Phase 1 character and Rune battles, with up to five teams per wearer."""
+"""Run shared Phase 1 character and Rune battles with a target of five teams per wearer."""
 import argparse
+from functools import lru_cache
 import json
+from math import ceil
 from pathlib import Path
 
-from content_tags import formation_rank, suggest_teams, validate_profiles
+from content_tags import suggest_teams, validate_profiles
 from battle_executor import default_workers
 from rating_report import CHARACTER_FACTORIES, ranked_character_ratings, character_rating_table
 
@@ -12,8 +14,44 @@ FULL_TEST_SEEDS = tuple(range(20))
 DEFAULT_REPORT = Path(__file__).parent / "Reports/phase1-unified-balance.json"
 
 
+@lru_cache(maxsize=32)
+def _optimal_pool(roster, ranked, target):
+    """Choose the fewest teams covering the target, maximizing total synergy."""
+    slots = target * len(roster)
+    team_count = ceil(slots / 4)
+    extra = team_count * 4 - slots
+    indexes = {name: i for i, name in enumerate(roster)}
+    # For each appearance count, retain the highest-scoring distinct team set.
+    states = {(0,) * len(roster): (0, ())}
+    for index, (team, score) in enumerate(ranked):
+        members = tuple(indexes[name] for name in team)
+        updates = {}
+        for counts, (total, chosen) in states.items():
+            if len(chosen) >= team_count:
+                continue
+            next_counts = list(counts)
+            for member in members:
+                next_counts[member] += 1
+            if max(next_counts) > target + 1 or sum(
+                    max(0, count - target) for count in next_counts) > extra:
+                continue
+            key = tuple(next_counts)
+            candidate = (total + score, chosen + (index,))
+            previous = updates.get(key, states.get(key))
+            if previous is None or candidate[0] > previous[0] or (
+                    candidate[0] == previous[0] and candidate[1] < previous[1]):
+                updates[key] = candidate
+        states.update(updates)
+    feasible = [(score, chosen) for counts, (score, chosen) in states.items()
+                if len(chosen) == team_count and min(counts) >= target]
+    if not feasible:
+        return ()
+    _, chosen = min(feasible, key=lambda item: (-item[0], item[1]))
+    return tuple(ranked[index][0] for index in chosen)
+
+
 def formation_contexts(max_formations=5):
-    """Select connected teams while spreading character appearances across contexts."""
+    """Select a shared synergy-maximizing pool and rate every member in each team."""
     if not 1 <= max_formations <= 5:
         raise ValueError("Maximum formations must be between 1 and 5")
     validate_profiles()
@@ -22,20 +60,15 @@ def formation_contexts(max_formations=5):
         return {name: [] for name in roster}
     ranked = suggest_teams(size=4, candidates=roster, connected_only=True)
     contexts = {name: [] for name in roster}
-    appearances = dict.fromkeys(roster, 0)
-    for round_index in range(max_formations):
-        # Rotate the first wearer to avoid a permanent alphabetical advantage.
-        order = roster[round_index % len(roster):] + roster[:round_index % len(roster)]
-        for name in order:
-            candidates = [row for row in ranked
-                          if name in row["team"] and row["team"] not in contexts[name]]
-            if not candidates:
-                continue
-            best = min(candidates, key=lambda row: (
-                sum(appearances[member] for member in row["team"]), formation_rank(row)))
-            contexts[name].append(best["team"])
-            for member in best["team"]:
-                appearances[member] += 1
+    ranked_data = tuple((row["team"], row["score"]) for row in ranked)
+    pool = ()
+    target = max_formations
+    while target > 0 and not pool:
+        pool = _optimal_pool(tuple(roster), ranked_data, target)
+        if not pool:
+            target -= 1
+    for name in roster:
+        contexts[name] = [team for team in pool if name in team]
     return contexts
 
 
@@ -87,7 +120,8 @@ def main(default_view="all"):
     parser.add_argument("--workers", type=int, default=default_workers())
     parser.add_argument("--seed-count", type=int, default=len(FULL_TEST_SEEDS))
     parser.add_argument("--start-seed", type=int, default=0)
-    parser.add_argument("--max-formations", type=int, default=5)
+    parser.add_argument("--max-formations", type=int, default=5,
+                        help="Target appearances per character; unavoidable extras also count")
     parser.add_argument("--stat-count", type=int, choices=(1, 2, 3), default=3,
                         help="Number of distinct stat allocations per Rune build")
     parser.add_argument("--view", choices=("all", "character", "runes"), default=default_view)

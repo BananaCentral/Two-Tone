@@ -256,7 +256,8 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
             "candidate_battles": {"selection": sum(len(job[5]) for job in selection_jobs),
                                   "scoring": sum(len(job[5]) for job in scoring_jobs)},
             "character_ratings": ratings, "rune_results": rune_results, "candidate_results": details,
-            "method": "Connected teams are balanced by character exposure. Up to five full "
+            "method": "A shared pool maximizes total synergy with evenly capped appearances. "
+                      "Every selected appearance counts toward its character rating. Up to five full "
                       "and five mixed builds are ranked separately. Builds and stats are selected "
                       "on selection seeds. Each build's selected stats are scored on disjoint seeds."}
 

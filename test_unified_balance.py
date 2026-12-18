@@ -1,9 +1,11 @@
 import unittest
+from collections import Counter
+from itertools import combinations
 from dataclasses import replace
 from unittest.mock import patch
 
 from content_tags import CHARACTERS, formation_rank, suggest_teams
-from phase1_balance_benchmark import formation_contexts, run_balance, view
+from phase1_balance_benchmark import _optimal_pool, formation_contexts, run_balance, view
 from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS
 from rating_runner import TEST_PROFILES
 
@@ -13,24 +15,39 @@ class UnifiedBalanceTests(unittest.TestCase):
         contexts = formation_contexts()
         self.assertEqual(set(contexts), set(CHARACTER_FACTORIES))
         for name, teams in contexts.items():
-            self.assertEqual(len(teams), 5)
-            self.assertEqual(len(set(teams)), 5)
+            self.assertIn(len(teams), (5, 6))
+            self.assertEqual(len(set(teams)), len(teams))
             self.assertTrue(all(len(team) == 4 and name in team for team in teams))
         roster = {key: replace(CHARACTERS["dawn" if key in "abc" else "soul"], id=key)
                   for key in "abcdef"}
         with patch("phase1_balance_benchmark.CHARACTER_FACTORIES", dict.fromkeys(roster)), \
              patch("content_tags.CHARACTERS", roster):
             contexts = formation_contexts()
-            self.assertTrue(all(len(teams) == 5 for teams in contexts.values()))
+            self.assertTrue(all(len(teams) in (5, 6) for teams in contexts.values()))
             for name, teams in contexts.items():
-                self.assertEqual(len(set(teams)), 5)
+                self.assertEqual(len(set(teams)), len(teams))
                 self.assertTrue(all(name in team for team in teams))
             self.assertEqual(contexts, formation_contexts())
 
-    def test_real_formations_share_exposure(self):
+    def test_shared_pool_rates_every_appearance(self):
         contexts = formation_contexts()
         teams = {team for group in contexts.values() for team in group}
-        self.assertTrue(all(any(name not in team for team in teams) for name in contexts))
+        self.assertEqual(len(teams), 9)
+        self.assertEqual(sorted(map(len, contexts.values())), [5, 5, 5, 5, 5, 5, 6])
+        appearances = Counter(name for team in teams for name in team)
+        self.assertEqual(sorted(appearances.values()), [5, 5, 5, 5, 5, 5, 6])
+        for name, group in contexts.items():
+            self.assertEqual(set(group), {team for team in teams if name in team})
+
+    def test_pool_maximizes_total_synergy_under_appearance_limits(self):
+        roster = tuple("abcde")
+        ranked = tuple((team, i % 4) for i, team in enumerate(combinations(roster, 4)))
+        pool = _optimal_pool(roster, ranked, 1)
+        scores = dict(ranked)
+        feasible = [pair for pair in combinations(scores, 2)
+                    if set().union(*map(set, pair)) == set(roster)]
+        self.assertEqual(sum(scores[t] for t in pool),
+                         max(sum(scores[t] for t in pair) for pair in feasible))
 
     def test_full_report_has_character_and_rune_ratings(self):
         def batch(job):
@@ -40,7 +57,7 @@ class UnifiedBalanceTests(unittest.TestCase):
         with patch("rune_shortlist_benchmark._battle_batch", side_effect=batch):
             report = run_balance([0, 1], workers=1, stat_count=1)
         character = view(report, "character")["ratings"]["dawn"]
-        self.assertEqual(character["formation_count"], 5)
+        self.assertEqual(character["formation_count"], len(formation_contexts()["dawn"]))
         self.assertEqual(character["win_rate"], 100)
         self.assertEqual(character["win_rate"], 100)
         self.assertGreaterEqual(character["rank"], 1)
