@@ -26,12 +26,14 @@ RUNE_TUNING = {
 
 CHARACTER_TUNING = {
     "soul": {"basic_quarters": 3, "follow_up_quarters": 1, "ultimate_quarters": 5},
-    "dawn": {"basic_quarters": 4, "sponsor": 100, "ultimate_cost": 80},
+    "dawn": {"basic_quarters": 4, "basic_energy": 20, "trust_fund_sp": 2,
+             "sponsor": 100, "sponsor_energy": 20, "ultimate_cost": 80,
+             "investment_energy": 20, "investment_sp": 3},
     "dylan": {"basic_quarters": 3, "first_strike_marked_quarters": 4,
               "first_strike_unmarked_quarters": 8, "ultimate_quarters": 5},
     "luna": {"basic_quarters": 3, "skill_quarters": 4, "exposed_vulnerability": 20,
              "meteor_quarters": 2},
-    "logan": {"basic_quarters": 2, "ultimate_quarters": 5, "vitality": 5,
+    "logan": {"basic_quarters": 2, "ultimate_quarters": 5, "siphon": 15, "vitality": 5,
               "taunt": 25, "taunt_turns": 3},
     "lily": {"basic_quarters": 2, "skill_quarters": 3, "ultimate_quarters": 5,
              "magical_penetration": 25, "shred": 25},

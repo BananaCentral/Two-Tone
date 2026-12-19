@@ -9,6 +9,24 @@ class DawnInvestmentTests(unittest.TestCase):
         dawn = replace(dawn_spec(), disabled_mechanics=disabled)
         return Battle([dawn, soul_spec()], [enemy_spec("enemy", "Enemy", Stats(1000, 20, 4, 4, 20))])
 
+    def test_trust_fund_and_basic_energy(self):
+        battle = self.battle()
+        self.assertEqual((battle.skill_points, battle.max_skill_points), (5, 7))
+        dawn = battle.units["dawn"]
+        battle._basic(dawn, "enemy")
+        self.assertEqual(dawn.energy, 52)
+        self.assertEqual(battle.skill_points, 6)
+        disabled = self.battle(("dawn.investment_passive",))
+        self.assertEqual((disabled.skill_points, disabled.max_skill_points), (3, 5))
+
+    def test_sponsor_restores_energy_and_refunds_sp(self):
+        battle = self.battle()
+        dawn = battle.units["dawn"]
+        battle._sponsor(dawn, "soul")
+        self.assertEqual(dawn.energy, 52)
+        self.assertEqual(battle.skill_points, 5)
+        self.assertEqual(battle.units["soul"].next_basic_amplification_percent, 100)
+
     def test_investment_advances_and_grants_team_energy_and_sp(self):
         battle = self.battle()
         self.assertEqual(battle.units["dawn"].energy, 32)

@@ -40,7 +40,7 @@ With the default resource values, this gives the team:
 
 Deals Magical damage to one enemy at a 1.0 multiplier. At Dawn's base Attack of 30, this is 30 damage before Magical Defense.
 
-The Basic Attack restores 10 Ultimate energy and grants 1 shared Skill Point by default. Apply energy and Skill Point limits according to the Skills, Ultimates, and Stun Standard.
+The Basic Attack restores 20 Ultimate energy and grants 1 shared Skill Point. Apply energy and Skill Point limits according to the Skills, Ultimates, and Stun Standard.
 
 ## Skill — Sponsor
 

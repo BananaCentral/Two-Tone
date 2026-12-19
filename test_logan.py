@@ -61,6 +61,13 @@ class LoganTests(unittest.TestCase):
                        mechanic_id="test.attack", distribution="full")
         self.assertEqual(battle.units["logan"].current_hp, 85)
 
+    def test_blood_pact_restores_fifteen_percent(self):
+        battle = battle_with_logan()
+        battle.units["dawn"].current_hp = 10
+        battle._siphon(battle.units["dawn"], 100, "test.attack")
+        self.assertEqual(battle.units["dawn"].current_hp, 25)
+        self.assertEqual(battle.events[-1]["amount"]["percent"], 15)
+
     def test_siphon_uses_actual_hp_loss_and_caps_heal(self):
         battle = battle_with_logan()
         battle.units["logan"].current_hp = 50
@@ -138,7 +145,7 @@ class LoganTests(unittest.TestCase):
         battle.units["dawn"].current_hp = 20
         battle._attack(battle.units["dawn"], ["e1"], "true", 4,
                        mechanic_id="test.attack", distribution="full")
-        self.assertEqual(battle.units["dawn"].current_hp, 26)
+        self.assertEqual(battle.units["dawn"].current_hp, 25)
 
     def test_echo_respects_shields_and_siphons_once(self):
         battle = battle_with_logan()

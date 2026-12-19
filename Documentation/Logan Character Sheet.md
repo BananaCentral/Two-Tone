@@ -20,7 +20,7 @@ Logan supports the party through Siphon and Shields. Blood Thirst increases his 
 
 **Mechanic ID:** `logan.blood_pact`
 
-All allies on the field, including Logan, permanently gain 20% Siphon on damage they deal. Resolve Siphon using actual HP lost, excluding overkill, under the Phase 1 Mechanics Standard.
+All allies on the field, including Logan, permanently gain 15% Siphon on damage they deal. Resolve Siphon using actual HP lost, excluding overkill, under the Phase 1 Mechanics Standard.
 
 ## Basic Attack
 

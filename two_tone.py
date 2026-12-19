@@ -356,8 +356,8 @@ class _BattleCore:
         dawn_count = sum(spec.character == "dawn" and
                          "dawn.investment_passive" not in spec.disabled_mechanics
                          for spec in ally_specs)
-        self.skill_points = 3 + 2 * dawn_count
-        self.max_skill_points = 5 + 2 * dawn_count
+        self.skill_points = 3 + CHARACTER_TUNING["dawn"]["trust_fund_sp"] * dawn_count
+        self.max_skill_points = 5 + CHARACTER_TUNING["dawn"]["trust_fund_sp"] * dawn_count
         self.units: dict[str, UnitState] = {}
         self.formation: dict[str, list[str]] = {
             "ally": [spec.unit_id for spec in specs if spec.side == "ally"],
@@ -382,7 +382,7 @@ class _BattleCore:
                            "skill_points": self.skill_points,
                            "maximum_skill_points": self.max_skill_points,
                            "starting_sp_sources": {
-                               spec.unit_id: 2 for spec in ally_specs
+                               spec.unit_id: CHARACTER_TUNING["dawn"]["trust_fund_sp"] for spec in ally_specs
                                if spec.character == "dawn" and
                                "dawn.investment_passive" not in spec.disabled_mechanics},
                            "ultimate_costs": {
@@ -409,7 +409,7 @@ class _BattleCore:
                 for uid in self.formation["ally"]:
                     self._emit("status.applied", "logan.blood_pact", spec.unit_id, uid,
                                ["domain.status", "effect.buff", "effect.siphon"],
-                               amount={"percent": 20, "permanent": True})
+                               amount={"percent": CHARACTER_TUNING["logan"]["siphon"], "permanent": True})
 
     def _emit(self, event_type: str, mechanic_id: str, actor_id: str | None,
               target_id: str | None, tags: list[str], *,
@@ -728,7 +728,7 @@ class _BattleCore:
                    and "logan.blood_pact" not in self.units[uid].spec.disabled_mechanics]
         if not sources:
             return
-        percent = 20 * len(sources)
+        percent = CHARACTER_TUNING["logan"]["siphon"] * len(sources)
         requested = round_ratio(hp_lost * percent, 100)
         before = actor.current_hp
         applied = min(requested, max(0, actor.spec.stats.hp - before))
@@ -1559,7 +1559,7 @@ class _BattleCore:
                          mechanic_id="dawn.basic_attack", distribution="full",
                          target_shape="single")
             self._consume_basic_buff(actor)
-            self._change_energy(actor, 10, "dawn.basic_attack")
+            self._change_energy(actor, CHARACTER_TUNING["dawn"]["basic_energy"], "dawn.basic_attack")
             self._change_sp(1, "dawn.basic_attack", actor.spec.unit_id)
         elif actor.spec.character == "dylan":
             targets = self._blast_targets(target_id)
@@ -1806,7 +1806,7 @@ class _BattleCore:
                                amount={"outcome": "applied"})
         self.apply_basic_amplification(target_id, CHARACTER_TUNING["dawn"]["sponsor"], actor.spec.unit_id,
                                        mechanic_id="dawn.sponsor", caused_by=[action_id])
-        self._change_energy(actor, 20, "dawn.sponsor")
+        self._change_energy(actor, CHARACTER_TUNING["dawn"]["sponsor_energy"], "dawn.sponsor")
         self._change_sp(1, "dawn.sponsor", actor.spec.unit_id)
 
     def _can_blood_shield(self, actor: UnitState) -> bool:
@@ -1870,8 +1870,8 @@ class _BattleCore:
                                    actor.spec.unit_id, target_id,
                                    ["trigger.action", "effect.action_advance", "effect.buff"],
                                    amount={"outcome": "applied", "action_advance_percent": 100 if advance else 0,
-                                           "skill_points_restored": 3 if restore else 0,
-                                           "target_energy": 20 if energy else 0})
+                                           "skill_points_restored": CHARACTER_TUNING["dawn"]["investment_sp"] if restore else 0,
+                                           "target_energy": CHARACTER_TUNING["dawn"]["investment_energy"] if energy else 0})
             if advance:
                 before = target.action_progress
                 target.action_progress += 1
@@ -1888,10 +1888,10 @@ class _BattleCore:
                                amount={"action_progress": f"{target.action_progress.numerator}/{target.action_progress.denominator}"},
                                caused_by=[action_id])
             if energy:
-                self._change_energy(target, 20, "dawn.investment_ultimate.energy",
+                self._change_energy(target, CHARACTER_TUNING["dawn"]["investment_energy"], "dawn.investment_ultimate.energy",
                                     actor.spec.unit_id, caused_by=[action_id])
             if restore:
-                self._change_sp(3, "dawn.investment_ultimate", actor.spec.unit_id)
+                self._change_sp(CHARACTER_TUNING["dawn"]["investment_sp"], "dawn.investment_ultimate", actor.spec.unit_id)
         elif actor.spec.character == "dylan":
             targets = self._living_ids("enemy")
             if not targets:
