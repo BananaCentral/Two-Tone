@@ -1,0 +1,21 @@
+# Incremental balance testing
+
+Run the normal full benchmark to reuse its SQLite battle cache.
+
+```bash
+python phase1_balance_benchmark.py --workers 8
+```
+
+The default cache is `.cache/equal-stat-shortlist.sqlite3`. Use `--cache-path` to choose another location. The first run with the scoped cache format starts cold. Later runs reuse results for unchanged teams, loadouts, encounters, profiles and seeds.
+
+## Editing balance values
+
+Edit the relevant row in `balance_parameters.py` for supported character stats, ability values and Rune values. Multipliers ending in `_quarters` use quarter units, so 5 means 1.25×. Percentages use whole numbers.
+
+The cache includes the tuning rows for every character and equipped Rune in each battle. Changing Thorns Reflect, for example, reruns loadouts containing Thorns. Changing Soul's stats or a listed ability value reruns teams containing Soul. Selection and scoring are recalculated from the resulting battles, including any newly selected loadouts.
+
+## Safety
+
+Shared engine code, enemy behavior, action policies and other source changes invalidate the broader cache. Numeric values still embedded in code also require this broader invalidation. The tuning file must contain only the supported literal dictionaries. Unrecognized code falls back to whole-file fingerprinting.
+
+Keep the cache between runs. Use `--no-cache` to verify a result independently or to deliberately simulate every battle again.

@@ -10,6 +10,68 @@ from runes import balanced_runes, equip_runes
 
 
 class BalanceOptimizationTests(unittest.TestCase):
+    def test_balance_rows_invalidate_only_affected_battles(self):
+        import shutil
+        from balance_cache import prepare_cache
+        root = Path(__file__).resolve().parent
+        with tempfile.TemporaryDirectory() as directory:
+            copy = Path(directory) / "src"
+            copy.mkdir()
+            for source in root.glob("*.py"):
+                shutil.copy(source, copy / source.name)
+            path = Path(directory) / "cache.sqlite3"
+            calls = []
+
+            def run(cache, character, rune):
+                return cached_batch(cache, ["win_only_v2", character, rune], [0],
+                                    lambda seed: calls.append((character, rune)) or True,
+                                    balance_scope=((character,), (rune,)))
+
+            cache = prepare_cache(path, source_root=copy)
+            run(cache, "soul", "thorns")
+            run(cache, "logan", "amplify")
+            tuning = copy / "balance_parameters.py"
+            tuning.write_text(tuning.read_text().replace('"reflect": 25', '"reflect": 20'))
+            updated = prepare_cache(path, source_root=copy)
+            self.assertEqual(cache[1]["win_only_v2"], updated[1]["win_only_v2"])
+            run(updated, "soul", "thorns")
+            run(updated, "logan", "amplify")
+            self.assertEqual(calls, [("soul", "thorns"), ("logan", "amplify"), ("soul", "thorns")])
+
+            tuning.write_text(tuning.read_text().replace('"soul": (100, 20', '"soul": (105, 20'))
+            updated = prepare_cache(path, source_root=copy)
+            run(updated, "soul", "thorns")
+            run(updated, "logan", "amplify")
+            self.assertEqual(len(calls), 4)
+
+            tuning.write_text(tuning.read_text().replace('"stun_chance": 40', '"stun_chance": 35'))
+            updated = prepare_cache(path, source_root=copy)
+            run(updated, "tsunade", "thorns")
+            run(updated, "logan", "amplify")
+            self.assertEqual(len(calls), 5)
+
+            with (copy / "two_tone.py").open("a") as stream:
+                stream.write("\n# Shared engine change\n")
+            updated = prepare_cache(path, source_root=copy)
+            run(updated, "logan", "amplify")
+            self.assertEqual(len(calls), 6)
+
+    def test_nonliteral_tuning_falls_back_to_whole_file(self):
+        import shutil
+        from balance_cache import _balance_values, source_fingerprint
+        root = Path(__file__).resolve().parent
+        with tempfile.TemporaryDirectory() as directory:
+            copy = Path(directory)
+            for source in root.glob("*.py"):
+                shutil.copy(source, copy / source.name)
+            tuning = copy / "balance_parameters.py"
+            with tuning.open("a") as stream:
+                stream.write("\nEXTRA = 1\n")
+            self.assertIsNone(_balance_values(copy))
+            before = source_fingerprint(copy, "win_only_v2")
+            tuning.write_text(tuning.read_text().replace('"reflect": 25', '"reflect": 20'))
+            self.assertNotEqual(before, source_fingerprint(copy, "win_only_v2"))
+
     def test_cache_reuses_seeds_and_separates_jobs(self):
         with tempfile.TemporaryDirectory() as directory:
             cache = prepare_cache(Path(directory) / "cache.sqlite3")

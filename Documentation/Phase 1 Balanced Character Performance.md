@@ -6,7 +6,7 @@ Run `python phase1_balance_benchmark.py` for the unified character and Rune rati
 
 The benchmark selects a shared pool of connected teams that maximizes total synergy while distributing appearances evenly. With the seven-character roster, nine teams provide 36 slots. Six characters receive five rated appearances and one receives six. Every appearance counts toward the corresponding character’s rating.
 
-The benchmark tests up to five full and five mixed Rune builds, with up to three stat allocations per wearer and formation. Selection chooses the best stat allocation for each build and the winning build for each formation. Scoring uses separate seeds.
+The benchmark selects up to five full and five mixed Rune builds per character using synergy across their selected formations. Every shortlisted build is tested in every one of those formations, with up to three stat allocations per wearer and formation. Selection chooses the best stat allocation for each build and the winning build for each formation. Scoring uses separate seeds.
 
 Use `--no-cache` for a fresh run. Use `--view character` or `--view runes` to display a specific view. See the [Rune Synergy Standard](Rune%20Synergy%20Standard.md) for details.
 

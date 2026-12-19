@@ -8,15 +8,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
+from balance_parameters import CHARACTER_STATS, CHARACTER_TUNING
 from functools import lru_cache
 import random
 from typing import Any, Iterable
 from rune_combat import RuneCombatMixin
 
 LUNA_EXPOSED_MAX_STACKS = 2
-LUNA_EXPOSED_VULNERABILITY_PERCENT = 20
+LUNA_EXPOSED_VULNERABILITY_PERCENT = CHARACTER_TUNING["luna"]["exposed_vulnerability"]
 LUNA_EXPOSED_DURATION = 2
-LOGAN_BLOOD_VITALITY_PERCENT = 5
+LOGAN_BLOOD_VITALITY_PERCENT = CHARACTER_TUNING["logan"]["vitality"]
 
 
 @lru_cache(maxsize=32768)
@@ -267,45 +268,45 @@ class UnitState:
 
 
 def soul_spec(unit_id: str = "soul") -> UnitSpec:
-    return UnitSpec(unit_id, "Soul", "ally", Stats(100, 20, 4, 4, 20),
+    return UnitSpec(unit_id, "Soul", "ally", Stats(*CHARACTER_STATS["soul"]),
                     character="soul", basic_damage_type="true",
-                    basic_multiplier_quarters=3)
+                    basic_multiplier_quarters=CHARACTER_TUNING["soul"]["basic_quarters"])
 
 
 def dawn_spec(unit_id: str = "dawn") -> UnitSpec:
-    return UnitSpec(unit_id, "Dawn", "ally", Stats(50, 30, 2, 6, 20),
-                    character="dawn", ultimate_cost=80, basic_damage_type="magical",
-                    basic_multiplier_quarters=4)
+    return UnitSpec(unit_id, "Dawn", "ally", Stats(*CHARACTER_STATS["dawn"]),
+                    character="dawn", ultimate_cost=CHARACTER_TUNING["dawn"]["ultimate_cost"], basic_damage_type="magical",
+                    basic_multiplier_quarters=CHARACTER_TUNING["dawn"]["basic_quarters"])
 
 
 def dylan_spec(unit_id: str = "dylan") -> UnitSpec:
-    return UnitSpec(unit_id, "Dylan", "ally", Stats(50, 35, 2, 2, 35),
+    return UnitSpec(unit_id, "Dylan", "ally", Stats(*CHARACTER_STATS["dylan"]),
                     character="dylan", basic_damage_type="physical",
-                    basic_multiplier_quarters=3)
+                    basic_multiplier_quarters=CHARACTER_TUNING["dylan"]["basic_quarters"])
 
 
 def luna_spec(unit_id: str = "luna") -> UnitSpec:
-    return UnitSpec(unit_id, "Luna", "ally", Stats(75, 20, 3, 3, 35),
+    return UnitSpec(unit_id, "Luna", "ally", Stats(*CHARACTER_STATS["luna"]),
                     character="luna", basic_damage_type="mixed",
-                    basic_multiplier_quarters=3)
+                    basic_multiplier_quarters=CHARACTER_TUNING["luna"]["basic_quarters"])
 
 
 def logan_spec(unit_id: str = "logan") -> UnitSpec:
-    return UnitSpec(unit_id, "Logan", "ally", Stats(100, 10, 4, 4, 30),
+    return UnitSpec(unit_id, "Logan", "ally", Stats(*CHARACTER_STATS["logan"]),
                     character="logan", basic_damage_type="magical",
-                    basic_multiplier_quarters=2)
+                    basic_multiplier_quarters=CHARACTER_TUNING["logan"]["basic_quarters"])
 
 
 def lily_spec(unit_id: str = "lily") -> UnitSpec:
-    return UnitSpec(unit_id, "Lily", "ally", Stats(100, 15, 3, 5, 25),
+    return UnitSpec(unit_id, "Lily", "ally", Stats(*CHARACTER_STATS["lily"]),
                     character="lily", basic_damage_type="magical",
-                    basic_multiplier_quarters=2, magical_penetration_percent=25)
+                    basic_multiplier_quarters=CHARACTER_TUNING["lily"]["basic_quarters"], magical_penetration_percent=CHARACTER_TUNING["lily"]["magical_penetration"])
 
 
 def tsunade_spec(unit_id: str = "tsunade") -> UnitSpec:
-    return UnitSpec(unit_id, "Tsunade", "ally", Stats(150, 25, 5, 3, 5),
+    return UnitSpec(unit_id, "Tsunade", "ally", Stats(*CHARACTER_STATS["tsunade"]),
                     character="tsunade", basic_damage_type="physical",
-                    basic_multiplier_quarters=3)
+                    basic_multiplier_quarters=CHARACTER_TUNING["tsunade"]["basic_quarters"])
 
 
 def enemy_spec(unit_id: str, name: str, stats: Stats, *,
@@ -1128,7 +1129,7 @@ class _BattleCore:
                 self._emit("status.refreshed", "tsunade.thrash.attack_boost",
                            actor.spec.unit_id, actor.spec.unit_id,
                            ["domain.status", "effect.buff", "effect.attack_boost"],
-                           amount={"percent": 20, "maximum_stacks": 2},
+                           amount={"percent": CHARACTER_TUNING["tsunade"]["attack_boost"], "maximum_stacks": 2},
                            state_change={"field": "attack_boost_duration", "before": before, "after": 2},
                            duration={"value": 2, "unit": "target_turns", "tick_at": "turn_end", "remaining": 2},
                            caused_by=[cause], effect_instance_id=boost.instance_id)
@@ -1136,11 +1137,11 @@ class _BattleCore:
         instance = f"evt_{self.sequence + 1:05d}"
         before = actor.effective_attack
         actor.timed_attack_boosts.append(TimedAttackBoostState(
-            20, 2, instance, actor.spec.unit_id,
+            CHARACTER_TUNING["tsunade"]["attack_boost"], 2, instance, actor.spec.unit_id,
             self.turn_counter if self.active_actor_id == actor.spec.unit_id else -1))
         self._emit("status.applied", "tsunade.thrash.attack_boost", actor.spec.unit_id,
                    actor.spec.unit_id, ["domain.status", "effect.buff", "effect.attack_boost"],
-                   amount={"percent": 20, "maximum_stacks": 2}, state_change={"field": "effective_attack",
+                   amount={"percent": CHARACTER_TUNING["tsunade"]["attack_boost"], "maximum_stacks": 2}, state_change={"field": "effective_attack",
                    "before": before, "after": actor.effective_attack},
                    duration={"value": 2, "unit": "target_turns", "tick_at": "turn_end",
                              "remaining": 2}, caused_by=[cause], effect_instance_id=instance)
@@ -1529,7 +1530,7 @@ class _BattleCore:
         if actor.spec.character == "soul":
             n = actor.enhance_stacks
             targets = self._soul_basic_targets(target_id)
-            quarters = 3 * (1 + n)
+            quarters = CHARACTER_TUNING["soul"]["basic_quarters"] * (1 + n)
             self._attack(actor, targets, "true", quarters,
                          mechanic_id="soul.basic_attack", distribution="full",
                          target_shape="single" if n < 3 else "blast" if n < 5 else "aoe")
@@ -1553,7 +1554,7 @@ class _BattleCore:
             self._change_sp(1, "soul.basic_attack", actor.spec.unit_id)
         elif actor.spec.character == "dawn":
             target_ids = self._selected_targets(actor, "enemy", target_id)
-            multiplier = 4
+            multiplier = CHARACTER_TUNING["dawn"]["basic_quarters"]
             self._attack(actor, target_ids, "magical", multiplier,
                          mechanic_id="dawn.basic_attack", distribution="full",
                          target_shape="single")
@@ -1562,7 +1563,7 @@ class _BattleCore:
             self._change_sp(1, "dawn.basic_attack", actor.spec.unit_id)
         elif actor.spec.character == "dylan":
             targets = self._blast_targets(target_id)
-            multiplier = 3
+            multiplier = CHARACTER_TUNING["dylan"]["basic_quarters"]
             self._attack(actor, targets, "physical", multiplier,
                          mechanic_id="dylan.basic_attack", distribution="full",
                          target_shape="blast")
@@ -1570,26 +1571,26 @@ class _BattleCore:
             self._change_energy(actor, 10, "dylan.basic_attack")
             self._change_sp(1, "dylan.basic_attack", actor.spec.unit_id)
         elif actor.spec.character == "lily":
-            self._attack(actor, self._living_ids("enemy"), "magical", 2,
+            self._attack(actor, self._living_ids("enemy"), "magical", CHARACTER_TUNING["lily"]["basic_quarters"],
                          mechanic_id="lily.basic_attack", distribution="full", target_shape="aoe")
             self._consume_basic_buff(actor)
             self._change_energy(actor, 10, "lily.basic_attack")
             self._change_sp(1, "lily.basic_attack", actor.spec.unit_id)
         elif actor.spec.character == "tsunade":
             targets = self._selected_targets(actor, "enemy", target_id)
-            self._attack(actor, targets, "physical", 3, mechanic_id="tsunade.basic_attack",
+            self._attack(actor, targets, "physical", CHARACTER_TUNING["tsunade"]["basic_quarters"], mechanic_id="tsunade.basic_attack",
                          distribution="full", target_shape="single")
             self._consume_basic_buff(actor)
             target = self.units[targets[0]]
             if target.alive and not target.stunned_turns:
-                success, event = self._tsunade_roll(actor, "tsunade.basic_attack.stun", 40, targets[0])
+                success, event = self._tsunade_roll(actor, "tsunade.basic_attack.stun", CHARACTER_TUNING["tsunade"]["stun_chance"], targets[0])
                 if success:
                     self.apply_stun(targets[0], 1, actor.spec.unit_id, caused_by=[event])
             self._change_energy(actor, 10, "tsunade.basic_attack")
             self._change_sp(1, "tsunade.basic_attack", actor.spec.unit_id)
         elif actor.spec.character == "logan":
             targets = self._blast_targets(target_id)
-            self._attack(actor, targets, "magical", 2,
+            self._attack(actor, targets, "magical", CHARACTER_TUNING["logan"]["basic_quarters"],
                          mechanic_id="logan.basic_attack", distribution="full",
                          target_shape="blast")
             self._consume_basic_buff(actor)
@@ -1597,7 +1598,7 @@ class _BattleCore:
             self._change_sp(1, "logan.basic_attack", actor.spec.unit_id)
         elif actor.spec.character == "luna":
             targets = self._living_ids("enemy")
-            multiplier = 3
+            multiplier = CHARACTER_TUNING["luna"]["basic_quarters"]
             self._attack(actor, targets, "mixed", multiplier,
                          mechanic_id="luna.basic_attack", distribution="distributed",
                          target_shape="aoe")
@@ -1623,11 +1624,11 @@ class _BattleCore:
         if not targets:
             raise ValueError("Arcane Acid requires a living enemy")
         self._change_sp(-1, "lily.arcane_acid", actor.spec.unit_id)
-        action = self._attack(actor, targets, "magical", 3, mechanic_id="lily.arcane_acid",
+        action = self._attack(actor, targets, "magical", CHARACTER_TUNING["lily"]["skill_quarters"], mechanic_id="lily.arcane_acid",
                               distribution="full", target_shape="aoe")
         for uid in targets:
             if self.units[uid].alive:
-                self.apply_shred(uid, 25, 2, actor.spec.unit_id, kind="magical",
+                self.apply_shred(uid, CHARACTER_TUNING["lily"]["shred"], 2, actor.spec.unit_id, kind="magical",
                                  mechanic_id="lily.arcane_acid.shred", caused_by=[action])
         self._change_energy(actor, 20, "lily.arcane_acid")
 
@@ -1636,9 +1637,9 @@ class _BattleCore:
             raise ValueError("Not enough Skill Points")
         targets = self._blast_targets(target_id)
         self._change_sp(-1, "tsunade.body_slam", actor.spec.unit_id)
-        attack = self._attack(actor, targets, "physical", 4, mechanic_id="tsunade.body_slam",
+        attack = self._attack(actor, targets, "physical", CHARACTER_TUNING["tsunade"]["skill_quarters"], mechanic_id="tsunade.body_slam",
                               distribution="full", target_shape="blast")
-        success, event = self._tsunade_roll(actor, "tsunade.body_slam.shred", 40)
+        success, event = self._tsunade_roll(actor, "tsunade.body_slam.shred", CHARACTER_TUNING["tsunade"]["shred_chance"])
         if success:
             for uid in targets:
                 target = self.units[uid]
@@ -1650,12 +1651,12 @@ class _BattleCore:
                         stack.remaining_turns = 2
                         self._emit("status.refreshed", "tsunade.body_slam.shred", actor.spec.unit_id, uid,
                                    ["domain.status", "effect.debuff", "effect.shred", "effect.physical_shred"],
-                                   amount={"shred_kind": "physical", "shred_percent": 25, "maximum_stacks": 2},
+                                   amount={"shred_kind": "physical", "shred_percent": CHARACTER_TUNING["tsunade"]["shred"], "maximum_stacks": 2},
                                    state_change={"field": "shred_duration", "before": before, "after": 2},
                                    duration={"value": 2, "unit": "target_turns", "tick_at": "turn_start", "remaining": 2},
                                    caused_by=[attack, event], effect_instance_id=stack.instance_id)
                 elif target.alive:
-                    self.apply_shred(uid, 25, 2, actor.spec.unit_id, kind="physical",
+                    self.apply_shred(uid, CHARACTER_TUNING["tsunade"]["shred"], 2, actor.spec.unit_id, kind="physical",
                                      mechanic_id="tsunade.body_slam.shred", caused_by=[attack, event],
                                      stack_group="tsunade.body_slam.shred")
         self._change_energy(actor, 20, "tsunade.body_slam")
@@ -1666,7 +1667,7 @@ class _BattleCore:
         if target_id not in self._living_ids("enemy"):
             raise ValueError("First Strike requires a living enemy target")
         target = self.units[target_id]
-        multiplier_quarters = 4 if target.marks.get("lethality", 0) else 8
+        multiplier_quarters = CHARACTER_TUNING["dylan"]["first_strike_marked_quarters" if target.marks.get("lethality", 0) else "first_strike_unmarked_quarters"]
         self._change_sp(-1, "dylan.first_strike", actor.spec.unit_id)
         self._attack(actor, [target_id], "physical", multiplier_quarters,
                      mechanic_id="dylan.first_strike", distribution="full",
@@ -1680,7 +1681,7 @@ class _BattleCore:
         if not targets:
             raise ValueError("Exposed requires at least one living enemy")
         self._change_sp(-1, "luna.exposed", actor.spec.unit_id)
-        action_id = self._attack(actor, targets, "mixed", 4,
+        action_id = self._attack(actor, targets, "mixed", CHARACTER_TUNING["luna"]["skill_quarters"],
                                  mechanic_id="luna.exposed", distribution="distributed",
                                  target_shape="aoe")
         for target_id in targets:
@@ -1803,7 +1804,7 @@ class _BattleCore:
         action_id = self._emit("action.resolved", "dawn.sponsor", actor.spec.unit_id,
                                target_id, ["domain.status", "effect.buff", "trigger.action"],
                                amount={"outcome": "applied"})
-        self.apply_basic_amplification(target_id, 100, actor.spec.unit_id,
+        self.apply_basic_amplification(target_id, CHARACTER_TUNING["dawn"]["sponsor"], actor.spec.unit_id,
                                        mechanic_id="dawn.sponsor", caused_by=[action_id])
         self._change_energy(actor, 20, "dawn.sponsor")
         self._change_sp(1, "dawn.sponsor", actor.spec.unit_id)
@@ -1841,7 +1842,7 @@ class _BattleCore:
             if not targets:
                 raise ValueError("Lethal Slash requires at least one living enemy")
             self._change_energy(actor, -actor.spec.ultimate_cost, "soul.lethal_slash")
-            action_id = self._attack(actor, targets, "true", 5,
+            action_id = self._attack(actor, targets, "true", CHARACTER_TUNING["soul"]["ultimate_quarters"],
                          mechanic_id="soul.lethal_slash", distribution="full",
                          trigger_follow_up=False, target_shape="aoe")
             before = actor.follow_up_charges
@@ -1896,7 +1897,7 @@ class _BattleCore:
             if not targets:
                 raise ValueError("Ambush requires at least one living enemy")
             self._change_energy(actor, -actor.spec.ultimate_cost, "dylan.ambush")
-            action_id = self._attack(actor, targets, "physical", 5,
+            action_id = self._attack(actor, targets, "physical", CHARACTER_TUNING["dylan"]["ultimate_quarters"],
                                      mechanic_id="dylan.ambush", distribution="full",
                                      target_shape="aoe")
             before = actor.action_progress
@@ -1920,7 +1921,7 @@ class _BattleCore:
             if not targets:
                 raise ValueError("Primordial Energy requires a living enemy")
             self._change_energy(actor, -actor.spec.ultimate_cost, "lily.primordial_energy")
-            action = self._attack(actor, targets, "magical", 5, mechanic_id="lily.primordial_energy",
+            action = self._attack(actor, targets, "magical", CHARACTER_TUNING["lily"]["ultimate_quarters"], mechanic_id="lily.primordial_energy",
                                   distribution="full", target_shape="aoe")
             self._lily_amplify(actor, action)
         elif actor.spec.character == "tsunade":
@@ -1928,9 +1929,9 @@ class _BattleCore:
             if not targets:
                 raise ValueError("Thrash requires at least one living enemy")
             self._change_energy(actor, -actor.spec.ultimate_cost, "tsunade.thrash")
-            attack = self._attack(actor, targets, "physical", 5, mechanic_id="tsunade.thrash",
+            attack = self._attack(actor, targets, "physical", CHARACTER_TUNING["tsunade"]["ultimate_quarters"], mechanic_id="tsunade.thrash",
                                   distribution="full", target_shape="aoe")
-            success, event = self._tsunade_roll(actor, "tsunade.thrash.attack_boost", 40,
+            success, event = self._tsunade_roll(actor, "tsunade.thrash.attack_boost", CHARACTER_TUNING["tsunade"]["boost_chance"],
                                                  actor.spec.unit_id)
             if success and actor.alive:
                 self._tsunade_boost(actor, event)
@@ -1939,14 +1940,14 @@ class _BattleCore:
             if not targets:
                 raise ValueError("Blood Thirst requires at least one living enemy")
             self._change_energy(actor, -actor.spec.ultimate_cost, "logan.blood_thirst")
-            action = self._attack(actor, targets, "magical", 5,
+            action = self._attack(actor, targets, "magical", CHARACTER_TUNING["logan"]["ultimate_quarters"],
                                   mechanic_id="logan.blood_thirst", distribution="full",
                                   target_shape="aoe")
             if actor.alive:
                 self._blood_vitality(actor)
                 if "logan.blood_thirst.taunt" not in actor.spec.disabled_mechanics:
                     for uid in self._living_ids("enemy"):
-                        self.apply_taunt(uid, 25, 3, actor.spec.unit_id, refresh=True,
+                        self.apply_taunt(uid, CHARACTER_TUNING["logan"]["taunt"], CHARACTER_TUNING["logan"]["taunt_turns"], actor.spec.unit_id, refresh=True,
                                          caused_by=[action])
         elif actor.spec.character == "luna":
             if not self._living_ids("enemy"):
@@ -1983,7 +1984,7 @@ class _BattleCore:
             state_change={"field": "meteor_shower_charges", "before": before,
                           "after": actor.meteor_shower_charges},
             caused_by=caused_by)
-        self._attack(actor, targets, "mixed", 2,
+        self._attack(actor, targets, "mixed", CHARACTER_TUNING["luna"]["meteor_quarters"],
                      mechanic_id="luna.meteor_shower", distribution="distributed",
                      target_shape="aoe", caused_by=[*caused_by, charge_event])
         if actor.meteor_shower_charges == 0:
@@ -2303,7 +2304,7 @@ class _BattleCore:
                    amount={"resource": "follow_up_charges", "spent": 1},
                    state_change={"field": "follow_up_charges", "before": before,
                                  "after": soul.follow_up_charges}, caused_by=[caused_by])
-        self._attack(soul, targets, "true", 1, mechanic_id="soul.follow_up",
+        self._attack(soul, targets, "true", CHARACTER_TUNING["soul"]["follow_up_quarters"], mechanic_id="soul.follow_up",
                      distribution="full" if len(targets) == 1 else "distributed",
                      target_shape="single" if len(targets) == 1 else "aoe",
                      trigger_follow_up=False, caused_by=[caused_by])

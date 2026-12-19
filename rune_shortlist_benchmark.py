@@ -10,7 +10,7 @@ from phase1_balance_benchmark import FULL_TEST_SEEDS, formation_contexts
 from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS, rank_ratings, ranked_character_ratings
 from rating_runner import TEST_PROFILES, run_weighted_battle
 from rune_benchmark import encounter_tier
-from rune_synergy import ranked_sets, recommend_team, stat_shortlist, synergy_runes
+from rune_synergy import shared_ranked_sets, recommend_team, stat_shortlist, synergy_runes
 from runes import Rune, STAT_NAMES, equip_runes
 
 
@@ -40,8 +40,9 @@ def _battle_batch(job):
             raise RuntimeError("Incomplete shortlist battle")
         return result["outcome"] == "ally_victory"
 
-    values = cached_batch(cache, ["win_only_v1", team, loadouts, override, label, profile],
-                          seeds, battle)
+    equipped_runes = {rune for name in team for rune in loadouts[name]}
+    values = cached_batch(cache, ["win_only_v2", team, loadouts, override, label, profile],
+                          seeds, battle, balance_scope=(team, equipped_runes))
     return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), sum(values), len(values)
 
 
@@ -147,7 +148,9 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
     contexts = formation_contexts(max_formations)
     teams = sorted({team for group in contexts.values() for team in group})
     baseline = {team: recommend_team(team) for team in teams}
-    candidates = {(n, team): ranked_sets(n, team, limit=5, separate=True)
+    shared_builds = {n: shared_ranked_sets(n, group, limit=5)
+                     for n, group in contexts.items() if group}
+    candidates = {(n, team): shared_builds[n]
                   for n, group in contexts.items() for team in group}
     layouts = {n: stat_shortlist(n, stat_count) for n in contexts}
     # Reuse identical complete team loadouts across wearers and candidates.
@@ -232,9 +235,10 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
     configurations = summarize_runes(details)
     rune_results = {"seeds": scoring_seeds, "ratings": rune_rating_table(configurations),
                     "formations": contexts, "configurations": configurations,
+                    "shared_shortlist": True,
                     "method": "Overall wins across all encounters score each build's stat allocation "
                               "selected on selection seeds and scored on independent seeds. "
-                              "Builds can have different formation coverage."}
+                              "Every shortlisted build covers the same formations for its wearer."}
     ratings = ranked_character_ratings(ratings)
     # Selection remains based on selection seeds. Present scored candidates by
     # their final win rate and retain the selection rank for auditability.
@@ -258,7 +262,8 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
             "character_ratings": ratings, "rune_results": rune_results, "candidate_results": details,
             "method": "A shared pool maximizes total synergy with evenly capped appearances. "
                       "Every selected appearance counts toward its character rating. Up to five full "
-                      "and five mixed builds are ranked separately. Builds and stats are selected "
+                      "and five mixed builds are synergy-ranked once per character across all their teams. "
+                      "Builds and stats are selected "
                       "on selection seeds. Each build's selected stats are scored on disjoint seeds."}
 
 

@@ -101,8 +101,9 @@ def view(report, name):
         configs = rune_configurations_by_win_rate(runes["configurations"])
         runes["configurations"] = configs
         runes["ratings"] = rune_rating_table(configs)
-        runes["method"] = ("Overall win rate across all encounters, scored using independent seeds. "
-                           "Builds can have different formation coverage.")
+        coverage = ("Every shortlisted build covers the same formations for its wearer."
+                    if runes.get("shared_shortlist") else "Builds can have different formation coverage.")
+        runes["method"] = "Overall win rate across all encounters, scored using independent seeds. " + coverage
         report["rune_results"] = runes
     report = _without_tier_scores(report)
     if name == "character":

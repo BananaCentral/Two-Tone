@@ -2,9 +2,9 @@
 
 ## Team loadouts
 
-The full benchmark equips every team member with four Runes. Tag affinities shortlist up to five legal four-piece builds and five legal two-plus-two builds separately per wearer and formation. Each build is tested with up to three stat allocations on selection seeds. Only its best stat allocation needs scoring battles. Other allies retain their recommended loadouts during that comparison.
+The full benchmark equips every team member with four Runes. Tag affinities shortlist up to five legal four-piece builds and five legal two-plus-two builds once per wearer across all of their selected formations. Every shortlisted build is tested in each of those formations. Each build is tested with up to three stat allocations on selection seeds. Only its best stat allocation needs scoring battles. Other allies retain their recommended loadouts during that comparison.
 
-Rune trigger compatibility is checked first. Each matching kit or teammate affinity contributes one vote. A full set contributes two copies of its affinity score, while a mixed set contributes one score from each set. Distinct matched links break ties, followed by stable Rune IDs.
+Rune trigger compatibility is checked first. Each matching kit or teammate affinity contributes one vote per formation. Scores are summed across the wearer's selected formations. A full set contributes two copies of its affinity score per formation, while a mixed set contributes one score from each set. Distinct matched links across formations break ties, followed by stable Rune IDs. Battle results do not influence the synergy shortlist.
 
 ## Rune stats
 
@@ -22,7 +22,7 @@ Thorns gains affinities when the wearer can Shield themselves, Taunt, increase t
 
 ## Full benchmark
 
-Run `python phase1_balance_benchmark.py` to test up to five tag-ranked full builds, five tag-ranked mixed builds, and three distinct stat allocations per wearer and formation. Each candidate replaces only that wearer's build and stats. The other three allies retain their recommended, fully equipped loadouts. Identical team loadouts share battles. A shared pool of connected teams maximizes total synergy subject to even appearance limits. Every selected appearance counts toward each member’s rating. With seven characters, nine four-person teams give six characters five appearances and one character six. All six appearances count for that character. Use `--stat-count 1` or `--stat-count 2` for a smaller comparison.
+Run `python phase1_balance_benchmark.py` to test up to five tag-ranked full builds, five tag-ranked mixed builds, and three distinct stat allocations per wearer and formation. Each candidate replaces only that wearer's build and stats. The same shortlist is used in every formation for that wearer. The other three allies retain their recommended, fully equipped loadouts. Identical team loadouts share battles. A shared pool of connected teams maximizes total synergy subject to even appearance limits. Every selected appearance counts toward each member’s rating. With seven characters, nine four-person teams give six characters five appearances and one character six. All six appearances count for that character. Use `--stat-count 1` or `--stat-count 2` for a smaller comparison.
 
 The shortlist caches individual seeds by default in `.cache/equal-stat-shortlist.sqlite3`. Use `--no-cache` for a fresh run or `--cache-path` to choose another database. Worker count defaults to the available CPU budget, capped at eight. Workers return aggregated results while the cache retains individual seeds. The full benchmark defaults to 20 seeds.
 

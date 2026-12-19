@@ -116,6 +116,30 @@ def ranked_sets(character, team, limit=5, *, separate=False):
     return tuple(sorted(choices, key=rank)[:limit])
 
 
+def shared_ranked_sets(character, teams, limit=5):
+    """Shortlist full and mixed builds once across all of a character's teams."""
+    if limit < 1:
+        raise ValueError("The shortlist limit must be positive")
+    teams = tuple(sorted(set(teams)))
+    if not teams or any(character not in team for team in teams):
+        raise ValueError("Provide at least one team containing the character")
+    names = sorted(r for r in RUNES if rune_compatibility(character, [r] * 4))
+    if not names:
+        raise ValueError(f"No compatible Rune affinity for {character}")
+    links = {r: [affinity_links(character, team, r) for team in teams] for r in names}
+
+    def rank(build):
+        first, second = build[0], build[2]
+        votes = sum(len(a) + len(b) for a, b in zip(links[first], links[second]))
+        coverage = sum(len({(r, link) for r in (first, second) for link in links[r][i]})
+                       for i in range(len(teams)))
+        return (-votes, -coverage, build)
+
+    full = [(r,) * 4 for r in names]
+    mixed = [(a, a, b, b) for a, b in combinations(names, 2)]
+    return tuple(sorted(sorted(full, key=rank)[:limit] + sorted(mixed, key=rank)[:limit], key=rank))
+
+
 def recommend_sets(character, team):
     """Return the highest-ranked tag recommendation."""
     return ranked_sets(character, team, limit=1)[0]

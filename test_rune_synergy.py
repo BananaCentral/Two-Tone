@@ -1,12 +1,28 @@
 import unittest
 
-from content_tags import CHARACTERS, RUNES
-from rune_synergy import AFFINITIES, affinity_links, ranked_sets, recommend_team, stat_layout, stat_preferences, stat_shortlist, synergy_runes
+from content_tags import CHARACTERS, RUNES, rune_compatibility
+from rune_synergy import AFFINITIES, affinity_links, ranked_sets, shared_ranked_sets, recommend_team, stat_layout, stat_preferences, stat_shortlist, synergy_runes
 from runes import Rune, STAT_NAMES, equip_runes
 from rating_report import CHARACTER_FACTORIES
 
 
 class RuneSynergyTests(unittest.TestCase):
+    def test_shared_shortlist_is_legal_and_order_independent(self):
+        from phase1_balance_benchmark import formation_contexts
+        contexts = formation_contexts()
+        for name, teams in contexts.items():
+            builds = shared_ranked_sets(name, teams)
+            self.assertEqual(builds, shared_ranked_sets(name, list(reversed(teams)) + teams))
+            self.assertEqual(len(set(builds)), 10)
+            self.assertEqual(sum(b[0] == b[2] for b in builds), 5)
+            self.assertTrue(all(rune_compatibility(name, b) for b in builds))
+        with self.assertRaises(ValueError):
+            shared_ranked_sets("logan", [])
+        with self.assertRaises(ValueError):
+            shared_ranked_sets("logan", [("dawn", "soul", "luna", "dylan")])
+        with self.assertRaises(ValueError):
+            shared_ranked_sets("logan", contexts["logan"], limit=0)
+
     def test_logan_thorns_unity_is_covered_in_current_formations(self):
         from phase1_balance_benchmark import formation_contexts
         for team in formation_contexts()["logan"]:

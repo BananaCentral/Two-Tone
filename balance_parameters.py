@@ -1,0 +1,41 @@
+"""Numeric balance settings. Keep this module limited to literal dictionaries.
+
+Changes to a row invalidate cached battles using that character or Rune.
+Shared combat rules and code changes still invalidate the wider cache.
+"""
+
+CHARACTER_STATS = {
+    "soul": (100, 20, 4, 4, 20),
+    "dawn": (50, 30, 2, 6, 20),
+    "dylan": (50, 35, 2, 2, 35),
+    "luna": (75, 20, 3, 3, 35),
+    "logan": (100, 10, 4, 4, 30),
+    "lily": (100, 15, 3, 5, 25),
+    "tsunade": (150, 25, 5, 3, 5),
+}
+
+RUNE_TUNING = {
+    "amplify": {"cooldown": 1, "basic_amplification": 50},
+    "recycle": {"cooldown": 2, "skill_points": 2},
+    "aftermath": {"cooldown": 1, "echo": 50},
+    "unity": {"cooldown": 1, "advance": 25},
+    "dark_matter": {"cooldown": 0, "delay": 100},
+    "eternal_sun": {"cooldown": 1, "energy": 10},
+    "thorns": {"cooldown": 1, "shield": 10, "reflect": 25},
+}
+
+CHARACTER_TUNING = {
+    "soul": {"basic_quarters": 3, "follow_up_quarters": 1, "ultimate_quarters": 5},
+    "dawn": {"basic_quarters": 4, "sponsor": 100, "ultimate_cost": 80},
+    "dylan": {"basic_quarters": 3, "first_strike_marked_quarters": 4,
+              "first_strike_unmarked_quarters": 8, "ultimate_quarters": 5},
+    "luna": {"basic_quarters": 3, "skill_quarters": 4, "exposed_vulnerability": 20,
+             "meteor_quarters": 2},
+    "logan": {"basic_quarters": 2, "ultimate_quarters": 5, "vitality": 5,
+              "taunt": 25, "taunt_turns": 3},
+    "lily": {"basic_quarters": 2, "skill_quarters": 3, "ultimate_quarters": 5,
+             "magical_penetration": 25, "shred": 25},
+    "tsunade": {"basic_quarters": 3, "skill_quarters": 4, "ultimate_quarters": 5,
+               "stun_chance": 40, "shred_chance": 40, "shred": 25,
+               "boost_chance": 40, "attack_boost": 20},
+}

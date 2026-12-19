@@ -8,7 +8,56 @@ from pathlib import Path
 import sqlite3
 import sys
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
+
+
+def _balance_values(root):
+    """Read only literal tuning data. Unknown code falls back to whole-file hashing."""
+    try:
+        tree = ast.parse((Path(root) / "balance_parameters.py").read_text())
+        values = {}
+        for node in tree.body:
+            if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                continue
+            if (not isinstance(node, ast.Assign) or len(node.targets) != 1
+                    or not isinstance(node.targets[0], ast.Name)):
+                return None
+            name = node.targets[0].id
+            if name not in {"CHARACTER_STATS", "CHARACTER_TUNING", "RUNE_TUNING"} or name in values:
+                return None
+            values[name] = ast.literal_eval(node.value)
+        if set(values) != {"CHARACTER_STATS", "CHARACTER_TUNING", "RUNE_TUNING"}:
+            return None
+        stats, kits, runes = values["CHARACTER_STATS"], values["CHARACTER_TUNING"], values["RUNE_TUNING"]
+        if not isinstance(stats, dict) or not isinstance(runes, dict):
+            return None
+        if any(not isinstance(k, str) or not isinstance(v, (tuple, list)) or len(v) != 5
+               or any(type(n) is not int for n in v) for k, v in stats.items()):
+            return None
+        if not isinstance(kits, dict) or set(kits) != set(stats):
+            return None
+        if any(not isinstance(k, str) or not isinstance(v, dict)
+               or any(not isinstance(field, str) or type(n) is not int for field, n in v.items())
+               for k, v in kits.items()):
+            return None
+        if not isinstance(runes, dict) or any(not isinstance(k, str) or not isinstance(v, dict) or "cooldown" not in v
+               or any(not isinstance(field, str) or type(n) is not int for field, n in v.items())
+               for k, v in runes.items()):
+            return None
+        return values
+    except (OSError, SyntaxError, ValueError, TypeError):
+        return None
+
+
+def _scoped_values(values, characters, runes):
+    if values is None:
+        return None
+    stats, kits, tuning = values["CHARACTER_STATS"], values["CHARACTER_TUNING"], values["RUNE_TUNING"]
+    # Unknown IDs use the complete data so additions cannot produce stale hits.
+    if any(n not in stats for n in characters) or any(n not in tuning for n in runes):
+        return values
+    return {"characters": {n: (stats[n], kits[n]) for n in sorted(set(characters))},
+            "runes": {n: tuning[n] for n in sorted(set(runes))}}
 
 
 def _source_files(root):
@@ -104,7 +153,8 @@ def source_fingerprint(root, kind):
     root = Path(root)
     files = _source_files(root)
     all_digest = _all_sources_digest(files)
-    wrappers = {"win_only_v1": ("rune_shortlist_benchmark", "_battle_batch")}
+    wrappers = {"win_only_v1": ("rune_shortlist_benchmark", "_battle_batch"),
+                "win_only_v2": ("rune_shortlist_benchmark", "_battle_batch")}
     digest = hashlib.sha256(f"{SCHEMA_VERSION}:{sys.version}:{kind}".encode())
     if kind not in wrappers:
         digest.update(all_digest.encode())
@@ -124,7 +174,10 @@ def source_fingerprint(root, kind):
             visited.add(name)
             data = files[name].read_bytes()
             digest.update(name.encode())
-            digest.update(data)
+            if name == "balance_parameters" and kind == "win_only_v2" and _balance_values(root) is not None:
+                digest.update(b"scoped-literal-balance-values-v1")
+            else:
+                digest.update(data)
             imports = _Imports(name)
             imports.visit(ast.parse(data, filename=str(files[name])))
             if imports.dynamic:
@@ -137,13 +190,14 @@ def source_fingerprint(root, kind):
     return digest.hexdigest()
 
 
-def prepare_cache(path):
+def prepare_cache(path, *, source_root=None):
     """Initialize the cache and fingerprint battle dependencies."""
     path = Path(path).resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
-    root = Path(__file__).resolve().parent
+    root = Path(source_root) if source_root else Path(__file__).resolve().parent
     versions = {kind: source_fingerprint(root, kind)
-                for kind in ("win_only_v1", "all")}
+                for kind in ("win_only_v1", "win_only_v2", "all")}
+    versions["balance_values"] = _balance_values(root)
     with closing(sqlite3.connect(path, timeout=60)) as db:
         db.execute("PRAGMA journal_mode=WAL")
         db.execute("""CREATE TABLE IF NOT EXISTS battles (
@@ -153,13 +207,18 @@ def prepare_cache(path):
     return str(path), versions
 
 
-def cached_batch(cache, identity, seeds, compute):
+def cached_batch(cache, identity, seeds, compute, *, balance_scope=None):
     """Compute missing seeds only, preserving the caller's seed order."""
     if cache is None:
         return [compute(seed) for seed in seeds]
     path, versions = cache
     kind = identity[0] if isinstance(identity, (list, tuple)) and identity else "all"
     version = versions.get(kind, versions["all"])
+    if kind == "win_only_v2":
+        values = versions.get("balance_values")
+        scoped = (_scoped_values(values, *balance_scope) if balance_scope
+                  else values)
+        identity = [identity, scoped]
     job = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     seeds = list(seeds)
     with closing(sqlite3.connect(path, timeout=60)) as db:

@@ -4,10 +4,10 @@ Cooldowns block the next N full turns of the wearer, including stunned turns.
 These timing conventions follow the proposed Phase 1 Rune Sets draft.
 """
 from fractions import Fraction
+from balance_parameters import RUNE_TUNING
 
 
-COOLDOWNS = {"amplify": 1, "recycle": 2, "aftermath": 1,
-             "unity": 1, "dark_matter": 0, "eternal_sun": 1, "thorns": 1}
+COOLDOWNS = {name: values["cooldown"] for name, values in RUNE_TUNING.items()}
 
 
 # Public Skill actions that can trigger Eternal Sun.
@@ -36,6 +36,10 @@ class RuneCombatMixin:
 
     def _rune_strength(self, actor, name):
         return dict(actor.spec.rune_set_strengths).get(name, 0)
+
+    def _rune_value(self, actor, name, field):
+        strength = self._rune_strength(actor, name)
+        return (RUNE_TUNING[name][field] * strength + 50) // 100
 
     def _rune_ready(self, actor, name):
         uid = actor.spec.unit_id
@@ -93,7 +97,7 @@ class RuneCombatMixin:
                           if e["event_type"] == "action.resolved"
                           and e["actor_id"] == actor_id), None)
             causes = [cause] if cause else []
-            self._change_energy(actor, 10 * self._rune_strength(actor, "eternal_sun") // 100,
+            self._change_energy(actor, self._rune_value(actor, "eternal_sun", "energy"),
                                 "rune.eternal_sun", caused_by=causes)
             self._rune_cooldown(actor, "eternal_sun", causes)
         return result
@@ -101,7 +105,7 @@ class RuneCombatMixin:
     def _rune_recycle(self, actor):
         if not self._rune_ready(actor, "recycle"):
             return
-        points = self._rune_strength(actor, "recycle") // 50
+        points = self._rune_value(actor, "recycle", "skill_points")
         before = self.skill_points
         self._change_sp(points, "rune.recycle", actor.spec.unit_id)
         if self.skill_points > before:
@@ -127,7 +131,7 @@ class RuneCombatMixin:
         active = self._rune_ready(actor, "amplify")
         if active:
             self.apply_basic_amplification(actor.spec.unit_id,
-                                           self._rune_strength(actor, "amplify") // 2,
+                                           self._rune_value(actor, "amplify", "basic_amplification"),
                                            actor.spec.unit_id, mechanic_id="rune.amplify")
         start = len(self.events)
         result = super()._basic(actor, target_id)
@@ -138,7 +142,7 @@ class RuneCombatMixin:
                           and e["actor_id"] == actor.spec.unit_id
                           and e["mechanic_id"].endswith(".basic_attack")), None)
             if cause:
-                percent = self._rune_strength(actor, "thorns") // 10
+                percent = self._rune_value(actor, "thorns", "shield")
                 shield = round_ratio(actor.spec.stats.hp * percent, 100)
                 self.grant_shield(actor.spec.unit_id, shield, actor.spec.unit_id,
                                   caused_by=[cause], mechanic_id="rune.thorns")
@@ -158,7 +162,7 @@ class RuneCombatMixin:
                 or shield_absorbed <= 0 or not attacker.alive or attacker is defender):
             return
         from two_tone import round_ratio
-        percent = round_ratio(25 * strength, 100)
+        percent = self._rune_value(defender, "thorns", "reflect")
         amount = round_ratio(shield_absorbed * percent, 100)
         if not amount:
             return
@@ -181,7 +185,7 @@ class RuneCombatMixin:
         result = super()._sponsor(actor, target_id)
         self._rune_recycle(actor)
         if target_id != actor.spec.unit_id and self._rune_ready(actor, "unity"):
-            percent = 25 if self._rune_strength(actor, "unity") == 100 else 13
+            percent = self._rune_value(actor, "unity", "advance")
             events = [self._rune_progress(actor, self.units[uid], "unity", percent, 1)
                       for uid in self._living_ids(actor.spec.side)]
             self._rune_cooldown(actor, "unity", events)
@@ -213,7 +217,7 @@ class RuneCombatMixin:
         other_allies = [uid for uid in self._living_ids(actor.spec.side)
                         if uid != actor.spec.unit_id]
         if other_allies and self._rune_ready(actor, "unity"):
-            percent = 25 if self._rune_strength(actor, "unity") == 100 else 13
+            percent = self._rune_value(actor, "unity", "advance")
             events = [self._rune_progress(actor, self.units[uid], "unity", percent, 1)
                       for uid in self._living_ids(actor.spec.side)]
             self._rune_cooldown(actor, "unity", events)
@@ -223,7 +227,7 @@ class RuneCombatMixin:
         active = (mechanic_id in {"dylan.first_strike", "luna.exposed", "tsunade.body_slam", "lily.arcane_acid"}
                   and self._rune_ready(actor, "aftermath"))
         if active:
-            kwargs["echo_percent"] = self._rune_strength(actor, "aftermath") // 2
+            kwargs["echo_percent"] = self._rune_value(actor, "aftermath", "echo")
             kwargs["echo_source_id"] = actor.spec.unit_id
         result = super()._attack(actor, target_ids, damage_type, multiplier_quarters,
                                  mechanic_id=mechanic_id, **kwargs)
@@ -234,7 +238,7 @@ class RuneCombatMixin:
     def _ultimate(self, actor, target_id):
         result = super()._ultimate(actor, target_id)
         if self._rune_ready(actor, "dark_matter"):
-            percent = self._rune_strength(actor, "dark_matter")
+            percent = self._rune_value(actor, "dark_matter", "delay")
             for uid in self._living_ids(self._opposing_side(actor)):
                 if uid in self.dark_matter_immunity:
                     continue

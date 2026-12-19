@@ -10,6 +10,20 @@ from rune_synergy import recommend_team
 
 
 class RuneShortlistBenchmarkTests(unittest.TestCase):
+    def test_each_character_tests_the_same_builds_on_every_formation(self):
+        def batch(job):
+            team, loadouts, override, label, profile, seeds, cache = job
+            return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), len(seeds), len(seeds)
+
+        with patch("rune_shortlist_benchmark._battle_batch", side_effect=batch):
+            report = run_shortlist([0, 1], workers=1, stat_count=1)
+        for formations in report["candidate_results"].values():
+            build_sets = [{tuple(row["sets"]) for row in rows} for rows in formations.values()]
+            self.assertTrue(all(builds == build_sets[0] for builds in build_sets))
+            self.assertEqual(len(build_sets[0]), 10)
+        for build in report["rune_results"]["ratings"].values():
+            self.assertEqual(build["team_count"], len(report["formations"][build["wearer"]]))
+
     def test_worker_aggregates_seed_results(self):
         team = ("dawn", "logan", "luna", "soul")
         def battle(allies, enemies, profile, *, seed, outcome_only):
@@ -54,7 +68,7 @@ class RuneShortlistBenchmarkTests(unittest.TestCase):
             won = int(loadouts["dawn"] == builds[seeds[0]])
             return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), won, 1
         with patch("rune_shortlist_benchmark.formation_contexts", return_value={"dawn": [team]}), \
-             patch("rune_shortlist_benchmark.ranked_sets", return_value=builds), \
+             patch("rune_shortlist_benchmark.shared_ranked_sets", return_value=builds), \
              patch("rune_shortlist_benchmark._battle_batch", side_effect=battle):
             report = run_shortlist([0, 1], workers=1, stat_count=1)
         self.assertEqual(report["character_ratings"]["dawn"]["win_rate"], 0)
@@ -69,7 +83,7 @@ class RuneShortlistBenchmarkTests(unittest.TestCase):
             wins = int(first if seeds[0] == 0 else not first)
             return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), wins, 1
         with patch("rune_shortlist_benchmark.formation_contexts", return_value={"dawn": [team]}), \
-             patch("rune_shortlist_benchmark.ranked_sets", return_value=builds), \
+             patch("rune_shortlist_benchmark.shared_ranked_sets", return_value=builds), \
              patch("rune_shortlist_benchmark._battle_batch", side_effect=battle):
             report = run_shortlist([0, 1], workers=1, stat_count=1)
         rows = report["candidate_results"]["dawn"][",".join(team)]
