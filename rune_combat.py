@@ -12,7 +12,7 @@ COOLDOWNS = {name: values["cooldown"] for name, values in RUNE_TUNING.items()}
 
 # Public Skill actions that can trigger Eternal Sun.
 ETERNAL_SUN_ACTIONS = frozenset({
-    "enhance", "sponsor", "first_strike", "exposed", "blood_shield", "body_slam", "arcane_acid",
+    "enhance", "sponsor", "first_strike", "exposed", "blood_shield", "body_slam", "arcane_acid", "tidal_wave",
 })
 
 
@@ -181,6 +181,11 @@ class RuneCombatMixin:
         self._rune_recycle(actor)
         return result
 
+    def _tidal_wave(self, actor, target_id):
+        result = super()._tidal_wave(actor, target_id)
+        self._rune_recycle(actor)
+        return result
+
     def _sponsor(self, actor, target_id):
         result = super()._sponsor(actor, target_id)
         self._rune_recycle(actor)
@@ -224,7 +229,7 @@ class RuneCombatMixin:
         return result
 
     def _attack(self, actor, target_ids, damage_type, multiplier_quarters, *, mechanic_id, **kwargs):
-        active = (mechanic_id in {"dylan.first_strike", "luna.exposed", "tsunade.body_slam", "lily.arcane_acid"}
+        active = (mechanic_id in {"dylan.first_strike", "luna.exposed", "tsunade.body_slam", "lily.arcane_acid", "angel.tidal_wave"}
                   and self._rune_ready(actor, "aftermath"))
         if active:
             kwargs["echo_percent"] = self._rune_value(actor, "aftermath", "echo")

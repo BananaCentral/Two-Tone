@@ -38,6 +38,7 @@ CATALOG = {
     "effect.damage": "Deals damage",
     "effect.amplification": "Increases damage by an amplification modifier",
     "effect.heal": "Restores HP",
+    "effect.drain": "Spends the source's HP",
     "effect.shield": "Grants Shields",
     "effect.vitality": "Changes maximum HP through Vitality",
     "effect.taunt": "Influences enemy targeting",
@@ -50,6 +51,7 @@ CATALOG = {
     "effect.action_delay": "Delays action progress",
     "effect.dark_matter_immunity": "Temporarily prevents Dark Matter from delaying the entity",
     "effect.speed_boost": "Increases Speed",
+    "effect.slow": "Reduces Speed",
     "effect.fortified": "Reduces incoming damage through Fortified",
     "effect.defense_ignore": "Ignores a portion of target Defense",
     "effect.penetration": "Ignores original Defense before Shred for the attacker",
@@ -112,6 +114,11 @@ def _profile(kind, key, classification, **abilities):
 
 
 CHARACTERS = {
+    "angel": _profile("character", "angel", "role.dps dps.basic_attack dps.skill dps.skill_point dps.ultimate",
+        hydration="effect.heal target.self",
+        basic="effect.damage damage.magical target.single effect.debuff effect.slow action.basic_attack resource.energy resource.sp",
+        tidal_wave="effect.damage damage.magical target.single target.blast target.aoe action.skill action.skill_attack resource.sp resource.energy",
+        abyssal_vortex="effect.damage damage.magical target.aoe target.self effect.drain resource.energy action.ultimate"),
     "dawn": _profile("character", "dawn", "role.support support.buffer",
         trust_fund="support.sp target.team resource.sp",
         basic="effect.damage damage.magical target.single resource.energy resource.sp action.basic_attack",

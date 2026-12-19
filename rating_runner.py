@@ -23,6 +23,7 @@ SINGLE_TARGET_WEIGHTS = {"lowest_hp": 50, "highest_hp": 30, "random": 20}
 SOUL_ENHANCE_WEIGHTS = {1: 40, 3: 30, 5: 20, 7: 10}
 
 SKILL_ACTIONS = {
+    "angel": "tidal_wave",
     "soul": "enhance",
     "dawn": "sponsor",
     "dylan": "first_strike",
@@ -32,6 +33,7 @@ SKILL_ACTIONS = {
     "lily": "arcane_acid",
 }
 ULTIMATE_ACTIONS = {
+    "angel": "abyssal_vortex",
     "soul": "lethal_slash",
     "dawn": "investment_ultimate",
     "dylan": "ambush",
@@ -215,6 +217,11 @@ def _perform_ally_turn(battle: Phase1Battle, actor_id: str,
     actor = battle.units[actor_id]
     choice = _weighted_action(battle, actor_id, profile)
     character = actor.spec.character
+    if choice == "skill" and character == "angel":
+        target = (choose_blast_center(battle, actor_id) if actor.tidal_wave_mode == 1
+                  else choose_single_enemy_target(battle, actor_id) if actor.tidal_wave_mode == 2 else None)
+        battle.act(actor_id, "tidal_wave", target_id=target)
+        return
 
     # Roll once among affordable counts using their original weights.
     # Recycle may restore SP during the chosen sequence.
@@ -247,7 +254,7 @@ def _perform_ally_turn(battle: Phase1Battle, actor_id: str,
 
     if character in {"dylan", "logan"}:
         target_id = choose_blast_center(battle, actor_id)
-    elif character in {"soul", "dawn", "tsunade"}:
+    elif character in {"soul", "dawn", "tsunade", "angel"}:
         target_id = choose_single_enemy_target(battle, actor_id)
     else:
         target_id = None

@@ -237,6 +237,8 @@ class UnitState:
     magical_amplification_instance: str | None = None
     attack_boost_percent: int = 0
     speed_boost_percent: int = 0
+    slows: list[dict[str, Any]] = field(default_factory=list)
+    tidal_wave_mode: int = 0
     fortified_percent: int = 0
     bleed_stacks: list[dict[str, Any]] = field(default_factory=list)
 
@@ -247,7 +249,8 @@ class UnitState:
 
     @property
     def effective_speed(self) -> int:
-        return round_ratio(self.spec.stats.speed * (100 + self.speed_boost_percent), 100)
+        slow = sum(effect["percent"] for effect in self.slows)
+        return max(1, round_ratio(self.spec.stats.speed * (100 + self.speed_boost_percent - slow), 100))
 
     @property
     def effective_defenses(self) -> tuple[int, int]:
@@ -307,6 +310,13 @@ def tsunade_spec(unit_id: str = "tsunade") -> UnitSpec:
     return UnitSpec(unit_id, "Tsunade", "ally", Stats(*CHARACTER_STATS["tsunade"]),
                     character="tsunade", basic_damage_type="physical",
                     basic_multiplier_quarters=CHARACTER_TUNING["tsunade"]["basic_quarters"])
+
+
+def angel_spec(unit_id: str = "angel") -> UnitSpec:
+    return UnitSpec(unit_id, "Angel", "ally", Stats(*CHARACTER_STATS["angel"]),
+                    character="angel", ultimate_cost=CHARACTER_TUNING["angel"]["ultimate_cost"],
+                    basic_damage_type="magical",
+                    basic_multiplier_quarters=CHARACTER_TUNING["angel"]["basic_quarters"])
 
 
 def enemy_spec(unit_id: str, name: str, stats: Stats, *,
@@ -511,6 +521,8 @@ class _BattleCore:
                     "reflect_sources": [vars(effect).copy() for effect in unit.reflect_effects],
                     "blood_vitality_stacks": unit.blood_vitality_stacks,
                     "blood_vitality_turns": unit.blood_vitality_turns,
+                    "tidal_wave_mode": unit.tidal_wave_mode + 1,
+                    "slows": [effect.copy() for effect in unit.slows],
                 } for unit_id, unit in self.units.items()
             },
         }
@@ -950,6 +962,35 @@ class _BattleCore:
         if source is not None:
             self._siphon(source, lost, tick)
 
+    def apply_slow(self, target_id: str, percent: int, turns: int, source_id: str,
+                   mechanic_id: str, *, caused_by: list[str] | None = None) -> None:
+        """Slow sources add together and refresh independently on reapplication."""
+        if percent < 0 or turns < 1:
+            raise ValueError("Slow requires a nonnegative percentage and positive duration")
+        target = self.units[target_id]
+        if not target.alive:
+            return
+        target.slows = [e for e in target.slows
+                        if (e["source_id"], e["mechanic_id"]) != (source_id, mechanic_id)]
+        target.slows.append({"source_id": source_id, "mechanic_id": mechanic_id,
+                             "percent": percent, "remaining_turns": turns})
+        self._emit("status.applied", mechanic_id, source_id, target_id,
+                   ["domain.status", "effect.debuff", "effect.slow"],
+                   amount={"percent": percent}, duration={"value": turns, "unit": "target_turns",
+                                                          "remaining": turns}, caused_by=caused_by)
+
+    def _end_slow(self, unit: UnitState) -> None:
+        for effect in list(unit.slows):
+            effect["remaining_turns"] -= 1
+            self._emit("status.ticked", effect["mechanic_id"], effect["source_id"],
+                       unit.spec.unit_id, ["domain.status", "effect.debuff", "effect.slow"],
+                       amount={"remaining": effect["remaining_turns"], "unit": "target_turns"})
+            if effect["remaining_turns"] == 0:
+                unit.slows.remove(effect)
+                self._emit("status.expired", effect["mechanic_id"], effect["source_id"],
+                           unit.spec.unit_id, ["domain.status", "effect.debuff", "effect.slow"],
+                           amount={"reason": "duration_elapsed"})
+
     def heal_flat(self, target_id: str, amount: int, source_id: str, mechanic_id: str,
                   *, caused_by: list[str] | None = None) -> int:
         if amount < 0:
@@ -1279,6 +1320,9 @@ class _BattleCore:
                        ["domain.turn_order", "trigger.turn_start"],
                        amount={"skipped": 1, "reason": "defeated_by_dot"})
             return False
+        if unit.spec.character == "angel" and "angel.hydration" not in unit.spec.disabled_mechanics:
+            amount = round_ratio(unit.spec.stats.hp * CHARACTER_TUNING["angel"]["hydration"], 100)
+            self.heal_flat(unit_id, amount, unit_id, "angel.hydration")
         if unit.stunned_turns:
             before = unit.stunned_turns
             unit.stunned_turns -= 1
@@ -1304,6 +1348,7 @@ class _BattleCore:
                            effect_instance_id=unit.stun_instance_id)
                 unit.stun_instance_id = None
             self._end_blood_effects(unit)
+            self._end_slow(unit)
             return False
         self.active_actor_id = unit_id
         turn_started_id = self._emit(
@@ -1422,6 +1467,7 @@ class _BattleCore:
         before = unit.action_progress
         unit.action_progress -= 1
         self._end_blood_effects(unit)
+        self._end_slow(unit)
         self.active_actor_id = None
         self._emit("turn.ended", "system.turn", unit_id, unit_id,
                    ["domain.turn_order", "trigger.turn_end"],
@@ -1459,6 +1505,10 @@ class _BattleCore:
             elif actor.spec.character == "logan" and self.skill_points >= 1 and self._can_blood_shield(actor):
                 actions.append({"action": "blood_shield", "skill_point_cost": 1,
                                 "hp_cost": round_ratio(actor.spec.stats.hp, 5)})
+            elif actor.spec.character == "angel" and self.skill_points >= 1:
+                actions.append({"action": "tidal_wave", "skill_point_cost": 1,
+                                "mode": actor.tidal_wave_mode + 1,
+                                "targets": self._living_ids("enemy")})
         if actor.energy >= actor.spec.ultimate_cost:
             if actor.spec.character == "soul":
                 actions.append({"action": "lethal_slash", "targets": self._living_ids("enemy")})
@@ -1478,14 +1528,17 @@ class _BattleCore:
             elif actor.spec.character == "logan":
                 actions.append({"action": "blood_thirst",
                                 "targets": self._living_ids("enemy")})
+            elif actor.spec.character == "angel":
+                actions.append({"action": "abyssal_vortex", "targets": self._living_ids("enemy")})
         return actions
 
     def act(self, actor_id: str, action: str, target_id: str | None = None) -> None:
         actor = self.units[actor_id]
-        if action in {"lethal_slash", "investment_ultimate", "ambush", "meteor_shower", "blood_thirst", "thrash", "primordial_energy"}:
+        if action in {"lethal_slash", "investment_ultimate", "ambush", "meteor_shower", "blood_thirst", "thrash", "primordial_energy", "abyssal_vortex"}:
             expected = {"soul": "lethal_slash", "dawn": "investment_ultimate",
                         "dylan": "ambush", "luna": "meteor_shower",
-                        "logan": "blood_thirst", "tsunade": "thrash", "lily": "primordial_energy"}.get(actor.spec.character)
+                        "logan": "blood_thirst", "tsunade": "thrash", "lily": "primordial_energy",
+                        "angel": "abyssal_vortex"}.get(actor.spec.character)
             if action != expected:
                 raise ValueError("Ultimate does not belong to this unit")
             self._ultimate(actor, target_id)
@@ -1523,6 +1576,9 @@ class _BattleCore:
         elif action == "blood_shield" and actor.spec.character == "logan":
             self._blood_shield(actor)
             self.end_turn()
+        elif action == "tidal_wave" and actor.spec.character == "angel":
+            self._tidal_wave(actor, target_id)
+            self.end_turn()
         else:
             raise ValueError(f"Unknown or unavailable action: {action}")
 
@@ -1552,6 +1608,17 @@ class _BattleCore:
             actor.next_basic_amplification_percent = 0
             self._change_energy(actor, 10 + pending, "soul.basic_attack")
             self._change_sp(1, "soul.basic_attack", actor.spec.unit_id)
+        elif actor.spec.character == "angel":
+            targets = self._selected_targets(actor, "enemy", target_id)
+            action = self._attack(actor, targets, "magical", CHARACTER_TUNING["angel"]["basic_quarters"],
+                                  mechanic_id="angel.basic_attack", distribution="full", target_shape="single")
+            self._consume_basic_buff(actor)
+            if self.units[targets[0]].alive:
+                self.apply_slow(targets[0], CHARACTER_TUNING["angel"]["slow"],
+                                CHARACTER_TUNING["angel"]["slow_turns"], actor.spec.unit_id,
+                                "angel.basic_attack.slow", caused_by=[action])
+            self._change_energy(actor, 10, "angel.basic_attack")
+            self._change_sp(1, "angel.basic_attack", actor.spec.unit_id)
         elif actor.spec.character == "dawn":
             target_ids = self._selected_targets(actor, "enemy", target_id)
             multiplier = CHARACTER_TUNING["dawn"]["basic_quarters"]
@@ -1809,6 +1876,45 @@ class _BattleCore:
         self._change_energy(actor, CHARACTER_TUNING["dawn"]["sponsor_energy"], "dawn.sponsor")
         self._change_sp(1, "dawn.sponsor", actor.spec.unit_id)
 
+    def _tidal_wave(self, actor: UnitState, target_id: str | None) -> None:
+        if self.skill_points < 1:
+            raise ValueError("Tidal Wave requires 1 Skill Point")
+        tuning = CHARACTER_TUNING["angel"]
+        mode = actor.tidal_wave_mode
+        if mode == 0:
+            targets, shape, multiplier = self._living_ids("enemy"), "aoe", tuning["tidal_aoe_quarters"]
+        elif mode == 1:
+            targets, shape, multiplier = self._blast_targets(target_id), "blast", tuning["tidal_blast_quarters"]
+        else:
+            targets, shape, multiplier = self._selected_targets(actor, "enemy", target_id), "single", tuning["tidal_single_quarters"]
+        if not targets:
+            raise ValueError("Tidal Wave requires a living enemy")
+        self._change_sp(-1, "angel.tidal_wave", actor.spec.unit_id)
+        self._attack(actor, targets, "magical", multiplier, mechanic_id="angel.tidal_wave",
+                     distribution="full", target_shape=shape)
+        actor.tidal_wave_mode = (mode + 1) % 3
+        self._emit("status.changed", "angel.tidal_wave.mode", actor.spec.unit_id, actor.spec.unit_id,
+                   ["domain.status"], state_change={"field": "tidal_wave_mode",
+                                                   "before": mode + 1, "after": actor.tidal_wave_mode + 1})
+        self._change_energy(actor, 20, "angel.tidal_wave")
+
+    def _abyssal_vortex(self, actor: UnitState) -> None:
+        targets = self._living_ids("enemy")
+        if not targets:
+            raise ValueError("Abyssal Vortex requires a living enemy")
+        tuning = CHARACTER_TUNING["angel"]
+        self._change_energy(actor, -actor.spec.ultimate_cost, "angel.abyssal_vortex")
+        before = actor.current_hp
+        drained = min(max(0, before - 1), round_ratio(before * tuning["drain"], 100))
+        actor.current_hp -= drained
+        event = self._emit("health.drain", "angel.abyssal_vortex", actor.spec.unit_id, actor.spec.unit_id,
+                           ["domain.health", "effect.drain", "effect.toll"],
+                           amount={"applied": drained, "unit": "HP"},
+                           state_change={"field": "current_hp", "before": before, "after": actor.current_hp})
+        damage = round_ratio(drained * tuning["vortex"], 100)
+        self._attack(actor, targets, "magical", 0, mechanic_id="angel.abyssal_vortex",
+                     distribution="full", target_shape="aoe", raw_damage=damage, caused_by=[event])
+
     def _can_blood_shield(self, actor: UnitState) -> bool:
         return actor.alive and actor.current_hp > round_ratio(actor.spec.stats.hp, 5)
 
@@ -1916,6 +2022,8 @@ class _BattleCore:
                            ["domain.turn_order", "trigger.action_advance"],
                            amount={"action_progress": f"{actor.action_progress.numerator}/{actor.action_progress.denominator}"},
                            caused_by=[action_id])
+        elif actor.spec.character == "angel":
+            self._abyssal_vortex(actor)
         elif actor.spec.character == "lily":
             targets = self._living_ids("enemy")
             if not targets:
@@ -1997,6 +2105,7 @@ class _BattleCore:
                 echo_percent: int | None = None,
                 echo_source_id: str | None = None,
                 damage_increase_percent: int = 0,
+                raw_damage: int | None = None,
                 amplification_sources: list[dict[str, Any]] | None = None,
                 caused_by: list[str] | None = None) -> str:
         targets = [self.units[uid] for uid in target_ids if self.units[uid].alive]
@@ -2013,7 +2122,8 @@ class _BattleCore:
             sources.extend(actor.basic_amplification_sources)
         if damage_increase_percent < 0:
             raise ValueError("Damage increase cannot be negative")
-        base = round_ratio(actor.effective_attack * multiplier_quarters, 4)
+        base = (round_ratio(actor.effective_attack * multiplier_quarters, 4)
+                if raw_damage is None else raw_damage)
         increased = round_ratio(base * (100 + damage_increase_percent), 100)
         amplification = sum(source["percent"] for source in sources)
         total = round_ratio(increased * (100 + amplification), 100)

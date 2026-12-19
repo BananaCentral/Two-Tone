@@ -188,12 +188,13 @@ class Phase1Battle(Battle):
                 multiplier_quarters: int, *, mechanic_id: str,
                 distribution: str, target_shape: str | None = None,
                 trigger_follow_up: bool = True,
+                raw_damage: int | None = None,
                 caused_by: list[str] | None = None) -> str:
         action_id = super()._attack(
             actor, target_ids, damage_type, multiplier_quarters,
             mechanic_id=mechanic_id, distribution=distribution,
             target_shape=target_shape, trigger_follow_up=trigger_follow_up,
-            caused_by=caused_by)
+            raw_damage=raw_damage, caused_by=caused_by)
         if actor.spec.side != "enemy":
             return action_id
 

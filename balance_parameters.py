@@ -12,6 +12,7 @@ CHARACTER_STATS = {
     "logan": (100, 10, 4, 4, 30),
     "lily": (100, 15, 3, 5, 25),
     "tsunade": (150, 25, 5, 3, 5),
+    "angel": (125, 20, 3, 3, 25),
 }
 
 RUNE_TUNING = {
@@ -40,4 +41,8 @@ CHARACTER_TUNING = {
     "tsunade": {"basic_quarters": 3, "skill_quarters": 4, "ultimate_quarters": 5,
                "stun_chance": 40, "shred_chance": 40, "shred": 25,
                "boost_chance": 40, "attack_boost": 20},
+    "angel": {"basic_quarters": 3, "hydration": 10, "slow": 25, "slow_turns": 2,
+              "tidal_aoe_quarters": 2, "tidal_blast_quarters": 5,
+              "tidal_single_quarters": 8, "drain": 25, "vortex": 25,
+              "ultimate_cost": 80},
 }
