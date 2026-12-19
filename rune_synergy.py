@@ -89,7 +89,7 @@ def affinity_links(character, team, rune):
     return frozenset(links)
 
 
-def ranked_sets(character, team, limit=5, *, separate=False):
+def ranked_sets(character, team, limit=5, *, separate=False, include_mixed=True):
     """Rank legal builds by affinity, optionally taking `limit` of each kind."""
     if limit < 1:
         raise ValueError("The shortlist limit must be positive")
@@ -99,7 +99,8 @@ def ranked_sets(character, team, limit=5, *, separate=False):
     if not names:
         raise ValueError(f"No compatible Rune affinity for {character}")
     choices = [(name,) * 4 for name in names]
-    choices += [(a, a, b, b) for a, b in combinations(names, 2)]
+    if include_mixed:
+        choices += [(a, a, b, b) for a, b in combinations(names, 2)]
 
     def rank(sets):
         first, second = sets[0], sets[2]
@@ -116,7 +117,7 @@ def ranked_sets(character, team, limit=5, *, separate=False):
     return tuple(sorted(choices, key=rank)[:limit])
 
 
-def shared_ranked_sets(character, teams, limit=5):
+def shared_ranked_sets(character, teams, limit=5, *, include_mixed=True):
     """Shortlist full and mixed builds once across all of a character's teams."""
     if limit < 1:
         raise ValueError("The shortlist limit must be positive")
@@ -136,19 +137,19 @@ def shared_ranked_sets(character, teams, limit=5):
         return (-votes, -coverage, build)
 
     full = [(r,) * 4 for r in names]
-    mixed = [(a, a, b, b) for a, b in combinations(names, 2)]
+    mixed = [(a, a, b, b) for a, b in combinations(names, 2)] if include_mixed else []
     return tuple(sorted(sorted(full, key=rank)[:limit] + sorted(mixed, key=rank)[:limit], key=rank))
 
 
-def recommend_sets(character, team):
+def recommend_sets(character, team, *, include_mixed=True):
     """Return the highest-ranked tag recommendation."""
-    return ranked_sets(character, team, limit=1)[0]
+    return ranked_sets(character, team, limit=1, include_mixed=include_mixed)[0]
 
 
-def recommend_team(team):
+def recommend_team(team, *, include_mixed=True):
     if len(set(team)) != len(team):
         raise ValueError("Team members must be distinct")
-    return {name: recommend_sets(name, team) for name in team}
+    return {name: recommend_sets(name, team, include_mixed=include_mixed) for name in team}
 
 
 def stat_preferences(character):

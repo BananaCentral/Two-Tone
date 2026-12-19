@@ -33,7 +33,7 @@ SKILL_ACTIONS = {
     "lily": "arcane_acid",
 }
 ULTIMATE_ACTIONS = {
-    "angel": "abyssal_vortex",
+    "angel": "monsoon_spring",
     "soul": "lethal_slash",
     "dawn": "investment_ultimate",
     "dylan": "ambush",

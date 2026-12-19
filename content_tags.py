@@ -114,11 +114,11 @@ def _profile(kind, key, classification, **abilities):
 
 
 CHARACTERS = {
-    "angel": _profile("character", "angel", "role.dps dps.basic_attack dps.skill dps.skill_point dps.ultimate",
+    "angel": _profile("character", "angel", "role.dps role.support role.sustain dps.basic_attack dps.skill dps.skill_point",
         hydration="effect.heal target.self",
         basic="effect.damage damage.magical target.single effect.debuff effect.slow action.basic_attack resource.energy resource.sp",
         tidal_wave="effect.damage damage.magical target.single target.blast target.aoe action.skill action.skill_attack resource.sp resource.energy",
-        abyssal_vortex="effect.damage damage.magical target.aoe target.self effect.drain resource.energy action.ultimate"),
+        monsoon_spring="effect.heal target.team effect.drain resource.energy action.ultimate"),
     "dawn": _profile("character", "dawn", "role.support support.buffer",
         trust_fund="support.sp target.team resource.sp",
         basic="effect.damage damage.magical target.single resource.energy resource.sp action.basic_attack",

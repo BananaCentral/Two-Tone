@@ -1,6 +1,12 @@
 # Phase 1 Balanced Character Performance
 
-## Current benchmark
+## Character Performance Test
+
+Run `python character_performance_test.py` for character ratings with four-piece Rune sets only. Up to five full sets per character are selected by synergy across their teams. All teammates also equip full sets. Up to three stat allocations are tested, with 10 selection seeds and 10 independent scoring seeds by default.
+
+The default report is `Reports/phase1-character-performance.json`. Add `--no-cache` for a fresh run or `--view all` for detailed results.
+
+## Legacy unified benchmark
 
 Run `python phase1_balance_benchmark.py` for the unified character and Rune ratings. The default uses 20 unique seeds, with 0–9 for selection and 10–19 for scoring. The final rating is the observed team win rate.
 

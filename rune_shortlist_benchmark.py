@@ -7,7 +7,8 @@ from functools import lru_cache
 from balance_cache import cached_batch, prepare_cache
 from battle_executor import default_workers
 from phase1_balance_benchmark import FULL_TEST_SEEDS, formation_contexts
-from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS, rank_ratings, ranked_character_ratings
+from rating_report import (CHARACTER_FACTORIES, PHASE1_LINEUPS, rank_ratings,
+                           ranked_character_ratings, with_best_full_runes)
 from rating_runner import TEST_PROFILES, run_weighted_battle
 from rune_benchmark import encounter_tier
 from rune_synergy import shared_ranked_sets, recommend_team, stat_shortlist, synergy_runes
@@ -135,7 +136,8 @@ def rune_rating_table(configurations):
                 rune_configurations_by_win_rate(configurations).items(), 1)}
 
 
-def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_count=3, max_formations=5):
+def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_count=3, max_formations=5,
+                  *, full_sets_only=False):
     seeds = tuple(seeds)
     workers = default_workers() if workers is None else workers
     if len(seeds) < 2 or len(set(seeds)) != len(seeds) or workers < 1:
@@ -147,8 +149,8 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
     cache = prepare_cache(cache_path) if cache_path else None
     contexts = formation_contexts(max_formations)
     teams = sorted({team for group in contexts.values() for team in group})
-    baseline = {team: recommend_team(team) for team in teams}
-    shared_builds = {n: shared_ranked_sets(n, group, limit=5)
+    baseline = {team: recommend_team(team, include_mixed=not full_sets_only) for team in teams}
+    shared_builds = {n: shared_ranked_sets(n, group, limit=5, include_mixed=not full_sets_only)
                      for n, group in contexts.items() if group}
     candidates = {(n, team): shared_builds[n]
                   for n, group in contexts.items() for team in group}
@@ -239,6 +241,8 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
                     "method": "Overall wins across all encounters score each build's stat allocation "
                               "selected on selection seeds and scored on independent seeds. "
                               "Every shortlisted build covers the same formations for its wearer."}
+    if full_sets_only:
+        ratings = with_best_full_runes(ratings, rune_results["ratings"])
     ratings = ranked_character_ratings(ratings)
     # Selection remains based on selection seeds. Present scored candidates by
     # their final win rate and retain the selection rank for auditability.
@@ -252,7 +256,8 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
             teams[team] = sorted(rows, key=lambda row: (
                 row["win_rate"] is None, -(row["win_rate"] or 0),
                 row["selection_rank"]))
-    return {"seeds": seeds, "selection_seeds": selection_seeds, "scoring_seeds": scoring_seeds,
+    return {"test_type": "character_performance" if full_sets_only else "unified_balance",
+            "seeds": seeds, "selection_seeds": selection_seeds, "scoring_seeds": scoring_seeds,
             "formations": contexts,
             "stat_shortlists": layouts,
             "unique_team_loadouts": len(variants),
@@ -261,9 +266,11 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
                                   "scoring": sum(len(job[5]) for job in scoring_jobs)},
             "character_ratings": ratings, "rune_results": rune_results, "candidate_results": details,
             "method": "A shared pool maximizes total synergy with evenly capped appearances. "
-                      "Every selected appearance counts toward its character rating. Up to five full "
-                      "and five mixed builds are synergy-ranked once per character across all their teams. "
-                      "Builds and stats are selected "
+                      "Every selected appearance counts toward its character rating. "
+                      + ("Up to five full Rune builds are synergy-ranked per character across all teams. "
+                         if full_sets_only else
+                         "Up to five full and five mixed builds are synergy-ranked per character across all teams. ")
+                      + "Builds and stats are selected "
                       "on selection seeds. Each build's selected stats are scored on disjoint seeds."}
 
 

@@ -1,7 +1,7 @@
 import unittest
 
 from enemy_controller import Phase1Battle, phase1_enemies
-from two_tone import angel_spec
+from two_tone import angel_spec, dawn_spec, soul_spec
 from rating_report import CHARACTER_FACTORIES
 from runes import Rune, equip_runes
 
@@ -21,7 +21,7 @@ class AngelTests(unittest.TestCase):
         self.assertEqual(CHARACTER_FACTORIES["angel"]().stats.hp, 125)
         a.current_hp = 50
         self.start(b)
-        self.assertEqual(a.current_hp, 63)
+        self.assertEqual(a.current_hp, 56)
         b.act("angel", "basic", "monkey_1")
         a.current_hp = 120
         self.start(b)
@@ -58,21 +58,53 @@ class AngelTests(unittest.TestCase):
             self.assertEqual(event["amount"]["target_shape"] if "target_shape" in event["amount"]
                              else event.get("target_shape"), shape)
 
-    def test_vortex_uses_actual_drain_for_each_target(self):
+    def test_monsoon_spring_heals_each_other_ally(self):
+        b = Phase1Battle([angel_spec(), dawn_spec(), soul_spec()], phase1_enemies(["monkey"] * 3))
+        a = b.units["angel"]
+        a.current_hp = 80
+        b.units["dawn"].current_hp = 40
+        b.units["soul"].current_hp = 30
+        a.energy = 100
+        b.act("angel", "monsoon_spring")
+        self.assertEqual(a.current_hp, 60)
+        self.assertEqual(a.energy, 0)
+        self.assertEqual(b.units["dawn"].current_hp, 50)
+        self.assertEqual(b.units["soul"].current_hp, 50)
+        drain = next(e for e in b.events if e["mechanic_id"] == "angel.monsoon_spring"
+                     and e["event_type"] == "health.drain")
+        self.assertEqual(drain["amount"]["applied"], 20)
+        hits = [e for e in b.events if e["mechanic_id"] == "angel.monsoon_spring"
+                and e["event_type"] == "health.damage"]
+        self.assertEqual(hits, [])
+
+    def test_monsoon_does_not_revive_or_drain_to_zero(self):
+        b = Phase1Battle([angel_spec(), dawn_spec()], phase1_enemies(["monkey"]))
+        b.units["angel"].current_hp = 1
+        b.units["angel"].energy = 100
+        b.units["dawn"].current_hp = 0
+        b.units["dawn"].downed = True
+        b.act("angel", "monsoon_spring")
+        self.assertEqual(b.units["angel"].current_hp, 1)
+        self.assertEqual(b.units["dawn"].current_hp, 0)
+
+    def test_monsoon_empowers_hydration_for_two_turns_and_refreshes(self):
         b = self.battle()
         a = b.units["angel"]
         a.current_hp = 80
-        a.energy = 80
-        b.act("angel", "abyssal_vortex")
-        self.assertEqual(a.current_hp, 60)
-        self.assertEqual(a.energy, 0)
-        drain = next(e for e in b.events if e["mechanic_id"] == "angel.abyssal_vortex"
-                     and e["event_type"] == "health.drain")
-        self.assertEqual(drain["amount"]["applied"], 20)
-        hits = [e for e in b.events if e["mechanic_id"] == "angel.abyssal_vortex"
-                and e["event_type"] == "health.damage"]
-        self.assertEqual(len(hits), 3)
-        self.assertTrue(all(e["amount"]["damage_before_amplification"] == 5 for e in hits))
+        a.energy = 100
+        b.act("angel", "monsoon_spring")
+        for expected, remaining in ((73, 1), (86, 0), (92, 0)):
+            self.start(b)
+            self.assertEqual(a.current_hp, expected)
+            self.assertEqual(a.empowered_hydration_turns, remaining)
+            b.act("angel", "basic", "monkey_1")
+        a.energy = 100
+        b.act("angel", "monsoon_spring")
+        self.start(b)
+        b.act("angel", "basic", "monkey_1")
+        a.energy = 100
+        b.act("angel", "monsoon_spring")
+        self.assertEqual(a.empowered_hydration_turns, 2)
 
     def test_skill_triggers_runes(self):
         for rune in ("recycle", "eternal_sun", "aftermath"):

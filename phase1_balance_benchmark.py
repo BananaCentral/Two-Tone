@@ -7,7 +7,8 @@ from pathlib import Path
 
 from content_tags import suggest_teams, validate_profiles
 from battle_executor import default_workers
-from rating_report import CHARACTER_FACTORIES, ranked_character_ratings, character_rating_table
+from rating_report import (CHARACTER_FACTORIES, ranked_character_ratings, character_rating_table,
+                           with_best_full_runes)
 
 FULL_TEST_SEEDS = tuple(range(20))
 
@@ -73,10 +74,11 @@ def formation_contexts(max_formations=5):
 
 
 def run_balance(seeds=FULL_TEST_SEEDS, workers=1, max_formations=5, *,
-                cache_path=None, stat_count=3):
+                cache_path=None, stat_count=3, full_sets_only=False):
     """Run the full benchmark once and return character and Rune ratings."""
     from rune_shortlist_benchmark import run_shortlist
-    return run_shortlist(seeds, workers, cache_path, stat_count, max_formations)
+    return run_shortlist(seeds, workers, cache_path, stat_count, max_formations,
+                         full_sets_only=full_sets_only)
 
 
 def _without_tier_scores(value):
@@ -105,6 +107,8 @@ def view(report, name):
                     if runes.get("shared_shortlist") else "Builds can have different formation coverage.")
         runes["method"] = "Overall win rate across all encounters, scored using independent seeds. " + coverage
         report["rune_results"] = runes
+        if report.get("test_type") == "character_performance" and "character_ratings" in report:
+            report["character_ratings"] = with_best_full_runes(report["character_ratings"], runes["ratings"])
     report = _without_tier_scores(report)
     if name == "character":
         return {"seeds": report["scoring_seeds"],
@@ -116,7 +120,7 @@ def view(report, name):
     return report
 
 
-def main(default_view="all"):
+def main(default_view="all", *, full_sets_only=False, default_report=DEFAULT_REPORT):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workers", type=int, default=default_workers())
     parser.add_argument("--seed-count", type=int, default=len(FULL_TEST_SEEDS))
@@ -127,7 +131,7 @@ def main(default_view="all"):
                         help="Number of distinct stat allocations per Rune build")
     parser.add_argument("--view", choices=("all", "character", "runes"), default=default_view)
     parser.add_argument("--from-report", type=Path, help="Render saved results without running battles")
-    parser.add_argument("--output", type=Path, default=DEFAULT_REPORT)
+    parser.add_argument("--output", type=Path, default=default_report)
     parser.add_argument("--cache-path", type=Path, default=Path(".cache/equal-stat-shortlist.sqlite3"))
     parser.add_argument("--no-cache", action="store_true")
     args = parser.parse_args()
@@ -139,7 +143,7 @@ def main(default_view="all"):
         seeds = range(args.start_seed, args.start_seed + args.seed_count)
         cache_path = None if args.no_cache else args.cache_path
         report = run_balance(seeds, args.workers, args.max_formations, cache_path=cache_path,
-                             stat_count=args.stat_count)
+                             stat_count=args.stat_count, full_sets_only=full_sets_only)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(view(report, "all"), indent=2) + "\n")
     print(json.dumps(view(report, args.view), indent=2))

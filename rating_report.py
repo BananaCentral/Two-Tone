@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from fractions import Fraction
 import json
 from typing import Any, Iterable
 
@@ -42,9 +43,24 @@ def ranked_character_ratings(ratings):
 
 def character_rating_table(ratings):
     """Match the compact Rune ratings view using overall win rate."""
-    return {name: {key: row[key] for key in ("rank", "win_rate", "wins", "battles", "formation_count")
+    return {name: {key: row[key] for key in ("rank", "win_rate", "wins", "battles", "formation_count",
+                                            "best_rune_set", "best_rune_win_rate")
                    if key in row}
             for name, row in ranked_character_ratings(ratings).items()}
+
+
+def with_best_full_runes(ratings, rune_ratings):
+    """Attach each wearer's highest observed full-set win rate."""
+    result = {}
+    for name, row in ratings.items():
+        candidates = [r for r in rune_ratings.values()
+                      if r["wearer"] == name and len(r["sets"]) == 4
+                      and len(set(r["sets"])) == 1 and r.get("battles", 0) > 0]
+        best = min(candidates, key=lambda r: (
+            -Fraction(r["wins"], r["battles"]), r["sets"][0])) if candidates else None
+        result[name] = {**row, "best_rune_set": best["sets"][0] if best else None,
+                        "best_rune_win_rate": best["win_rate"] if best else None}
+    return result
 
 
 def evaluate_team(allies: Iterable[UnitSpec], lineups: dict[str, tuple[str, ...]],

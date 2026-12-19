@@ -41,8 +41,8 @@ CHARACTER_TUNING = {
     "tsunade": {"basic_quarters": 3, "skill_quarters": 4, "ultimate_quarters": 5,
                "stun_chance": 40, "shred_chance": 40, "shred": 25,
                "boost_chance": 40, "attack_boost": 20},
-    "angel": {"basic_quarters": 3, "hydration": 10, "slow": 25, "slow_turns": 2,
+    "angel": {"basic_quarters": 3, "hydration": 5, "empowered_hydration": 10,
+              "hydration_turns": 2, "slow": 25, "slow_turns": 2,
               "tidal_aoe_quarters": 2, "tidal_blast_quarters": 5,
-              "tidal_single_quarters": 8, "drain": 25, "vortex": 25,
-              "ultimate_cost": 80},
+              "tidal_single_quarters": 8, "drain": 25, "ultimate_cost": 100},
 }

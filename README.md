@@ -122,6 +122,14 @@ See [Phase 1 balanced ratings](Reports/phase1-balanced-character-ratings.json).
 Use `--seed-count 50` for a larger validation run. The five balanced Rune stat rotations each receive five seeds at the default count.
 
 
+## Character Performance Test
+
+Run `python character_performance_test.py --workers 4` to rate characters using four-piece Rune sets only. The default report is `Reports/phase1-character-performance.json`.
+
+The test synergy-ranks up to five full Rune sets per character across their selected teams. It tests up to three stat allocations per set, using 10 selection seeds and 10 separate scoring seeds. The final character rating is team win rate. Every teammate also uses a full set. Character output includes the highest-scoring full Rune set and its win rate across that character's teams. The report retains Rune results and candidate details for inspection.
+
+Use `--no-cache` for a fresh run or `--view all` to display the complete report. The older unified benchmark below remains available for comparisons involving mixed sets.
+
 ## Unified Phase 1 balance benchmark
 
 Run `python phase1_balance_benchmark.py --workers 4` once to save both character and Rune results in `Reports/phase1-unified-balance.json`. Use `--view character`, `--view runes`, or `--view all` to choose the displayed results. Add `--from-report Reports/phase1-unified-balance.json` to display saved results without simulating again.
