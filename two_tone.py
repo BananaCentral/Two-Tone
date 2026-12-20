@@ -1663,21 +1663,28 @@ class _BattleCore:
                 if value.numerator >= value.denominator:
                     newly_ready.append((uid, value))
                 unit.action_progress = value
-            for uid, value in newly_ready:
-                self._emit("turn.ready", "system.turn", uid, uid,
-                           ["domain.turn_order", "trigger.action"],
-                           amount=(None if self.minimal_events else
-                                   {"action_progress": f"{value.numerator}/{value.denominator}"}))
             first_boundary = old_time.numerator // old_time.denominator + 1
             last_boundary = new_time.numerator // new_time.denominator
-            for boundary in range(first_boundary, last_boundary + 1):
-                self.elapsed_cycles = Fraction(boundary)
-                self._emit("cycle.ended", "system.cycle", None, None,
-                           ["domain.turn_order", "trigger.cycle_end"],
-                           amount={"cycle_number": boundary}, cycle_number=boundary)
-                self._emit("cycle.started", "system.cycle", None, None,
-                           ["domain.turn_order", "trigger.cycle_start"],
-                           amount={"cycle_number": boundary + 1}, cycle_number=boundary + 1)
+            if self.minimal_events:
+                # These diagnostic events are omitted in minimal history.
+                # Advance their positions together so later causal IDs remain
+                # identical to the complete event stream.
+                omitted = len(newly_ready) + 2 * max(0, last_boundary - first_boundary + 1)
+                self.sequence += omitted
+                self.events.length += omitted
+            else:
+                for uid, value in newly_ready:
+                    self._emit("turn.ready", "system.turn", uid, uid,
+                               ["domain.turn_order", "trigger.action"],
+                               amount={"action_progress": f"{value.numerator}/{value.denominator}"})
+                for boundary in range(first_boundary, last_boundary + 1):
+                    self.elapsed_cycles = Fraction(boundary)
+                    self._emit("cycle.ended", "system.cycle", None, None,
+                               ["domain.turn_order", "trigger.cycle_end"],
+                               amount={"cycle_number": boundary}, cycle_number=boundary)
+                    self._emit("cycle.started", "system.cycle", None, None,
+                               ["domain.turn_order", "trigger.cycle_start"],
+                               amount={"cycle_number": boundary + 1}, cycle_number=boundary + 1)
             self.elapsed_cycles = new_time
             # No unit was ready before the advance. The crossing list already
             # contains every ready unit in formation order.
