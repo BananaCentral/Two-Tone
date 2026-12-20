@@ -45,6 +45,6 @@ class ShredTests(unittest.TestCase):
     def test_invalid_shred(self):
         b = self.battle()
         for percent, turns, kind in ((0, 1, "both"), (10, 0, "both"),
-                                     (10, 1, "unknown"), (1.5, 1, "both")):
+                                     (10, 1, "unknown"), (-1.5, 1, "both")):
             with self.assertRaises(ValueError):
                 b.apply_shred("target", percent, turns, "dawn", kind=kind)

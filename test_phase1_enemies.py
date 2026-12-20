@@ -39,6 +39,8 @@ class Phase1EnemyTests(unittest.TestCase):
     def test_bear_ultimate_and_recoil(self):
         battle = Phase1Battle(allies(hp=2000), phase1_enemies(["bear"]))
         bear = battle.units["bear_1"]
+        from dataclasses import replace
+        bear.spec = replace(bear.spec, stats=replace(bear.spec.stats, critical_chance=0))
         battle.enemy_ultimate(bear)
         hits = [e for e in battle.events if e["event_type"] == "health.damage"]
         self.assertEqual([e["amount"]["applied"] for e in hits], [131, 131, 131, 45])

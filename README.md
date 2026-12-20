@@ -119,7 +119,7 @@ Run `python balanced_rating_benchmark.py --workers 4` for the full roster
 rating with evenly rotated Rune stats.
 See [Phase 1 balanced ratings](Reports/phase1-balanced-character-ratings.json).
 
-Use `--seed-count 50` for a larger validation run. The five balanced Rune stat rotations each receive five seeds at the default count.
+Use `--seed-count 50` for a larger validation run. Balanced Rune stat rotations repeat across the six available stats as seeds advance.
 
 
 ## Character Performance Test

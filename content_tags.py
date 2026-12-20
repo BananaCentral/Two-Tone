@@ -36,6 +36,7 @@ CATALOG = {
     "dps.ultimate": "Ultimate directly deals damage",
     "dps.follow_up": "Deals triggered or automatic damage",
     "effect.damage": "Deals damage",
+    "effect.critical": "Damage was increased by a critical hit",
     "effect.amplification": "Increases damage by an amplification modifier",
     "effect.heal": "Restores HP",
     "effect.drain": "Spends the source's HP",

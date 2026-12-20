@@ -57,7 +57,7 @@ class ReflectTests(unittest.TestCase):
 
     def test_invalid_sources_and_values(self):
         battle = make_battle()
-        for percent, turns in [(-1, 1), (0, 1), (50, 0), (1.5, 1)]:
+        for percent, turns in [(-1, 1), (0, 1), (50, 0), (-1.5, 1)]:
             with self.assertRaises(ValueError):
                 battle.apply_reflect("soul", percent, turns, "soul")
         with self.assertRaises(ValueError):

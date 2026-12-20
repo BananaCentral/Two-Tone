@@ -1,13 +1,13 @@
 # Two-Tone Stat Budget Standard
 
 **Status:** Draft v0.1  
-**Scope:** 500-point stat allocation for characters and Grunts; tier scaling for Elite and Boss enemies
+**Scope:** 600-point stat allocation for characters and Grunts; tier scaling for Elite and Boss enemies
 
 ## 1. Purpose
 
-Characters use the same five base stats and a fixed **500-point stat budget**. Grunts use the baseline allocation of 100 points per stat. Elite and Boss enemies instead use the tier multipliers defined in the [Base Mechanics Standard](Base%20Mechanics%20Standard.md).
+Characters use the same six base stats and a fixed **600-point stat budget**. Grunts use the baseline allocation of 100 points per stat. Elite and Boss enemies instead use the tier multipliers defined in the [Base Mechanics Standard](Base%20Mechanics%20Standard.md).
 
-The 500 points are **allocation points**, not the sum of the resulting in-battle stat values. Each stat has its own scale.
+The 600 points are **allocation points**, not the sum of the resulting in-battle stat values. Each stat has its own scale.
 
 ## 2. Baseline values
 
@@ -20,17 +20,18 @@ The baseline profile allocates 100 budget points to each stat:
 | Physical Defense | 4 |
 | Magical Defense | 4 |
 | Speed | 20 |
-| **Total allocation** | **500** |
+| Critical Chance | 10% | 100 |
+| **Total allocation** | **600** |
 
 ## 3. Allocation rule
 
-Each character and Grunt definition must provide a nonnegative whole-number allocation for all five stats. The HP allocation must be at least 1; other stat allocations may be zero. The allocations must total exactly 500:
+Each character and Grunt definition must provide a nonnegative whole-number allocation for all six stats. The HP allocation must be at least 1; other stat allocations may be zero. The allocations must total exactly 600:
 
-`HP budget + Attack budget + Physical Defense budget + Magical Defense budget + Speed budget = 500`
+`HP budget + Attack budget + Physical Defense budget + Magical Defense budget + Speed budget + Critical Chance budget = 600`
 
 The simulator derives each base stat using the Value Standard rounding rule:
 
-`actual stat = round_nearest(baseline stat × allocated budget ÷ 100)`
+`actual stat = round(baseline stat × allocated budget ÷ 100)`
 
 Equivalent conversion rules:
 
@@ -41,6 +42,7 @@ Equivalent conversion rules:
 | Physical Defense | `round_nearest(4 × Physical Defense budget ÷ 100)` |
 | Magical Defense | `round_nearest(4 × Magical Defense budget ÷ 100)` |
 | Speed | `round_nearest(20 × Speed budget ÷ 100)` |
+| Critical Chance | `round_to_quarter(10 × Critical Chance budget ÷ 100)` |
 
 The allocation is stored in the character or Grunt definition. The simulator derives the base stats from it; designers should not enter a separate stat line that could disagree with the allocation. Elite and Boss definitions use the tier-scaled values in the Base Mechanics Standard.
 
@@ -55,9 +57,10 @@ A character could use this allocation:
 | Physical Defense | 80 | 3 |
 | Magical Defense | 70 | 3 |
 | Speed | 80 | 16 |
-| **Total** | **500** | — |
+| Critical Chance | 100 | 10% |
+| **Total** | **600** | — |
 
-The budget totals 500 even though the resulting combat stats do not. Each stat retains its own baseline scale.
+The budget totals 600 even though the resulting combat stats do not. Each stat retains its own baseline scale.
 
 ## 5. Unit definition shape
 
@@ -71,7 +74,8 @@ A unit definition stores the allocation, not manually calculated base stats:
     "attack": 130,
     "physical_defense": 80,
     "magical_defense": 70,
-    "speed": 80
+    "speed": 80,
+    "critical_chance": 100
   }
 }
 ```
@@ -81,14 +85,14 @@ At initialization, the simulator validates character and Grunt allocations and d
 ## 6. Standardization rules
 
 - Apply the baseline values and conversion formula to characters and Grunts. Elite and Boss stats use their tier multipliers.
-- For character and Grunt definitions, require all five allocation fields.
+- For character and Grunt definitions, require all six allocation fields.
 - For character and Grunt definitions, require every allocation to be a nonnegative integer.
 - For character and Grunt definitions, require the HP allocation to be at least 1.
-- For character and Grunt definitions, require the allocation sum to equal exactly 500.
-- Store and use derived stats as whole numbers, using the Value Standard rounding rule.
+- For character and Grunt definitions, require the allocation sum to equal exactly 600.
+- Store derived stats as whole numbers except Critical Chance, which rounds to the nearest 0.25 percentage points.
 - Keep a character's or Grunt's original allocation unchanged during battle.
 - Apply temporary buffs and debuffs as runtime modifiers to effective stats; they do not alter the original budget allocation.
-- For characters, the 500-point budget defines baseline stats before temporary battle effects. Enemy tier multipliers are applied to the baseline profile as defined in the Base Mechanics Standard.
+- For characters, the 600-point budget defines baseline stats before temporary battle effects. Enemy tier multipliers are applied to the baseline profile as defined in the Base Mechanics Standard.
 
 ## 7. Validation behavior
 
@@ -96,7 +100,7 @@ The simulator must reject a character or Grunt definition if:
 
 - a stat allocation is missing;
 - an allocation is negative or not an integer; or
-- the five allocations do not sum to 500.
+- the six allocations do not sum to 600.
 
 Validation errors should identify the invalid field or the incorrect total.
 

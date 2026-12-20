@@ -8,9 +8,9 @@ Rune trigger compatibility is checked first. Each matching kit or teammate affin
 
 ## Rune stats
 
-Attack is favored for DPS kits, HP for support, Shield or Vitality kits, and Speed for turn frequency. Hybrid kits can favor all three. Remaining distinct slots favor HP for DPS or Attack for support. Each Rune has three distinct stats, each worth 25% of its baseline value. The allocator balances relative gains in the preferred stats using the character's base stats, with seed-based tie rotation.
+Attack and Critical Chance are favored for DPS kits, HP for support, Shield or Vitality kits, and Speed for turn frequency. Hybrid kits can favor all three. Remaining distinct slots favor HP for DPS or Attack for support. Each Rune has three distinct stats, each worth 25% of its baseline value. The allocator balances relative gains in the preferred stats using the character's base stats, with seed-based tie rotation.
 
-The allocation is identical for a character and seed across set choices. Tie rotations repeat every five seeds. The default full benchmark uses 20 seeds.
+The allocation is identical for a character and seed across set choices. Tie rotations repeat every six seeds. The default full benchmark uses 20 seeds.
 
 ## Reporting
 

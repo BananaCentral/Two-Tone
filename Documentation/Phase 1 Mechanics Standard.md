@@ -172,3 +172,11 @@ At 50% Reflect, an attack that removes 60 Shield and 40 HP returns 50 True Damag
 The simulator tracks each timed Reflect source independently. Sources resolve in application order after the primary attack's damage, and expire at the end of the target's turns. An effect applied during the target's turn first ticks at the end of its next turn. No Phase 1 character receives Reflect by default.
 
 Use `Battle.apply_reflect` to grant Reflect. Record the granting source, effect instance, incoming damage event, HP loss, Shield absorption, percentage and resulting True Damage for event tracking.
+
+## 16. Critical Damage
+
+Every entity has Critical Chance, with a baseline of 10%. When an original attack damage instance resolves, roll independently for each target. A successful roll multiplies final damage by 1.5, after defense, Vulnerability and Fortified and before Shield absorption. Round to the nearest whole number. Critical Chance of 100% or more always succeeds.
+
+Original damage-over-time ticks also roll for Critical Damage using their source's Critical Chance. Derived damage such as Reflect, Echo and Ricochet does not roll again. HP costs and recoil cannot critically hit.
+
+A Rune can allocate Critical Chance as one of its three distinct stats. Each allocation grants 25% of the baseline stat value. Percentages, including Critical Chance, round to the nearest 0.25 percentage points. A Critical Chance allocation grants 2.5 percentage points. Damage events record whether the hit was critical and the multiplier.

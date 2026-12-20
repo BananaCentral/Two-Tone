@@ -17,6 +17,8 @@ from runes import Rune, equip_runes
 
 BUILD_RUNES = {
     "unequipped": (),
+    "critical_offense": (Rune("A", ("attack", "critical_chance", "speed")),) * 4,
+    "critical_defense": (Rune("A", ("hp", "critical_chance", "physical_defense")),) * 4,
     "hp_attack_speed": (Rune("A", ("hp", "attack", "speed")),) * 4,
     "hp_speed_defense": (Rune("A", ("hp", "speed", "physical_defense")),) * 4,
     "attack_speed_defense": (Rune("A", ("attack", "speed", "magical_defense")),) * 4,

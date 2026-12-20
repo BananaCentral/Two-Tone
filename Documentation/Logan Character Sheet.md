@@ -14,7 +14,8 @@ Logan supports the party through Siphon and Shields. Blood Thirst increases his 
 | Physical Defense | 4 | 100 |
 | Magical Defense | 4 | 100 |
 | Speed | 30 | 150 |
-| **Total** | | **500** |
+| Critical Chance | 10% | 100 |
+| **Total** | | **600** |
 
 ## Passive — Blood Pact
 

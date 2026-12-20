@@ -10,7 +10,7 @@ class RuneTests(unittest.TestCase):
         equipped = equip_runes(soul_spec(), [rune] * 4)
         self.assertEqual(equipped.bonuses, {
             "hp": 100, "attack": 20, "physical_defense": 0,
-            "magical_defense": 0, "speed": 20})
+            "magical_defense": 0, "speed": 20, "critical_chance": 0})
         self.assertEqual(equipped.unit.stats.attack, 40)
         self.assertEqual(equipped.unit.stats.hp, 200)
         self.assertEqual(soul_spec().stats.attack, 20)
@@ -37,12 +37,12 @@ class RuneTests(unittest.TestCase):
 
     def test_balanced_rotation(self):
         totals = dict.fromkeys(BASE_VALUES, 0)
-        for seed in range(5):
+        for seed in range(len(BASE_VALUES)):
             for rune in balanced_runes(["A"] * 4, seed):
                 for stat, value in rune.bonuses().items():
                     totals[stat] += value
         for stat, value in totals.items():
-            self.assertEqual(value, BASE_VALUES[stat] * 3)
+            self.assertEqual(value, (BASE_VALUES[stat] / 4 if stat == "critical_chance" else (BASE_VALUES[stat] + 2) // 4) * 12)
 
     def test_effect_scaling(self):
         self.assertEqual(scale_effect(25, 50), 13)

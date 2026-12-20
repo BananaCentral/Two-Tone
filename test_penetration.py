@@ -41,7 +41,7 @@ class PenetrationTests(unittest.TestCase):
         self.assertEqual(hit["amount"]["applied"], 10)
 
     def test_invalid_percentages(self):
-        for percent in (-1, 0.5):
+        for percent in (-1, -0.5):
             with self.assertRaises(ValueError):
                 replace(self.lily.spec, penetration_percent=percent)
 

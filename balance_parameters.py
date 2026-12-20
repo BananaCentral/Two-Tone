@@ -5,14 +5,14 @@ Shared combat rules and code changes still invalidate the wider cache.
 """
 
 CHARACTER_STATS = {
-    "soul": (100, 20, 4, 4, 20),
-    "dawn": (50, 30, 2, 6, 20),
-    "dylan": (50, 35, 2, 2, 35),
-    "luna": (75, 20, 3, 3, 35),
-    "logan": (100, 10, 4, 4, 30),
-    "lily": (100, 15, 3, 5, 25),
-    "tsunade": (150, 25, 5, 3, 5),
-    "angel": (125, 20, 3, 3, 25),
+    "soul": (100, 20, 4, 4, 20, 10),
+    "dawn": (50, 30, 2, 6, 20, 10),
+    "dylan": (50, 35, 2, 2, 35, 10),
+    "luna": (75, 20, 3, 3, 35, 10),
+    "logan": (100, 10, 4, 4, 30, 10),
+    "lily": (100, 15, 3, 5, 25, 10),
+    "tsunade": (150, 25, 5, 3, 5, 10),
+    "angel": (125, 20, 3, 3, 25, 10),
 }
 
 RUNE_TUNING = {

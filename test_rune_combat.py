@@ -103,9 +103,9 @@ class RuneCombatTests(unittest.TestCase):
             b.act("dawn", "sponsor", "dawn")
         self.assertTrue(b._rune_ready(b.units["dawn"], "unity"))
         b.act("dawn", "sponsor", "soul")
-        self.assertEqual(b.units["soul"].action_progress, __import__("fractions").Fraction(13, 100))
+        self.assertEqual(b.units["soul"].action_progress, __import__("fractions").Fraction(1, 8))
         self.assertFalse(b._rune_ready(b.units["dawn"], "unity"))
-        self.assertEqual(b.units["dawn"].action_progress, __import__("fractions").Fraction(13, 100))
+        self.assertEqual(b.units["dawn"].action_progress, __import__("fractions").Fraction(1, 8))
         for _ in range(2):
             begin(b, "dawn")
             self.assertFalse(b._rune_ready(b.units["dawn"], "unity"))

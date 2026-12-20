@@ -95,6 +95,7 @@ class Phase1Battle(Battle):
         self.rng = random.Random(seed)
         super().__init__(allies, enemies)
         self.mechanic_rng = random.Random(seed + 4_000_099)
+        self.critical_rng = random.Random(seed + 5_000_123)
         self._emit("random.seeded", "system.random", None, None,
                    ["domain.random"],
                    amount={"seed": seed, "generator": "python_random"})

@@ -40,7 +40,11 @@ class RuneCombatMixin:
 
     def _rune_value(self, actor, name, field):
         strength = self._rune_strength(actor, name)
-        return (RUNE_TUNING[name][field] * strength + 50) // 100
+        value = RUNE_TUNING[name][field]
+        if field in {"basic_amplification", "shield", "reflect", "advance", "echo", "delay"}:
+            from two_tone import round_percent
+            return round_percent(Fraction(str(value)) * strength / 100)
+        return (value * strength + 50) // 100
 
     def _rune_ready(self, actor, name):
         uid = actor.spec.unit_id
@@ -125,7 +129,7 @@ class RuneCombatMixin:
 
     def _rune_progress(self, actor, target, name, percent, sign):
         before = target.action_progress
-        target.action_progress += sign * Fraction(percent, 100)
+        target.action_progress += sign * Fraction(str(percent)) / 100
         uid = target.spec.unit_id
         event = self._emit("turn.progress_changed", f"rune.{name}", actor.spec.unit_id, uid,
                            ["domain.turn_order",

@@ -93,7 +93,7 @@ class RuneSynergyTests(unittest.TestCase):
 
     def test_stats_follow_kit_and_remain_legal(self):
         self.assertEqual(stat_preferences("logan"), {"hp", "speed"})
-        self.assertEqual(stat_preferences("soul"), {"attack", "speed"})
+        self.assertEqual(stat_preferences("soul"), {"attack", "speed", "critical_chance"})
         self.assertEqual(stat_preferences("dawn"), {"hp", "speed"})
         for name in CHARACTERS:
             for seed in range(5):

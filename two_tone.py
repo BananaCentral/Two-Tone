@@ -56,12 +56,14 @@ def defense_factor_for(attack: int, physical: int, magical: int,
         defense = Fraction(physical + magical, 2)
     else:
         raise ValueError(f"Unknown damage type: {damage_type}")
-    defense *= Fraction(100 - ignore_percent, 100)
+    defense *= Fraction(str(100 - ignore_percent)) / 100
     return max(Fraction(0), (attack - defense) / attack)
 
 
 def round_ratio(numerator: int, denominator: int) -> int:
     """Round an exact ratio to nearest integer, with halves away from zero."""
+    if not isinstance(numerator, int) or not isinstance(denominator, int):
+        return round_value(Fraction(str(numerator)) / Fraction(str(denominator)))
     if denominator <= 0:
         raise ValueError("Denominator must be positive")
     if numerator < 0:
@@ -76,6 +78,22 @@ def round_value(value: Fraction | int) -> int:
     return round_ratio(value.numerator, value.denominator)
 
 
+def round_percent(value: int | float) -> int | float:
+    """Round percentage points to the nearest quarter, with halves away from zero."""
+    quarters = round_value(Fraction(str(value)) * 4)
+    return quarters // 4 if quarters % 4 == 0 else quarters / 4
+
+
+def roll_percent(rng, chance):
+    """Preserve integer rolls and support quarter-point probabilities."""
+    chance = round_percent(chance)
+    if isinstance(chance, int):
+        roll = rng.randint(1, 100)
+    else:
+        roll = rng.randint(1, 400) / 4
+    return roll, roll <= chance
+
+
 @dataclass(frozen=True)
 class Stats:
     hp: int
@@ -83,10 +101,12 @@ class Stats:
     physical_defense: int
     magical_defense: int
     speed: int
+    critical_chance: float = 10
 
     def __post_init__(self) -> None:
-        if min(self.hp, self.attack, self.speed) < 0:
-            raise ValueError("HP, Attack, and Speed cannot be negative")
+        if min(self.hp, self.attack, self.speed, self.critical_chance) < 0:
+            raise ValueError("HP, Attack, Speed, and Critical Chance cannot be negative")
+        object.__setattr__(self, "critical_chance", round_percent(self.critical_chance))
         if self.hp == 0:
             raise ValueError("Maximum HP must be positive")
 
@@ -122,10 +142,11 @@ class UnitSpec:
     def __post_init__(self) -> None:
         if self.side not in {"ally", "enemy"}:
             raise ValueError("side must be 'ally' or 'enemy'")
-        for percent in (self.penetration_percent, self.physical_penetration_percent,
-                        self.magical_penetration_percent):
-            if not isinstance(percent, int) or percent < 0:
-                raise ValueError("Penetration must be a nonnegative whole percentage")
+        for field_name in ("penetration_percent", "physical_penetration_percent", "magical_penetration_percent"):
+            percent = getattr(self, field_name)
+            if percent < 0:
+                raise ValueError("Penetration must be nonnegative")
+            object.__setattr__(self, field_name, round_percent(percent))
 
     def penetration(self) -> tuple[int, int]:
         if self.character == "lily" and "lily.diminishing_light" in self.disabled_mechanics:
@@ -337,6 +358,7 @@ class _BattleCore:
     """
 
     def __init__(self, allies: Iterable[UnitSpec], enemies: Iterable[UnitSpec]):
+        self.critical_rng = random.Random(0)
         self.mechanic_rng = random.Random(0)
         self.target_random = random.Random(0)
         self._taunt_redirects: dict[str, dict[str, str]] = {}
@@ -485,6 +507,7 @@ class _BattleCore:
                 unit_id: {
                     "name": unit.spec.name, "side": unit.spec.side,
                     "hp": unit.current_hp, "max_hp": unit.spec.stats.hp,
+                    "critical_chance": unit.spec.stats.critical_chance,
                     "energy": unit.energy, "ultimate_cost": unit.spec.ultimate_cost,
                     "attack": unit.effective_attack, "speed": unit.effective_speed,
                     "attack_boost_percent": unit.attack_boost_percent,
@@ -581,8 +604,9 @@ class _BattleCore:
     def apply_reflect(self, target_id: str, percent: int, turns: int, source_id: str,
                       *, caused_by: list[str] | None = None) -> str:
         """Grant a timed Reflect source. Each source is tracked independently."""
-        if type(percent) is not int or percent <= 0 or type(turns) is not int or turns <= 0:
-            raise ValueError("Reflect percentage and duration must be positive whole numbers")
+        percent = round_percent(percent)
+        if percent <= 0 or type(turns) is not int or turns <= 0:
+            raise ValueError("Reflect percentage and duration must be positive")
         target = self.units[target_id]
         if not target.alive:
             raise ValueError("Reflect requires a living target")
@@ -663,6 +687,7 @@ class _BattleCore:
     def apply_taunt(self, target_id: str, percent: int, turns: int,
                     source_id: str, *, refresh: bool = False,
                     caused_by: list[str] | None = None) -> None:
+        percent = round_percent(percent)
         target, source = self.units[target_id], self.units[source_id]
         if not 0 < percent <= 100 or turns <= 0:
             raise ValueError("Taunt requires a chance from 1 to 100 and positive duration")
@@ -710,13 +735,13 @@ class _BattleCore:
                            amount={"reason": "source_unavailable"},
                            effect_instance_id=taunt.instance_id)
                 continue
-            roll = rng.randint(1, 100)
+            roll, success = roll_percent(rng, taunt.percent)
             self._emit("chance.rolled", "status.taunt", taunt.source_id, actor_id,
                        ["domain.random", "domain.targeting", "effect.taunt"],
                        amount={"roll": roll, "chance_percent": taunt.percent,
-                               "success": roll <= taunt.percent},
+                               "success": success},
                        effect_instance_id=taunt.instance_id)
-            if roll <= taunt.percent:
+            if success:
                 if normal_target is not None and normal_target != taunt.source_id:
                     self._taunt_redirects[actor_id] = {
                         "source_id": taunt.source_id, "normal_target": normal_target}
@@ -759,6 +784,7 @@ class _BattleCore:
                             source_id: str, *, caused_by: list[str] | None = None,
                             mechanic_id: str = "status.vulnerability") -> str:
         """Add a timed Vulnerability source; percentages stack additively."""
+        percent = round_percent(percent)
         if percent <= 0 or turns <= 0:
             raise ValueError("Vulnerability percent and duration must be positive whole numbers")
         target = self.units[target_id]
@@ -790,8 +816,9 @@ class _BattleCore:
         """Apply a timed Defense reduction. Each source is tracked independently."""
         if kind not in {"both", "physical", "magical"}:
             raise ValueError("Shred kind must be both, physical, or magical")
-        if type(percent) is not int or type(turns) is not int or percent <= 0 or turns <= 0:
-            raise ValueError("Shred percent and duration must be positive whole numbers")
+        percent = round_percent(percent)
+        if type(turns) is not int or percent <= 0 or turns <= 0:
+            raise ValueError("Shred percent and duration must be positive")
         target = self.units[target_id]
         if not target.alive:
             raise ValueError("Shred requires a living target")
@@ -814,6 +841,7 @@ class _BattleCore:
 
     def apply_attack_boost(self, target_id: str, percent: int, source_id: str,
                            *, maximum_stacks: int = 5) -> None:
+        percent = round_percent(percent)
         target = self.units[target_id]
         if percent <= 0 or maximum_stacks < 1 or not target.alive:
             raise ValueError("Attack Boost requires a living target and positive values")
@@ -840,6 +868,15 @@ class _BattleCore:
         target.bleed_stacks.append({"source_id": source_id, "instance_id": instance})
         return True
 
+    def _critical_damage(self, source_id: str, amount: int) -> tuple[int, bool]:
+        """Roll once for each original damage instance, before Shield absorption."""
+        source = self.units.get(source_id)
+        if source is None or amount <= 0:
+            return amount, False
+        chance = source.spec.stats.critical_chance
+        critical = chance >= 100 or (chance > 0 and self.critical_rng.randint(1, 400) <= round(chance * 4))
+        return (round_ratio(amount * 3, 2) if critical else amount), critical
+
     def _fixed_hp_damage(self, target: UnitState, amount: int, source_id: str,
                          mechanic_id: str, *, caused_by: list[str] | None = None,
                          amount_extra: dict[str, Any] | None = None,
@@ -850,6 +887,9 @@ class _BattleCore:
         after_vulnerability = round_ratio(amount * (100 + target.vulnerability_percent), 100)
         fortified = min(50, target.fortified_percent)
         final = round_ratio(after_vulnerability * (100 - fortified), 100)
+        critical = False
+        if mechanic_id in {"status.bleed", "aurora.radiant_glow"}:
+            final, critical = self._critical_damage(source_id, final)
         before = target.current_hp
         remaining = self._absorb_shields(target, final, (caused_by or ["system"])[0])
         applied = min(before, remaining)
@@ -863,8 +903,10 @@ class _BattleCore:
                    else ["trigger.reaction"] if reaction else [])
         self._emit("health.damage", mechanic_id, source_id, target.spec.unit_id,
                    ["domain.health", "effect.damage", "damage.true", "metric.hp_loss",
-                    f"target.{target.spec.side}", *context],
-                   amount={"calculated": amount, "after_defense": amount, "applied": applied,
+                    f"target.{target.spec.side}", *(["effect.critical"] if critical else []), *context],
+                   amount={"calculated": amount, "critical": critical,
+                           "critical_multiplier": "1.5" if critical else "1.0",
+                           "after_defense": amount, "applied": applied,
                            "final_before_hp_cap": final, "overkill": remaining - applied,
                            "shield_absorbed": final - remaining,
                            "fortified_percent": fortified, "unit": "HP", **(amount_extra or {})},
@@ -881,8 +923,9 @@ class _BattleCore:
 
     def apply_echo(self, source_id: str, damage_event_ids: list[str], percent: int) -> None:
         """Echo one completed attack's actual HP loss to all living opponents."""
-        if not isinstance(percent, int) or percent < 0:
-            raise ValueError("Echo percentage must be a nonnegative whole number")
+        percent = round_percent(percent)
+        if percent < 0:
+            raise ValueError("Percentage must be nonnegative")
         source = self.units[source_id]
         if not damage_event_ids or len(set(damage_event_ids)) != len(damage_event_ids):
             raise ValueError("Echo requires unique damage events from one attack")
@@ -942,6 +985,7 @@ class _BattleCore:
 
     def apply_recoil(self, target_id: str, percent: int, source_id: str,
                      *, caused_by: list[str] | None = None) -> int:
+        percent = round_percent(percent)
         if percent < 0:
             raise ValueError("Recoil percentage cannot be negative")
         target = self.units[target_id]
@@ -967,6 +1011,7 @@ class _BattleCore:
     def apply_slow(self, target_id: str, percent: int, turns: int, source_id: str,
                    mechanic_id: str, *, caused_by: list[str] | None = None) -> None:
         """Slow sources add together and refresh independently on reapplication."""
+        percent = round_percent(percent)
         if percent < 0 or turns < 1:
             raise ValueError("Slow requires a nonnegative percentage and positive duration")
         target = self.units[target_id]
@@ -1013,6 +1058,7 @@ class _BattleCore:
 
     def heal(self, target_id: str, percent: int, source_id: str) -> int:
         """Heal a living unit by a percent of max HP, capped at max HP."""
+        percent = round_percent(percent)
         if percent < 0:
             raise ValueError("Heal percentage cannot be negative")
         target = self.units[target_id]
@@ -1032,6 +1078,7 @@ class _BattleCore:
 
     def overheal(self, target_id: str, percent: int, source_id: str) -> tuple[int, int]:
         """Fill missing HP, then add any surplus above max HP."""
+        percent = round_percent(percent)
         if percent < 0:
             raise ValueError("Overheal percentage cannot be negative")
         target = self.units[target_id]
@@ -1056,6 +1103,7 @@ class _BattleCore:
 
     def revive(self, target_id: str, percent: int, source_id: str) -> int:
         """Revive a downed ally at a percent of max HP."""
+        percent = round_percent(percent)
         if percent < 0:
             raise ValueError("Revive percentage cannot be negative")
         target = self.units[target_id]
@@ -1081,6 +1129,7 @@ class _BattleCore:
 
     def vitality(self, target_id: str, percent: int, source_id: str) -> tuple[int, int]:
         """Increase max HP while preserving the current-to-max HP ratio."""
+        percent = round_percent(percent)
         if percent < 0:
             raise ValueError("Vitality percentage cannot be negative")
         target = self.units[target_id]
@@ -1137,11 +1186,12 @@ class _BattleCore:
 
     def _tsunade_roll(self, actor: UnitState, mechanic: str, chance: int,
                       target_id: str | None = None) -> tuple[bool, str]:
-        roll = self.mechanic_rng.randint(1, 100)
+        chance = round_percent(chance)
+        roll, success = roll_percent(self.mechanic_rng, chance)
         event = self._emit("chance.rolled", mechanic, actor.spec.unit_id, target_id,
                            ["domain.random"], amount={"chance_percent": chance,
-                           "roll": roll, "success": roll <= chance})
-        return roll <= chance, event
+                           "roll": roll, "success": success})
+        return success, event
 
     def _momentum(self, unit: UnitState, count: int, cause: str, reason: str,
                   *, percent: int = 20) -> None:
@@ -1827,8 +1877,9 @@ class _BattleCore:
                                   *, mechanic_id: str = "effect.amplification",
                                   caused_by: list[str] | None = None) -> None:
         """Add a source of Amplification to the target's next Basic Attack."""
-        if not isinstance(percent, int) or percent < 0:
-            raise ValueError("Amplification must be a nonnegative whole percentage")
+        percent = round_percent(percent)
+        if percent < 0:
+            raise ValueError("Percentage must be nonnegative")
         target = self.units[target_id]
         if not target.alive:
             raise ValueError("Amplification requires a living target")
@@ -2180,7 +2231,8 @@ class _BattleCore:
             vulnerability_percent = target.vulnerability_percent
             after_vulnerability = round_ratio(after_defense * (100 + vulnerability_percent), 100)
             fortified = min(50, target.fortified_percent)
-            final_damage = round_ratio(after_vulnerability * (100 - fortified), 100)
+            before_critical = round_ratio(after_vulnerability * (100 - fortified), 100)
+            final_damage, critical = self._critical_damage(actor.spec.unit_id, before_critical)
             remaining_damage = self._absorb_shields(target, final_damage, action_id)
             applied = min(target.current_hp, remaining_damage)
             before = target.current_hp
@@ -2196,8 +2248,10 @@ class _BattleCore:
                 knockout = None
             damage_event_id = self._emit("health.damage", mechanic_id, actor.spec.unit_id, target.spec.unit_id,
                        ["domain.health", "effect.damage", f"damage.{damage_type}",
-                        "metric.hp_loss", f"target.{target.spec.side}", *context_tags],
-                       amount={"calculated": amount,
+                        "metric.hp_loss", f"target.{target.spec.side}",
+                        *(["effect.critical"] if critical else []), *context_tags],
+                       amount={"calculated": amount, "critical": critical,
+                               "critical_multiplier": "1.5" if critical else "1.0",
                                "damage_increase_percent": damage_increase_percent,
                                "amplification_percent": amplification,
                                "damage_before_amplification": increased,
@@ -2207,7 +2261,7 @@ class _BattleCore:
                                "vulnerability_bonus": after_vulnerability - after_defense,
                                "final_before_hp_cap": final_damage,
                                "fortified_percent": fortified,
-                               "fortified_prevented": after_vulnerability - final_damage,
+                               "fortified_prevented": after_vulnerability - before_critical,
                                "bonus_damage": max(0, after_vulnerability - amount),
                                "defense_factor": {
                                    "numerator": defense_factor.numerator,

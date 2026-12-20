@@ -16,7 +16,8 @@ Luna is an AoE attacker who marks enemies with Ricochet, allowing allied attacks
 | Physical Defense | 3 | 75 |
 | Magical Defense | 3 | 75 |
 | Speed | 35 | 175 |
-| **Total** |  | **500** |
+| Critical Chance | 10% | 100 |
+| **Total** |  | **600** |
 
 Allocations follow the Stat Budget Standard.
 

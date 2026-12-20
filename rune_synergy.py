@@ -157,7 +157,7 @@ def stat_preferences(character):
     tags = CHARACTERS[character].tags
     preferred = {"speed"}
     if "effect.damage" in tags and "role.dps" in tags:
-        preferred.add("attack")
+        preferred.update(("attack", "critical_chance"))
     if "role.support" in tags or "effect.shield" in tags or "effect.vitality" in tags:
         preferred.add("hp")
     return frozenset(preferred)
@@ -175,8 +175,8 @@ def stat_layout(stats, preferred, rotation):
         def rank(triple):
             missing = len(preferred - set(triple))
             fallback_missing = int(fallback not in triple)
-            relative = sum(Fraction((values[s] + 25) * BASE_VALUES[s],
-                                    max(1, getattr(stats, s))) ** 2
+            relative = sum((Fraction((values[s] + 25) * BASE_VALUES[s]) /
+                         max(Fraction(1), Fraction(str(getattr(stats, s))))) ** 2
                            for s in triple if s in preferred)
             return missing, fallback_missing, relative, tuple(sorted(order.index(s) for s in triple))
 
@@ -194,7 +194,7 @@ def synergy_runes(character, sets, seed):
     if len(sets) != 4:
         raise ValueError("A benchmark loadout requires four Runes")
     stats = CHARACTER_FACTORIES[character]().stats
-    layout = stat_layout(stats, stat_preferences(character), seed % 5)
+    layout = stat_layout(stats, stat_preferences(character), seed % len(STAT_NAMES))
     return [Rune(set_id, triple) for set_id, triple in zip(sets, layout)]
 
 

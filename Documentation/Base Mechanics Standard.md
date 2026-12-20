@@ -16,9 +16,10 @@ This document defines the shared Base Mechanics reference used to build units an
 | Physical Defense | 4 | 100 |
 | Magical Defense | 4 | 100 |
 | Speed | 20 | 100 |
-| **Total allocation** | — | **500** |
+| Critical Chance | 10% | 100 |
+| **Total allocation** | — | **600** |
 
-The 500-point budget is distributed across the five stats for character builds according to the [Stat Budget Standard](Stat%20Budget%20Standard.md). The baseline profile allocates 100 points to each stat.
+The 600-point budget is distributed across the six stats for character builds according to the [Stat Budget Standard](Stat%20Budget%20Standard.md). The baseline profile allocates 100 points to each stat. Existing character allocations retain their original values and add 100 points for Critical Chance.
 
 ## 3. Base damaging ability multipliers
 
@@ -42,7 +43,7 @@ The generic tier template scales the baseline stats by tier. Phase 1 enemies use
 | Elite | 2× | 200 | 40 | 8 | 8 | 40 | Passive, Basic Attack, Special Attack |
 | Boss | 3× | 300 | 60 | 12 | 12 | 60 | Passive, Basic Attack, Special Attack, Ultimate Attack |
 
-Enemy tier scaling is applied to the baseline stat values. Elite and Boss scaling is an enemy tier rule; it does not represent a 500-point character stat-budget allocation.
+Enemy tier scaling is applied to HP, Attack, Defense and Speed. Critical Chance remains 10% at every tier unless an enemy specifies otherwise. Elite and Boss scaling is an enemy tier rule; it does not represent a 600-point character stat-budget allocation.
 
 Every enemy has a Passive and Basic Attack. Elites and Bosses also have a Special Attack. Bosses additionally have an Ultimate Attack.
 

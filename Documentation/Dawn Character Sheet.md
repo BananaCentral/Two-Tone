@@ -17,9 +17,10 @@ Dawn increases the team's Skill Point capacity and starting pool, buffs an ally'
 | Physical Defense | 2 | 50 |
 | Magical Defense | 6 | 150 |
 | Speed | 20 | 100 |
-| **Total** |  | **500** |
+| Critical Chance | 10% | 100 |
+| **Total** |  | **600** |
 
-Dawn's allocations sum to 500 and follow the Stat Budget Standard.
+Dawn's allocations sum to 600 and follow the Stat Budget Standard.
 
 ## Passive — Trust Fund
 

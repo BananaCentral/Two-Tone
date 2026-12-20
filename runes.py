@@ -8,8 +8,8 @@ from typing import Iterable
 
 from two_tone import Stats, UnitSpec, round_value
 
-STAT_NAMES = ("hp", "attack", "physical_defense", "magical_defense", "speed")
-BASE_VALUES = dict(zip(STAT_NAMES, (100, 20, 4, 4, 20)))
+STAT_NAMES = ("hp", "attack", "physical_defense", "magical_defense", "speed", "critical_chance")
+BASE_VALUES = dict(zip(STAT_NAMES, (100, 20, 4, 4, 20, 10)))
 
 
 @dataclass(frozen=True)
@@ -31,10 +31,11 @@ class Rune:
         if any(stat not in BASE_VALUES for stat in self.stats):
             raise ValueError("Unknown Rune stat")
 
-    def bonuses(self) -> dict[str, int]:
+    def bonuses(self) -> dict[str, int | float]:
         result = dict.fromkeys(STAT_NAMES, 0)
         for stat in self.stats:
-            result[stat] = BASE_VALUES[stat] // 4
+            result[stat] = (BASE_VALUES[stat] / 4 if stat == "critical_chance"
+                            else round_value(Fraction(BASE_VALUES[stat], 4)))
         return result
 
 
@@ -42,12 +43,12 @@ STAT_TRIPLES = ((0, 1, 2), (1, 2, 3), (2, 3, 4), (4, 0, 1))
 
 
 def balanced_runes(set_ids: Iterable[str], seed: int) -> list[Rune]:
-    """Rotate three equally valued stats over each five-seed block."""
+    """Rotate stat allocations across all available stats."""
     ids = list(set_ids)
     if len(ids) > len(STAT_TRIPLES):
         raise ValueError("A character can equip at most four Runes")
     rotation = seed % len(STAT_NAMES)
-    return [Rune(key, tuple(STAT_NAMES[(i + rotation) % 5] for i in triple))
+    return [Rune(key, tuple(STAT_NAMES[(i + rotation) % len(STAT_NAMES)] for i in triple))
             for key, triple in zip(ids, STAT_TRIPLES)]
 
 

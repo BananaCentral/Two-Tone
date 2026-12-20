@@ -14,7 +14,7 @@ from statistics import mean, stdev
 from battle_executor import BattleExecutor, default_workers
 from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS
 from rating_runner import DEFAULT_SEEDS, TEST_PROFILES
-from runes import balanced_runes, equip_runes
+from runes import STAT_NAMES, balanced_runes, equip_runes
 
 # The loadouts used in the balanced Phase 1 pilot. All four Rune stats rotate
 # together across seeds, so every stat appears equally often in a 5-seed block.
@@ -63,8 +63,8 @@ def _interval(values):
 def _trials(team, seeds, executor, disabled=None):
     results = {}
     # Group by rotation to preserve the same equipped stats in both runs.
-    for rotation in range(5):
-        group = [seed for seed in seeds if seed % 5 == rotation]
+    for rotation in range(len(STAT_NAMES)):
+        group = [seed for seed in seeds if seed % len(STAT_NAMES) == rotation]
         if not group:
             continue
         units = equipped_team(team, group[0], disabled)

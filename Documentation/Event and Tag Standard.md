@@ -94,6 +94,8 @@ Phase 1 also uses `effect.dot` for Damage over Time, `effect.fortified` and `eff
 
 A Mark is tracked as a lasting effect using `effect.mark`; the Mark itself is not a debuff and must not receive `effect.debuff`. A Mark may grant a separate debuff, such as Vulnerability; record the Mark and debuff as distinct linked effects with their own effect instance IDs. Vulnerability uses `effect.debuff`. Mark and debuff durations use the standard duration fields. An Execute removes an enemy or downs an ally when its current HP reaches the mechanic's configured threshold; record the result with `effect.execute` and link it to the attack that caused the threshold check.
 
+Critical damage events include the `effect.critical` tag and record the critical multiplier in their amount metadata.
+
 Every effect event must have one `domain.*` tag and one `effect.*` tag. A `health.damage` event must also have exactly one `damage.*` tag matching its `damage_type` field. Ability damage events must have matching target-shape and distribution tags for their `target_shape` and `damage_distribution` fields, and record the `multiplier_quarters` used. Target and trigger tags describe how this particular event occurred. Metric tags identify events that can contribute to performance analysis.
 
 Mechanics declare their stable tags; events inherit those tags and add the applicable target and trigger tags. Unknown tags or unregistered mechanics fail validation.

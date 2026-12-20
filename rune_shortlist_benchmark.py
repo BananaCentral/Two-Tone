@@ -34,7 +34,7 @@ def _battle_batch(job):
     loadout_key = tuple((n, tuple(loadouts[n])) for n in team)
 
     def battle(seed):
-        allies = _equipped_team(team, loadout_key, override, seed % 5)
+        allies = _equipped_team(team, loadout_key, override, seed % len(STAT_NAMES))
         result = run_weighted_battle(allies, PHASE1_LINEUPS[label], profile, seed=seed,
                                      outcome_only=True)
         if result["outcome"] not in ("ally_victory", "enemy_victory"):

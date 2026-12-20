@@ -31,8 +31,9 @@ def _balance_values(root):
         stats, kits, runes = values["CHARACTER_STATS"], values["CHARACTER_TUNING"], values["RUNE_TUNING"]
         if not isinstance(stats, dict) or not isinstance(runes, dict):
             return None
-        if any(not isinstance(k, str) or not isinstance(v, (tuple, list)) or len(v) != 5
-               or any(type(n) is not int for n in v) for k, v in stats.items()):
+        if any(not isinstance(k, str) or not isinstance(v, (tuple, list)) or len(v) != 6
+               or any(type(n) is not int for n in v[:5])
+               or type(v[5]) not in (int, float) for k, v in stats.items()):
             return None
         if not isinstance(kits, dict) or set(kits) != set(stats):
             return None
