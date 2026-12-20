@@ -82,6 +82,24 @@ class Phase1EnemyTests(unittest.TestCase):
             expected = 1 if kind in ("monkey", "goblin", "slime") else 3 if kind == "bear" else 2
             self.assertEqual(len(selected["amount"]["eligible_categories"]), expected)
 
+    def test_minimal_enemy_turn_preserves_rng_and_event_ids(self):
+        for kind in ("monkey", "goblin", "slime", "tiger", "unicorn", "bear"):
+            for seed in range(12):
+                battles = [Phase1Battle(allies(), phase1_enemies([kind]), seed=seed,
+                                        compact_events=True, minimal_events=minimal)
+                           for minimal in (False, True)]
+                uid = f"{kind}_1"
+                for battle in battles:
+                    battle.units[uid].action_progress = Fraction(1)
+                    self.assertTrue(run_enemy_turn(battle, uid))
+                reference, minimal = battles
+                self.assertEqual(reference.sequence, minimal.sequence)
+                self.assertEqual(reference.rng.getstate(), minimal.rng.getstate())
+                for unit_id in reference.units:
+                    a, b = reference.units[unit_id], minimal.units[unit_id]
+                    self.assertEqual((a.current_hp, a.action_progress, a.stunned_turns),
+                                     (b.current_hp, b.action_progress, b.stunned_turns))
+
 
 if __name__ == "__main__":
     unittest.main()

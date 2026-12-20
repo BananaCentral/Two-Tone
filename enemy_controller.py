@@ -14,6 +14,15 @@ from typing import Iterable
 
 from two_tone import Battle, Stats, UnitSpec, UnitState, blast_target_options, round_value
 
+_BASIC_CATEGORIES = (("basic", 60),)
+_SPECIAL_CATEGORIES = (("basic", 60), ("special", 30))
+_BEAR_CATEGORIES = (*_SPECIAL_CATEGORIES, ("ultimate", 10))
+_ENEMY_CATEGORIES = {
+    "monkey": (_BASIC_CATEGORIES, 60), "goblin": (_BASIC_CATEGORIES, 60),
+    "slime": (_BASIC_CATEGORIES, 60), "tiger": (_SPECIAL_CATEGORIES, 90),
+    "unicorn": (_SPECIAL_CATEGORIES, 90), "bear": (_BEAR_CATEGORIES, 100),
+}
+
 
 def monkey_spec(unit_id: str = "monkey") -> UnitSpec:
     return UnitSpec(unit_id, "Monkey", "enemy", Stats(100, 20, 4, 4, 20),
@@ -147,17 +156,17 @@ class Phase1Battle(Battle):
         target_id = self.resolve_taunt(actor.spec.unit_id, target_id, "blast")
         targets = self._enemy_blast_targets(target_id)
         damage_type = "magical" if kind == "unicorn" else "physical"
-        start = len(self.events)
+        start = len(self.events) if kind == "unicorn" else None
         action = self._attack(actor, targets, damage_type, 4,
                               mechanic_id=f"{kind}.special_attack",
                               distribution="full", target_shape="blast")
-        damage = sum(e["amount"]["applied"] for e in self.events[start:]
-                     if e["event_type"] == "health.damage" and
-                     e["mechanic_id"] == f"{kind}.special_attack")
         if kind == "tiger" and actor.alive:
             self.apply_attack_boost(actor.spec.unit_id, 10, actor.spec.unit_id, maximum_stacks=5)
         elif kind == "unicorn":
             # Heal is based on actual HP removed across all targets.
+            damage = sum(e["amount"]["applied"] for e in self.events[start:]
+                         if e["event_type"] == "health.damage" and
+                         e["mechanic_id"] == "unicorn.special_attack")
             self.heal_flat(actor.spec.unit_id, round_value(Fraction(damage * 20, 100)),
                            actor.spec.unit_id, "unicorn.special_attack", caused_by=[action])
         elif kind == "bear":
@@ -298,17 +307,11 @@ def run_enemy_turn(battle: Phase1Battle, unit_id: str) -> bool:
         return False
     enemy = battle.units[unit_id]
     kind = enemy.spec.character
-    if enemy.spec.side != "enemy" or kind not in {
-            "monkey", "goblin", "slime", "tiger", "unicorn", "bear"}:
+    if enemy.spec.side != "enemy" or kind not in _ENEMY_CATEGORIES:
         raise ValueError("No Phase 1 behavior defined for this unit")
     if not battle.start_turn(unit_id):
         return False
-    categories = [("basic", 60)]
-    if kind in {"tiger", "unicorn", "bear"}:
-        categories.append(("special", 30))
-    if kind == "bear":
-        categories.append(("ultimate", 10))
-    total = sum(weight for _, weight in categories)
+    categories, total = _ENEMY_CATEGORIES[kind]
     draw = battle.rng.randint(1, total)
     boundary = 0
     selected = "basic"
@@ -317,10 +320,13 @@ def run_enemy_turn(battle: Phase1Battle, unit_id: str) -> bool:
         if draw <= boundary:
             selected = action
             break
-    battle._emit("enemy.action_selected", "system.enemy_action", unit_id, None,
-                 ["domain.turn_order", "domain.random"],
-                 amount={"eligible_categories": [{"action": a, "weight": w} for a, w in categories],
-                         "draw": draw, "draw_range": [1, total], "selected_action": selected})
+    if battle.minimal_events and battle.compact_events:
+        battle._omit_event()
+    else:
+        battle._emit("enemy.action_selected", "system.enemy_action", unit_id, None,
+                     ["domain.turn_order", "domain.random"],
+                     amount={"eligible_categories": [{"action": a, "weight": w} for a, w in categories],
+                             "draw": draw, "draw_range": [1, total], "selected_action": selected})
     living = battle._living_ids("ally")
     if not living:
         battle.end_turn()
@@ -336,10 +342,14 @@ def run_enemy_turn(battle: Phase1Battle, unit_id: str) -> bool:
     else:
         candidates = living
     target_id = battle.rng.choice(candidates)
-    battle._emit("enemy.target_selected", "system.enemy_target", unit_id, target_id,
-                 ["domain.targeting", "domain.random"],
-                 amount={"eligible_targets": candidates,
-                         "selection": "max_blast_targets" if len(candidates) != len(living) else "uniform_random"})
+    if battle.minimal_events and battle.compact_events:
+        # Reserve the same event ID without building a discarded payload.
+        battle._omit_event()
+    else:
+        battle._emit("enemy.target_selected", "system.enemy_target", unit_id, target_id,
+                     ["domain.targeting", "domain.random"],
+                     amount={"eligible_targets": candidates,
+                             "selection": "max_blast_targets" if len(candidates) != len(living) else "uniform_random"})
     if selected == "basic":
         battle.act(unit_id, "basic", target_id=target_id)
     else:
