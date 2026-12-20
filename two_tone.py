@@ -2650,7 +2650,8 @@ class _BattleCore:
                            ["domain.health", "effect.knockout"], caused_by=[action_id])
                 self._remove_source_taunts(target)
             if actor.spec.character == "dylan" and target.spec.side == "enemy":
-                self._resolve_lethality(actor, target, had_lethality_mark, action_id)
+                self._resolve_lethality(actor, target, had_lethality_mark, action_id,
+                                        critical=critical)
             affected.append(target.spec.unit_id)
             source_damage_applied.append((target.spec.unit_id, applied))
             if target.spec.side == "ally":
@@ -2813,11 +2814,13 @@ class _BattleCore:
         self._siphon(actor, total_hp_lost, reaction_id)
 
     def _resolve_lethality(self, actor: UnitState, target: UnitState,
-                           was_marked: bool, caused_by: str) -> None:
+                           was_marked: bool, caused_by: str, *, critical: bool = False) -> None:
         if not target.alive:
             return
         if was_marked:
-            if target.current_hp * 100 <= target.spec.stats.hp * 10:
+            threshold = CHARACTER_TUNING["dylan"][
+                "critical_execute_threshold" if critical else "execute_threshold"]
+            if target.current_hp * 100 <= target.spec.stats.hp * threshold:
                 before = target.current_hp
                 target.current_hp = 0
                 target.removed = True
@@ -2825,7 +2828,8 @@ class _BattleCore:
                            target.spec.unit_id,
                            ["domain.health", "effect.mark", "effect.execute",
                             "effect.knockout", "metric.units_knocked_out"],
-                           amount={"threshold_percent": 10, "reason": "execute"},
+                           amount={"threshold_percent": threshold, "reason": "execute",
+                                   "critical": critical},
                            state_change={"field": "current_hp", "before": before,
                                          "after": 0}, caused_by=[caused_by])
                 self._remove_source_taunts(target)

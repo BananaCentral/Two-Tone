@@ -17,6 +17,42 @@ def begin(battle, uid):
 
 
 class DylanSoulTests(unittest.TestCase):
+    def test_lethality_critical_threshold_is_per_hit(self):
+        for chance, expected_removed in ((0, False), (100, True)):
+            with self.subTest(critical_chance=chance):
+                spec = dylan_spec()
+                spec = replace(spec, stats=replace(spec.stats, critical_chance=chance))
+                battle = make_battle(spec)
+                target = battle.units["e1"]
+                target.current_hp = 160
+                target.marks["lethality"] = 1
+                begin(battle, "dylan")
+                battle.act("dylan", "basic", "e1")
+                self.assertEqual(target.removed, expected_removed)
+                if not expected_removed:
+                    self.assertEqual(target.marks["lethality"], 1)
+                else:
+                    event = next(e for e in battle.events if e["mechanic_id"] == "dylan.lethality"
+                                 and e["event_type"] == "unit.removed")
+                    self.assertEqual(event["amount"]["threshold_percent"], 15)
+
+    def test_lethality_requires_existing_mark_and_respects_boundaries(self):
+        for hp, critical, marked, removed in (
+                (100, False, True, True), (101, False, True, False),
+                (150, True, True, True), (151, True, True, False),
+                (90, True, False, False)):
+            with self.subTest(hp=hp, critical=critical, marked=marked):
+                battle = make_battle(dylan_spec())
+                target = battle.units["e1"]
+                target.current_hp = hp
+                if marked:
+                    target.marks["lethality"] = 1
+                battle._resolve_lethality(battle.units["dylan"], target, marked,
+                                          "test.action", critical=critical)
+                self.assertEqual(target.removed, removed)
+                if marked and not removed:
+                    self.assertEqual(target.marks["lethality"], 1)
+
     def test_dylan_stats_and_basic_stacks(self):
         battle = make_battle(dylan_spec())
         unit = battle.units["dylan"]
