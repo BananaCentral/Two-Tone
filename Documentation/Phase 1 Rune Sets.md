@@ -17,6 +17,7 @@ The following values follow the existing half-strength rule. Cooldown lengths re
 | Dark Matter | 100% Action Delay on Ultimate | 50% Action Delay | 1 target turn immunity |
 | Eternal Sun | Reduce Ultimate cost by 10, restore 10 Energy after a Skill | Reduce cost by 5, restore 5 Energy | 1 wearer turn |
 | Thorns | 10% max HP Shield, 25% Shield damage Reflect | 5% Shield, 13% Reflect | 2 wearer turns for Shield grant |
+| Sharpness | +50% relative Critical Chance, +50% relative Critical Damage | +25% Critical Chance, +25% Critical Damage | None |
 
 Unity's half-strength value is 12.5% before rounding. The [Value Standard](Value%20Standard.md) rounds it to 13%.
 
@@ -89,3 +90,14 @@ While the wearer has a Shield, Thorns reflects 25% of damage absorbed by the Shi
 If an attack breaks the Shield and also damages HP, only the Shield absorption contributes to Thorns. For example, an attack that removes 20 Shield and 40 HP returns 5 True Damage at full strength. Reflected damage cannot trigger Reflect.
 
 Shields follow the standard stacking and duration rules. Thorns has no separate Reflect cooldown. The simulator records Shield absorption and links the reflected damage to the incoming attack.
+
+## 12. Sharpness
+
+Sharpness permanently increases the wearer's equipped Critical Chance by 50% and
+Critical Damage by 50% at full strength. At half strength the increases are
+25% each. Both increases are relative to the existing value.
+
+For example, 10% Critical Chance becomes 15% at full strength, and the normal
+1.5× critical damage multiplier becomes 2.25×. At half strength these become
+12.5% and 1.875×. Critical Chance is rounded to the nearest quarter percentage
+point using the existing Critical Chance standard. Sharpness has no trigger or cooldown.

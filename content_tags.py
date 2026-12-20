@@ -151,7 +151,7 @@ CHARACTERS = {
         lethal_slash="effect.damage damage.true target.aoe resource.energy action.ultimate"),
     "dylan": _profile("character", "dylan", "role.dps dps.basic_attack dps.skill dps.skill_point dps.ultimate",
         lethality="effect.mark effect.execute",
-        basic="effect.damage damage.physical target.blast resource.energy resource.sp action.basic_attack",
+        basic="effect.damage damage.physical target.blast resource.energy resource.sp action.basic_attack stat.critical_chance target.self",
         first_strike="effect.damage damage.physical target.single resource.sp resource.energy action.skill action.skill_attack",
         ambush="effect.damage damage.physical target.aoe effect.action_advance resource.energy action.ultimate"),
     "luna": _profile("character", "luna", "role.dps role.support support.debuffer dps.basic_attack dps.skill dps.skill_point dps.ultimate dps.follow_up",
@@ -264,6 +264,8 @@ RUNES = {
         cost_reduction="resource.energy", action_energy="resource.energy"),
     "thorns": _profile("rune", "thorns", "rune.basic_attack",
         shield="effect.shield scaling.max_hp", reflect="effect.reflect damage.true"),
+    "sharpness": _profile("rune", "sharpness", "",
+        critical="stat.critical_chance mechanic.can_crit effect.critical"),
 }
 
 @dataclass(frozen=True)
@@ -283,6 +285,7 @@ RUNE_ACTIVATION = {
     "dark_matter": RuneActivation("ultimate_used", 0),
     "eternal_sun": RuneActivation("skill_used", 1),
     "thorns": RuneActivation("basic_used", 2),
+    "sharpness": RuneActivation("passive", 0),
 }
 
 

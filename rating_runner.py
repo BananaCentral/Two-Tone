@@ -20,7 +20,7 @@ TEST_PROFILES = {
 DEFAULT_SEEDS = tuple(range(25))
 
 SINGLE_TARGET_WEIGHTS = {"lowest_hp": 50, "highest_hp": 30, "random": 20}
-SOUL_ENHANCE_WEIGHTS = {1: 40, 3: 30, 5: 20, 7: 10}
+SOUL_ENHANCE_WEIGHTS = {1: 40, 3: 30, 5: 20}
 
 SKILL_ACTIONS = {
     "aurora": "radiant_glow",
@@ -129,7 +129,7 @@ def _weighted_action(battle: Phase1Battle, actor_id: str,
 def _weighted_soul_enhances(battle: Phase1Battle, actor_id: str) -> int:
     """Roll only affordable counts, retaining each option's original weight."""
     eligible = {count: weight for count, weight in SOUL_ENHANCE_WEIGHTS.items()
-                if count <= battle.skill_points}
+                if count <= min(battle.skill_points, 5 - battle.units[actor_id].enhance_stacks)}
     if not eligible:
         raise ValueError("Soul needs at least one Skill Point to select Skill")
     total = sum(eligible.values())

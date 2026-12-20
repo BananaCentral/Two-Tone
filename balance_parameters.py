@@ -7,7 +7,7 @@ Shared combat rules and code changes still invalidate the wider cache.
 CHARACTER_STATS = {
     "soul": (100, 20, 4, 4, 20, 10),
     "dawn": (100, 30, 2, 6, 30, 0),
-    "dylan": (50, 30, 1, 1, 30, 20),
+    "dylan": (50, 35, 2, 2, 35, 10),
     "luna": (75, 20, 3, 3, 35, 10),
     "logan": (150, 10, 5, 5, 30, 0),
     "lily": (100, 15, 3, 5, 25, 10),
@@ -24,6 +24,7 @@ RUNE_TUNING = {
     "dark_matter": {"cooldown": 0, "delay": 100},
     "eternal_sun": {"cooldown": 1, "energy": 10},
     "thorns": {"cooldown": 2, "shield": 10, "reflect": 25},
+    "sharpness": {"cooldown": 0, "critical_chance": 50, "critical_damage": 50},
 }
 
 CHARACTER_TUNING = {
@@ -31,7 +32,8 @@ CHARACTER_TUNING = {
     "dawn": {"basic_quarters": 4, "basic_energy": 20, "trust_fund_sp": 2,
              "sponsor": 100, "sponsor_energy": 20, "ultimate_cost": 80,
              "investment_energy": 20, "investment_sp": 3},
-    "dylan": {"basic_quarters": 3, "first_strike_marked_quarters": 4,
+    "dylan": {"basic_quarters": 2, "critical_boost": 5, "critical_turns": 2,
+              "critical_max_stacks": 4, "first_strike_marked_quarters": 4,
               "first_strike_unmarked_quarters": 8, "ultimate_quarters": 5},
     "luna": {"basic_quarters": 3, "skill_quarters": 4, "exposed_vulnerability": 20,
              "meteor_quarters": 2},

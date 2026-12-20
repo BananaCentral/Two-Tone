@@ -69,6 +69,11 @@ AFFINITIES = {
         rule("shield_support", teammate="support.shield"),
         rule("durability", character="role.tank"),
     ),
+    "sharpness": (
+        rule("critical_damage", ability="mechanic.can_crit"),
+        rule("attack_scaling", ability="mechanic.can_crit scaling.attack"),
+        rule("critical_dps", character="role.dps", ability="mechanic.can_crit"),
+    ),
 }
 
 
@@ -166,6 +171,8 @@ STAT_SYNERGIES = {
 # Requirements refer to a single wearer ability. These are indirect benefits
 # where appropriate. Echo and Reflect do not roll a second critical hit.
 RUNE_STAT_AFFINITIES = {
+    "sharpness": {"attack": "mechanic.can_crit scaling.attack",
+                  "critical_chance": "mechanic.can_crit"},
     "amplify": {"attack": "action.basic_attack scaling.attack",
                 "critical_chance": "action.basic_attack mechanic.can_crit"},
     "aftermath": {"attack": "action.skill_attack scaling.attack",

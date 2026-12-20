@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
-from balance_parameters import CHARACTER_STATS, CHARACTER_TUNING
+from balance_parameters import CHARACTER_STATS, CHARACTER_TUNING, RUNE_TUNING
 from functools import lru_cache
 import random
 from typing import Any, Iterable
@@ -197,6 +197,13 @@ class TimedAttackBoostState:
 
 
 @dataclass
+class TimedCriticalBoostState:
+    remaining_turns: int
+    instance_id: str
+    applied_turn: int
+
+
+@dataclass
 class ShieldState:
     amount: int
     source_id: str
@@ -248,6 +255,7 @@ class UnitState:
     reflect_effects: list[ReflectState] = field(default_factory=list)
 
     timed_attack_boosts: list[TimedAttackBoostState] = field(default_factory=list)
+    timed_critical_boosts: list[TimedCriticalBoostState] = field(default_factory=list)
     magical_amplification_turns: int = 0
     magical_amplification_applied_turn: int = -1
     magical_amplification_instance: str | None = None
@@ -263,6 +271,13 @@ class UnitState:
     prismatic_field_turns: int = 0
     prismatic_field_applied_turn: int = -1
     field_attack_bonuses: dict[str, int] = field(default_factory=dict)
+
+    @property
+    def effective_critical_chance(self) -> int | float:
+        if not self.timed_critical_boosts:
+            return self.spec.stats.critical_chance
+        bonus = CHARACTER_TUNING["dylan"]["critical_boost"] * len(self.timed_critical_boosts)
+        return round_percent(Fraction(str(self.spec.stats.critical_chance)) * (100 + bonus) / 100)
 
     @property
     def effective_attack(self) -> int:
@@ -371,9 +386,15 @@ class _BattleCore:
         self._taunt_redirects: dict[str, dict[str, str]] = {}
         specs = list(allies) + list(enemies)
         original_ultimate_costs = {spec.unit_id: spec.ultimate_cost for spec in specs}
-        # Eternal Sun changes the wearer's cost for the entire battle.
+        # Permanent Rune effects use the equipped stats at battle initialization.
         eternal_sun_reductions = {}
         for index, spec in enumerate(specs):
+            sharpness = dict(spec.rune_set_strengths).get("sharpness", 0)
+            if sharpness in (50, 100) and "rune.sharpness" not in spec.disabled_mechanics:
+                bonus = Fraction(RUNE_TUNING["sharpness"]["critical_chance"] * sharpness, 10000)
+                chance = round_percent(Fraction(str(spec.stats.critical_chance)) * (1 + bonus))
+                spec = replace(spec, stats=replace(spec.stats, critical_chance=chance))
+                specs[index] = spec
             strength = dict(spec.rune_set_strengths).get("eternal_sun", 0)
             if strength in (50, 100) and "rune.eternal_sun" not in spec.disabled_mechanics:
                 cost = max(1, spec.ultimate_cost - 10 * strength // 100)
@@ -519,7 +540,8 @@ class _BattleCore:
                 unit_id: {
                     "name": unit.spec.name, "side": unit.spec.side,
                     "hp": unit.current_hp, "max_hp": unit.spec.stats.hp,
-                    "critical_chance": unit.spec.stats.critical_chance,
+                    "critical_chance": unit.effective_critical_chance,
+                    "critical_boost_stacks": len(unit.timed_critical_boosts),
                     "energy": unit.energy, "ultimate_cost": unit.spec.ultimate_cost,
                     "attack": unit.effective_attack, "speed": unit.effective_speed,
                     "attack_boost_percent": unit.attack_boost_percent,
@@ -881,14 +903,23 @@ class _BattleCore:
         target.bleed_stacks.append({"source_id": source_id, "instance_id": instance})
         return True
 
+    def _critical_multiplier(self, source_id: str) -> Fraction:
+        source = self.units.get(source_id)
+        strength = dict(source.spec.rune_set_strengths).get("sharpness", 0) if source else 0
+        if strength not in (50, 100) or "rune.sharpness" in source.spec.disabled_mechanics:
+            return Fraction(3, 2)
+        bonus = Fraction(RUNE_TUNING["sharpness"]["critical_damage"] * strength, 10000)
+        return Fraction(3, 2) * (1 + bonus)
+
     def _critical_damage(self, source_id: str, amount: int) -> tuple[int, bool]:
         """Roll once for each original damage instance, before Shield absorption."""
         source = self.units.get(source_id)
         if source is None or amount <= 0:
             return amount, False
-        chance = source.spec.stats.critical_chance
+        chance = source.effective_critical_chance
         critical = chance >= 100 or (chance > 0 and self.critical_rng.randint(1, 400) <= round(chance * 4))
-        return (round_ratio(amount * 3, 2) if critical else amount), critical
+        multiplier = self._critical_multiplier(source_id)
+        return (round_ratio(amount * multiplier.numerator, multiplier.denominator) if critical else amount), critical
 
     def _fixed_hp_damage(self, target: UnitState, amount: int, source_id: str,
                          mechanic_id: str, *, caused_by: list[str] | None = None,
@@ -918,7 +949,7 @@ class _BattleCore:
                    ["domain.health", "effect.damage", "damage.true", "metric.hp_loss",
                     f"target.{target.spec.side}", *(["effect.critical"] if critical else []), *context],
                    amount={"calculated": amount, "critical": critical,
-                           "critical_multiplier": "1.5" if critical else "1.0",
+                           "critical_multiplier": str(float(self._critical_multiplier(source_id))) if critical else "1.0",
                            "after_defense": amount, "applied": applied,
                            "final_before_hp_cap": final, "overkill": remaining - applied,
                            "shield_absorbed": final - remaining,
@@ -1246,6 +1277,42 @@ class _BattleCore:
                            duration={"value": 2, "unit": "target_turns", "remaining": 0},
                            effect_instance_id=boost.instance_id)
 
+    def _dylan_critical_boost(self, actor: UnitState) -> None:
+        tuning = CHARACTER_TUNING["dylan"]
+        turns = tuning["critical_turns"]
+        for boost in actor.timed_critical_boosts:
+            boost.remaining_turns = turns
+            boost.applied_turn = self.turn_counter
+        if len(actor.timed_critical_boosts) >= tuning["critical_max_stacks"]:
+            for boost in actor.timed_critical_boosts:
+                self._emit("status.refreshed", "dylan.basic_attack.critical_boost",
+                           actor.spec.unit_id, actor.spec.unit_id,
+                           ["domain.status", "effect.buff", "stat.critical_chance"],
+                           amount={"duration": turns}, effect_instance_id=boost.instance_id)
+            return
+        before = actor.effective_critical_chance
+        instance = f"evt_{self.sequence + 1:05d}"
+        actor.timed_critical_boosts.append(TimedCriticalBoostState(turns, instance, self.turn_counter))
+        self._emit("status.applied", "dylan.basic_attack.critical_boost",
+                   actor.spec.unit_id, actor.spec.unit_id,
+                   ["domain.status", "effect.buff", "stat.critical_chance"],
+                   amount={"relative_percent": tuning["critical_boost"], "maximum_stacks": tuning["critical_max_stacks"]},
+                   state_change={"field": "critical_chance", "before": before, "after": actor.effective_critical_chance},
+                   duration={"value": turns, "unit": "target_turns", "tick_at": "turn_end", "remaining": turns},
+                   effect_instance_id=instance)
+
+    def _tick_critical_boosts(self, unit: UnitState) -> None:
+        for boost in list(unit.timed_critical_boosts):
+            if boost.applied_turn == self.turn_counter:
+                continue
+            boost.remaining_turns -= 1
+            if not boost.remaining_turns:
+                unit.timed_critical_boosts.remove(boost)
+                self._emit("status.expired", "dylan.basic_attack.critical_boost",
+                           unit.spec.unit_id, unit.spec.unit_id,
+                           ["domain.status", "effect.buff", "stat.critical_chance"],
+                           amount={"reason": "duration_elapsed"}, effect_instance_id=boost.instance_id)
+
     def _lily_amplify(self, actor: UnitState, cause: str) -> None:
         if not actor.alive:
             return
@@ -1295,6 +1362,7 @@ class _BattleCore:
         self._tick_prismatic_field(unit)
         self._tick_lily_amplification(unit)
         self._tick_timed_attack_boosts(unit)
+        self._tick_critical_boosts(unit)
         self._tick_taunts(unit)
         self._tick_reflect(unit)
     def ready_turns(self) -> list[str]:
@@ -1523,7 +1591,7 @@ class _BattleCore:
         actions: list[dict[str, Any]] = []
         if self.active_actor_id == actor_id:
             actions.append({"action": "basic", "targets": self._living_ids(self._opposing_side(actor))})
-            if actor.spec.character == "soul" and self.skill_points >= 1:
+            if actor.spec.character == "soul" and self.skill_points >= 1 and actor.enhance_stacks < 5:
                 actions.append({"action": "enhance", "skill_point_cost": 1,
                                 "consumes_turn": False})
             elif actor.spec.character == "dawn" and self.skill_points >= 1:
@@ -1682,6 +1750,7 @@ class _BattleCore:
                          mechanic_id="dylan.basic_attack", distribution="full",
                          target_shape="blast")
             self._consume_basic_buff(actor)
+            self._dylan_critical_boost(actor)
             self._change_energy(actor, 10, "dylan.basic_attack")
             self._change_sp(1, "dylan.basic_attack", actor.spec.unit_id)
         elif actor.spec.character == "lily":
@@ -1893,6 +1962,8 @@ class _BattleCore:
                        caused_by=[source["instance_id"] for source in sources])
 
     def _enhance(self, actor: UnitState) -> None:
+        if actor.enhance_stacks >= 5:
+            raise ValueError("Soul can have at most five Enhance stacks")
         if self.skill_points < 1:
             raise ValueError("Not enough Skill Points")
         action_id = self._emit("action.resolved", "soul.enhance", actor.spec.unit_id,
@@ -2384,7 +2455,7 @@ class _BattleCore:
                         "metric.hp_loss", f"target.{target.spec.side}",
                         *(["effect.critical"] if critical else []), *context_tags],
                        amount={"calculated": amount, "critical": critical,
-                               "critical_multiplier": "1.5" if critical else "1.0",
+                               "critical_multiplier": str(float(self._critical_multiplier(actor.spec.unit_id))) if critical else "1.0",
                                "damage_increase_percent": damage_increase_percent,
                                "amplification_percent": amplification,
                                "damage_before_amplification": increased,
