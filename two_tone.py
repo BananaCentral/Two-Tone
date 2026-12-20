@@ -305,6 +305,21 @@ class UnitState:
                 shredded_defense(self.spec.stats.magical_defense, magical))
 
     @property
+    def damage_attack(self) -> int:
+        """Attack value for damage calculations, including Armored Assault."""
+        strength = dict(self.spec.rune_set_strengths).get("armored_assault", 0)
+        attack = self.effective_attack
+        if strength not in (50, 100) or "rune.armored_assault" in self.spec.disabled_mechanics:
+            return attack
+        tuning = RUNE_TUNING["armored_assault"]
+        physical, magical = self.effective_defenses
+        budget = tuning["budget_per_damage_point"]
+        multiplier = tuning["defense_multiplier_halves" if strength == 100
+                            else "two_piece_defense_multiplier_halves"]
+        return round_ratio((physical + magical) * multiplier * budget
+                           + 2 * attack * tuning["attack_budget_per_point"], 2 * budget)
+
+    @property
     def vulnerability_percent(self) -> int:
         return sum(effect.percent for effect in self.vulnerability_effects)
 
@@ -2552,7 +2567,7 @@ class _BattleCore:
             sources.extend(actor.basic_amplification_sources)
         if damage_increase_percent < 0:
             raise ValueError("Damage increase cannot be negative")
-        base = round_ratio(actor.effective_attack * multiplier_quarters, 4)
+        base = round_ratio(actor.damage_attack * multiplier_quarters, 4)
         increased = round_ratio(base * (100 + damage_increase_percent), 100)
         amplification = sum(source["percent"] for source in sources)
         total = round_ratio(increased * (100 + amplification), 100)
@@ -2630,6 +2645,7 @@ class _BattleCore:
                                    "numerator": defense_factor.numerator,
                                    "denominator": defense_factor.denominator},
                                "attacker_attack": actor.effective_attack,
+                               "damage_attack": actor.damage_attack,
                                "physical_defense": target.spec.stats.physical_defense,
                                "magical_defense": target.spec.stats.magical_defense,
                                "shield_absorbed": final_damage - remaining_damage,
@@ -2895,7 +2911,7 @@ class _BattleCore:
         Negative defense therefore produces a damage factor above one. HP
         damage is rounded only after applying the full rational factor.
         """
-        attack = attacker.effective_attack
+        attack = attacker.damage_attack
         if damage_type == "true" or attack == 0:
             return raw_damage, Fraction(1)
 

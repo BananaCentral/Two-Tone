@@ -74,6 +74,9 @@ AFFINITIES = {
         rule("attack_scaling", ability="mechanic.can_crit scaling.attack"),
         rule("critical_dps", character="role.dps", ability="mechanic.can_crit"),
     ),
+    "armored_assault": (
+        rule("defense_scaling", ability="scaling.attack"),
+    ),
 }
 
 
@@ -171,6 +174,8 @@ STAT_SYNERGIES = {
 # Requirements refer to a single wearer ability. These are indirect benefits
 # where appropriate. Echo and Reflect do not roll a second critical hit.
 RUNE_STAT_AFFINITIES = {
+    "armored_assault": {"physical_defense": "scaling.attack",
+                        "magical_defense": "scaling.attack", "attack": "scaling.attack"},
     "sharpness": {"attack": "mechanic.can_crit scaling.attack",
                   "critical_chance": "mechanic.can_crit"},
     "amplify": {"attack": "action.basic_attack scaling.attack",
@@ -239,7 +244,10 @@ def allocation_scores(character, sets=(), team=()):
         for rune, strength in active_rune_sets(sets).items():
             for stat, required in RUNE_STAT_AFFINITIES.get(rune, {}).items():
                 if _ability_matches(character, required):
-                    rune_scores[stat] += (1 if stat == "critical_chance" else 2) * strength / 100
+                    weight = 1 if stat == "critical_chance" else 2
+                    if rune == "armored_assault" and stat in ("physical_defense", "magical_defense"):
+                        weight = 4
+                    rune_scores[stat] += weight * strength / 100
     team_scores = dict.fromkeys(STAT_NAMES, 0)
     if team:
         if character not in team or len(set(team)) != len(team):
@@ -402,3 +410,4 @@ def synergy_runes(character, sets, seed, *, team=()):
         raise ValueError("A benchmark loadout requires four Runes")
     layout = stat_shortlist(character, 1, sets=sets, team=team)[0][1]
     return [Rune(set_id, triple) for set_id, triple in zip(sets, layout)]
+

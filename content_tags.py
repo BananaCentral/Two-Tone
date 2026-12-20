@@ -274,6 +274,8 @@ RUNES = {
         shield="effect.shield scaling.max_hp", reflect="effect.reflect damage.true"),
     "sharpness": _profile("rune", "sharpness", "",
         critical="stat.critical_chance mechanic.can_crit effect.critical"),
+    "armored_assault": _profile("rune", "armored_assault", "",
+        damage_scaling="effect.damage stat.physical_defense stat.magical_defense stat.attack"),
 }
 
 @dataclass(frozen=True)
@@ -294,6 +296,7 @@ RUNE_ACTIVATION = {
     "eternal_sun": RuneActivation("skill_used", 1),
     "thorns": RuneActivation("basic_used", 2),
     "sharpness": RuneActivation("passive", 0),
+    "armored_assault": RuneActivation("passive", 0),
 }
 
 
