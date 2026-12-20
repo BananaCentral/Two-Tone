@@ -47,6 +47,19 @@ class ShredTests(unittest.TestCase):
         self.assertGreater(hit["amount"]["applied"], baseline)
         self.assertEqual(b.units["target"].shred_effects[0].source_id, "dawn")
 
+    def test_cached_defense_matches_exact_factor(self):
+        from two_tone import _damage_after_defense, defense_factor_for, round_ratio
+        for attack in (1, 20, 75):
+            for physical, magical in ((0, 0), (4, 9), (-12, 30), (100, -5)):
+                for kind in ("physical", "magical", "mixed", "mixed_true", "true"):
+                    for ignore in (0, 25, 100):
+                        factor = defense_factor_for(attack, physical, magical, kind, ignore)
+                        for raw in (0, 1, 17, 83):
+                            expected = round_ratio(raw * factor.numerator, factor.denominator)
+                            self.assertEqual(
+                                _damage_after_defense(raw, attack, physical, magical, kind, ignore),
+                                (expected, factor))
+
     def test_invalid_shred(self):
         b = self.battle()
         for percent, turns, kind in ((0, 1, "both"), (10, 0, "both"),

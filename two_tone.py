@@ -86,6 +86,16 @@ def defense_factor_for(attack: int, physical: int, magical: int,
     return max(Fraction(0), (attack - defense) / attack)
 
 
+@lru_cache(maxsize=32768)
+def _damage_after_defense(raw_damage: int, attack: int, physical: int, magical: int,
+                          damage_type: str, ignore_percent: int) -> tuple[int, Fraction]:
+    """Reuse exact rounded damage for repeated attack and defense values."""
+    factor = defense_factor_for(attack, physical, magical, damage_type, ignore_percent)
+    if factor == 1:
+        return raw_damage, factor
+    return round_ratio(raw_damage * factor.numerator, factor.denominator), factor
+
+
 def _python_round_ratio(numerator: int, denominator: int) -> int:
     """Round an exact ratio to nearest integer, with halves away from zero."""
     if not isinstance(numerator, int) or not isinstance(denominator, int):
@@ -677,6 +687,18 @@ class _BattleCore:
         if self.minimal_events:
             return self.events.iter_from(start)
         return self.events[start:]
+
+    def _emit_minimal_combat(self, event_type, mechanic_id, actor_id, target_id,
+                             tags, amount=None, caused_by=None):
+        """Record a combat event without constructing diagnostic metadata."""
+        self.sequence += 1
+        event_id = (_EVENT_IDS[self.sequence] if self.sequence < len(_EVENT_IDS)
+                    else f"evt_{self.sequence:05d}")
+        self.events.append({"event_id": event_id, "event_type": event_type,
+                            "mechanic_id": mechanic_id, "actor_id": actor_id,
+                            "target_id": target_id, "tags": tags,
+                            "amount": amount or {}, "caused_by": caused_by or []})
+        return event_id
 
     def _emit(self, event_type: str, mechanic_id: str, actor_id: str | None,
               target_id: str | None, tags: list[str], *,
@@ -2796,17 +2818,20 @@ class _BattleCore:
             actor.spec.side == "ally" and
             any(target.marks.get("ricochet", 0) > 0 for target in targets)
         )
-        action_id = self._emit("action.resolved", mechanic_id, actor.spec.unit_id, None,
-                               ["trigger.action", f"damage.{damage_type}", *context_tags],
-                               amount=(None if self.minimal_events else
-                                       {"outcome": "hit", "target_ids": target_ids,
-                                       "multiplier_quarters": multiplier_quarters,
-                                       "damage_distribution": distribution,
-                                       "taunt_redirect": redirect}),
-                               caused_by=caused_by, damage_type=damage_type,
-                               target_shape=target_shape,
-                               damage_distribution=distribution,
-                               multiplier_quarters=multiplier_quarters)
+        if self.minimal_events:
+            action_id = self._emit_minimal_combat(
+                "action.resolved", mechanic_id, actor.spec.unit_id, None,
+                ["trigger.action", f"damage.{damage_type}", *context_tags], caused_by=caused_by)
+        else:
+            action_id = self._emit("action.resolved", mechanic_id, actor.spec.unit_id, None,
+                                   ["trigger.action", f"damage.{damage_type}", *context_tags],
+                                   amount={"outcome": "hit", "target_ids": target_ids,
+                                           "multiplier_quarters": multiplier_quarters,
+                                           "damage_distribution": distribution,
+                                           "taunt_redirect": redirect},
+                                   caused_by=caused_by, damage_type=damage_type,
+                                   target_shape=target_shape, damage_distribution=distribution,
+                                   multiplier_quarters=multiplier_quarters)
         affected: list[str] = []
         source_damage_applied: list[tuple[str, int]] = []
         source_damage_events: list[str] = []
@@ -2846,43 +2871,48 @@ class _BattleCore:
                     knockout = "unit.removed"
             else:
                 knockout = None
-            damage_event_id = self._emit("health.damage", mechanic_id, actor.spec.unit_id, target.spec.unit_id,
-                       ["domain.health", "effect.damage", f"damage.{damage_type}",
-                        "metric.hp_loss", f"target.{target.spec.side}",
-                        *(["effect.critical"] if critical else []), *context_tags],
-                       amount=({"applied": applied, "shield_absorbed": final_damage - remaining_damage}
-                               if self.minimal_events else
-                              {"calculated": amount, "critical": critical,
-                               "critical_multiplier": str(float(self._critical_multiplier(actor.spec.unit_id))) if critical else "1.0",
-                               "damage_increase_percent": damage_increase_percent,
-                               "amplification_percent": amplification,
-                               "damage_before_amplification": increased,
-                               "prevented": max(0, amount - after_defense),
-                               "after_defense": after_defense,
-                               "vulnerability_percent": vulnerability_percent,
-                               "vulnerability_bonus": after_vulnerability - after_defense,
-                               "final_before_hp_cap": final_damage,
-                               "fortified_percent": fortified,
-                               "fortified_prevented": after_vulnerability - before_critical,
-                               "bonus_damage": max(0, after_vulnerability - amount),
-                               "defense_factor": {
-                                   "numerator": defense_factor.numerator,
-                                   "denominator": defense_factor.denominator},
-                               "attacker_attack": actor.effective_attack,
-                               "damage_attack": actor.damage_attack,
-                               "physical_defense": target.spec.stats.physical_defense,
-                               "magical_defense": target.spec.stats.magical_defense,
-                               "shield_absorbed": final_damage - remaining_damage,
-                               "overkill": remaining_damage - applied, "applied": applied,
-                               "damage_type": damage_type, "target_shape": target_shape,
-                               "damage_distribution": distribution,
-                               "multiplier_quarters": multiplier_quarters, "unit": "HP"}),
-                       state_change=(None if self.minimal_events else
-                                     {"field": "current_hp", "before": before,
-                                      "after": target.current_hp}), caused_by=[action_id],
-                       damage_type=damage_type, target_shape=target_shape,
-                       damage_distribution=distribution,
-                       multiplier_quarters=multiplier_quarters)
+            if self.minimal_events:
+                damage_event_id = self._emit_minimal_combat(
+                    "health.damage", mechanic_id, actor.spec.unit_id, target.spec.unit_id,
+                    ["domain.health", "effect.damage", f"damage.{damage_type}",
+                     "metric.hp_loss", f"target.{target.spec.side}",
+                     *(["effect.critical"] if critical else []), *context_tags],
+                    {"applied": applied, "shield_absorbed": final_damage - remaining_damage},
+                    [action_id])
+            else:
+                damage_event_id = self._emit(
+                    "health.damage", mechanic_id, actor.spec.unit_id, target.spec.unit_id,
+                    ["domain.health", "effect.damage", f"damage.{damage_type}",
+                     "metric.hp_loss", f"target.{target.spec.side}",
+                     *(["effect.critical"] if critical else []), *context_tags],
+                    amount={"calculated": amount, "critical": critical,
+                            "critical_multiplier": str(float(self._critical_multiplier(actor.spec.unit_id))) if critical else "1.0",
+                            "damage_increase_percent": damage_increase_percent,
+                            "amplification_percent": amplification,
+                            "damage_before_amplification": increased,
+                            "prevented": max(0, amount - after_defense),
+                            "after_defense": after_defense,
+                            "vulnerability_percent": vulnerability_percent,
+                            "vulnerability_bonus": after_vulnerability - after_defense,
+                            "final_before_hp_cap": final_damage,
+                            "fortified_percent": fortified,
+                            "fortified_prevented": after_vulnerability - before_critical,
+                            "bonus_damage": max(0, after_vulnerability - amount),
+                            "defense_factor": {
+                                "numerator": defense_factor.numerator,
+                                "denominator": defense_factor.denominator},
+                            "attacker_attack": actor.effective_attack,
+                            "damage_attack": actor.damage_attack,
+                            "physical_defense": target.spec.stats.physical_defense,
+                            "magical_defense": target.spec.stats.magical_defense,
+                            "shield_absorbed": final_damage - remaining_damage,
+                            "overkill": remaining_damage - applied, "applied": applied,
+                            "damage_type": damage_type, "target_shape": target_shape,
+                            "damage_distribution": distribution,
+                            "multiplier_quarters": multiplier_quarters, "unit": "HP"},
+                    state_change={"field": "current_hp", "before": before, "after": target.current_hp},
+                    caused_by=[action_id], damage_type=damage_type, target_shape=target_shape,
+                    damage_distribution=distribution, multiplier_quarters=multiplier_quarters)
             if echo_percent is not None or ricochet_trigger:
                 source_damage_events.append(damage_event_id)
             if target.reflect_effects or final_damage > remaining_damage:
@@ -3158,11 +3188,8 @@ class _BattleCore:
             physical, magical = penetrated_defenses(
                 target.spec.stats.physical_defense, target.spec.stats.magical_defense,
                 physical, magical, physical_pen, magical_pen)
-        factor = defense_factor_for(attack, physical, magical, damage_type,
-                                    attacker.spec.defense_ignore_percent)
-        if factor == 1:
-            return raw_damage, factor
-        return round_ratio(raw_damage * factor.numerator, factor.denominator), factor
+        return _damage_after_defense(raw_damage, attack, physical, magical, damage_type,
+                                     attacker.spec.defense_ignore_percent)
 
     def _soul_basic_targets(self, primary: str | None) -> list[str]:
         enemies = self._living_ids("enemy")
