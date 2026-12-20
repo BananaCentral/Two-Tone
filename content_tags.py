@@ -207,7 +207,7 @@ RUNE_ACTIVATION = {
     "unity": RuneActivation("skill_targets_other_ally", 1),
     "dark_matter": RuneActivation("ultimate_used", 0),
     "eternal_sun": RuneActivation("skill_used", 1),
-    "thorns": RuneActivation("basic_used", 1),
+    "thorns": RuneActivation("basic_used", 2),
 }
 
 

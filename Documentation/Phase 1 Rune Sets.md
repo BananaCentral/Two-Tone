@@ -16,7 +16,7 @@ The following values follow the existing half-strength rule. Cooldown lengths re
 | Unity | 25% Action Advance | 13% Action Advance | 1 turn |
 | Dark Matter | 100% Action Delay on Ultimate | 50% Action Delay | 1 target turn immunity |
 | Eternal Sun | Reduce Ultimate cost by 10, restore 10 Energy after a Skill | Reduce cost by 5, restore 5 Energy | 1 wearer turn |
-| Thorns | 10% max HP Shield, 25% Shield damage Reflect | 5% Shield, 13% Reflect | 1 wearer turn for Shield grant |
+| Thorns | 10% max HP Shield, 20% Shield damage Reflect | 5% Shield, 10% Reflect | 2 wearer turns for Shield grant |
 
 Unity's half-strength value is 12.5% before rounding. The [Value Standard](Value%20Standard.md) rounds it to 13%.
 
@@ -82,10 +82,10 @@ The combat hooks are implemented in [rune_combat.py](../rune_combat.py). The tim
 
 ## 11. Thorns
 
-When the wearer uses a Basic Attack, grant a Shield equal to 10% of their maximum HP. The Shield grant then enters a one-wearer-turn cooldown. At half strength, grant 5% of maximum HP.
+When the wearer uses a Basic Attack, grant a Shield equal to 10% of their maximum HP. The Shield grant then enters a two-wearer-turn cooldown. At half strength, grant 5% of maximum HP.
 
-While the wearer has a Shield, Thorns reflects 25% of damage absorbed by the Shield as True Damage to the attacker. At half strength, Reflect is 13% after rounding 12.5%. Any Shield qualifies, including Shields granted by allies. Reflect remains active during the Shield grant's cooldown.
+While the wearer has a Shield, Thorns reflects 20% of damage absorbed by the Shield as True Damage to the attacker. At half strength, Reflect is 10%. Any Shield qualifies, including Shields granted by allies. Reflect remains active during the Shield grant's cooldown.
 
-If an attack breaks the Shield and also damages HP, only the Shield absorption contributes to Thorns. For example, an attack that removes 20 Shield and 40 HP returns 5 True Damage at full strength. Reflected damage cannot trigger Reflect.
+If an attack breaks the Shield and also damages HP, only the Shield absorption contributes to Thorns. For example, an attack that removes 20 Shield and 40 HP returns 4 True Damage at full strength. Reflected damage cannot trigger Reflect.
 
 Shields follow the standard stacking and duration rules. Thorns has no separate Reflect cooldown. The simulator records Shield absorption and links the reflected damage to the incoming attack.

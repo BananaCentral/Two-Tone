@@ -31,7 +31,7 @@ class BalanceOptimizationTests(unittest.TestCase):
             run(cache, "soul", "thorns")
             run(cache, "logan", "amplify")
             tuning = copy / "balance_parameters.py"
-            tuning.write_text(tuning.read_text().replace('"reflect": 25', '"reflect": 20'))
+            tuning.write_text(tuning.read_text().replace('"reflect": 20', '"reflect": 15'))
             updated = prepare_cache(path, source_root=copy)
             self.assertEqual(cache[1]["win_only_v2"], updated[1]["win_only_v2"])
             run(updated, "soul", "thorns")
@@ -69,7 +69,7 @@ class BalanceOptimizationTests(unittest.TestCase):
                 stream.write("\nEXTRA = 1\n")
             self.assertIsNone(_balance_values(copy))
             before = source_fingerprint(copy, "win_only_v2")
-            tuning.write_text(tuning.read_text().replace('"reflect": 25', '"reflect": 20'))
+            tuning.write_text(tuning.read_text().replace('"reflect": 20', '"reflect": 15'))
             self.assertNotEqual(before, source_fingerprint(copy, "win_only_v2"))
 
     def test_cache_reuses_seeds_and_separates_jobs(self):

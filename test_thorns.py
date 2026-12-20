@@ -43,11 +43,15 @@ class ThornsTests(unittest.TestCase):
                 b.act("soul", "basic", "enemy")
                 self.assertEqual(sum(s.amount for s in soul.shields), before)
                 begin(b, "soul")
+                self.assertFalse(b._rune_ready(soul, "thorns"))
+                b.act("soul", "basic", "enemy")
+                self.assertEqual(sum(s.amount for s in soul.shields), before)
+                begin(b, "soul")
                 self.assertTrue(b._rune_ready(soul, "thorns"))
                 b.end_turn()
 
     def test_broken_shield_only_reflects_absorbed_damage(self):
-        for strength, percent in [(100, 25), (50, 13)]:
+        for strength, percent in [(100, 20), (50, 10)]:
             b = battle_with_thorns(strength)
             b.grant_shield("soul", 20, "soul")
             attack(b)
@@ -94,7 +98,7 @@ class ThornsTests(unittest.TestCase):
         b.grant_shield("logan", 20, "logan")
         b._attack(b.units["enemy"], ["logan"], "true", 4,
                   mechanic_id="test.attack", distribution="full")
-        self.assertEqual(thorns_damage(b)[0]["amount"]["applied"], 5)
+        self.assertEqual(thorns_damage(b)[0]["amount"]["applied"], 4)
         self.assertEqual(b.units["logan"].current_hp, 51)
 
 

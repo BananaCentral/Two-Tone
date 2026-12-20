@@ -22,7 +22,7 @@ RUNE_TUNING = {
     "unity": {"cooldown": 1, "advance": 25},
     "dark_matter": {"cooldown": 0, "delay": 100},
     "eternal_sun": {"cooldown": 1, "energy": 10},
-    "thorns": {"cooldown": 1, "shield": 10, "reflect": 25},
+    "thorns": {"cooldown": 2, "shield": 10, "reflect": 20},
 }
 
 CHARACTER_TUNING = {
