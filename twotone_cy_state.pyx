@@ -4,6 +4,28 @@ from fractions import Fraction
 cdef object engine = None
 
 
+def blast_scores_fast(tuple formation, tuple living):
+    """Score blast centers in formation order without repeated list scans."""
+    cdef set alive = set(living)
+    cdef list scores = [], tied = []
+    cdef Py_ssize_t index, size = len(formation), count, maximum = -1
+    cdef object uid
+    for uid in living:
+        index = formation.index(uid)
+        count = 1
+        if index > 0 and formation[index - 1] in alive:
+            count += 1
+        if index + 1 < size and formation[index + 1] in alive:
+            count += 1
+        scores.append((uid, count))
+        if count > maximum:
+            maximum = count
+            tied = [uid]
+        elif count == maximum:
+            tied.append(uid)
+    return tuple(scores), tuple(tied)
+
+
 def rune_ready_fast(battle, actor, name):
     """Check an equipped rune's cooldown through typed unit state."""
     cdef FastUnitState unit

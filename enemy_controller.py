@@ -12,7 +12,7 @@ from fractions import Fraction
 from functools import lru_cache
 from typing import Iterable
 
-from two_tone import Battle, Stats, UnitSpec, UnitState, round_value
+from two_tone import Battle, Stats, UnitSpec, UnitState, blast_target_options, round_value
 
 
 def monkey_spec(unit_id: str = "monkey") -> UnitSpec:
@@ -330,12 +330,9 @@ def run_enemy_turn(battle: Phase1Battle, unit_id: str) -> bool:
         battle.end_turn()
         return True
     if kind in {"tiger", "unicorn"} or (kind == "bear" and selected == "special"):
-        scores = {}
         order = battle.formation["ally"]
-        for uid in living:
-            i = order.index(uid)
-            scores[uid] = sum(x in living for x in order[max(0, i - 1):i + 2])
-        candidates = [uid for uid in living if scores[uid] == max(scores.values())]
+        _, centers = blast_target_options(tuple(order), tuple(living))
+        candidates = list(centers)
     else:
         candidates = living
     target_id = battle.rng.choice(candidates)

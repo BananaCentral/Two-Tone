@@ -7,7 +7,7 @@ import random
 from typing import Any, Iterable
 
 from enemy_controller import Phase1Battle, phase1_enemies, run_enemy_turn
-from two_tone import UnitSpec
+from two_tone import UnitSpec, blast_target_options
 
 
 TEST_PROFILES = {
@@ -87,13 +87,9 @@ def choose_blast_center(battle: Phase1Battle, actor_id: str) -> str:
     if not living:
         raise ValueError("There is no living enemy to target")
     order = battle.formation["enemy"]
-    scores: dict[str, int] = {}
-    for center in living:
-        index = order.index(center)
-        covered = order[max(0, index - 1):index + 2]
-        scores[center] = sum(uid in living for uid in covered)
-    maximum = max(scores.values())
-    tied = [uid for uid in living if scores[uid] == maximum]
+    counts, centers = blast_target_options(tuple(order), tuple(living))
+    scores = dict(counts)
+    tied = list(centers)
     chosen = battle.target_rng.choice(tied)
     _log_choice(battle, actor_id, chosen, "blast_max_targets",
                 target_counts=scores, tied_candidates=tied)

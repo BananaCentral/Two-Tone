@@ -465,6 +465,20 @@ except ImportError:
     _end_blood_effects_fast = None
 
 
+@lru_cache(maxsize=4096)
+def blast_target_options(formation: tuple[str, ...], living: tuple[str, ...]):
+    """Return ordered blast scores and tied centers for a living formation."""
+    if _cy_state:
+        return _cy_state.blast_scores_fast(formation, living)
+    scores = []
+    for uid in living:
+        index = formation.index(uid)
+        scores.append((uid, sum(other in living for other in
+                                formation[max(0, index - 1):index + 2])))
+    maximum = max((count for _, count in scores), default=0)
+    return tuple(scores), tuple(uid for uid, count in scores if count == maximum)
+
+
 def soul_spec(unit_id: str = "soul") -> UnitSpec:
     return UnitSpec(unit_id, "Soul", "ally", Stats(*CHARACTER_STATS["soul"]),
                     character="soul", basic_damage_type="true",
