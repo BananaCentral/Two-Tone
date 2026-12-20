@@ -138,7 +138,7 @@ CHARACTERS = {
         desolated_prison="trigger.ally_attack effect.damage target.team resource.energy action.ultimate"),
     "aurora": _profile("character", "aurora", "role.support support.buffer support.debuffer",
         cosmic_veil="resource.sp action.skill",
-        basic="effect.damage damage.mixed_true target.aoe action.basic_attack resource.energy resource.sp",
+        basic="effect.damage damage.true target.aoe action.basic_attack resource.energy resource.sp",
         radiant_glow="effect.dot damage.true target.aoe effect.debuff action.skill resource.energy",
         prismatic_field="buff.attack effect.attack_boost effect.action_advance trigger.ally_attack target.team action.ultimate resource.energy"),
     "angel": _profile("character", "angel", "role.dps role.support role.sustain dps.basic_attack dps.skill dps.skill_point",
@@ -187,7 +187,7 @@ CHARACTERS = {
 CHARACTER_SCALING = {
     "shade": {"basic": "scaling.attack mechanic.can_crit", "eclipse": "scaling.max_hp"},
     "aurora": {"basic": "scaling.attack mechanic.can_crit",
-               "radiant_glow": "scaling.target_max_hp mechanic.can_crit"},
+               "radiant_glow": "scaling.target_max_hp"},
     "angel": {"basic": "scaling.attack mechanic.can_crit",
               "tidal_wave": "scaling.attack mechanic.can_crit",
               "hydration": "scaling.max_hp", "monsoon_spring": "scaling.current_hp"},
@@ -556,3 +556,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

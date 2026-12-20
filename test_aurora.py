@@ -20,19 +20,34 @@ def turn(b, uid, action, target=None):
 
 
 class AuroraTests(unittest.TestCase):
-    def test_stats_and_hybrid_damage(self):
+    def test_glow_cannot_crit(self):
+        from dataclasses import replace
+        b = battle()
+        a = b.units["aurora"]
+        a.spec = replace(a.spec, stats=replace(a.spec.stats, critical_chance=100))
+        turn(b, "aurora", "radiant_glow")
+        b.units["e0"].action_progress = 1
+        self.assertTrue(b.start_turn("e0"))
+        hit = next(e for e in b.events if e["event_type"] == "health.damage"
+                   and e["mechanic_id"] == "aurora.radiant_glow")
+        self.assertFalse(hit["amount"]["critical"])
+        self.assertEqual(hit["amount"]["applied"], 2)
+        b.end_turn()
+
+    def test_stats_and_true_damage(self):
         b = battle()
         self.assertEqual(CHARACTER_FACTORIES["aurora"]().stats, Stats(100, 20, 5, 5, 30, 0))
-        self.assertEqual(defense_factor_for(10, 4, 4, "mixed_true"), Fraction(4, 5))
+        self.assertEqual(defense_factor_for(10, 4, 4, "true"), Fraction(1))
         turn(b, "aurora", "basic")
         hits = [e for e in b.events if e["event_type"] == "health.damage" and
                 e["mechanic_id"] == "aurora.basic_attack"]
         self.assertEqual(len(hits), 3)
-        self.assertTrue(all(e["damage_type"] == "mixed_true" for e in hits))
+        self.assertTrue(all(e["damage_type"] == "true" for e in hits))
 
     def test_veil_and_recharge(self):
         b = battle()
         a = b.units["aurora"]
+        self.assertEqual(a.spec.ultimate_cost, 110)
         b.skill_points = 0
         for remaining in (2, 1, 0):
             turn(b, "aurora", "radiant_glow")
@@ -43,7 +58,7 @@ class AuroraTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             b.act("aurora", "radiant_glow")
         b.act("aurora", "basic")
-        a.energy = 120
+        a.energy = 110
         b.act("aurora", "prismatic_field")
         self.assertEqual(a.cosmic_veil_stacks, 3)
         self.assertEqual(a.energy, 0)
@@ -73,7 +88,7 @@ class AuroraTests(unittest.TestCase):
     def test_field_buff_triggers_once_per_ally_attack_and_expires(self):
         b = battle()
         a = b.units["aurora"]
-        a.energy = 120
+        a.energy = 110
         b.act("aurora", "prismatic_field")
         self.assertEqual(a.action_progress, Fraction(1, 4))
         self.assertEqual(b.units["soul"].effective_attack, 25)
@@ -92,7 +107,7 @@ class AuroraTests(unittest.TestCase):
     def test_field_ends_when_aurora_is_downed(self):
         b = battle()
         a = b.units["aurora"]
-        a.energy = 120
+        a.energy = 110
         b.act("aurora", "prismatic_field")
         b._fixed_hp_damage(a, 1000, "e0", "test.damage")
         self.assertEqual(a.prismatic_field_turns, 0)

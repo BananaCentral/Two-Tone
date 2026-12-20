@@ -345,7 +345,7 @@ def logan_spec(unit_id: str = "logan") -> UnitSpec:
 
 def lily_spec(unit_id: str = "lily") -> UnitSpec:
     return UnitSpec(unit_id, "Lily", "ally", Stats(*CHARACTER_STATS["lily"]),
-                    character="lily", basic_damage_type="magical",
+                    character="lily", ultimate_cost=CHARACTER_TUNING["lily"]["ultimate_cost"], basic_damage_type="magical",
                     basic_multiplier_quarters=CHARACTER_TUNING["lily"]["basic_quarters"], magical_penetration_percent=CHARACTER_TUNING["lily"]["magical_penetration"])
 
 
@@ -358,7 +358,7 @@ def tsunade_spec(unit_id: str = "tsunade") -> UnitSpec:
 def aurora_spec(unit_id: str = "aurora") -> UnitSpec:
     return UnitSpec(unit_id, "Aurora", "ally", Stats(*CHARACTER_STATS["aurora"]),
                     character="aurora", ultimate_cost=CHARACTER_TUNING["aurora"]["ultimate_cost"],
-                    basic_damage_type="mixed_true", basic_multiplier_quarters=CHARACTER_TUNING["aurora"]["basic_quarters"])
+                    basic_damage_type="true", basic_multiplier_quarters=CHARACTER_TUNING["aurora"]["basic_quarters"])
 
 
 def angel_spec(unit_id: str = "angel") -> UnitSpec:
@@ -984,7 +984,7 @@ class _BattleCore:
         fortified = min(50, target.fortified_percent)
         final = round_ratio(after_vulnerability * (100 - fortified), 100)
         critical = False
-        if mechanic_id in {"status.bleed", "aurora.radiant_glow"}:
+        if mechanic_id == "status.bleed":
             final, critical = self._critical_damage(source_id, final)
         before = target.current_hp
         remaining = self._absorb_shields(target, final, (caused_by or ["system"])[0])
@@ -1806,7 +1806,7 @@ class _BattleCore:
             self._change_energy(actor, 10, "soul.basic_attack")
             self._change_sp(1, "soul.basic_attack", actor.spec.unit_id)
         elif actor.spec.character == "aurora":
-            self._attack(actor, self._living_ids("enemy"), "mixed_true", CHARACTER_TUNING["aurora"]["basic_quarters"],
+            self._attack(actor, self._living_ids("enemy"), "true", CHARACTER_TUNING["aurora"]["basic_quarters"],
                          mechanic_id="aurora.basic_attack", distribution="full", target_shape="aoe")
             self._consume_basic_buff(actor)
             self._change_energy(actor, 10, "aurora.basic_attack")
@@ -2944,3 +2944,4 @@ class _BattleCore:
 
 class Battle(RuneCombatMixin, _BattleCore):
     """Combat resolver with Phase 1 Rune Set hooks."""
+

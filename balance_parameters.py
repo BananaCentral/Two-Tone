@@ -42,13 +42,13 @@ CHARACTER_TUNING = {
               "empowered_siphon": 20, "siphon_turns": 2,
               "taunt": 25, "taunt_turns": 3},
     "lily": {"basic_quarters": 2, "skill_quarters": 3, "ultimate_quarters": 5,
-             "magical_penetration": 25, "shred": 25},
+             "magical_penetration": 25, "shred": 25, "ultimate_cost": 90},
     "tsunade": {"basic_quarters": 3, "skill_quarters": 4, "ultimate_quarters": 5,
                "stun_chance": 40, "shred_chance": 40, "shred": 25,
                "boost_chance": 40, "attack_boost": 20},
     "aurora": {"basic_quarters": 2, "veil_stacks": 3, "glow_percent": 1,
                "glow_max": 10, "glow_turns": 2, "field_attack": 25,
-               "field_turns": 3, "advance": 25, "ultimate_cost": 120},
+               "field_turns": 3, "advance": 25, "ultimate_cost": 110},
     "angel": {"basic_quarters": 3, "hydration": 5, "empowered_hydration": 10,
               "hydration_turns": 2, "slow": 25, "slow_turns": 2,
               "tidal_aoe_quarters": 2, "tidal_blast_quarters": 5,
@@ -57,3 +57,4 @@ CHARACTER_TUNING = {
               "delay": 25, "heal": 10, "party_energy": 5, "skill_energy": 10,
               "desolated_prison_turns": 2, "ultimate_cost": 120},
 }
+

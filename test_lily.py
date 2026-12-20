@@ -35,7 +35,7 @@ class LilyTests(unittest.TestCase):
             self.assertEqual(b.units[uid].shred_effects[0].remaining_turns, 2)
         events = [e for e in b.events if e["event_type"] == "health.damage"]
         self.assertTrue(all(e["amount"]["applied"] == 0 for e in events))
-        self.assertEqual(b.units["lily"].energy, 60)
+        self.assertEqual(b.units["lily"].energy, 56)
         b._tick_marks(b.units["e0"])
         b._tick_marks(b.units["e0"])
         self.assertEqual(b.units["e0"].effective_defenses, (12, 20))
@@ -43,7 +43,8 @@ class LilyTests(unittest.TestCase):
     def test_ultimate_buff_after_hit_and_expires(self):
         b = self.battle()
         lily = b.units["lily"]
-        lily.energy = 100
+        self.assertEqual(lily.spec.ultimate_cost, 90)
+        lily.energy = 90
         b.act("lily", "primordial_energy")
         hits = [e for e in b.events if e["event_type"] == "health.damage"]
         self.assertEqual(len(hits), 3)
@@ -68,7 +69,7 @@ class LilyTests(unittest.TestCase):
     def test_ultimate_buffs_next_magical_attack_per_ally(self):
         b = Battle([lily_spec(), dawn_spec()], [
             enemy_spec(f"e{i}", "Enemy", Stats(1000, 20, 0, 0, 20)) for i in range(2)])
-        b.units["lily"].energy = 100
+        b.units["lily"].energy = 90
         b.act("lily", "primordial_energy")
         ally = b.units["dawn"]
         self.assertEqual(len(ally.next_magical_amplification_sources), 1)
