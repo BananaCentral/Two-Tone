@@ -15,12 +15,18 @@ if sys.argv[1] != "-":
     sys.path.insert(0, sys.argv[1])
 import two_tone as t
 from rating_runner import run_weighted_battle
+from runes import balanced_runes, equip_runes
+if sys.argv[1] != "-":
+    assert t._FastUnitState is not None
 names = ("soul dawn dylan luna logan tsunade lily angel aurora shade").split()
 factories = [getattr(t, name + "_spec") for name in names]
 rng = random.Random(918)
 digest = hashlib.sha256()
-for seed in range(24):
+for seed in range(100):
     team = [factory() for factory in rng.sample(factories, 4)]
+    sets = "amplify recycle aftermath dark_matter eternal_sun thorns sharpness armored_assault".split()
+    team = [equip_runes(unit, balanced_runes(rng.choices(sets, k=4), seed)).unit
+            for unit in team]
     enemies = rng.choice([["tiger", "unicorn", "monkey", "slime"],
                           ["bear", "tiger", "goblin", "slime"], ["monkey"] * 5])
     profile = rng.choice(["balanced", "basic_focused", "skill_focused"])
@@ -33,6 +39,36 @@ print(digest.hexdigest())
 
 
 class CythonParityTests(unittest.TestCase):
+    def test_compiled_state_matches_reference_fields_and_properties(self):
+        directory = build_directory()
+        if not (directory / "ready").exists():
+            self.skipTest("Cython build not available")
+        probe = r"""
+import sys
+sys.path.insert(0, sys.argv[1])
+import _twotone_cy_state
+import two_tone as t
+assert t._FastUnitState is _twotone_cy_state.FastUnitState
+from dataclasses import fields
+spec = t.dylan_spec()
+reference = t.UnitState(spec, 50, 40, follow_up_charges=5)
+native = t._FastUnitState(spec, 50, 40, follow_up_charges=5)
+for field in fields(reference):
+    assert getattr(reference, field.name) == getattr(native, field.name), field.name
+for unit in (reference, native):
+    unit.attack_boost_percent = 25
+    unit.speed_boost_percent = 50
+    unit.slows.append({"percent": 25})
+    unit.shred_effects.append(t.ShredState("both", 25, 2, "a", "b"))
+    unit.vulnerability_effects.append(t.VulnerabilityState(12, 2, "a", "b"))
+    unit.timed_critical_boosts.append(t.TimedCriticalBoostState(2, "a", 0))
+for name in ("effective_attack", "effective_speed", "effective_defenses", "damage_attack",
+             "effective_critical_chance", "vulnerability_percent", "alive"):
+    assert getattr(reference, name) == getattr(native, name), name
+"""
+        subprocess.run([sys.executable, "-c", probe, str(directory / "lib")],
+                       cwd=ROOT, check=True)
+
     def test_minimal_events_preserve_turn_and_resource_ids(self):
         from enemy_controller import Phase1Battle, phase1_enemies
         from two_tone import soul_spec

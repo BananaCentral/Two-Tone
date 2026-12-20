@@ -15,7 +15,7 @@ import time
 ROOT = Path(__file__).resolve().parent
 SOURCES = ("two_tone.py", "rune_combat.py", "enemy_controller.py",
            "rating_runner.py", "battle_executor.py", "benchmark_batches.py",
-           "twotone_cy_math.pyx", "setup_cython.py")
+           "twotone_cy_math.pyx", "twotone_cy_state.pyx", "setup_cython.py")
 
 
 def build_configuration():
@@ -108,7 +108,7 @@ def ensure_cython(*, python_only=False):
                 [sys.executable, "-c",
                  "import sys; sys.path[:0]=sys.argv[1:3]; "
                  "import two_tone, rune_combat, enemy_controller, rating_runner, "
-                 "battle_executor, benchmark_batches, _twotone_cy_math; "
+                 "battle_executor, benchmark_batches, _twotone_cy_math, _twotone_cy_state; "
                  "assert two_tone.__file__.startswith(sys.argv[1])",
                  str(lib), str(ROOT)], cwd=ROOT, capture_output=True, text=True, timeout=60)
             if probe.returncode:

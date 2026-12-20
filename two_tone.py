@@ -422,6 +422,16 @@ class UnitState:
         return not self.downed and not self.removed
 
 
+try:
+    import os as _state_os
+    if _state_os.environ.get("TWOTONE_DISABLE_NATIVE"):
+        raise ImportError
+    from _twotone_cy_state import (FastUnitState as _FastUnitState,
+                                   living_ids_fast as _living_ids_fast, outcome_fast as _outcome_fast)
+except ImportError:
+    _FastUnitState = _living_ids_fast = _outcome_fast = None
+
+
 def soul_spec(unit_id: str = "soul") -> UnitSpec:
     return UnitSpec(unit_id, "Soul", "ally", Stats(*CHARACTER_STATS["soul"]),
                     character="soul", basic_damage_type="true",
@@ -501,6 +511,7 @@ class _BattleCore:
     """
 
     minimal_events = False
+    _fast_state = False
 
     def __init__(self, allies: Iterable[UnitSpec], enemies: Iterable[UnitSpec]):
         if not hasattr(self, "critical_rng"):
@@ -542,10 +553,12 @@ class _BattleCore:
             "ally": [spec.unit_id for spec in specs if spec.side == "ally"],
             "enemy": [spec.unit_id for spec in specs if spec.side == "enemy"],
         }
+        state_type = _FastUnitState if self.minimal_events and _FastUnitState else UnitState
+        self._fast_state = state_type is _FastUnitState
         for spec in specs:
             energy = (round_ratio(original_ultimate_costs[spec.unit_id] * 40, 100)
                       if spec.side == "ally" else 0)
-            self.units[spec.unit_id] = UnitState(
+            self.units[spec.unit_id] = state_type(
                 spec=spec, current_hp=spec.stats.hp, energy=energy,
                 follow_up_charges=5 if spec.character == "soul" else 0,
                 cosmic_veil_stacks=CHARACTER_TUNING["aurora"]["veil_stacks"] if spec.character == "aurora" else 0,
@@ -731,6 +744,10 @@ class _BattleCore:
 
     @property
     def outcome(self) -> str | None:
+        if self._fast_state:
+            result = _outcome_fast(self.units, self.formation)
+            if result is not NotImplemented:
+                return result
         if not any(self.units[uid].alive for uid in self.formation["enemy"]):
             return "ally_victory"
         if not any(self.units[uid].alive for uid in self.formation["ally"]):
@@ -3108,6 +3125,10 @@ class _BattleCore:
         return [target_id]
 
     def _living_ids(self, side: str) -> list[str]:
+        if self._fast_state:
+            result = _living_ids_fast(self.units, self.formation[side])
+            if result is not NotImplemented:
+                return result
         return [uid for uid in self.formation[side] if self.units[uid].alive]
 
     @staticmethod
