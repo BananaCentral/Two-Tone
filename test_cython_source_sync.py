@@ -61,6 +61,7 @@ class TypedSourceSyncTests(unittest.TestCase):
                 continue
             name = ret.value.func.attr
             pattern = (r"^def " + re.escape(name) + r"\([^\n]*\):\n"
+                       r"(?:    cdef long long [^\n]*\n)?"
                        r"    cdef FastUnitState typed_unit\n"
                        r"(?:    if not isinstance\(\w+, FastUnitState\):\n"
                        r"        raise TypeError\([^\n]*\)\n)?"
@@ -70,6 +71,12 @@ class TypedSourceSyncTests(unittest.TestCase):
             with self.subTest(method=method.name):
                 self.assertIsNotNone(match, name)
                 body = ast.parse(textwrap.dedent(match.group(1))).body
+                if name == "change_energy_fast":
+                    # The bounded integer path has separate behavior tests.
+                    fast_path = body[0]
+                    self.assertIsInstance(fast_path, ast.If)
+                    self.assertIsInstance(fast_path.body[-1], ast.Return)
+                    body = body[1:]
                 unit_name = {"resolve_taunt": "actor", "apply_echo": "source",
                              "_critical_multiplier": "source", "_critical_damage": "source",
                              "_soul_basic_targets": "soul",

@@ -39,6 +39,42 @@ print(digest.hexdigest())
 
 
 class CythonParityTests(unittest.TestCase):
+    def test_compact_energy_matches_reference(self):
+        directory = build_directory()
+        if not (directory / "ready").exists():
+            self.skipTest("Cython build not available")
+        probe = r"""
+import random, sys
+from dataclasses import replace
+sys.path.insert(0, sys.argv[1])
+import two_tone as t
+from _twotone_cy_state import FastUnitState, change_energy_fast
+
+class Battle:
+    _fast_state = False
+    def __init__(self, uid):
+        self.minimal_events = self.compact_events = True
+        self._energy_ready_allies = {uid}
+        self.events = []
+    def _omit_event(self):
+        self.events.append("omitted")
+
+rng = random.Random(59)
+for side in ("ally", "enemy"):
+    for _ in range(1000):
+        spec = replace(t.dylan_spec(), side=side, ultimate_cost=rng.choice([0, 80, 100, 200]))
+        energy = rng.choice([0, spec.ultimate_cost, rng.randrange(250)])
+        delta = rng.choice([-300, -100, -10, 0, 5, 10, 20, 300, 10**30])
+        a, b = FastUnitState(spec, 100, energy), FastUnitState(spec, 100, energy)
+        reference, native = Battle(spec.unit_id), Battle(spec.unit_id)
+        t.Battle._change_energy(reference, a, delta, "test")
+        change_energy_fast(native, b, delta, "test")
+        assert (a.energy, reference._energy_ready_allies, reference.events) == (
+            b.energy, native._energy_ready_allies, native.events)
+"""
+        subprocess.run([sys.executable, "-c", probe, str(directory / "lib")],
+                       cwd=ROOT, check=True)
+
     def test_typed_hit_defense_matches_reference(self):
         directory = build_directory()
         if not (directory / "ready").exists():

@@ -2720,8 +2720,33 @@ def remove_source_taunts_fast(battle, source):
 
 
 def change_energy_fast(battle, unit, delta, mechanic_id, actor_id=None, caused_by=None):
+    cdef long long old_energy, change, cost, new_energy
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>unit
+    # Outcome-only battles omit resource payloads. Keep the common integer
+    # path in C arithmetic and retain the reference path for unusual values.
+    if (battle.minimal_events and battle.compact_events
+            and type(delta) is int and type(typed_unit.energy) is int
+            and type(typed_unit.spec.ultimate_cost) is int
+            and abs(delta) <= 1152921504606846976
+            and abs(typed_unit.energy) <= 1152921504606846976
+            and abs(typed_unit.spec.ultimate_cost) <= 1152921504606846976):
+        old_energy = typed_unit.energy
+        change = delta
+        cost = typed_unit.spec.ultimate_cost
+        new_energy = old_energy + change
+        if new_energy < 0:
+            new_energy = 0
+        if new_energy > cost:
+            new_energy = cost
+        typed_unit.energy = new_energy
+        if typed_unit.spec.side == "ally" and (old_energy >= cost) != (new_energy >= cost):
+            if new_energy >= cost:
+                battle._energy_ready_allies.add(typed_unit.spec.unit_id)
+            else:
+                battle._energy_ready_allies.discard(typed_unit.spec.unit_id)
+        battle._omit_event()
+        return
     before = typed_unit.energy
     typed_unit.energy = min(typed_unit.spec.ultimate_cost, max(0, typed_unit.energy + delta))
     if (battle.minimal_events and typed_unit.spec.side == "ally"
