@@ -48,3 +48,26 @@ Formation plans are cached alongside battle results and invalidated by source
 and solver version changes. The first run after a source change rebuilds the
 plan. Cache keys for individual battles retain their existing format.
 
+## Faster cold runs
+
+Benchmark commands prefer the native arithmetic kernels and build them on
+first use when a C compiler and setuptools are available. If building fails,
+the command continues with the Python engine. To build manually or calibrate
+worker scheduling, run
+
+```bash
+python phase1_balance_benchmark.py --autotune
+python setup_fast.py build_ext --inplace
+```
+
+On systems where Python is configured for an unavailable compiler, select
+an installed compiler with `CC`, for example `CC=gcc` on Linux.
+Set `TWOTONE_DISABLE_NATIVE=1` to use the Python reference. Native code and
+binary changes invalidate cached results.
+Use `--python-only` to skip automatic building for a benchmark run.
+
+`--autotune` times identical pilot workloads to choose a worker count and
+batch size. An explicit `--workers` limits the search. Calibration costs extra
+time and does not contribute to ratings. Use the regular command for short
+or already-cached runs.
+

@@ -72,10 +72,13 @@ def choose_single_enemy_target(battle: Phase1Battle, actor_id: str) -> str:
         strategy = "random"
         tied = living
     chosen = rng.choice(tied)
-    _log_choice(battle, actor_id, chosen, strategy,
-                weights=SINGLE_TARGET_WEIGHTS, draw=draw,
-                draw_range=[1, sum(SINGLE_TARGET_WEIGHTS.values())],
-                tied_candidates=tied, hp={uid: battle.units[uid].current_hp for uid in tied})
+    if battle.minimal_events:
+        battle._emit("target.selected", "system.ally_target", actor_id, chosen, [])
+    else:
+        _log_choice(battle, actor_id, chosen, strategy,
+                    weights=SINGLE_TARGET_WEIGHTS, draw=draw,
+                    draw_range=[1, sum(SINGLE_TARGET_WEIGHTS.values())],
+                    tied_candidates=tied, hp={uid: battle.units[uid].current_hp for uid in tied})
     return chosen
 
 
@@ -122,8 +125,9 @@ def _weighted_action(battle: Phase1Battle, actor_id: str,
             break
     battle._emit("action.policy_selected", "system.rating_policy", actor_id, None,
                  ["domain.turn_order", "domain.random"],
-                 amount={"weights": dict(eligible), "draw": draw,
-                         "draw_range": [1, total], "selected": selected})
+                 amount=(None if battle.minimal_events else
+                         {"weights": dict(eligible), "draw": draw,
+                          "draw_range": [1, total], "selected": selected}))
     return selected
 
 
@@ -165,8 +169,9 @@ def _use_ultimate(battle: Phase1Battle, actor_id: str,
     use = roll <= profile["ultimate"]
     battle._emit("ultimate.check", "system.rating_policy", actor_id, None,
                  ["domain.resource", "domain.random"],
-                 amount={"chance_percent": profile["ultimate"], "roll": roll,
-                         "range": [1, 100], "used": use})
+                 amount=(None if battle.minimal_events else
+                         {"chance_percent": profile["ultimate"], "roll": roll,
+                          "range": [1, 100], "used": use}))
     if not use:
         return False
     target_id = None
@@ -187,9 +192,14 @@ def check_all_ultimates(battle: Phase1Battle, profile: dict[str, int],
                         dawn_target_policy="highest_attack") -> bool:
     """Check each eligible character once at a turn boundary in formation order."""
     changed = False
+    if battle.minimal_events and not battle._energy_ready_allies:
+        return False
     if battle.outcome is not None:
         return False
     for uid in battle.formation["ally"]:
+        # Energy can change while an earlier ally's Ultimate resolves.
+        if battle.minimal_events and uid not in battle._energy_ready_allies:
+            continue
         if _use_ultimate(battle, uid, profile, dawn_target_policy):
             changed = True
             if battle.outcome is not None:

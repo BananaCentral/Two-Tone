@@ -4,6 +4,7 @@ import ast
 from contextlib import closing
 import hashlib
 import json
+import os
 from pathlib import Path
 import sqlite3
 import sys
@@ -71,7 +72,24 @@ def _all_sources_digest(files):
     for name, path in sorted(files.items()):
         digest.update(name.encode())
         digest.update(path.read_bytes())
+    root = next(iter(files.values())).parent if files else None
+    if root:
+        digest.update(_native_digest(root))
     return digest.hexdigest()
+
+
+def _native_digest(root):
+    """Invalidate cached results when the optional native code changes."""
+    digest = hashlib.sha256()
+    digest.update(str(bool(os.environ.get("TWOTONE_DISABLE_NATIVE"))).encode())
+    source = root / "twotone_fast.c"
+    if source.exists():
+        digest.update(source.read_bytes())
+    for pattern in ("_twotone_fast*.so", "_twotone_fast*.pyd"):
+        for binary in sorted(root.glob(pattern)):
+            digest.update(binary.name.encode())
+            digest.update(binary.read_bytes())
+    return digest.digest()
 
 
 class _Imports(ast.NodeVisitor):
@@ -157,6 +175,7 @@ def source_fingerprint(root, kind, *, files=None, all_digest=None):
     wrappers = {"win_only_v1": ("rune_shortlist_benchmark", "_battle_batch"),
                 "win_only_v2": ("rune_shortlist_benchmark", "_battle_batch")}
     digest = hashlib.sha256(f"{SCHEMA_VERSION}:{sys.version}:{kind}".encode())
+    digest.update(_native_digest(root))
     if kind not in wrappers:
         digest.update(all_digest.encode())
         return digest.hexdigest()

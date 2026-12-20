@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from balance_parameters import CHARACTER_STATS, CHARACTER_TUNING, RUNE_TUNING
-from functools import lru_cache
+from functools import cached_property, lru_cache
 import random
 from typing import Any, Iterable
 from rune_combat import RuneCombatMixin
@@ -75,7 +75,7 @@ def defense_factor_for(attack: int, physical: int, magical: int,
     return max(Fraction(0), (attack - defense) / attack)
 
 
-def round_ratio(numerator: int, denominator: int) -> int:
+def _python_round_ratio(numerator: int, denominator: int) -> int:
     """Round an exact ratio to nearest integer, with halves away from zero."""
     if not isinstance(numerator, int) or not isinstance(denominator, int):
         return round_value(Fraction(str(numerator)) / Fraction(str(denominator)))
@@ -84,6 +84,23 @@ def round_ratio(numerator: int, denominator: int) -> int:
     if numerator < 0:
         return -((-2 * numerator + denominator) // (2 * denominator))
     return (2 * numerator + denominator) // (2 * denominator)
+
+
+try:
+    import os
+    if os.environ.get("TWOTONE_DISABLE_NATIVE"):
+        raise ImportError
+    from _twotone_fast import round_ratio_fast as _native_round_ratio
+    from _twotone_fast import adjust_damage_fast as _native_adjust_damage
+except ImportError:
+    _native_adjust_damage = None
+    round_ratio = _python_round_ratio
+else:
+    def round_ratio(numerator: int, denominator: int) -> int:
+        result = _native_round_ratio(numerator, denominator)
+        if result is NotImplemented:
+            return _python_round_ratio(numerator, denominator)
+        return result
 
 
 def round_value(value: Fraction | int) -> int:
@@ -159,6 +176,14 @@ class UnitSpec:
     # Used for controlled benchmark ablations. Normal units enable all mechanics.
     disabled_mechanics: tuple[str, ...] = ()
 
+    @cached_property
+    def armored_assault_strength(self):
+        return dict(self.rune_set_strengths).get("armored_assault", 0)
+
+    @cached_property
+    def sharpness_strength(self):
+        return dict(self.rune_set_strengths).get("sharpness", 0)
+
     @property
     def content_tags(self) -> frozenset[str]:
         """Static roster tags, independent of runtime event tags."""
@@ -177,6 +202,10 @@ class UnitSpec:
             object.__setattr__(self, field_name, round_percent(percent))
 
     def penetration(self) -> tuple[int, int]:
+        return self._penetration
+
+    @cached_property
+    def _penetration(self) -> tuple[int, int]:
         if self.character == "lily" and "lily.diminishing_light" in self.disabled_mechanics:
             return self.penetration_percent, self.penetration_percent
         return (self.penetration_percent + self.physical_penetration_percent,
@@ -209,6 +238,12 @@ def _prepare_rune_spec(spec: UnitSpec, sharpness_chance: int) -> tuple[UnitSpec,
 
 _OMITTED_EVENT = {"event_type": "_omitted", "event_id": ""}
 _COMBAT_EVENT_TYPES = frozenset(("action.resolved", "health.damage", "chance.rolled"))
+_EVENT_IDS = tuple(f"evt_{index:05d}" for index in range(4097))
+
+
+@lru_cache(maxsize=64)
+def _critical_multiplier_for(strength: int, damage_bonus: int) -> Fraction:
+    return Fraction(3, 2) * (1 + Fraction(damage_bonus * strength, 10000))
 
 
 @dataclass
@@ -335,12 +370,16 @@ class UnitState:
 
     @property
     def effective_attack(self) -> int:
+        if not self.attack_boost_percent and not self.timed_attack_boosts and not self.field_attack_bonuses:
+            return self.spec.stats.attack
         boost = (self.attack_boost_percent + sum(b.percent for b in self.timed_attack_boosts)
                  + sum(self.field_attack_bonuses.values()))
         return round_ratio(self.spec.stats.attack * (100 + boost), 100)
 
     @property
     def effective_speed(self) -> int:
+        if not self.slows and not self.speed_boost_percent:
+            return max(1, self.spec.stats.speed)
         slow = sum(effect["percent"] for effect in self.slows)
         return max(1, round_ratio(self.spec.stats.speed * (100 + self.speed_boost_percent - slow), 100))
 
@@ -356,7 +395,7 @@ class UnitState:
     @property
     def damage_attack(self) -> int:
         """Attack value for damage calculations, including Armored Assault."""
-        strength = dict(self.spec.rune_set_strengths).get("armored_assault", 0)
+        strength = self.spec.armored_assault_strength
         attack = self.effective_attack
         if strength not in (50, 100) or "rune.armored_assault" in self.spec.disabled_mechanics:
             return attack
@@ -370,6 +409,8 @@ class UnitState:
 
     @property
     def vulnerability_percent(self) -> int:
+        if not self.vulnerability_effects:
+            return 0
         return sum(effect.percent for effect in self.vulnerability_effects)
 
     @property
@@ -506,6 +547,11 @@ class _BattleCore:
                 cosmic_veil_stacks=CHARACTER_TUNING["aurora"]["veil_stacks"] if spec.character == "aurora" else 0,
                 speed_boost_percent=spec.starting_speed_boost_percent,
                 fortified_percent=spec.starting_fortified_percent)
+        if self.minimal_events:
+            self._energy_ready_allies = {
+                uid for uid in self.formation["ally"]
+                if self.units[uid].energy >= self.units[uid].spec.ultimate_cost
+            }
         self._shadow_cast_sources = tuple(
             self.units[uid] for uid in self.formation["ally"]
             if self.units[uid].spec.character == "shade"
@@ -567,7 +613,8 @@ class _BattleCore:
               multiplier_quarters: int | None = None,
               cycle_number: int | None = None) -> str:
         self.sequence += 1
-        event_id = f"evt_{self.sequence:05d}"
+        event_id = (_EVENT_IDS[self.sequence] if self.sequence < len(_EVENT_IDS)
+                    else f"evt_{self.sequence:05d}")
         if getattr(self, "compact_events", False):
             if getattr(self, "minimal_events", False) and event_type not in _COMBAT_EVENT_TYPES:
                 # Preserve event positions for causal ID lookup without retaining
@@ -1027,11 +1074,10 @@ class _BattleCore:
 
     def _critical_multiplier(self, source_id: str) -> Fraction:
         source = self.units.get(source_id)
-        strength = dict(source.spec.rune_set_strengths).get("sharpness", 0) if source else 0
+        strength = source.spec.sharpness_strength if source else 0
         if strength not in (50, 100) or "rune.sharpness" in source.spec.disabled_mechanics:
-            return Fraction(3, 2)
-        bonus = Fraction(RUNE_TUNING["sharpness"]["critical_damage"] * strength, 10000)
-        return Fraction(3, 2) * (1 + bonus)
+            return _critical_multiplier_for(0, 0)
+        return _critical_multiplier_for(strength, RUNE_TUNING["sharpness"]["critical_damage"])
 
     def _critical_damage(self, source_id: str, amount: int) -> tuple[int, bool]:
         """Roll once for each original damage instance, before Shield absorption."""
@@ -1331,13 +1377,15 @@ class _BattleCore:
         return new_max, new_current
 
     def _shadow_cast_bonus(self, actor: UnitState) -> int:
-        if actor.spec.side != "ally":
+        if actor.spec.side != "ally" or not self._shadow_cast_sources:
             return 0
         return CHARACTER_TUNING["shade"]["proc_boost"] * sum(
             source.alive for source in self._shadow_cast_sources)
 
     def _critical_chance(self, actor: UnitState) -> int | float:
-        return _scaled_percent(actor.effective_critical_chance, 100 + self._shadow_cast_bonus(actor))
+        chance = actor.effective_critical_chance
+        bonus = self._shadow_cast_bonus(actor)
+        return _scaled_percent(chance, 100 + bonus) if bonus else chance
 
     def _proc_chance(self, actor: UnitState, chance: int | float) -> int | float:
         bonus = self._shadow_cast_bonus(actor)
@@ -1517,22 +1565,24 @@ class _BattleCore:
                      if unit.alive and unit.action_progress.numerator >= unit.action_progress.denominator]
             if ready:
                 return ready
-            moving = [(uid, unit) for uid, unit in self.units.items()
-                      if unit.alive and unit.effective_speed > 0]
+            moving = [(uid, unit, unit.effective_speed) for uid, unit in self.units.items()
+                      if unit.alive]
             if not moving:
                 raise RuntimeError("No active unit has positive Speed")
-            state = tuple((unit.effective_speed, unit.action_progress) for _, unit in moving)
+            state = tuple((speed, unit.action_progress) for _, unit, speed in moving)
             time_to_ready, progress = _advance_timeline(self.cycle_value, state)
             old_time = self.elapsed_cycles
             new_time = old_time + time_to_ready
-            old_progress = {uid: unit.action_progress for uid, unit in self.units.items()}
-            for (_, unit), value in zip(moving, progress):
+            newly_ready = []
+            for (uid, unit, _), value in zip(moving, progress):
+                if unit.action_progress < 1 <= value:
+                    newly_ready.append((uid, value))
                 unit.action_progress = value
-            for uid, unit in self.units.items():
-                if (unit.alive and old_progress[uid] < 1 <= unit.action_progress):
-                    self._emit("turn.ready", "system.turn", uid, uid,
-                               ["domain.turn_order", "trigger.action"],
-                               amount={"action_progress": f"{unit.action_progress.numerator}/{unit.action_progress.denominator}"})
+            for uid, value in newly_ready:
+                self._emit("turn.ready", "system.turn", uid, uid,
+                           ["domain.turn_order", "trigger.action"],
+                           amount=(None if self.minimal_events else
+                                   {"action_progress": f"{value.numerator}/{value.denominator}"}))
             first_boundary = old_time.numerator // old_time.denominator + 1
             last_boundary = new_time.numerator // new_time.denominator
             for boundary in range(first_boundary, last_boundary + 1):
@@ -2643,10 +2693,11 @@ class _BattleCore:
         )
         action_id = self._emit("action.resolved", mechanic_id, actor.spec.unit_id, None,
                                ["trigger.action", f"damage.{damage_type}", *context_tags],
-                               amount={"outcome": "hit", "target_ids": target_ids,
+                               amount=(None if self.minimal_events else
+                                       {"outcome": "hit", "target_ids": target_ids,
                                        "multiplier_quarters": multiplier_quarters,
                                        "damage_distribution": distribution,
-                                       "taunt_redirect": redirect},
+                                       "taunt_redirect": redirect}),
                                caused_by=caused_by, damage_type=damage_type,
                                target_shape=target_shape,
                                damage_distribution=distribution,
@@ -2664,9 +2715,14 @@ class _BattleCore:
             after_defense, defense_factor = self._apply_defense(
                 actor, target, amount, damage_type)
             vulnerability_percent = target.vulnerability_percent
-            after_vulnerability = round_ratio(after_defense * (100 + vulnerability_percent), 100)
             fortified = min(50, target.fortified_percent)
-            before_critical = round_ratio(after_vulnerability * (100 - fortified), 100)
+            adjusted = (_native_adjust_damage(after_defense, vulnerability_percent, fortified)
+                        if self.minimal_events and _native_adjust_damage else NotImplemented)
+            if adjusted is NotImplemented:
+                after_vulnerability = round_ratio(after_defense * (100 + vulnerability_percent), 100)
+                before_critical = round_ratio(after_vulnerability * (100 - fortified), 100)
+            else:
+                after_vulnerability, before_critical = adjusted
             final_damage, critical = self._critical_damage(actor.spec.unit_id, before_critical)
             remaining_damage = self._absorb_shields(target, final_damage, action_id)
             applied = min(target.current_hp, remaining_damage)
@@ -2945,6 +3001,12 @@ class _BattleCore:
                        actor_id: str | None = None, caused_by=None) -> None:
         before = unit.energy
         unit.energy = min(unit.spec.ultimate_cost, max(0, unit.energy + delta))
+        if (self.minimal_events and unit.spec.side == "ally"
+                and (before >= unit.spec.ultimate_cost) != (unit.energy >= unit.spec.ultimate_cost)):
+            if unit.energy >= unit.spec.ultimate_cost:
+                self._energy_ready_allies.add(unit.spec.unit_id)
+            else:
+                self._energy_ready_allies.discard(unit.spec.unit_id)
         self._emit("resource.changed", mechanic_id, actor_id or unit.spec.unit_id,
                    unit.spec.unit_id, ["domain.resource"],
                    amount={"resource": "ultimate_energy", "requested_delta": delta,
@@ -2976,9 +3038,11 @@ class _BattleCore:
             return raw_damage, Fraction(1)
 
         physical, magical = target.effective_defenses
-        physical, magical = penetrated_defenses(
-            target.spec.stats.physical_defense, target.spec.stats.magical_defense,
-            physical, magical, *attacker.spec.penetration())
+        physical_pen, magical_pen = attacker.spec.penetration()
+        if physical_pen or magical_pen:
+            physical, magical = penetrated_defenses(
+                target.spec.stats.physical_defense, target.spec.stats.magical_defense,
+                physical, magical, physical_pen, magical_pen)
         factor = defense_factor_for(attack, physical, magical, damage_type,
                                     attacker.spec.defense_ignore_percent)
         return round_ratio(raw_damage * factor.numerator, factor.denominator), factor

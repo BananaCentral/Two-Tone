@@ -144,10 +144,10 @@ def rune_rating_table(configurations):
 
 
 def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_count=3, max_formations=5,
-                  *, full_sets_only=False):
+                  *, full_sets_only=False, batch_size=64):
     seeds = tuple(seeds)
     workers = default_workers() if workers is None else workers
-    if len(seeds) < 2 or len(set(seeds)) != len(seeds) or workers < 1:
+    if len(seeds) < 2 or len(set(seeds)) != len(seeds) or workers < 1 or batch_size < 1:
         raise ValueError("Provide at least two distinct seeds and a positive worker count")
     split = len(seeds) // 2
     selection_seeds, scoring_seeds = seeds[:split], seeds[split:]
@@ -183,7 +183,7 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
         from benchmark_batches import execute_phase
 
         totals = defaultdict(lambda: defaultdict(lambda: [0, 0]))
-        results = execute_phase(pool, jobs, cache)
+        results = execute_phase(pool, jobs, cache, batch_size=batch_size)
         for team, loadouts, override, tier, wins, count in results:
             key = (team, tuple((n, loadouts[n]) for n in team), override)
             row = totals[key][tier]

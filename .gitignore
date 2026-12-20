@@ -1,3 +1,7 @@
-.cache/
 __pycache__/
-*.pyc
+*.py[cod]
+build/
+_twotone_fast*.so
+_twotone_fast*.pyd
+.cache/
+.native-build-lock/

@@ -7,7 +7,7 @@ import os
 from typing import Iterable
 
 
-def default_workers() -> int:
+def available_workers() -> int:
     available = os.cpu_count() or 1
     if hasattr(os, "sched_getaffinity"):
         available = min(available, len(os.sched_getaffinity(0)))
@@ -18,7 +18,11 @@ def default_workers() -> int:
             available = min(available, max(1, int(quota) // int(period)))
     except (OSError, ValueError):
         pass
-    return max(1, min(8, available))
+    return max(1, available)
+
+
+def default_workers() -> int:
+    return min(8, available_workers())
 
 
 def _weighted_batch(job):
@@ -65,3 +69,4 @@ class BattleExecutor:
                  seeds: Iterable[int], *, include_events: bool = False):
         return self._map(_weighted_batch, (list(allies), list(enemies), profile),
                          seeds, (include_events,))
+

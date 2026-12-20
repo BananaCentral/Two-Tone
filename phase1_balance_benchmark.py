@@ -193,11 +193,11 @@ def cached_formation_contexts(max_formations, cache):
 
 
 def run_balance(seeds=FULL_TEST_SEEDS, workers=1, max_formations=5, *,
-                cache_path=None, stat_count=3, full_sets_only=False):
+                cache_path=None, stat_count=3, full_sets_only=False, batch_size=64):
     """Run the full benchmark once and return character and Rune ratings."""
     from rune_shortlist_benchmark import run_shortlist
     return run_shortlist(seeds, workers, cache_path, stat_count, max_formations,
-                         full_sets_only=full_sets_only)
+                         full_sets_only=full_sets_only, batch_size=batch_size)
 
 
 def _without_tier_scores(value):
@@ -241,7 +241,11 @@ def view(report, name):
 
 def main(default_view="all", *, full_sets_only=False, default_report=DEFAULT_REPORT):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--workers", type=int, default=default_workers())
+    parser.add_argument("--workers", type=int, default=None)
+    parser.add_argument("--autotune", action="store_true",
+                        help="Calibrate worker count and batch size using sample battles")
+    parser.add_argument("--python-only", action="store_true",
+                        help="Use the Python engine without building the native accelerator")
     parser.add_argument("--seed-count", type=int, default=len(FULL_TEST_SEEDS))
     parser.add_argument("--start-seed", type=int, default=0)
     parser.add_argument("--max-formations", type=int, default=5,
@@ -254,15 +258,28 @@ def main(default_view="all", *, full_sets_only=False, default_report=DEFAULT_REP
     parser.add_argument("--cache-path", type=Path, default=Path(".cache/equal-stat-shortlist.sqlite3"))
     parser.add_argument("--no-cache", action="store_true")
     args = parser.parse_args()
+    if args.workers is None:
+        if args.autotune:
+            from battle_executor import available_workers
+            args.workers = min(32, available_workers())
+        else:
+            args.workers = default_workers()
     if args.from_report:
         report = json.loads(args.from_report.read_text())
     else:
         if args.seed_count < 2 or args.workers < 1 or not 1 <= args.max_formations <= 5:
             parser.error("At least two seeds and a positive worker count are required and formations must be 1–5")
+        from native_bootstrap import ensure_native
+        ensure_native(python_only=args.python_only)
         seeds = range(args.start_seed, args.start_seed + args.seed_count)
         cache_path = None if args.no_cache else args.cache_path
-        report = run_balance(seeds, args.workers, args.max_formations, cache_path=cache_path,
-                             stat_count=args.stat_count, full_sets_only=full_sets_only)
+        workers, batch_size = args.workers, 64
+        if args.autotune:
+            from benchmark_tuning import tune_execution
+            workers, batch_size = tune_execution(workers)
+        report = run_balance(seeds, workers, args.max_formations, cache_path=cache_path,
+                             stat_count=args.stat_count, full_sets_only=full_sets_only,
+                             batch_size=batch_size)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(view(report, "all"), indent=2) + "\n")
     print(json.dumps(view(report, args.view), indent=2))

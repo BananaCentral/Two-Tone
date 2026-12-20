@@ -54,7 +54,7 @@ def _scheduled_groups(groups, max_battles=64):
     return sorted(batches, key=lambda batch: -estimate(batch))
 
 
-def execute_phase(pool, jobs, cache):
+def execute_phase(pool, jobs, cache, *, batch_size=64):
     """Preserve battle identities while batching IPC and SQLite operations."""
     if not jobs:
         return []
@@ -129,7 +129,7 @@ def execute_phase(pool, jobs, cache):
                     groups[group].append((index, job, tuple(unique)))
 
         values = [dict(found.get(key, {})) if key is not None else {} for key in cache_keys]
-        scheduled = _scheduled_groups(groups)
+        scheduled = _scheduled_groups(groups, max_battles=batch_size)
         batches = (map(_run_group, scheduled) if pool is None or not scheduled
                    else pool.map(_run_group, scheduled, chunksize=1))
         writes = []
