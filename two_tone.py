@@ -426,6 +426,7 @@ try:
     import os as _state_os
     if _state_os.environ.get("TWOTONE_DISABLE_NATIVE"):
         raise ImportError
+    import _twotone_cy_state as _cy_state
     from _twotone_cy_state import (FastUnitState as _FastUnitState,
                                    living_ids_fast as _living_ids_fast, outcome_fast as _outcome_fast,
                                    resolve_hit_fast as _resolve_hit_fast,
@@ -443,6 +444,7 @@ try:
                                    end_blood_effects_fast as _end_blood_effects_fast,
                                    resolve_lethality_fast as _resolve_lethality_fast)
 except ImportError:
+    _cy_state = None
     _FastUnitState = _living_ids_fast = _outcome_fast = None
     _resolve_hit_fast = _tick_statuses_fast = _resolve_lethality_fast = None
     _tick_reflect_fast = None
@@ -1994,6 +1996,8 @@ class _BattleCore:
             raise ValueError(f"Unknown or unavailable action: {action}")
 
     def _basic(self, actor: UnitState, target_id: str | None, *, caused_by=None) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.basic_fast(self, actor, target_id, caused_by=caused_by)
         if actor.spec.character == "shade":
             self._shade_basic(actor, caused_by=caused_by)
         elif actor.spec.character == "soul":
@@ -2097,6 +2101,8 @@ class _BattleCore:
                 self._change_sp(1, f"{actor.spec.character}.basic_attack", actor.spec.unit_id)
 
     def _arcane_acid(self, actor: UnitState) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.arcane_acid_fast(self, actor)
         if self.skill_points < 1:
             raise ValueError("Not enough Skill Points")
         targets = self._living_ids("enemy")
@@ -2112,6 +2118,8 @@ class _BattleCore:
         self._change_energy(actor, 20, "lily.arcane_acid")
 
     def _body_slam(self, actor: UnitState, target_id: str | None) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.body_slam_fast(self, actor, target_id)
         if self.skill_points < 1:
             raise ValueError("Not enough Skill Points")
         targets = self._blast_targets(target_id)
@@ -2141,6 +2149,8 @@ class _BattleCore:
         self._change_energy(actor, 20, "tsunade.body_slam")
 
     def _shade_basic(self, actor: UnitState, caused_by=None) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.shade_basic_fast(self, actor, caused_by)
         targets = self._living_ids("enemy")
         if not targets:
             return
@@ -2170,6 +2180,8 @@ class _BattleCore:
         self._change_sp(1, "shade.basic_attack", actor.spec.unit_id)
 
     def _shade_eclipse(self, actor: UnitState) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.shade_eclipse_fast(self, actor)
         cost = 0 if actor.desolated_prison_turns else 1
         if self.skill_points < cost:
             raise ValueError("Eclipse requires one Skill Point outside Desolated Prison")
@@ -2186,6 +2198,8 @@ class _BattleCore:
         self._change_energy(actor, tuning["skill_energy"], "shade.eclipse", caused_by=[action])
 
     def _trigger_shade_desolated_prison(self, actor: UnitState, cause: str) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.trigger_shade_desolated_prison_fast(self, actor, cause)
         if actor.spec.side != "ally" or actor.spec.character == "shade":
             return
         for uid in self.formation["ally"]:
@@ -2202,6 +2216,8 @@ class _BattleCore:
             self._basic(shade, None, caused_by=[cause])
 
     def _first_strike(self, actor: UnitState, target_id: str) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.first_strike_fast(self, actor, target_id)
         if self.skill_points < 1:
             raise ValueError("Not enough Skill Points")
         if target_id not in self._living_ids("enemy"):
@@ -2215,6 +2231,8 @@ class _BattleCore:
         self._change_energy(actor, 20, "dylan.first_strike")
 
     def _luna_exposed(self, actor: UnitState) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.luna_exposed_fast(self, actor)
         if self.skill_points < 1:
             raise ValueError("Not enough Skill Points")
         targets = self._living_ids("enemy")
@@ -2306,6 +2324,8 @@ class _BattleCore:
             {"source_id": source_id, "percent": percent, "instance_id": effect_id})
 
     def _consume_basic_buff(self, actor: UnitState) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.consume_basic_buff_fast(self, actor)
         if actor.basic_amplification_sources:
             before = actor.next_basic_amplification_percent
             sources = list(actor.basic_amplification_sources)
@@ -2319,6 +2339,8 @@ class _BattleCore:
                        caused_by=[source["instance_id"] for source in sources])
 
     def _enhance(self, actor: UnitState) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.enhance_fast(self, actor)
         if actor.enhance_stacks >= 5:
             raise ValueError("Soul can have at most five Enhance stacks")
         if self.skill_points < 1:
@@ -2336,6 +2358,8 @@ class _BattleCore:
         self._change_energy(actor, 20, "soul.enhance", caused_by=[action_id])
 
     def _sponsor(self, actor: UnitState, target_id: str) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.sponsor_fast(self, actor, target_id)
         if self.skill_points < 1:
             raise ValueError("Not enough Skill Points")
         target = self.units[target_id]
@@ -2351,6 +2375,8 @@ class _BattleCore:
         self._change_sp(1, "dawn.sponsor", actor.spec.unit_id)
 
     def _tidal_wave(self, actor: UnitState, target_id: str | None) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.tidal_wave_fast(self, actor, target_id)
         if self.skill_points < 1:
             raise ValueError("Tidal Wave requires 1 Skill Point")
         tuning = CHARACTER_TUNING["angel"]
@@ -2373,6 +2399,8 @@ class _BattleCore:
         self._change_energy(actor, 20, "angel.tidal_wave")
 
     def _radiant_glow(self, actor: UnitState) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.radiant_glow_fast(self, actor)
         targets = self._living_ids("enemy")
         if not targets:
             raise ValueError("Radiant Glow requires a living enemy")
@@ -2436,6 +2464,8 @@ class _BattleCore:
                            caused_by=[tick], effect_instance_id=glow["instance_id"])
 
     def _transfer_radiant_glow(self, target: UnitState) -> None:
+        if self._fast_state and _cy_state and isinstance(target, _FastUnitState):
+            return _cy_state.transfer_radiant_glow_fast(self, target)
         if not target.radiant_glow:
             return
         formation = self.formation[target.spec.side]
@@ -2463,6 +2493,8 @@ class _BattleCore:
                                                    "instance_id": instance}
 
     def _prismatic_field(self, actor: UnitState) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.prismatic_field_fast(self, actor)
         tuning = CHARACTER_TUNING["aurora"]
         uid = actor.spec.unit_id
         self._change_energy(actor, -actor.spec.ultimate_cost, "aurora.prismatic_field")
@@ -2487,6 +2519,8 @@ class _BattleCore:
         self._aurora_advance(actor, event, "ultimate")
 
     def _aurora_advance(self, actor: UnitState, cause: str, reason: str) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.aurora_advance_fast(self, actor, cause, reason)
         if not actor.alive:
             return
         percent = CHARACTER_TUNING["aurora"]["advance"]
@@ -2504,6 +2538,8 @@ class _BattleCore:
                        amount={"action_progress": str(actor.action_progress)}, caused_by=[cause])
 
     def _trigger_prismatic_field(self, attacker: UnitState, cause: str) -> None:
+        if self._fast_state and _cy_state and isinstance(attacker, _FastUnitState):
+            return _cy_state.trigger_prismatic_field_fast(self, attacker, cause)
         if not attacker.alive:
             return
         for uid in self.formation[attacker.spec.side]:
@@ -2527,6 +2563,8 @@ class _BattleCore:
                    amount={"reason": "duration_elapsed"})
 
     def _monsoon_spring(self, actor: UnitState) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.monsoon_spring_fast(self, actor)
         targets = [uid for uid in self._living_ids("ally") if uid != actor.spec.unit_id]
         tuning = CHARACTER_TUNING["angel"]
         self._change_energy(actor, -actor.spec.ultimate_cost, "angel.monsoon_spring")
@@ -2551,6 +2589,8 @@ class _BattleCore:
         return actor.alive and actor.current_hp > round_ratio(actor.spec.stats.hp, 5)
 
     def _blood_shield(self, actor: UnitState) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.blood_shield_fast(self, actor)
         if self.skill_points < 1 or not self._can_blood_shield(actor):
             raise ValueError("Blood Shield requires 1 SP and enough HP to survive Drain")
         cost = round_ratio(actor.spec.stats.hp, 5)
@@ -2571,6 +2611,8 @@ class _BattleCore:
                 self.grant_shield(uid, cost, actor.spec.unit_id, caused_by=[drain])
 
     def _ultimate(self, actor: UnitState, target_id: str | None) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.ultimate_fast(self, actor, target_id)
         if not actor.alive or actor.stunned_turns:
             raise ValueError("A downed or stunned unit cannot use an Ultimate")
         if actor.energy < actor.spec.ultimate_cost:
@@ -2721,6 +2763,8 @@ class _BattleCore:
 
     def _launch_meteor_shower_attack(self, actor: UnitState,
                                      caused_by: list[str]) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.launch_meteor_shower_attack_fast(self, actor, caused_by)
         if actor.meteor_shower_charges <= 0 or not actor.alive:
             return
         targets = self._living_ids("enemy")
