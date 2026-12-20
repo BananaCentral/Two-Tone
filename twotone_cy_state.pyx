@@ -4,6 +4,43 @@ from fractions import Fraction
 cdef object engine = None
 
 
+def rune_ready_fast(battle, actor, name):
+    """Check an equipped rune's cooldown through typed unit state."""
+    cdef FastUnitState unit
+    cdef object uid, strength
+    if not isinstance(actor, FastUnitState):
+        return NotImplemented
+    unit = <FastUnitState>actor
+    uid = unit.spec.unit_id
+    strength = unit.spec._rune_strengths.get(name, 0)
+    return (strength in (50, 100) and f"rune.{name}" not in unit.spec.disabled_mechanics
+            and battle.rune_turns[uid] >= battle.rune_ready_at[uid].get(name, 0))
+
+
+def rune_progress_fast(battle, actor, target, name, percent, sign):
+    """Advance or delay a typed unit while retaining exact turn progress."""
+    cdef FastUnitState source, unit
+    cdef object before, uid, event
+    if not isinstance(actor, FastUnitState) or not isinstance(target, FastUnitState):
+        return NotImplemented
+    source = <FastUnitState>actor
+    unit = <FastUnitState>target
+    before = unit.action_progress
+    unit.action_progress += sign * Fraction(str(percent)) / 100
+    uid = unit.spec.unit_id
+    event = battle._emit("turn.progress_changed", f"rune.{name}", source.spec.unit_id, uid,
+                         ["domain.turn_order",
+                          "effect.action_advance" if sign > 0 else "effect.action_delay",
+                          "trigger.reaction", f"target.{unit.spec.side}"],
+                         amount={"action_advance_percent" if sign > 0 else "action_delay_percent": percent},
+                         state_change={"field": "action_progress", "before": str(before),
+                                       "after": str(unit.action_progress)})
+    if before < 1 <= unit.action_progress:
+        battle._emit("turn.ready", f"rune.{name}", uid, uid,
+                     ["domain.turn_order", "trigger.reaction"], caused_by=[event])
+    return event
+
+
 cdef class FastUnitState:
     cdef public object spec
     cdef public object current_hp

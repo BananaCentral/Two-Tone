@@ -4,10 +4,28 @@ Cooldowns block the next N full turns of the wearer, including stunned turns.
 These timing conventions follow the proposed Phase 1 Rune Sets draft.
 """
 from fractions import Fraction
+from functools import lru_cache
+import os
 from balance_parameters import RUNE_TUNING
+
+try:
+    if os.environ.get("TWOTONE_DISABLE_NATIVE"):
+        raise ImportError
+    import _twotone_cy_state as _cy_state
+except ImportError:
+    _cy_state = None
+
+
+@lru_cache(maxsize=512)
+def _scaled_rune_value(value, strength, percentage):
+    if percentage:
+        from two_tone import round_percent
+        return round_percent(Fraction(str(value)) * strength / 100)
+    return (value * strength + 50) // 100
 
 
 COOLDOWNS = {name: values["cooldown"] for name, values in RUNE_TUNING.items()}
+_PERCENT_FIELDS = frozenset({"basic_amplification", "shield", "reflect", "advance", "echo", "delay"})
 
 
 # Public Skill actions that can trigger Eternal Sun.
@@ -37,17 +55,18 @@ class RuneCombatMixin:
                 for name, strength in unit.spec.rune_set_strengths if name in COOLDOWNS}
 
     def _rune_strength(self, actor, name):
-        return dict(actor.spec.rune_set_strengths).get(name, 0)
+        return actor.spec._rune_strengths.get(name, 0)
 
     def _rune_value(self, actor, name, field):
         strength = self._rune_strength(actor, name)
         value = RUNE_TUNING[name][field]
-        if field in {"basic_amplification", "shield", "reflect", "advance", "echo", "delay"}:
-            from two_tone import round_percent
-            return round_percent(Fraction(str(value)) * strength / 100)
-        return (value * strength + 50) // 100
+        return _scaled_rune_value(value, strength, field in _PERCENT_FIELDS)
 
     def _rune_ready(self, actor, name):
+        if self._fast_state and _cy_state:
+            result = _cy_state.rune_ready_fast(self, actor, name)
+            if result is not NotImplemented:
+                return result
         uid = actor.spec.unit_id
         return (self._rune_strength(actor, name) in (50, 100)
                 and f"rune.{name}" not in actor.spec.disabled_mechanics
@@ -134,6 +153,10 @@ class RuneCombatMixin:
             self._rune_cooldown(actor, "recycle")
 
     def _rune_progress(self, actor, target, name, percent, sign):
+        if self._fast_state and _cy_state:
+            result = _cy_state.rune_progress_fast(self, actor, target, name, percent, sign)
+            if result is not NotImplemented:
+                return result
         before = target.action_progress
         target.action_progress += sign * Fraction(str(percent)) / 100
         uid = target.spec.unit_id

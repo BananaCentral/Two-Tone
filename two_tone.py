@@ -181,12 +181,17 @@ class UnitSpec:
     disabled_mechanics: tuple[str, ...] = ()
 
     @cached_property
+    def _rune_strengths(self):
+        """Reuse the lookup for this immutable equipped specification."""
+        return dict(self.rune_set_strengths)
+
+    @cached_property
     def armored_assault_strength(self):
-        return dict(self.rune_set_strengths).get("armored_assault", 0)
+        return self._rune_strengths.get("armored_assault", 0)
 
     @cached_property
     def sharpness_strength(self):
-        return dict(self.rune_set_strengths).get("sharpness", 0)
+        return self._rune_strengths.get("sharpness", 0)
 
     @property
     def content_tags(self) -> frozenset[str]:
