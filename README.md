@@ -160,7 +160,9 @@ The Phase 1 performance commands prefer the compiled Cython combat engine when
 Cython, setuptools and a C compiler are available. Install the build dependencies
 with `python -m pip install Cython setuptools`. The first run builds extensions
 under `build/cython`; subsequent runs reuse the build while source files are
-unchanged. Battle-result caching remains independent of compilation.
+unchanged. Rebuilds reuse generated C and object files for unchanged modules in
+`build/cython-generated` and `build/cython-binaries`. Battle-result caching remains
+independent of compilation.
 
 ```sh
 python phase1_balance_benchmark.py --no-cache --workers 4

@@ -1,8 +1,14 @@
 """Build the optional Cython combat engine into an isolated directory."""
+import hashlib
+import os
+import shutil
 from pathlib import Path
 
 from Cython.Build import cythonize
 from setuptools import Extension, setup
+from setuptools.command.build_ext import build_ext
+
+from cython_bootstrap import build_configuration
 
 ROOT = Path(__file__).resolve().parent
 MODULES = (
@@ -12,14 +18,49 @@ MODULES = (
 extensions = [Extension(name, [str(ROOT / f"{name}.py")]) for name in MODULES]
 extensions.append(Extension("_twotone_cy_math", [str(ROOT / "twotone_cy_math.pyx")]))
 
-setup(
-    name="two-tone-cython",
-    # Existing Python annotations sometimes say int for quarter-point values.
-    # Preserve Python argument semantics; C types are explicit in the .pyx.
-    ext_modules=cythonize(
-        extensions,
-        build_dir=str(ROOT / "build" / "cython-generated"),
-        force=True,
-        compiler_directives={"language_level": 3, "annotation_typing": False},
-    ),
-)
+
+MODULE_KEYS = {}
+
+
+def compile_modules():
+    # Each source gets its own content-addressed generated C directory. This
+    # also handles checkouts with older timestamps and compiler setting changes.
+    configuration = build_configuration()
+    compiled = []
+    for extension in extensions:
+        digest = hashlib.sha256()
+        digest.update(configuration.encode())
+        for source in extension.sources:
+            digest.update(Path(source).read_bytes())
+        key = digest.hexdigest()[:20]
+        MODULE_KEYS[extension.name] = key
+        generated = ROOT / "build" / "cython-generated" / key
+        compiled.extend(cythonize(
+            [extension], build_dir=str(generated),
+            # Preserve Python argument semantics for quarter-point values.
+            compiler_directives={"language_level": 3, "annotation_typing": False},
+        ))
+    return compiled
+
+
+class CachedBuildExt(build_ext):
+    """Reuse complete extensions when only other combat modules changed."""
+
+    def build_extension(self, extension):
+        target = Path(self.get_ext_fullpath(extension.name))
+        cached = (ROOT / "build" / "cython-binaries" / MODULE_KEYS[extension.name]
+                  / target.name)
+        if cached.is_file():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(cached, target)
+            return
+        super().build_extension(extension)
+        if not self.dry_run and target.is_file():
+            cached.parent.mkdir(parents=True, exist_ok=True)
+            temporary = cached.with_name(cached.name + f".{os.getpid()}.tmp")
+            shutil.copy2(target, temporary)
+            os.replace(temporary, cached)
+
+
+setup(name="two-tone-cython", ext_modules=compile_modules(),
+      cmdclass={"build_ext": CachedBuildExt})

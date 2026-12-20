@@ -1,6 +1,7 @@
 """Build and launch the optional Cython combat engine before importing it."""
 import hashlib
 import importlib.util
+import importlib.metadata
 import os
 from pathlib import Path
 import runpy
@@ -17,9 +18,23 @@ SOURCES = ("two_tone.py", "rune_combat.py", "enemy_controller.py",
            "twotone_cy_math.pyx", "setup_cython.py")
 
 
+def build_configuration():
+    """Identify compiler settings shared by reusable generated files and objects."""
+    try:
+        version = importlib.metadata.version("Cython")
+    except importlib.metadata.PackageNotFoundError:
+        version = "unavailable"
+    digest = hashlib.sha256()
+    digest.update(str((sys.implementation.cache_tag, sysconfig.get_platform(), version,
+                       os.environ.get("CC"), os.environ.get("CFLAGS"),
+                       os.environ.get("LDFLAGS"))).encode())
+    digest.update((ROOT / "setup_cython.py").read_bytes())
+    return digest.hexdigest()[:20]
+
+
 def build_directory():
     digest = hashlib.sha256()
-    digest.update(str((sys.implementation.cache_tag, sysconfig.get_platform())).encode())
+    digest.update(build_configuration().encode())
     for name in SOURCES:
         digest.update(name.encode())
         digest.update((ROOT / name).read_bytes())
@@ -83,7 +98,8 @@ def ensure_cython(*, python_only=False):
                         env["CC"] = fallback
             result = subprocess.run(
                 [sys.executable, "setup_cython.py", "build_ext",
-                 "--build-lib", str(lib), "--build-temp", str(directory / "temp")],
+                 "--build-lib", str(lib), "--build-temp",
+                 str(ROOT / "build" / "cython-objects" / build_configuration())],
                 cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 text=True, timeout=600)
             if result.returncode:
