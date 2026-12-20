@@ -174,9 +174,10 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
                 for key in keys for label in PHASE1_LINEUPS for profile in TEST_PROFILES]
 
     def run_phase(pool, jobs):
+        from benchmark_batches import execute_phase
+
         totals = defaultdict(lambda: defaultdict(lambda: [0, 0]))
-        results = (pool.map(_battle_batch, jobs, chunksize=1) if pool is not None
-                   else map(_battle_batch, jobs))
+        results = execute_phase(pool, jobs, cache)
         for team, loadouts, override, tier, wins, count in results:
             key = (team, tuple((n, loadouts[n]) for n in team), override)
             row = totals[key][tier]
@@ -285,3 +286,4 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
 if __name__ == "__main__":
     from phase1_balance_benchmark import main
     main()
+

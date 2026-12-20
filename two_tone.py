@@ -81,8 +81,21 @@ def round_value(value: Fraction | int) -> int:
 
 def round_percent(value: int | float) -> int | float:
     """Round percentage points to the nearest quarter, with halves away from zero."""
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and (value * 4).is_integer():
+        quarters = int(value * 4)
+        return quarters // 4 if quarters % 4 == 0 else value
     quarters = round_value(Fraction(str(value)) * 4)
     return quarters // 4 if quarters % 4 == 0 else quarters / 4
+
+
+@lru_cache(maxsize=4096)
+def _scaled_percent(value: int | float, percent: int) -> int | float:
+    """Scale a percentage with the same quarter-point rounding as combat."""
+    if percent == 100:
+        return round_percent(value)
+    return round_percent(Fraction(str(value)) * percent / 100)
 
 
 def roll_percent(rng, chance):
@@ -282,7 +295,7 @@ class UnitState:
         if not self.timed_critical_boosts:
             return self.spec.stats.critical_chance
         bonus = CHARACTER_TUNING["dylan"]["critical_boost"] * len(self.timed_critical_boosts)
-        return round_percent(Fraction(str(self.spec.stats.critical_chance)) * (100 + bonus) / 100)
+        return _scaled_percent(self.spec.stats.critical_chance, 100 + bonus)
 
     @property
     def effective_attack(self) -> int:
@@ -460,6 +473,10 @@ class _BattleCore:
                 cosmic_veil_stacks=CHARACTER_TUNING["aurora"]["veil_stacks"] if spec.character == "aurora" else 0,
                 speed_boost_percent=spec.starting_speed_boost_percent,
                 fortified_percent=spec.starting_fortified_percent)
+        self._shadow_cast_sources = tuple(
+            self.units[uid] for uid in self.formation["ally"]
+            if self.units[uid].spec.character == "shade"
+            and "shade.shadow_cast" not in self.units[uid].spec.disabled_mechanics)
         self.events: list[dict[str, Any]] = []
         self.sequence = 0
         self.elapsed_cycles = Fraction(0)
@@ -1276,18 +1293,15 @@ class _BattleCore:
     def _shadow_cast_bonus(self, actor: UnitState) -> int:
         if actor.spec.side != "ally":
             return 0
-        return sum(CHARACTER_TUNING["shade"]["proc_boost"]
-                    for uid in self.formation["ally"]
-                    if self.units[uid].spec.character == "shade" and self.units[uid].alive
-                    and "shade.shadow_cast" not in self.units[uid].spec.disabled_mechanics)
+        return CHARACTER_TUNING["shade"]["proc_boost"] * sum(
+            source.alive for source in self._shadow_cast_sources)
 
     def _critical_chance(self, actor: UnitState) -> int | float:
-        return round_percent(Fraction(str(actor.effective_critical_chance))
-                             * (100 + self._shadow_cast_bonus(actor)) / 100)
+        return _scaled_percent(actor.effective_critical_chance, 100 + self._shadow_cast_bonus(actor))
 
     def _proc_chance(self, actor: UnitState, chance: int | float) -> int | float:
         bonus = self._shadow_cast_bonus(actor)
-        return min(100, round_percent(Fraction(str(chance)) * (100 + bonus) / 100))
+        return min(100, _scaled_percent(chance, 100 + bonus))
 
     def _tsunade_roll(self, actor: UnitState, mechanic: str, chance: int,
                       target_id: str | None = None) -> tuple[bool, str]:
@@ -1460,7 +1474,7 @@ class _BattleCore:
             raise ValueError("End the active turn before requesting the next one")
         while True:
             ready = [uid for uid, unit in self.units.items()
-                     if unit.alive and unit.action_progress >= 1]
+                     if unit.alive and unit.action_progress.numerator >= unit.action_progress.denominator]
             if ready:
                 return ready
             moving = [(uid, unit) for uid, unit in self.units.items()
