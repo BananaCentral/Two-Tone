@@ -6,11 +6,30 @@ The full benchmark equips every team member with four Runes. Tag affinities shor
 
 Rune trigger compatibility is checked first. Each matching kit or teammate affinity contributes one vote per formation. Scores are summed across the wearer's selected formations. A full set contributes two copies of its affinity score per formation, while a mixed set contributes one score from each set. Distinct matched links across formations break ties, followed by stable Rune IDs. Battle results do not influence the synergy shortlist.
 
-## Rune stats
+## Rune stat allocation standard
 
-Attack and Critical Chance are favored for DPS kits, HP for support, Shield or Vitality kits, and Speed for turn frequency. Hybrid kits can favor all three. Remaining distinct slots favor HP for DPS or Attack for support. Each Rune has three distinct stats, each worth 25% of its baseline value. The allocator balances relative gains in the preferred stats using the character's base stats, with seed-based tie rotation.
+Every Rune has three distinct stat allocations. Each grants 25% of the shared baseline value in `runes.BASE_VALUES`, independently of the wearer’s base stats. Four pieces can therefore grant up to +100 HP, +20 Attack, +4 of either Defense, +20 Speed, or +10 percentage points of Critical Chance. These maxima cannot all be reached together.
 
-The allocation is identical for a character and seed across set choices. Tie rotations repeat every six seeds. The default full benchmark uses 20 seeds.
+### Candidate generation
+
+The allocator generates up to three distinct stat totals per wearer, team and Rune build. Each candidate uses four legal pieces. It reads the following information.
+
+- `STAT_SYNERGIES` maps stats to ability scaling and critical eligibility tags. HP and Speed also have universal combat value.
+- `RUNE_STAT_AFFINITIES` maps every Rune to stats that support its effect and the wearer ability required for that link. Only active two- or four-piece sets contribute. Four-piece effects receive full weight and two-piece effects half weight.
+- `TEAM_STAT_AFFINITIES` maps incoming, directed team synergy links to stats that benefit the recipient. Ability requirements must match the same ability. Each provider effect counts once.
+- Base stat values break close priority ties using marginal gains. Defense uses a neutral tie breaker because its value depends on incoming attacks.
+
+The `synergy` candidate combines these priorities. Alternative policies favor balanced stats, Critical Chance, survival, offense or one Defense. The first three distinct totals are retained. These priorities are heuristics for selecting candidates, not measured win rates. A candidate may omit a stat, and critical eligibility alone does not establish that investing in Critical Chance is best.
+
+Layouts stay fixed across seeds. The benchmark selects the best allocation on selection seeds and evaluates it on independent scoring seeds. `stat_shortlists_by_build` records the candidates for each wearer, team and build. The top-level `stat_shortlists` provides context-free examples.
+
+### Adding content
+
+1. Add character abilities and their actual scaling and critical eligibility in `CHARACTER_SCALING` in `content_tags.py`. Distinguish source HP from target HP. Do not tag fixed damage as independently critical unless the combat engine rolls it.
+2. Add Rune activation metadata and kit affinities, then add an entry in `RUNE_STAT_AFFINITIES`. Use an empty entry when the Rune has no special stat interaction.
+3. Add any new directed buff or debuff to the team synergy rules and `TEAM_STAT_AFFINITIES` when it changes a recipient’s stat benefit.
+4. For a new stat, update the stat model, `STAT_NAMES`, `BASE_VALUES`, `STAT_TAGS`, `STATS` and `STAT_SYNERGIES`. Define its combat effect and marginal tie breaker before use.
+5. Run `python -m unittest discover`. The benchmark validates allocation metadata before running.
 
 ## Reporting
 
@@ -26,7 +45,7 @@ Run `python phase1_balance_benchmark.py` to test up to five tag-ranked full buil
 
 The shortlist caches individual seeds by default in `.cache/equal-stat-shortlist.sqlite3`. Use `--no-cache` for a fresh run or `--cache-path` to choose another database. Worker count defaults to the available CPU budget, capped at eight. Workers return aggregated results while the cache retains individual seeds. The full benchmark defaults to 20 seeds.
 
-Stat candidates start with the character-focused allocation. Additional candidates replace the fallback stat on two Runes with Physical or Magical Defense. Duplicate total bonuses are removed. Each candidate uses four legal Runes with three equally valued stats each.
+Stat candidates are generated per wearer, team and Rune build using the allocation standard above. Duplicate totals are removed. Each candidate uses four legal Runes with three equally valued stats each.
 
 Candidates rank by team win rate on selection seeds, with tag rank and stat rank breaking ties. Character ratings pool scoring results for the selected candidate from each formation. The report lists every tested candidate and the winners by team. Rune ratings use wins divided by battles across all encounters in each build's tested formations.
 

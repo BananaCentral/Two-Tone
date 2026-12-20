@@ -22,8 +22,8 @@ def main(report_path):
     for name, teams in contexts.items():
         for team in teams:
             loadouts = dict(recommend_team(team), **{name: ("thorns",) * 4})
-            for rank, (_, layout) in enumerate(stat_shortlist(name)):
-                override = (name, layout) if rank else None
+            for rank, (_, layout) in enumerate(stat_shortlist(name, sets=("thorns",) * 4, team=team)):
+                override = (name, layout)
                 for label in PHASE1_LINEUPS:
                     for profile in TEST_PROFILES:
                         jobs.append((name, team, rank, (team, loadouts, override, label,
@@ -39,7 +39,7 @@ def main(report_path):
         best = {}
         for name, teams in contexts.items():
             for team in teams:
-                ranks = range(len(stat_shortlist(name)))
+                ranks = range(len(stat_shortlist(name, sets=("thorns",) * 4, team=team)))
                 best[name, team] = min(ranks, key=lambda r: (
                     -totals[name, team, r][0] / totals[name, team, r][1], r))
         scored = [j for j in jobs if j[2] == best[j[0], j[1]]]

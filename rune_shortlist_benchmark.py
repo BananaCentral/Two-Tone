@@ -11,7 +11,8 @@ from rating_report import (CHARACTER_FACTORIES, PHASE1_LINEUPS, rank_ratings,
                            ranked_character_ratings, with_best_full_runes)
 from rating_runner import TEST_PROFILES, run_weighted_battle
 from rune_benchmark import encounter_tier
-from rune_synergy import shared_ranked_sets, recommend_team, stat_shortlist, synergy_runes
+from rune_synergy import (shared_ranked_sets, recommend_team, stat_shortlist, synergy_runes,
+                          validate_allocation_rules)
 from runes import Rune, STAT_NAMES, equip_runes
 
 
@@ -24,7 +25,7 @@ def _equipped_team(team, loadout_key, override, rotation):
         if override and n == override[0]:
             runes = [Rune(s, triple) for s, triple in zip(loadouts[n], override[1])]
         else:
-            runes = synergy_runes(n, loadouts[n], rotation)
+            runes = synergy_runes(n, loadouts[n], rotation, team=team)
         allies.append(equip_runes(CHARACTER_FACTORIES[n](), runes).unit)
     return tuple(allies)
 
@@ -146,6 +147,7 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
     selection_seeds, scoring_seeds = seeds[:split], seeds[split:]
     if not 1 <= stat_count <= 3:
         raise ValueError("Stat shortlist limit must be between 1 and 3")
+    validate_allocation_rules()
     cache = prepare_cache(cache_path) if cache_path else None
     contexts = formation_contexts(max_formations)
     teams = sorted({team for group in contexts.values() for team in group})
@@ -154,15 +156,16 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
                      for n, group in contexts.items() if group}
     candidates = {(n, team): shared_builds[n]
                   for n, group in contexts.items() for team in group}
-    layouts = {n: stat_shortlist(n, stat_count) for n in contexts}
+    layouts = {(n, team, build): stat_shortlist(n, stat_count, sets=build, team=team)
+               for (n, team), builds in candidates.items() for build in builds}
     # Reuse identical complete team loadouts across wearers and candidates.
     variants = {}
     candidate_keys = {}
     for (name, team), builds in candidates.items():
         for build in builds:
-            for stat_rank, (_, layout) in enumerate(layouts[name]):
+            for stat_rank, (_, layout) in enumerate(layouts[name, team, build]):
                 loadouts = dict(baseline[team], **{name: build})
-                override = (name, layout) if stat_rank else None
+                override = (name, layout)
                 key = (team, tuple((n, loadouts[n]) for n in team), override)
                 variants[key] = (loadouts, override)
                 candidate_keys[name, team, build, stat_rank] = key
@@ -189,7 +192,7 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
         for (name, team), builds in candidates.items():
             for rank, build in enumerate(builds):
                 options = []
-                for stat_rank, layout_entry in enumerate(layouts[name]):
+                for stat_rank, layout_entry in enumerate(layouts[name, team, build]):
                     key = candidate_keys[name, team, build, stat_rank]
                     row = _candidate_row(name, build, rank, stat_rank, layout_entry,
                                          selection_totals[key])
@@ -207,7 +210,7 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
         for team in group:
             ranked = []
             for rank, build in enumerate(candidates[name, team]):
-                for stat_rank, layout_entry in enumerate(layouts[name]):
+                for stat_rank, layout_entry in enumerate(layouts[name, team, build]):
                     key = candidate_keys[name, team, build, stat_rank]
                     selection = selection_rows[name, team, build, stat_rank]
                     if key in scoring_totals:
@@ -259,7 +262,12 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
     return {"test_type": "character_performance" if full_sets_only else "unified_balance",
             "seeds": seeds, "selection_seeds": selection_seeds, "scoring_seeds": scoring_seeds,
             "formations": contexts,
-            "stat_shortlists": layouts,
+            "stat_shortlists": {n: stat_shortlist(n, stat_count) for n in contexts},
+            "stat_shortlists_by_build": {
+                n: {",".join(team): {"|".join(build): layouts[n, team, build]
+                                      for build in candidates[n, team]}
+                    for team in group}
+                for n, group in contexts.items()},
             "unique_team_loadouts": len(variants),
             "scored_battles": sum(len(job[5]) for job in selection_jobs + scoring_jobs),
             "candidate_battles": {"selection": sum(len(job[5]) for job in selection_jobs),

@@ -12,6 +12,9 @@ Add a catalog definition before introducing a tag. Attach tags to the ability th
 
 | Family | Meaning | Example |
 |---|---|---|
+| `stat.*` | Allocatable stat | `stat.critical_chance` |
+| `scaling.*` | Ability magnitude source | `scaling.max_hp` |
+| `mechanic.*` | Combat eligibility or behavior | `mechanic.can_crit` |
 | `role.*` | Character combat role | `role.support` |
 | `support.*` | Support specialization | `support.buffer` |
 | `buff.*` | Ally buff specialization | `buff.basic_attack` |
@@ -87,3 +90,15 @@ The catalog includes Siphon as a party benefit. Each damaging ally can receive a
 `encounter_coverage(team, enemies, loadouts)` lists potential responses to tagged enemy threats. Responses can mitigate a threat without preventing it. Empty responses identify gaps, such as Stun and enemy healing. Rune and enemy coverage is informational and does not change the whole-team character synergy score.
 
 The default benchmark uses seeds 0–24. The [Rune Synergy Standard](Rune%20Synergy%20Standard.md) describes kit-based stat allocation and seed rotations. Use `--seed-count 10` for a shorter preview.
+
+## Stat and critical tags
+
+The stat registry lists all six allocatable stats. Ability scaling tags distinguish the source's maximum or current HP from the target's maximum HP. `mechanic.can_crit` identifies abilities whose damage can roll Critical Chance. Fixed Reflect and Echo damage do not reroll critical hits.
+
+Rune instances include tags for their three allocated stats. The Rune set catalog describes set effects independently of those allocations. Critical Chance applies to eligible damage generally. Team synergy rules require a specific provider effect before granting a critical-related team link.
+
+Search the stat catalog with `python content_tags.py stat` and inspect critical-eligible characters with `python content_tags.py character --tag mechanic.can_crit`.
+
+## Allocation metadata
+
+Character ability tags in `CHARACTER_SCALING` identify source Attack, source HP, target HP and critical eligibility. The stat registry and Rune instance tags describe allocated stats. Rune and directed team stat affinities are defined in `rune_synergy.py`. Follow the [Rune Synergy Standard](Rune%20Synergy%20Standard.md) when adding content.

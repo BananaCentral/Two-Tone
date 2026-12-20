@@ -152,15 +152,128 @@ def recommend_team(team, *, include_mixed=True):
     return {name: recommend_sets(name, team, include_mixed=include_mixed) for name in team}
 
 
+# Stat links describe ability scaling. Universal combat benefits are handled
+# separately from ability-specific links.
+STAT_SYNERGIES = {
+    "hp": frozenset({"scaling.max_hp", "scaling.current_hp"}),
+    "attack": frozenset({"scaling.attack"}),
+    "physical_defense": frozenset(),
+    "magical_defense": frozenset(),
+    "speed": frozenset({"mechanic.turn_frequency"}),
+    "critical_chance": frozenset({"mechanic.can_crit"}),
+}
+
+# Requirements refer to a single wearer ability. These are indirect benefits
+# where appropriate. Echo and Reflect do not roll a second critical hit.
+RUNE_STAT_AFFINITIES = {
+    "amplify": {"attack": "action.basic_attack scaling.attack",
+                "critical_chance": "action.basic_attack mechanic.can_crit"},
+    "aftermath": {"attack": "action.skill_attack scaling.attack",
+                  "critical_chance": "action.skill_attack mechanic.can_crit"},
+    "thorns": {"hp": "action.basic_attack"},
+    "recycle": {"speed": "action.skill"},
+    "unity": {"speed": "action.skill_ally"},
+    "dark_matter": {"speed": "action.ultimate"},
+    "eternal_sun": {"speed": "action.skill"},
+}
+
+# Recipient requirements are checked on the actual directed team link.
+TEAM_STAT_AFFINITIES = {
+    "buff.attack": ("attack", "scaling.attack"),
+    "buff.basic_attack": ("attack", "action.basic_attack scaling.attack"),
+    "buff.magical_attack": ("attack", "damage.magical scaling.attack"),
+    "support.vulnerability": ("attack", "scaling.attack"),
+    "support.physical_shred": ("attack", "damage.physical"),
+    "support.magical_shred": ("attack", "damage.magical"),
+    "support.siphon": ("attack", "scaling.attack"),
+}
+
+
+def stat_affinities(character):
+    """Return ability-scoped stat links; universal benefits are separate."""
+    profile = CHARACTERS[character]
+    return {stat: tuple(name for name, tags in profile.abilities if tags & required)
+            for stat, required in STAT_SYNERGIES.items()}
+
+
+def rune_stat_links(character, rune):
+    """Explain allocated stats that support a Rune through the wearer's kit."""
+    profile = CHARACTERS[character]
+    return tuple((stat, required)
+                 for stat, required in RUNE_STAT_AFFINITIES.get(rune.set_id, {}).items()
+                 if stat in rune.stats and any(set(required.split()) <= tags
+                                               for _, tags in profile.abilities))
+
+
+def _ability_matches(character, required):
+    return any(set(required.split()) <= tags for _, tags in CHARACTERS[character].abilities)
+
+
+@lru_cache(maxsize=8192)
+def allocation_scores(character, sets=(), team=()):
+    """Return kit, active-Rune and incoming-team stat priorities.
+
+    Scores are heuristic priorities for candidate generation, not win rates.
+    Each scaling category counts once, regardless of the number of abilities.
+    """
+    from content_tags import synergy_links, active_rune_sets
+    links = stat_affinities(character)
+    kit = dict.fromkeys(STAT_NAMES, 0)
+    kit.update(hp=4, speed=4, physical_defense=1, magical_defense=1,
+               attack=1, critical_chance=1)
+    if links["hp"]:
+        kit["hp"] += 3
+    if links["attack"]:
+        kit["attack"] += 3
+    if links["critical_chance"]:
+        kit["critical_chance"] += 1
+    rune_scores = dict.fromkeys(STAT_NAMES, 0)
+    if sets:
+        for rune, strength in active_rune_sets(sets).items():
+            for stat, required in RUNE_STAT_AFFINITIES.get(rune, {}).items():
+                if _ability_matches(character, required):
+                    rune_scores[stat] += (1 if stat == "critical_chance" else 2) * strength / 100
+    team_scores = dict.fromkeys(STAT_NAMES, 0)
+    if team:
+        if character not in team or len(set(team)) != len(team):
+            raise ValueError("Team must contain the wearer and distinct characters")
+        seen = set()
+        for source, target, provider, _ in synergy_links(team):
+            if target != character or provider not in TEAM_STAT_AFFINITIES:
+                continue
+            stat, required = TEAM_STAT_AFFINITIES[provider]
+            if _ability_matches(character, required) and provider not in seen:
+                seen.add(provider)
+                team_scores[stat] += 2
+                if stat == "attack" and _ability_matches(character, required + " mechanic.can_crit"):
+                    team_scores["critical_chance"] += 0.5
+    return tuple(kit.items()), tuple(rune_scores.items()), tuple(team_scores.items())
+
+
+def validate_allocation_rules():
+    """Validate extension points when adding stats, Runes or team effects."""
+    from content_tags import CATALOG
+    if set(STAT_SYNERGIES) != set(STAT_NAMES) or set(BASE_VALUES) != set(STAT_NAMES):
+        raise ValueError("Every stat requires a baseline and synergy definition")
+    if set(RUNE_STAT_AFFINITIES) != set(RUNES):
+        raise ValueError("Every Rune requires a stat affinity entry")
+    for tags in STAT_SYNERGIES.values():
+        if not tags <= CATALOG.keys():
+            raise ValueError("Unknown stat synergy tag")
+    for rules in RUNE_STAT_AFFINITIES.values():
+        for stat, required in rules.items():
+            if stat not in STAT_NAMES or not set(required.split()) <= CATALOG.keys():
+                raise ValueError("Invalid Rune stat affinity")
+    for provider, (stat, required) in TEAM_STAT_AFFINITIES.items():
+        if stat not in STAT_NAMES or not {provider, *required.split()} <= CATALOG.keys():
+            raise ValueError("Invalid team stat affinity")
+    return True
+
+
 def stat_preferences(character):
-    """Prioritize damage scaling or support durability, plus turn frequency."""
-    tags = CHARACTERS[character].tags
-    preferred = {"speed"}
-    if "effect.damage" in tags and "role.dps" in tags:
-        preferred.update(("attack", "critical_chance"))
-    if "role.support" in tags or "effect.shield" in tags or "effect.vitality" in tags:
-        preferred.add("hp")
-    return frozenset(preferred)
+    """Return the three highest kit priorities without a specific loadout."""
+    kit = dict(allocation_scores(character)[0])
+    return frozenset(sorted(STAT_NAMES, key=lambda s: (-kit[s], STAT_NAMES.index(s)))[:3])
 
 
 @lru_cache(maxsize=None)
@@ -187,46 +300,98 @@ def stat_layout(stats, preferred, rotation):
     return tuple(layout)
 
 
-def synergy_runes(character, sets, seed):
-    """Allocate three equal stat bonuses per Rune across four slots."""
-    from rating_report import CHARACTER_FACTORIES
-    sets = tuple(sets)
-    if len(sets) != 4:
-        raise ValueError("A benchmark loadout requires four Runes")
-    stats = CHARACTER_FACTORIES[character]().stats
-    layout = stat_layout(stats, stat_preferences(character), seed % len(STAT_NAMES))
-    return [Rune(set_id, triple) for set_id, triple in zip(sets, layout)]
+def _tag_layout(scores, stats):
+    """Use base-stat marginal gains to break close tag-priority ties.
+
+    Defense effectiveness depends on enemy Attack, so both defenses use the
+    same neutral tie breaker. Critical Chance adds 1.5x critical damage.
+    """
+    totals = dict.fromkeys(STAT_NAMES, 0)
+    layout = []
+    for score in scores:
+        def rank(stat):
+            base = getattr(stats, stat) + totals[stat]
+            if stat == "critical_chance":
+                gain = 0.0125 / (1 + 0.005 * base)
+            elif stat in ("physical_defense", "magical_defense"):
+                gain = 0.2
+            else:
+                gain = BASE_VALUES[stat] / 4 / max(1, base)
+            return (-(score[stat] + min(1, gain) * 0.5), STAT_NAMES.index(stat))
+        chosen = sorted(sorted(STAT_NAMES, key=rank)[:3], key=STAT_NAMES.index)
+        layout.append(tuple(chosen))
+        for stat in chosen:
+            totals[stat] += BASE_VALUES[stat] / 4
+    return tuple(layout)
 
 
-def stat_shortlist(character, limit=3):
-    """Offer distinct kit-focused stat totals for combat comparison."""
-    from rating_report import CHARACTER_FACTORIES
+def stat_shortlist(character, limit=3, *, sets=(), team=()):
+    """Generate up to three distinct, tag-driven allocations for a loadout.
+
+    The same stat budget applies to every wearer. Selection battles choose
+    among these candidates; the priorities make no claim of optimality.
+    """
+    from collections import Counter
     if not 1 <= limit <= 3:
         raise ValueError("Stat shortlist limit must be between 1 and 3")
-    preferred = stat_preferences(character)
+    from rating_report import CHARACTER_FACTORIES
+    sets, team = tuple(sets), tuple(team)
     stats = CHARACTER_FACTORIES[character]().stats
-    current = stat_layout(stats, preferred, 0)
-    core = ("hp", "attack", "speed")
-    fallback = "attack" if "attack" not in preferred else "hp"
-
-    def with_defense(defense):
-        alternate = tuple(s for s in core if s != fallback) + (defense,)
-        return tuple(current[i] if i % 2 == 0 else alternate for i in range(4))
-
-    proposals = [("character_focus", current),
-                 ("physical_defense_mix", with_defense("physical_defense")),
-                 ("magical_defense_mix", with_defense("magical_defense"))]
-    seen, result = set(), []
-    for label, layout in proposals:
-        bonuses = dict.fromkeys(STAT_NAMES, 0)
-        for triple in layout:
-            for stat, value in Rune("stat_only", triple).bonuses().items():
-                bonuses[stat] += value
-        signature = tuple(bonuses.values())
-        if signature in seen:
+    if sets and len(sets) != 4:
+        raise ValueError("A benchmark loadout requires four Runes")
+    kit, rune, team_scores = map(dict, allocation_scores(character, sets, team))
+    counts = Counter(sets)
+    # Set effects matter only on active two- or four-piece sets. Scale the
+    # shared bonus to the piece's strength and its actual set interaction.
+    per_piece = []
+    for set_id in sets or ("",) * 4:
+        local = dict.fromkeys(STAT_NAMES, 0)
+        strength = (100 if counts[set_id] >= 4 else 50) if counts[set_id] >= 2 else 0
+        for stat, required in RUNE_STAT_AFFINITIES.get(set_id, {}).items():
+            if strength and _ability_matches(character, required):
+                local[stat] += (1 if stat == "critical_chance" else 2) * strength / 100
+        per_piece.append(local)
+    policies = ("synergy", "balanced", "critical", "survival", "offense", "physical", "magical")
+    result, seen = [], set()
+    for policy in policies:
+        scores = []
+        for local in per_piece:
+            score = {s: kit[s] + local[s] + team_scores[s] for s in STAT_NAMES}
+            if policy == "balanced":
+                for s in ("hp", "attack", "speed"):
+                    score[s] += 12
+            elif policy == "survival":
+                for s in ("hp", "physical_defense", "magical_defense"):
+                    score[s] += 5 if s == "hp" else 3
+            elif policy == "critical":
+                if not stat_affinities(character)["critical_chance"]:
+                    continue
+                score["critical_chance"] += 6
+            elif policy == "offense":
+                score["attack"] += 6
+                if stat_affinities(character)["critical_chance"]:
+                    score["critical_chance"] += 3
+            elif policy in ("physical", "magical"):
+                score[policy + "_defense"] += 7
+            scores.append(score)
+        if len(scores) != 4:
             continue
-        seen.add(signature)
-        result.append((label, layout))
+        layout = _tag_layout(scores, stats)
+        # Equipped stats are summed across pieces. Equal totals give the
+        # same combat stats even when the individual pieces differ.
+        key = tuple(sum(stat in triple for triple in layout) for stat in STAT_NAMES)
+        if key not in seen:
+            seen.add(key)
+            result.append((policy, layout))
         if len(result) == limit:
             break
     return tuple(result)
+
+
+def synergy_runes(character, sets, seed, *, team=()):
+    """Equip the top tag candidate, fixed across battle seeds for fair comparisons."""
+    sets = tuple(sets)
+    if len(sets) != 4:
+        raise ValueError("A benchmark loadout requires four Runes")
+    layout = stat_shortlist(character, 1, sets=sets, team=team)[0][1]
+    return [Rune(set_id, triple) for set_id, triple in zip(sets, layout)]

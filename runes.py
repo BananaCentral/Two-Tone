@@ -19,9 +19,9 @@ class Rune:
 
     @property
     def content_tags(self) -> frozenset[str]:
-        from content_tags import RUNES
+        from content_tags import RUNES, STAT_TAGS
         profile = RUNES.get(self.set_id.strip().lower().replace(" ", "_"))
-        return profile.tags if profile else frozenset()
+        return (profile.tags | frozenset(STAT_TAGS[s] for s in self.stats)) if profile else frozenset()
 
     def __post_init__(self) -> None:
         if not isinstance(self.set_id, str) or not self.set_id.strip():

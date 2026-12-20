@@ -7,6 +7,18 @@ from itertools import combinations
 
 # Descriptions are also the validation catalog. Add new tags here before use.
 CATALOG = {
+    "stat.hp": "Maximum HP stat",
+    "stat.attack": "Attack stat",
+    "stat.physical_defense": "Physical Defense stat",
+    "stat.magical_defense": "Magical Defense stat",
+    "stat.speed": "Speed stat",
+    "stat.critical_chance": "Critical Chance stat",
+    "scaling.attack": "Ability damage scales with the source's Attack",
+    "scaling.max_hp": "Effect magnitude scales with the source's maximum HP",
+    "scaling.current_hp": "Effect magnitude scales with the source's current HP",
+    "scaling.target_max_hp": "Effect magnitude scales with the target's maximum HP",
+    "mechanic.can_crit": "Damage can roll Critical Chance",
+    "mechanic.turn_frequency": "Speed affects action frequency",
     "role.dps": "Primary or secondary damage dealer",
     "role.sub_dps": "Secondary damage dealer",
     "role.support": "Provides meaningful benefits to allies",
@@ -88,7 +100,7 @@ CATALOG = {
     "rune.ultimate": "Rune triggers on or modifies Ultimates",
     "rune.ally_target": "Rune triggers when targeting another ally",
 }
-TAG_SCHEMA_VERSION = 5
+TAG_SCHEMA_VERSION = 6
 
 
 def _tags(text):
@@ -163,6 +175,61 @@ CHARACTERS = {
         blood_shield="effect.shield support.shield target.team target.self resource.sp action.skill action.skill_ally",
         blood_thirst="effect.damage damage.magical target.aoe effect.taunt resource.energy action.ultimate"),
 }
+# Scaling is ability-scoped. Fixed damage, reflected damage and echoes do not
+# inherit Attack scaling or roll Critical Chance from their source damage.
+CHARACTER_SCALING = {
+    "aurora": {"basic": "scaling.attack mechanic.can_crit",
+               "radiant_glow": "scaling.target_max_hp mechanic.can_crit"},
+    "angel": {"basic": "scaling.attack mechanic.can_crit",
+              "tidal_wave": "scaling.attack mechanic.can_crit",
+              "hydration": "scaling.max_hp", "monsoon_spring": "scaling.current_hp"},
+    "dawn": {"basic": "scaling.attack mechanic.can_crit"},
+    "soul": {"basic": "scaling.attack mechanic.can_crit",
+             "follow_up": "scaling.attack mechanic.can_crit",
+             "lethal_slash": "scaling.attack mechanic.can_crit"},
+    "dylan": {"basic": "scaling.attack mechanic.can_crit",
+              "first_strike": "scaling.attack mechanic.can_crit",
+              "ambush": "scaling.attack mechanic.can_crit"},
+    "luna": {"basic": "scaling.attack mechanic.can_crit",
+             "exposed": "scaling.attack mechanic.can_crit",
+             "meteor_shower": "scaling.attack mechanic.can_crit"},
+    "lily": {"basic": "scaling.attack mechanic.can_crit",
+             "arcane_acid": "scaling.attack mechanic.can_crit",
+             "primordial_energy": "scaling.attack mechanic.can_crit"},
+    "tsunade": {"basic": "scaling.attack mechanic.can_crit",
+                "body_slam": "scaling.attack mechanic.can_crit",
+                "thrash": "scaling.attack mechanic.can_crit"},
+    "logan": {"basic": "scaling.attack mechanic.can_crit",
+              "blood_shield": "scaling.max_hp",
+              "blood_thirst": "scaling.attack mechanic.can_crit"},
+}
+
+
+def _with_ability_tags(profile, additions):
+    from dataclasses import replace
+    if set(additions) - set(dict(profile.abilities)):
+        raise ValueError(f"Unknown ability in scaling tags: {profile.id}")
+    return replace(profile, abilities=tuple(
+        (name, tags | _tags(additions.get(name, ""))) for name, tags in profile.abilities))
+
+
+CHARACTERS = {name: _with_ability_tags(profile, CHARACTER_SCALING[name])
+              for name, profile in CHARACTERS.items()}
+
+# Stats are also searchable independently of the abilities they support.
+STAT_TAGS = {
+    "hp": "stat.hp", "attack": "stat.attack",
+    "physical_defense": "stat.physical_defense",
+    "magical_defense": "stat.magical_defense", "speed": "stat.speed",
+    "critical_chance": "stat.critical_chance",
+}
+STATS = {name: _profile("stat", name, "", value=tag)
+         for name, tag in STAT_TAGS.items()}
+STATS["speed"] = _with_ability_tags(STATS["speed"], {"value": "stat.speed mechanic.turn_frequency"})
+STATS["critical_chance"] = _with_ability_tags(
+    STATS["critical_chance"], {"value": "stat.critical_chance mechanic.can_crit"})
+
+
 ENEMIES = {
     "monkey": _profile("enemy", "monkey", "tier.grunt",
         basic="effect.damage damage.mixed target.single", banana_peel="effect.stun"),
@@ -196,7 +263,7 @@ RUNES = {
     "eternal_sun": _profile("rune", "eternal_sun", "rune.skill rune.ultimate resource.energy",
         cost_reduction="resource.energy", action_energy="resource.energy"),
     "thorns": _profile("rune", "thorns", "rune.basic_attack",
-        shield="effect.shield", reflect="effect.reflect damage.true"),
+        shield="effect.shield scaling.max_hp", reflect="effect.reflect damage.true"),
 }
 
 @dataclass(frozen=True)
@@ -252,7 +319,7 @@ def active_rune_sets(set_ids):
             for key, count in counts.items() if count >= RUNE_ACTIVATION[key].minimum_pieces}
 
 
-REGISTRIES = {"character": CHARACTERS, "enemy": ENEMIES, "rune": RUNES}
+REGISTRIES = {"character": CHARACTERS, "enemy": ENEMIES, "rune": RUNES, "stat": STATS}
 
 
 def get_profile(kind, key):
