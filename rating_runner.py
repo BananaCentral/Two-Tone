@@ -289,31 +289,7 @@ def _perform_ally_turn(battle: Phase1Battle, actor_id: str,
     battle.act(actor_id, "basic", target_id=target_id)
 
 
-def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
-                        profile_name: str, *, seed: int,
-                        max_turns: int = 10000, include_events: bool = False,
-                        include_state: bool = False,
-                        dawn_target_policy: str = "highest_attack",
-                        outcome_only: bool = False,
-                        ) -> dict[str, Any]:
-    """Run one Phase 1 battle under one approved weighted action profile.
-
-    Returns the outcome and optional state or event trace.
-    """
-    if profile_name not in TEST_PROFILES:
-        raise ValueError(f"Unknown test profile: {profile_name}")
-    if dawn_target_policy not in ("highest_attack", "other_ally", "lowest_energy"):
-        raise ValueError("Unknown Dawn Ultimate targeting policy")
-    allies, grunt_kinds = tuple(allies), tuple(grunt_kinds)
-    profile = TEST_PROFILES[profile_name]
-    compact = bool(outcome_only and not include_events)
-    battle = Phase1Battle(allies, phase1_enemies(grunt_kinds), seed=seed,
-                          compact_events=compact, minimal_events=compact)
-    # Independent streams keep action-policy draws from shifting enemy and
-    # target draws. The same seed set can be paired across the three profiles.
-    battle.action_rng = random.Random(seed + 1_000_003)
-    battle.target_rng = random.Random(seed + 2_000_033)
-    battle.tie_rng = random.Random(seed + 3_000_091)
+def _run_battle_loop(battle, profile, max_turns, dawn_target_policy):
     completed_turns = 0
 
     while battle.outcome is None and completed_turns < max_turns:
@@ -341,6 +317,42 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
         else:
             _perform_ally_turn(battle, actor_id, profile)
         completed_turns += 1
+
+    return completed_turns
+
+
+def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
+                        profile_name: str, *, seed: int,
+                        max_turns: int = 10000, include_events: bool = False,
+                        include_state: bool = False,
+                        dawn_target_policy: str = "highest_attack",
+                        outcome_only: bool = False,
+                        ) -> dict[str, Any]:
+    """Run one Phase 1 battle under one approved weighted action profile.
+
+    Returns the outcome and optional state or event trace.
+    """
+    if profile_name not in TEST_PROFILES:
+        raise ValueError(f"Unknown test profile: {profile_name}")
+    if dawn_target_policy not in ("highest_attack", "other_ally", "lowest_energy"):
+        raise ValueError("Unknown Dawn Ultimate targeting policy")
+    allies, grunt_kinds = tuple(allies), tuple(grunt_kinds)
+    profile = TEST_PROFILES[profile_name]
+    compact = bool(outcome_only and not include_events)
+    battle = Phase1Battle(allies, phase1_enemies(grunt_kinds), seed=seed,
+                          compact_events=compact, minimal_events=compact)
+    # Independent streams keep action-policy draws from shifting enemy and
+    # target draws. The same seed set can be paired across the three profiles.
+    battle.action_rng = random.Random(seed + 1_000_003)
+    battle.target_rng = random.Random(seed + 2_000_033)
+    battle.tie_rng = random.Random(seed + 3_000_091)
+    # The compiled engine uses a C-typed turn counter. The reference loop
+    # remains available for Python-only runs and unusually large limits.
+    try:
+        from _twotone_cy_math import run_battle_loop
+    except ImportError:
+        run_battle_loop = _run_battle_loop
+    completed_turns = run_battle_loop(battle, profile, max_turns, dawn_target_policy)
 
     return {
         "profile": profile_name,

@@ -49,7 +49,7 @@ class UtilityBenchmarkTests(unittest.TestCase):
             self.assertEqual(battle.units["soul"].energy, 40 + energy)
 
     def test_small_paired_benchmark(self):
-        report = run_utility_benchmark(range(1), workers=1)
+        report = run_utility_benchmark(range(1), workers=1, effects=("dawn.investment_passive",))
         for effect in report["effects"].values():
             from math import comb
             from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS

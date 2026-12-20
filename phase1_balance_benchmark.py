@@ -269,8 +269,8 @@ def main(default_view="all", *, full_sets_only=False, default_report=DEFAULT_REP
     else:
         if args.seed_count < 2 or args.workers < 1 or not 1 <= args.max_formations <= 5:
             parser.error("At least two seeds and a positive worker count are required and formations must be 1–5")
-        from native_bootstrap import ensure_native
-        ensure_native(python_only=args.python_only)
+        from cython_bootstrap import ensure_cython
+        ensure_cython(python_only=args.python_only)
         seeds = range(args.start_seed, args.start_seed + args.seed_count)
         cache_path = None if args.no_cache else args.cache_path
         workers, batch_size = args.workers, 64

@@ -55,7 +55,7 @@ class UnifiedBalanceTests(unittest.TestCase):
             from rune_benchmark import encounter_tier
             team, loadouts, override, label, profile, seeds, cache = job
             return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), len(seeds), len(seeds)
-        with patch("rune_shortlist_benchmark._battle_batch", side_effect=batch):
+        with patch("benchmark_batches.execute_phase", side_effect=lambda pool, jobs, cache, **kw: [batch(job) for job in jobs]):
             report = run_balance([0, 1], workers=1, stat_count=1)
         character = view(report, "character")["ratings"]["dawn"]
         self.assertEqual(character["formation_count"], len(formation_contexts()["dawn"]))

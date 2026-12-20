@@ -153,3 +153,28 @@ The [Penetration Standard](Documentation/Penetration%20Standard.md) defines gene
 
 For nine or more characters, the benchmark can use SciPy's MILP solver to find a maximum-synergy team pool efficiently. Install it with `python -m pip install scipy`. Without SciPy, the standard-library exact search remains available and can take substantially longer. Equally scored pools can differ between solvers.
 
+
+## Cython combat engine
+
+The Phase 1 performance commands prefer the compiled Cython combat engine when
+Cython, setuptools and a C compiler are available. Install the build dependencies
+with `python -m pip install Cython setuptools`. The first run builds extensions
+under `build/cython`; subsequent runs reuse the build while source files are
+unchanged. Battle-result caching remains independent of compilation.
+
+```sh
+python phase1_balance_benchmark.py --no-cache --workers 4
+python phase1_balance_benchmark.py --no-cache --workers 4 --python-only
+```
+
+The first command uses Cython when available. The second selects the Python
+reference. Build failures are reported and fall back to Python. The compiled
+modules cover combat, Rune hooks, enemy behavior and the rating turn loop. The
+turn counter and bounded arithmetic use C types. Combat state and many effect
+operations still use Python objects, so speed gains depend on the workload.
+Compare timings with the same seeds, worker count and cache settings. The first
+build adds compilation time.
+
+Compare uncached battle execution without including compilation or process startup
+in the timings with `python compare_cython.py --battles 900 --repeats 3`.
+The comparison checks seeded outcomes and completed turn counts.

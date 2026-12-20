@@ -24,14 +24,14 @@ class DylanTests(unittest.TestCase):
 
     def test_stats_and_first_strike_mark(self):
         b = self.battle()
-        self.assertEqual(b.units["dylan"].spec.stats, Stats(50, 30, 1, 1, 30, 20))
+        self.assertEqual(b.units["dylan"].spec.stats, Stats(50, 35, 2, 2, 35, 10))
         self.strike(b, "e1")
         target = b.units["e1"]
-        self.assertEqual(target.current_hp, 940)
+        self.assertEqual(target.current_hp, 930)
         self.assertEqual(target.marks["lethality"], 2)
         b._tick_marks(target)
         self.strike(b, "e1")
-        self.assertEqual(target.current_hp, 910)
+        self.assertEqual(target.current_hp, 895)
         self.assertEqual(target.marks["lethality"], 1)
 
     def test_execute_and_ambush_advance(self):

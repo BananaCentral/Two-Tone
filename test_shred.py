@@ -1,11 +1,14 @@
 import unittest
+from dataclasses import replace
 
 from two_tone import Battle, Stats, dawn_spec, dylan_spec, enemy_spec
 
 
 class ShredTests(unittest.TestCase):
     def battle(self):
-        return Battle([dawn_spec(), dylan_spec()], [
+        dylan = dylan_spec()
+        dylan = replace(dylan, stats=replace(dylan.stats, attack=30, critical_chance=0))
+        return Battle([dawn_spec(), dylan], [
             enemy_spec("target", "Target", Stats(1000, 20, 10, 6, 20))])
 
     def test_types_stack_and_expire_independently(self):

@@ -90,8 +90,12 @@ try:
     import os
     if os.environ.get("TWOTONE_DISABLE_NATIVE"):
         raise ImportError
-    from _twotone_fast import round_ratio_fast as _native_round_ratio
-    from _twotone_fast import adjust_damage_fast as _native_adjust_damage
+    try:
+        from _twotone_cy_math import round_ratio_fast as _native_round_ratio
+        from _twotone_cy_math import adjust_damage_fast as _native_adjust_damage
+    except ImportError:
+        from _twotone_fast import round_ratio_fast as _native_round_ratio
+        from _twotone_fast import adjust_damage_fast as _native_adjust_damage
 except ImportError:
     _native_adjust_damage = None
     round_ratio = _python_round_ratio
