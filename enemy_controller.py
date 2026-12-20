@@ -12,7 +12,7 @@ from fractions import Fraction
 from functools import lru_cache
 from typing import Iterable
 
-from two_tone import Battle, Stats, UnitSpec, UnitState, blast_target_options, round_value
+from two_tone import Battle, Stats, UnitSpec, UnitState, _cy_state, blast_target_options, round_value
 
 _BASIC_CATEGORIES = (("basic", 60),)
 _SPECIAL_CATEGORIES = (("basic", 60), ("special", 30))
@@ -135,6 +135,8 @@ class Phase1Battle(Battle):
 
 
     def _basic(self, actor: UnitState, target_id: str | None, *, caused_by=None) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.enemy_basic_fast(self, actor, target_id, caused_by=caused_by)
         if actor.spec.character in {"tiger", "unicorn"}:
             targets = self._enemy_blast_targets(target_id)
             self._attack(actor, targets, actor.spec.basic_damage_type, 3,
@@ -152,6 +154,8 @@ class Phase1Battle(Battle):
         return [uid for uid in order[max(0, index - 1):index + 2] if uid in living]
 
     def enemy_special(self, actor: UnitState, target_id: str) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.enemy_enemy_special_fast(self, actor, target_id)
         kind = actor.spec.character
         target_id = self.resolve_taunt(actor.spec.unit_id, target_id, "blast")
         targets = self._enemy_blast_targets(target_id)
@@ -174,6 +178,8 @@ class Phase1Battle(Battle):
                 self.apply_bleed(uid, actor.spec.unit_id, maximum_stacks=2)
 
     def enemy_ultimate(self, actor: UnitState) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.enemy_enemy_ultimate_fast(self, actor)
         if actor.spec.character != "bear":
             raise ValueError("Only Bear has a Phase 1 Ultimate")
         targets = self._living_ids("ally")
@@ -190,6 +196,8 @@ class Phase1Battle(Battle):
 
     def _change_energy(self, unit: UnitState, delta: int, mechanic_id: str,
                        actor_id: str | None = None, caused_by=None) -> None:
+        if self._fast_state and _cy_state and isinstance(unit, _cy_state.FastUnitState):
+            return _cy_state.enemy_change_energy_fast(self, unit, delta, mechanic_id, actor_id, caused_by)
         if unit.spec.side == "enemy":
             before = unit.energy
             self._emit("resource.change_suppressed", mechanic_id,
@@ -208,6 +216,8 @@ class Phase1Battle(Battle):
                 distribution: str, target_shape: str | None = None,
                 trigger_follow_up: bool = True,
                 caused_by: list[str] | None = None) -> str:
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.enemy_attack_fast(self, actor, target_ids, damage_type, multiplier_quarters, mechanic_id=mechanic_id, distribution=distribution, target_shape=target_shape, trigger_follow_up=trigger_follow_up, caused_by=caused_by)
         action_id = super()._attack(
             actor, target_ids, damage_type, multiplier_quarters,
             mechanic_id=mechanic_id, distribution=distribution,
@@ -276,6 +286,8 @@ class Phase1Battle(Battle):
 
     def _passive_roll(self, actor: UnitState, target: UnitState, mechanic_id: str,
                       caused_by: str, *, chance: int) -> str:
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.enemy_passive_roll_fast(self, actor, target, mechanic_id, caused_by, chance=chance)
         roll = self.rng.randint(1, 100)
         return self._emit(
             "chance.rolled", mechanic_id, actor.spec.unit_id, target.spec.unit_id,
@@ -286,6 +298,8 @@ class Phase1Battle(Battle):
 
     def _apply_passive_stun(self, actor: UnitState, target: UnitState,
                             caused_by: str) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.enemy_apply_passive_stun_fast(self, actor, target, caused_by)
         before = target.stunned_turns
         target.stunned_turns = 1
         instance_id = self._emit(
@@ -303,6 +317,8 @@ class Phase1Battle(Battle):
 
 def run_enemy_turn(battle: Phase1Battle, unit_id: str) -> bool:
     """Resolve one seeded enemy turn using the tier's eligible categories."""
+    if battle._fast_state and _cy_state and isinstance(battle.units.get(unit_id), _cy_state.FastUnitState):
+        return _cy_state.enemy_turn_fast(battle, unit_id)
     if battle.outcome is not None:
         return False
     enemy = battle.units[unit_id]

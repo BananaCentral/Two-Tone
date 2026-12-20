@@ -55,9 +55,13 @@ class RuneCombatMixin:
                 for name, strength in unit.spec.rune_set_strengths if name in COOLDOWNS}
 
     def _rune_strength(self, actor, name):
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.rune_rune_strength_fast(self, actor, name)
         return actor.spec._rune_strengths.get(name, 0)
 
     def _rune_value(self, actor, name, field):
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.rune_rune_value_fast(self, actor, name, field)
         strength = self._rune_strength(actor, name)
         value = RUNE_TUNING[name][field]
         return _scaled_rune_value(value, strength, field in _PERCENT_FIELDS)
@@ -73,6 +77,8 @@ class RuneCombatMixin:
                 and self.rune_turns[uid] >= self.rune_ready_at[uid].get(name, 0))
 
     def _rune_cooldown(self, actor, name, caused_by=None):
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.rune_rune_cooldown_fast(self, actor, name, caused_by)
         uid = actor.spec.unit_id
         turns = COOLDOWNS[name]
         self.rune_ready_at[uid][name] = self.rune_turns[uid] + turns + 1
@@ -84,6 +90,8 @@ class RuneCombatMixin:
                    caused_by=caused_by)
 
     def start_turn(self, unit_id):
+        if self._fast_state and _cy_state and isinstance(self.units.get(unit_id), _cy_state.FastUnitState):
+            return _cy_state.rune_start_turn_fast(self, unit_id)
         unit = self.units.get(unit_id)
         if not (self.active_actor_id is None and unit and unit.alive
                 and unit.action_progress.numerator >= unit.action_progress.denominator):
@@ -110,6 +118,8 @@ class RuneCombatMixin:
                        amount={"reason": "duration_elapsed"})
 
     def end_turn(self):
+        if self._fast_state and _cy_state and isinstance(self.units.get(self.active_actor_id), _cy_state.FastUnitState):
+            return _cy_state.rune_end_turn_fast(self)
         unit_id = self.active_actor_id
         result = super().end_turn()
         self._expire_dark_matter_immunity(unit_id)
@@ -117,6 +127,8 @@ class RuneCombatMixin:
 
     def act(self, actor_id, action, target_id=None):
         # Resolve the action first, including its normal resource costs and gains.
+        if self._fast_state and _cy_state and isinstance(self.units.get(actor_id), _cy_state.FastUnitState):
+            return _cy_state.rune_act_fast(self, actor_id, action, target_id)
         first_event = len(self.events)
         result = super().act(actor_id, action, target_id)
         actor = self.units[actor_id]
@@ -144,6 +156,8 @@ class RuneCombatMixin:
         return result
 
     def _rune_recycle(self, actor):
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.rune_rune_recycle_fast(self, actor)
         if not actor.spec.rune_set_strengths or not self._rune_ready(actor, "recycle"):
             return
         points = self._rune_value(actor, "recycle", "skill_points")
@@ -173,6 +187,8 @@ class RuneCombatMixin:
         return event
 
     def _basic(self, actor, target_id, *, caused_by=None):
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.rune_basic_fast(self, actor, target_id, caused_by=caused_by)
         if not actor.spec.rune_set_strengths and not self.amplify_pending.get(actor.spec.unit_id, 0):
             return super()._basic(actor, target_id, caused_by=caused_by)
         stacks = self.amplify_pending.get(actor.spec.unit_id, 0)
@@ -205,6 +221,8 @@ class RuneCombatMixin:
         return result
 
     def _on_attack_received(self, attacker, defender, damage_event_id, hp_lost, shield_absorbed):
+        if self._fast_state and _cy_state and isinstance(attacker, _cy_state.FastUnitState):
+            return _cy_state.rune_on_attack_received_fast(self, attacker, defender, damage_event_id, hp_lost, shield_absorbed)
         super()._on_attack_received(attacker, defender, damage_event_id, hp_lost, shield_absorbed)
         strength = self._rune_strength(defender, "thorns")
         if (strength not in (50, 100) or "rune.thorns" in defender.spec.disabled_mechanics
@@ -226,21 +244,29 @@ class RuneCombatMixin:
         self._siphon(defender, lost, reaction)
 
     def _enhance(self, actor):
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.rune_enhance_fast(self, actor)
         result = super()._enhance(actor)
         self._rune_recycle(actor)
         return result
 
     def _radiant_glow(self, actor):
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.rune_radiant_glow_fast(self, actor)
         result = super()._radiant_glow(actor)
         self._rune_recycle(actor)
         return result
 
     def _tidal_wave(self, actor, target_id):
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.rune_tidal_wave_fast(self, actor, target_id)
         result = super()._tidal_wave(actor, target_id)
         self._rune_recycle(actor)
         return result
 
     def _sponsor(self, actor, target_id):
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.rune_sponsor_fast(self, actor, target_id)
         result = super()._sponsor(actor, target_id)
         self._rune_recycle(actor)
         if target_id != actor.spec.unit_id and self._rune_ready(actor, "unity"):
@@ -251,26 +277,36 @@ class RuneCombatMixin:
         return result
 
     def _first_strike(self, actor, target_id):
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.rune_first_strike_fast(self, actor, target_id)
         result = super()._first_strike(actor, target_id)
         self._rune_recycle(actor)
         return result
 
     def _luna_exposed(self, actor):
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.rune_luna_exposed_fast(self, actor)
         result = super()._luna_exposed(actor)
         self._rune_recycle(actor)
         return result
 
     def _arcane_acid(self, actor):
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.rune_arcane_acid_fast(self, actor)
         result = super()._arcane_acid(actor)
         self._rune_recycle(actor)
         return result
 
     def _body_slam(self, actor, target_id):
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.rune_body_slam_fast(self, actor, target_id)
         result = super()._body_slam(actor, target_id)
         self._rune_recycle(actor)
         return result
 
     def _blood_shield(self, actor):
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.rune_blood_shield_fast(self, actor)
         result = super()._blood_shield(actor)
         self._rune_recycle(actor)
         if not self._rune_ready(actor, "unity"):
@@ -285,6 +321,8 @@ class RuneCombatMixin:
         return result
 
     def _attack(self, actor, target_ids, damage_type, multiplier_quarters, *, mechanic_id, **kwargs):
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.rune_attack_fast(self, actor, target_ids, damage_type, multiplier_quarters, mechanic_id=mechanic_id, **kwargs)
         active = (mechanic_id in {"dylan.first_strike", "luna.exposed", "tsunade.body_slam", "lily.arcane_acid", "angel.tidal_wave"}
                   and self._rune_ready(actor, "aftermath"))
         if active:
@@ -297,6 +335,8 @@ class RuneCombatMixin:
         return result
 
     def _ultimate(self, actor, target_id):
+        if self._fast_state and _cy_state and isinstance(actor, _cy_state.FastUnitState):
+            return _cy_state.rune_ultimate_fast(self, actor, target_id)
         result = super()._ultimate(actor, target_id)
         if actor.spec.rune_set_strengths and self._rune_ready(actor, "dark_matter"):
             percent = self._rune_value(actor, "dark_matter", "delay")

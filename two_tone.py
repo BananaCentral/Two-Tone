@@ -803,6 +803,8 @@ class _BattleCore:
 
     def apply_stun(self, target_id: str, turns: int, source_id: str, *,
                    caused_by: list[str] | None = None) -> None:
+        if self._fast_state and _cy_state and isinstance(self.units.get(target_id), _FastUnitState):
+            return _cy_state.apply_stun_fast(self, target_id, turns, source_id, caused_by=caused_by)
         source = self.units.get(source_id)
         if source and "status.stun" in source.spec.disabled_mechanics:
             return
@@ -825,6 +827,8 @@ class _BattleCore:
     def grant_shield(self, target_id: str, amount: int, source_id: str,
                      *, caused_by: list[str] | None = None,
                      mechanic_id: str = "logan.blood_shield") -> int:
+        if self._fast_state and _cy_state and isinstance(self.units.get(target_id), _FastUnitState):
+            return _cy_state.grant_shield_fast(self, target_id, amount, source_id, caused_by=caused_by, mechanic_id=mechanic_id)
         if amount < 0:
             raise ValueError("Shield cannot be negative")
         target = self.units[target_id]
@@ -845,6 +849,8 @@ class _BattleCore:
     def apply_reflect(self, target_id: str, percent: int, turns: int, source_id: str,
                       *, caused_by: list[str] | None = None) -> str:
         """Grant a timed Reflect source. Each source is tracked independently."""
+        if self._fast_state and _cy_state and isinstance(self.units.get(target_id), _FastUnitState):
+            return _cy_state.apply_reflect_fast(self, target_id, percent, turns, source_id, caused_by=caused_by)
         percent = round_percent(percent)
         if percent <= 0 or type(turns) is not int or turns <= 0:
             raise ValueError("Reflect percentage and duration must be positive")
@@ -911,6 +917,10 @@ class _BattleCore:
 
     def _absorb_shields(self, target: UnitState, damage: int,
                         caused_by: str) -> int:
+        if self._fast_state and _cy_state:
+            result = _cy_state.absorb_shields_fast(self, target, damage, caused_by)
+            if result is not NotImplemented:
+                return result
         # Consume older pools first while retaining each shield source.
         remaining = damage
         for shield in list(target.shields):
@@ -966,6 +976,8 @@ class _BattleCore:
     def resolve_taunt(self, actor_id: str, normal_target: str | None,
                       shape: str = "single") -> str | None:
         """Override a primary target in application order; AoE has no primary."""
+        if self._fast_state and _cy_state and isinstance(self.units.get(actor_id), _FastUnitState):
+            return _cy_state.resolve_taunt_fast(self, actor_id, normal_target, shape)
         actor = self.units[actor_id]
         self._taunt_redirects.pop(actor_id, None)
         if shape == "aoe":
@@ -1076,6 +1088,8 @@ class _BattleCore:
                             source_id: str, *, caused_by: list[str] | None = None,
                             mechanic_id: str = "status.vulnerability") -> str:
         """Add a timed Vulnerability source; percentages stack additively."""
+        if self._fast_state and _cy_state and isinstance(self.units.get(target_id), _FastUnitState):
+            return _cy_state.apply_vulnerability_fast(self, target_id, percent, turns, source_id, caused_by=caused_by, mechanic_id=mechanic_id)
         percent = round_percent(percent)
         if percent <= 0 or turns <= 0:
             raise ValueError("Vulnerability percent and duration must be positive whole numbers")
@@ -1106,6 +1120,8 @@ class _BattleCore:
                     caused_by: list[str] | None = None,
                     stack_group: str | None = None) -> str:
         """Apply a timed Defense reduction. Each source is tracked independently."""
+        if self._fast_state and _cy_state and isinstance(self.units.get(target_id), _FastUnitState):
+            return _cy_state.apply_shred_fast(self, target_id, percent, turns, source_id, kind=kind, mechanic_id=mechanic_id, caused_by=caused_by, stack_group=stack_group)
         if kind not in {"both", "physical", "magical"}:
             raise ValueError("Shred kind must be both, physical, or magical")
         percent = round_percent(percent)
@@ -1133,6 +1149,8 @@ class _BattleCore:
 
     def apply_attack_boost(self, target_id: str, percent: int, source_id: str,
                            *, maximum_stacks: int = 5) -> None:
+        if self._fast_state and _cy_state and isinstance(self.units.get(target_id), _FastUnitState):
+            return _cy_state.apply_attack_boost_fast(self, target_id, percent, source_id, maximum_stacks=maximum_stacks)
         percent = round_percent(percent)
         target = self.units[target_id]
         if percent <= 0 or maximum_stacks < 1 or not target.alive:
@@ -1147,6 +1165,8 @@ class _BattleCore:
                                  "after": target.attack_boost_percent})
 
     def apply_bleed(self, target_id: str, source_id: str, *, maximum_stacks: int = 10) -> bool:
+        if self._fast_state and _cy_state and isinstance(self.units.get(target_id), _FastUnitState):
+            return _cy_state.apply_bleed_fast(self, target_id, source_id, maximum_stacks=maximum_stacks)
         target = self.units[target_id]
         if maximum_stacks < 1:
             raise ValueError("Bleed stack cap must be positive")
@@ -1161,6 +1181,8 @@ class _BattleCore:
         return True
 
     def _critical_multiplier(self, source_id: str) -> Fraction:
+        if self._fast_state and _cy_state and isinstance(self.units.get(source_id), _FastUnitState):
+            return _cy_state.critical_multiplier_fast(self, source_id)
         source = self.units.get(source_id)
         strength = source.spec.sharpness_strength if source else 0
         if strength not in (50, 100) or "rune.sharpness" in source.spec.disabled_mechanics:
@@ -1169,6 +1191,8 @@ class _BattleCore:
 
     def _critical_damage(self, source_id: str, amount: int) -> tuple[int, bool]:
         """Roll once for each original damage instance, before Shield absorption."""
+        if self._fast_state and _cy_state and isinstance(self.units.get(source_id), _FastUnitState):
+            return _cy_state.critical_damage_fast(self, source_id, amount)
         source = self.units.get(source_id)
         if source is None or amount <= 0:
             return amount, False
@@ -1226,6 +1250,8 @@ class _BattleCore:
 
     def apply_echo(self, source_id: str, damage_event_ids: list[str], percent: int) -> None:
         """Echo one completed attack's actual HP loss to all living opponents."""
+        if self._fast_state and _cy_state and isinstance(self.units.get(source_id), _FastUnitState):
+            return _cy_state.apply_echo_fast(self, source_id, damage_event_ids, percent)
         percent = round_percent(percent)
         if percent < 0:
             raise ValueError("Percentage must be nonnegative")
@@ -1288,6 +1314,8 @@ class _BattleCore:
 
     def apply_recoil(self, target_id: str, percent: int, source_id: str,
                      *, caused_by: list[str] | None = None) -> int:
+        if self._fast_state and _cy_state and isinstance(self.units.get(target_id), _FastUnitState):
+            return _cy_state.apply_recoil_fast(self, target_id, percent, source_id, caused_by=caused_by)
         percent = round_percent(percent)
         if percent < 0:
             raise ValueError("Recoil percentage cannot be negative")
@@ -1316,6 +1344,8 @@ class _BattleCore:
     def apply_slow(self, target_id: str, percent: int, turns: int, source_id: str,
                    mechanic_id: str, *, caused_by: list[str] | None = None) -> None:
         """Slow sources add together and refresh independently on reapplication."""
+        if self._fast_state and _cy_state and isinstance(self.units.get(target_id), _FastUnitState):
+            return _cy_state.apply_slow_fast(self, target_id, percent, turns, source_id, mechanic_id, caused_by=caused_by)
         percent = round_percent(percent)
         if percent < 0 or turns < 1:
             raise ValueError("Slow requires a nonnegative percentage and positive duration")
@@ -1347,6 +1377,8 @@ class _BattleCore:
 
     def heal_flat(self, target_id: str, amount: int, source_id: str, mechanic_id: str,
                   *, caused_by: list[str] | None = None) -> int:
+        if self._fast_state and _cy_state and isinstance(self.units.get(target_id), _FastUnitState):
+            return _cy_state.heal_flat_fast(self, target_id, amount, source_id, mechanic_id, caused_by=caused_by)
         if amount < 0:
             raise ValueError("Healing cannot be negative")
         target = self.units[target_id]
@@ -1365,6 +1397,8 @@ class _BattleCore:
 
     def heal(self, target_id: str, percent: int, source_id: str) -> int:
         """Heal a living unit by a percent of max HP, capped at max HP."""
+        if self._fast_state and _cy_state and isinstance(self.units.get(target_id), _FastUnitState):
+            return _cy_state.heal_fast(self, target_id, percent, source_id)
         percent = round_percent(percent)
         if percent < 0:
             raise ValueError("Heal percentage cannot be negative")
@@ -1385,6 +1419,8 @@ class _BattleCore:
 
     def overheal(self, target_id: str, percent: int, source_id: str) -> tuple[int, int]:
         """Fill missing HP, then add any surplus above max HP."""
+        if self._fast_state and _cy_state and isinstance(self.units.get(target_id), _FastUnitState):
+            return _cy_state.overheal_fast(self, target_id, percent, source_id)
         percent = round_percent(percent)
         if percent < 0:
             raise ValueError("Overheal percentage cannot be negative")
@@ -1410,6 +1446,8 @@ class _BattleCore:
 
     def revive(self, target_id: str, percent: int, source_id: str) -> int:
         """Revive a downed ally at a percent of max HP."""
+        if self._fast_state and _cy_state and isinstance(self.units.get(target_id), _FastUnitState):
+            return _cy_state.revive_fast(self, target_id, percent, source_id)
         percent = round_percent(percent)
         if percent < 0:
             raise ValueError("Revive percentage cannot be negative")
@@ -1436,6 +1474,8 @@ class _BattleCore:
 
     def vitality(self, target_id: str, percent: int, source_id: str) -> tuple[int, int]:
         """Increase max HP while preserving the current-to-max HP ratio."""
+        if self._fast_state and _cy_state and isinstance(self.units.get(target_id), _FastUnitState):
+            return _cy_state.vitality_fast(self, target_id, percent, source_id)
         percent = round_percent(percent)
         if percent < 0:
             raise ValueError("Vitality percentage cannot be negative")
@@ -1448,6 +1488,8 @@ class _BattleCore:
 
     def _set_max_hp(self, target: UnitState, new_max: int, source_id: str,
                     percent: int) -> tuple[int, int]:
+        if self._fast_state and _cy_state and isinstance(target, _FastUnitState):
+            return _cy_state.set_max_hp_fast(self, target, new_max, source_id, percent)
         old_max = target.spec.stats.hp
         target_id = target.spec.unit_id
         if new_max <= old_max:
@@ -1471,22 +1513,30 @@ class _BattleCore:
         return new_max, new_current
 
     def _shadow_cast_bonus(self, actor: UnitState) -> int:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.shadow_cast_bonus_fast(self, actor)
         if actor.spec.side != "ally" or not self._shadow_cast_sources:
             return 0
         return CHARACTER_TUNING["shade"]["proc_boost"] * sum(
             source.alive for source in self._shadow_cast_sources)
 
     def _critical_chance(self, actor: UnitState) -> int | float:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.critical_chance_fast(self, actor)
         chance = actor.effective_critical_chance
         bonus = self._shadow_cast_bonus(actor)
         return _scaled_percent(chance, 100 + bonus) if bonus else chance
 
     def _proc_chance(self, actor: UnitState, chance: int | float) -> int | float:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.proc_chance_fast(self, actor, chance)
         bonus = self._shadow_cast_bonus(actor)
         return min(100, _scaled_percent(chance, 100 + bonus))
 
     def _tsunade_roll(self, actor: UnitState, mechanic: str, chance: int,
                       target_id: str | None = None) -> tuple[bool, str]:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.tsunade_roll_fast(self, actor, mechanic, chance, target_id)
         chance = self._proc_chance(actor, chance)
         roll, success = roll_percent(self.mechanic_rng, chance)
         event = self._emit("chance.rolled", mechanic, actor.spec.unit_id, target_id,
@@ -1515,6 +1565,8 @@ class _BattleCore:
                        amount={"action_progress": str(unit.action_progress)}, caused_by=[cause])
 
     def _tsunade_boost(self, actor: UnitState, cause: str) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.tsunade_boost_fast(self, actor, cause)
         if not actor.alive:
             return
         if len(actor.timed_attack_boosts) >= 2:
@@ -1667,6 +1719,10 @@ class _BattleCore:
 
     def ready_turns(self) -> list[str]:
         """Advance the exact speed timeline and return all tied ready units."""
+        if self._fast_state and _cy_state:
+            result = _cy_state.ready_turns_fast(self)
+            if result is not NotImplemented:
+                return result
         if self.active_actor_id is not None:
             raise ValueError("End the active turn before requesting the next one")
         while True:
@@ -1712,6 +1768,8 @@ class _BattleCore:
             self.elapsed_cycles = new_time
 
     def start_turn(self, unit_id: str) -> bool:
+        if self._fast_state and _cy_state and isinstance(self.units.get(unit_id), _FastUnitState):
+            return _cy_state.start_turn_fast(self, unit_id)
         unit = self.units.get(unit_id)
         if not (self.active_actor_id is None and unit and unit.alive
                 and unit.action_progress.numerator >= unit.action_progress.denominator):
@@ -1884,6 +1942,8 @@ class _BattleCore:
                                effect_instance_id=effect.instance_id)
 
     def end_turn(self) -> None:
+        if self._fast_state and _cy_state and isinstance(self.units.get(self.active_actor_id), _FastUnitState):
+            return _cy_state.end_turn_fast(self)
         if self.active_actor_id is None:
             raise ValueError("No active turn")
         unit_id = self.active_actor_id
@@ -1904,6 +1964,8 @@ class _BattleCore:
                                  "after": f"{unit.action_progress.numerator}/{unit.action_progress.denominator}"})
 
     def available_actions(self, actor_id: str) -> list[dict[str, Any]]:
+        if self._fast_state and _cy_state and isinstance(self.units.get(actor_id), _FastUnitState):
+            return _cy_state.available_actions_fast(self, actor_id)
         actor = self.units[actor_id]
         if not actor.alive or actor.stunned_turns:
             return []
@@ -1972,6 +2034,8 @@ class _BattleCore:
         return actions
 
     def act(self, actor_id: str, action: str, target_id: str | None = None) -> None:
+        if self._fast_state and _cy_state and isinstance(self.units.get(actor_id), _FastUnitState):
+            return _cy_state.act_fast(self, actor_id, action, target_id)
         actor = self.units[actor_id]
         if action in {"lethal_slash", "investment_ultimate", "ambush", "meteor_shower", "blood_thirst", "thrash", "primordial_energy", "monsoon_spring", "prismatic_field", "desolated_prison"}:
             expected = {"soul": "lethal_slash", "dawn": "investment_ultimate",
@@ -2340,6 +2404,8 @@ class _BattleCore:
                                   *, mechanic_id: str = "effect.amplification",
                                   caused_by: list[str] | None = None) -> None:
         """Add a source of Amplification to the target's next Basic Attack."""
+        if self._fast_state and _cy_state and isinstance(self.units.get(target_id), _FastUnitState):
+            return _cy_state.apply_basic_amplification_fast(self, target_id, percent, source_id, mechanic_id=mechanic_id, caused_by=caused_by)
         percent = round_percent(percent)
         if percent < 0:
             raise ValueError("Percentage must be nonnegative")
@@ -2621,6 +2687,8 @@ class _BattleCore:
                                  "after": actor.empowered_hydration_turns}, caused_by=[event])
 
     def _can_blood_shield(self, actor: UnitState) -> bool:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.can_blood_shield_fast(self, actor)
         return actor.alive and actor.current_hp > round_ratio(actor.spec.stats.hp, 5)
 
     def _blood_shield(self, actor: UnitState) -> None:
@@ -3001,6 +3069,8 @@ class _BattleCore:
         return action_id
 
     def _remove_source_taunts(self, source: UnitState) -> None:
+        if self._fast_state and _cy_state and isinstance(source, _FastUnitState):
+            return _cy_state.remove_source_taunts_fast(self, source)
         if source.removed:
             self._transfer_radiant_glow(source)
         if source.prismatic_field_turns:
@@ -3164,6 +3234,10 @@ class _BattleCore:
         target.mark_instance_ids["lethality"] = instance_id
 
     def _trigger_soul_follow_up(self, target_ids: list[str], caused_by: str) -> None:
+        if self._fast_state and _cy_state:
+            result = _cy_state.soul_follow_up_fast(self, target_ids, caused_by)
+            if result is not NotImplemented:
+                return result
         soul = next((u for u in self.units.values() if u.spec.character == "soul" and u.alive), None)
         if soul is None or soul.follow_up_charges <= 0:
             return
@@ -3184,6 +3258,8 @@ class _BattleCore:
 
     def _change_energy(self, unit: UnitState, delta: int, mechanic_id: str,
                        actor_id: str | None = None, caused_by=None) -> None:
+        if self._fast_state and _cy_state and isinstance(unit, _FastUnitState):
+            return _cy_state.change_energy_fast(self, unit, delta, mechanic_id, actor_id, caused_by)
         before = unit.energy
         unit.energy = min(unit.spec.ultimate_cost, max(0, unit.energy + delta))
         if (self.minimal_events and unit.spec.side == "ally"
@@ -3203,6 +3279,10 @@ class _BattleCore:
                    caused_by=caused_by)
 
     def _change_sp(self, delta: int, mechanic_id: str, actor_id: str | None) -> None:
+        if self._fast_state and _cy_state:
+            result = _cy_state.change_sp_fast(self, delta, mechanic_id, actor_id)
+            if result is not NotImplemented:
+                return result
         before = self.skill_points
         self.skill_points = min(self.max_skill_points, max(0, before + delta))
         if self.minimal_events and self.compact_events:
@@ -3239,6 +3319,8 @@ class _BattleCore:
         return round_ratio(raw_damage * factor.numerator, factor.denominator), factor
 
     def _soul_basic_targets(self, primary: str | None) -> list[str]:
+        if self._fast_state and _cy_state and isinstance(self.units.get(self.active_actor_id), _FastUnitState):
+            return _cy_state.soul_basic_targets_fast(self, primary)
         enemies = self._living_ids("enemy")
         soul = self.units[self.active_actor_id]
         if soul.enhance_stacks >= 5:
@@ -3265,6 +3347,8 @@ class _BattleCore:
 
     def _selected_targets(self, actor: UnitState, side: str,
                           target_id: str | None) -> list[str]:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.selected_targets_fast(self, actor, side, target_id)
         if target_id not in self._living_ids(side):
             raise ValueError(f"Select a living {side} target")
         return [target_id]
