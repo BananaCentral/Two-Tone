@@ -506,6 +506,7 @@ class _BattleCore:
     engine silently applying an unapproved tie-break rule.
     """
 
+    compact_events = False
     minimal_events = False
 
     def __init__(self, allies: Iterable[UnitSpec], enemies: Iterable[UnitSpec]):
@@ -634,8 +635,8 @@ class _BattleCore:
         self.sequence += 1
         event_id = (_EVENT_IDS[self.sequence] if self.sequence < len(_EVENT_IDS)
                     else f"evt_{self.sequence:05d}")
-        if getattr(self, "compact_events", False):
-            if getattr(self, "minimal_events", False) and event_type not in _COMBAT_EVENT_TYPES:
+        if self.compact_events:
+            if self.minimal_events and event_type not in _COMBAT_EVENT_TYPES:
                 # Preserve event positions for causal ID lookup without retaining
                 # diagnostic payloads that the win-rate runner never reads.
                 self.events.append(_OMITTED_EVENT)
@@ -1597,7 +1598,9 @@ class _BattleCore:
             new_time = old_time + time_to_ready
             newly_ready = []
             for (uid, unit, _), value in zip(moving, progress):
-                if unit.action_progress < 1 <= value:
+                # The initial scan established that every moving unit is
+                # below one. Compare integers to avoid Fraction rich comparisons.
+                if value.numerator >= value.denominator:
                     newly_ready.append((uid, value))
                 unit.action_progress = value
             for uid, value in newly_ready:
