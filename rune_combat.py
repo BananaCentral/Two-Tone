@@ -120,7 +120,7 @@ class RuneCombatMixin:
         first_event = len(self.events)
         result = super().act(actor_id, action, target_id)
         actor = self.units[actor_id]
-        if action not in ETERNAL_SUN_ACTIONS:
+        if action not in ETERNAL_SUN_ACTIONS or not actor.spec.rune_set_strengths:
             return result
         stacks = self.amplify_pending.get(actor_id, 0)
         amplify = (actor.alive and self._rune_ready(actor, "amplify")
@@ -144,7 +144,7 @@ class RuneCombatMixin:
         return result
 
     def _rune_recycle(self, actor):
-        if not self._rune_ready(actor, "recycle"):
+        if not actor.spec.rune_set_strengths or not self._rune_ready(actor, "recycle"):
             return
         points = self._rune_value(actor, "recycle", "skill_points")
         before = self.skill_points
@@ -173,6 +173,8 @@ class RuneCombatMixin:
         return event
 
     def _basic(self, actor, target_id, *, caused_by=None):
+        if not actor.spec.rune_set_strengths and not self.amplify_pending.get(actor.spec.unit_id, 0):
+            return super()._basic(actor, target_id, caused_by=caused_by)
         stacks = self.amplify_pending.get(actor.spec.unit_id, 0)
         start = len(self.events)
         result = super()._basic(actor, target_id, caused_by=caused_by)
@@ -271,9 +273,11 @@ class RuneCombatMixin:
     def _blood_shield(self, actor):
         result = super()._blood_shield(actor)
         self._rune_recycle(actor)
+        if not self._rune_ready(actor, "unity"):
+            return result
         other_allies = [uid for uid in self._living_ids(actor.spec.side)
                         if uid != actor.spec.unit_id]
-        if other_allies and self._rune_ready(actor, "unity"):
+        if other_allies:
             percent = self._rune_value(actor, "unity", "advance")
             events = [self._rune_progress(actor, self.units[uid], "unity", percent, 1)
                       for uid in self._living_ids(actor.spec.side)]
@@ -294,7 +298,7 @@ class RuneCombatMixin:
 
     def _ultimate(self, actor, target_id):
         result = super()._ultimate(actor, target_id)
-        if self._rune_ready(actor, "dark_matter"):
+        if actor.spec.rune_set_strengths and self._rune_ready(actor, "dark_matter"):
             percent = self._rune_value(actor, "dark_matter", "delay")
             for uid in self._living_ids(self._opposing_side(actor)):
                 if uid in self.dark_matter_immunity:
