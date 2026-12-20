@@ -38,3 +38,13 @@ The benchmark continues to use the same formations, action profiles,
 selection and scoring seeds, and combat mechanics. The regression suite
 compares the compact path with the full event path, including final state.
 
+The shortlist also reuses battles when the complete equipped combat specs,
+encounter, action profile and seed match. Candidate labels and report entries
+remain separate. Allocation rotations are included when resolving specs.
+Worker batches are bounded and ordered using observed CPU time per encounter
+and profile after the selection phase. Timing affects scheduling only.
+
+Formation plans are cached alongside battle results and invalidated by source
+and solver version changes. The first run after a source change rebuilds the
+plan. Cache keys for individual battles retain their existing format.
+

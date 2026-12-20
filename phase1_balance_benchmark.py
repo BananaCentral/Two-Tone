@@ -160,6 +160,38 @@ def formation_contexts(max_formations=5):
     return contexts
 
 
+def cached_formation_contexts(max_formations, cache):
+    """Reuse the exact selected pool until source or solver versions change."""
+    if cache is None:
+        return formation_contexts(max_formations)
+    from contextlib import closing
+    from importlib.metadata import PackageNotFoundError, version
+    import hashlib
+    import sqlite3
+
+    def installed_version(package):
+        try:
+            return version(package)
+        except PackageNotFoundError:
+            return None
+
+    identity = (cache[1]["all"], max_formations,
+                installed_version("scipy"), installed_version("numpy"))
+    key = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+    with closing(sqlite3.connect(cache[0], timeout=60)) as db:
+        db.execute("CREATE TABLE IF NOT EXISTS formation_plans "
+                   "(key TEXT PRIMARY KEY, plan TEXT NOT NULL)")
+        row = db.execute("SELECT plan FROM formation_plans WHERE key=?", (key,)).fetchone()
+        if row:
+            return {name: [tuple(team) for team in teams]
+                    for name, teams in json.loads(row[0]).items()}
+        plan = formation_contexts(max_formations)
+        with db:
+            db.execute("INSERT OR REPLACE INTO formation_plans VALUES (?, ?)",
+                       (key, json.dumps(plan)))
+        return plan
+
+
 def run_balance(seeds=FULL_TEST_SEEDS, workers=1, max_formations=5, *,
                 cache_path=None, stat_count=3, full_sets_only=False):
     """Run the full benchmark once and return character and Rune ratings."""

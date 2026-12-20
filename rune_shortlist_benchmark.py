@@ -6,7 +6,7 @@ from functools import lru_cache
 
 from balance_cache import cached_batch, prepare_cache
 from battle_executor import default_workers
-from phase1_balance_benchmark import FULL_TEST_SEEDS, formation_contexts
+from phase1_balance_benchmark import FULL_TEST_SEEDS, cached_formation_contexts
 from rating_report import (CHARACTER_FACTORIES, PHASE1_LINEUPS, rank_ratings,
                            ranked_character_ratings, with_best_full_runes)
 from rating_runner import TEST_PROFILES, run_weighted_battle
@@ -30,21 +30,27 @@ def _equipped_team(team, loadout_key, override, rotation):
     return tuple(allies)
 
 
-def _battle_batch(job):
-    team, loadouts, override, label, profile, seeds, cache = job
+def _battle_values(team, loadouts, override, label, profile, seeds):
+    """Run a batch without opening a cache connection for each seed."""
     loadout_key = tuple((n, tuple(loadouts[n])) for n in team)
-
-    def battle(seed):
+    values = []
+    for seed in seeds:
         allies = _equipped_team(team, loadout_key, override, seed % len(STAT_NAMES))
         result = run_weighted_battle(allies, PHASE1_LINEUPS[label], profile, seed=seed,
                                      outcome_only=True)
         if result["outcome"] not in ("ally_victory", "enemy_victory"):
             raise RuntimeError("Incomplete shortlist battle")
-        return result["outcome"] == "ally_victory"
+        values.append(result["outcome"] == "ally_victory")
+    return values
 
+
+def _battle_batch(job):
+    team, loadouts, override, label, profile, seeds, cache = job
     equipped_runes = {rune for name in team for rune in loadouts[name]}
     values = cached_batch(cache, ["win_only_v2", team, loadouts, override, label, profile],
-                          seeds, battle, balance_scope=(team, equipped_runes))
+                          seeds, lambda seed: _battle_values(
+                              team, loadouts, override, label, profile, (seed,))[0],
+                          balance_scope=(team, equipped_runes))
     return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), sum(values), len(values)
 
 
@@ -149,7 +155,7 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
         raise ValueError("Stat shortlist limit must be between 1 and 3")
     validate_allocation_rules()
     cache = prepare_cache(cache_path) if cache_path else None
-    contexts = formation_contexts(max_formations)
+    contexts = cached_formation_contexts(max_formations, cache)
     teams = sorted({team for group in contexts.values() for team in group})
     baseline = {team: recommend_team(team, include_mixed=not full_sets_only) for team in teams}
     shared_builds = {n: shared_ranked_sets(n, group, limit=5, include_mixed=not full_sets_only)

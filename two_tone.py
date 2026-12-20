@@ -52,8 +52,8 @@ def penetrated_defenses(base_physical: int, base_magical: int, physical: int,
                         magical: int, physical_percent: int,
                         magical_percent: int) -> tuple[int, int]:
     """Subtract personal Penetration based on original Defense, alongside Shred."""
-    return (physical - round_ratio(base_physical * physical_percent, 100),
-            magical - round_ratio(base_magical * magical_percent, 100))
+    return (physical - round_ratio(base_physical * physical_percent, 100) if physical_percent else physical,
+            magical - round_ratio(base_magical * magical_percent, 100) if magical_percent else magical)
 
 
 @lru_cache(maxsize=32768)
@@ -454,6 +454,8 @@ class _BattleCore:
     turns are returned together; the caller chooses among them instead of the
     engine silently applying an unapproved tie-break rule.
     """
+
+    minimal_events = False
 
     def __init__(self, allies: Iterable[UnitSpec], enemies: Iterable[UnitSpec]):
         if not hasattr(self, "critical_rng"):
@@ -1038,8 +1040,10 @@ class _BattleCore:
             return amount, False
         chance = self._critical_chance(source)
         critical = chance >= 100 or (chance > 0 and self.critical_rng.randint(1, 400) <= round(chance * 4))
+        if not critical:
+            return amount, False
         multiplier = self._critical_multiplier(source_id)
-        return (round_ratio(amount * multiplier.numerator, multiplier.denominator) if critical else amount), critical
+        return round_ratio(amount * multiplier.numerator, multiplier.denominator), True
 
     def _fixed_hp_damage(self, target: UnitState, amount: int, source_id: str,
                          mechanic_id: str, *, caused_by: list[str] | None = None,
@@ -2681,7 +2685,9 @@ class _BattleCore:
                        ["domain.health", "effect.damage", f"damage.{damage_type}",
                         "metric.hp_loss", f"target.{target.spec.side}",
                         *(["effect.critical"] if critical else []), *context_tags],
-                       amount={"calculated": amount, "critical": critical,
+                       amount=({"applied": applied, "shield_absorbed": final_damage - remaining_damage}
+                               if self.minimal_events else
+                              {"calculated": amount, "critical": critical,
                                "critical_multiplier": str(float(self._critical_multiplier(actor.spec.unit_id))) if critical else "1.0",
                                "damage_increase_percent": damage_increase_percent,
                                "amplification_percent": amplification,
@@ -2705,9 +2711,10 @@ class _BattleCore:
                                "overkill": remaining_damage - applied, "applied": applied,
                                "damage_type": damage_type, "target_shape": target_shape,
                                "damage_distribution": distribution,
-                               "multiplier_quarters": multiplier_quarters, "unit": "HP"},
-                       state_change={"field": "current_hp", "before": before,
-                                     "after": target.current_hp}, caused_by=[action_id],
+                               "multiplier_quarters": multiplier_quarters, "unit": "HP"}),
+                       state_change=(None if self.minimal_events else
+                                     {"field": "current_hp", "before": before,
+                                      "after": target.current_hp}), caused_by=[action_id],
                        damage_type=damage_type, target_shape=target_shape,
                        damage_distribution=distribution,
                        multiplier_quarters=multiplier_quarters)

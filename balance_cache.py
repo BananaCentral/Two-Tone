@@ -146,14 +146,14 @@ def _wrapper_inputs(tree, function_name):
     return ast.dump(ast.Module(body=body, type_ignores=[])), modules
 
 
-def source_fingerprint(root, kind):
+def source_fingerprint(root, kind, *, files=None, all_digest=None):
     """Fingerprint the code used by one cached battle kind.
 
     Unknown/dynamic imports fall back to all source files for safety.
     """
     root = Path(root)
-    files = _source_files(root)
-    all_digest = _all_sources_digest(files)
+    files = _source_files(root) if files is None else files
+    all_digest = _all_sources_digest(files) if all_digest is None else all_digest
     wrappers = {"win_only_v1": ("rune_shortlist_benchmark", "_battle_batch"),
                 "win_only_v2": ("rune_shortlist_benchmark", "_battle_batch")}
     digest = hashlib.sha256(f"{SCHEMA_VERSION}:{sys.version}:{kind}".encode())
@@ -196,7 +196,9 @@ def prepare_cache(path, *, source_root=None):
     path = Path(path).resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
     root = Path(source_root) if source_root else Path(__file__).resolve().parent
-    versions = {kind: source_fingerprint(root, kind)
+    files = _source_files(root)
+    all_digest = _all_sources_digest(files)
+    versions = {kind: source_fingerprint(root, kind, files=files, all_digest=all_digest)
                 for kind in ("win_only_v1", "win_only_v2", "all")}
     versions["balance_values"] = _balance_values(root)
     with closing(sqlite3.connect(path, timeout=60)) as db:
@@ -234,3 +236,4 @@ def cached_batch(cache, identity, seeds, compute, *, balance_scope=None):
                                 for seed, value in missing])
             found.update(missing)
     return [found[seed] for seed in seeds]
+
