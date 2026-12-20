@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import random
 from fractions import Fraction
+from functools import lru_cache
 from typing import Iterable
 
 from two_tone import Battle, Stats, UnitSpec, UnitState, round_value
@@ -52,6 +53,12 @@ def bear_spec(unit_id: str = "bear") -> UnitSpec:
 
 def phase1_enemies(kinds: Iterable[str]) -> list[UnitSpec]:
     """Build an explicitly ordered formation of any Phase 1 enemy."""
+    return list(_phase1_enemy_specs(tuple(kinds)))
+
+
+@lru_cache(maxsize=128)
+def _phase1_enemy_specs(kinds: tuple[str, ...]) -> tuple[UnitSpec, ...]:
+    """Reuse immutable specifications; battle state is always created separately."""
     factories = {"monkey": monkey_spec, "goblin": goblin_spec, "slime": slime_spec,
                  "tiger": tiger_spec, "unicorn": unicorn_spec, "bear": bear_spec}
     result = []
@@ -62,7 +69,7 @@ def phase1_enemies(kinds: Iterable[str]) -> list[UnitSpec]:
         result.append(factories[key](f"{key}_{index}"))
     if not result:
         raise ValueError("An enemy formation must not be empty")
-    return result
+    return tuple(result)
 
 
 def phase1_grunts(kinds: Iterable[str]) -> list[UnitSpec]:
@@ -89,13 +96,15 @@ class Phase1Battle(Battle):
     """Battle with seeded Phase 1 Grunt passives and enemy-energy suppression."""
 
     def __init__(self, allies: Iterable[UnitSpec], enemies: Iterable[UnitSpec],
-                 *, seed: int = 0, compact_events: bool = False):
+                 *, seed: int = 0, compact_events: bool = False,
+                 minimal_events: bool = False):
         self.compact_events = compact_events
+        self.minimal_events = minimal_events and compact_events
         self.seed = seed
         self.rng = random.Random(seed)
-        super().__init__(allies, enemies)
         self.mechanic_rng = random.Random(seed + 4_000_099)
         self.critical_rng = random.Random(seed + 5_000_123)
+        super().__init__(allies, enemies)
         self._emit("random.seeded", "system.random", None, None,
                    ["domain.random"],
                    amount={"seed": seed, "generator": "python_random"})
@@ -340,3 +349,4 @@ def run_enemy_turn(battle: Phase1Battle, unit_id: str) -> bool:
         battle.enemy_special(enemy, target_id)
         battle.end_turn()
     return True
+

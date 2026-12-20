@@ -152,15 +152,15 @@ def _weighted_soul_enhances(battle: Phase1Battle, actor_id: str) -> int:
 
 
 def _use_ultimate(battle: Phase1Battle, actor_id: str,
-                  profile: dict[str, int], dawn_target_policy="highest_attack") -> None:
+                  profile: dict[str, int], dawn_target_policy="highest_attack") -> bool:
     actor = battle.units[actor_id]
     action = ULTIMATE_ACTIONS.get(actor.spec.character)
     if (not actor.alive or actor.stunned_turns or action is None
             or actor.energy < actor.spec.ultimate_cost):
-        return
+        return False
     if action == "investment_ultimate" and not any(
             uid != actor_id for uid in battle._living_ids(actor.spec.side)):
-        return
+        return False
     roll = battle.action_rng.randint(1, 100)
     use = roll <= profile["ultimate"]
     battle._emit("ultimate.check", "system.rating_policy", actor_id, None,
@@ -168,7 +168,7 @@ def _use_ultimate(battle: Phase1Battle, actor_id: str,
                  amount={"chance_percent": profile["ultimate"], "roll": roll,
                          "range": [1, 100], "used": use})
     if not use:
-        return
+        return False
     target_id = None
     if action == "investment_ultimate":
         if dawn_target_policy == "lowest_energy":
@@ -180,15 +180,21 @@ def _use_ultimate(battle: Phase1Battle, actor_id: str,
     elif action == "ambush":
         target_id = None
     battle.act(actor_id, action, target_id=target_id)
+    return True
 
 
 def check_all_ultimates(battle: Phase1Battle, profile: dict[str, int],
-                        dawn_target_policy="highest_attack") -> None:
+                        dawn_target_policy="highest_attack") -> bool:
     """Check each eligible character once at a turn boundary in formation order."""
+    changed = False
+    if battle.outcome is not None:
+        return False
     for uid in battle.formation["ally"]:
-        if battle.outcome is not None:
-            break
-        _use_ultimate(battle, uid, profile, dawn_target_policy)
+        if _use_ultimate(battle, uid, profile, dawn_target_policy):
+            changed = True
+            if battle.outcome is not None:
+                break
+    return changed
 
 
 def ready_after_ultimate_checks(battle: Phase1Battle) -> list[str]:
@@ -291,7 +297,8 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
     allies, grunt_kinds = tuple(allies), tuple(grunt_kinds)
     profile = TEST_PROFILES[profile_name]
     compact = bool(outcome_only and not include_events)
-    battle = Phase1Battle(allies, phase1_enemies(grunt_kinds), seed=seed, compact_events=compact)
+    battle = Phase1Battle(allies, phase1_enemies(grunt_kinds), seed=seed,
+                          compact_events=compact, minimal_events=compact)
     # Independent streams keep action-policy draws from shifting enemy and
     # target draws. The same seed set can be paired across the three profiles.
     battle.action_rng = random.Random(seed + 1_000_003)
@@ -303,10 +310,11 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
         ready = battle.ready_turns()
         if not ready:
             raise RuntimeError("Battle returned no ready units")
-        check_all_ultimates(battle, profile, dawn_target_policy)
+        changed = check_all_ultimates(battle, profile, dawn_target_policy)
         if battle.outcome is not None:
             break
-        ready = ready_after_ultimate_checks(battle)
+        if changed:
+            ready = ready_after_ultimate_checks(battle)
         if not ready:
             # A delay or defeat removed every ready unit. Advance the timeline.
             continue

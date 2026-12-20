@@ -26,3 +26,15 @@ Shared engine code, enemy behavior, action policies and other source changes inv
 
 Keep the cache between runs. Use `--no-cache` to verify a result independently or to deliberately simulate every battle again.
 
+## Benchmark execution
+
+Win-rate battles reuse immutable enemy specifications and prepared permanent
+Rune effects. Each battle still creates its own mutable unit state and
+independent seeded random streams. The win-rate path retains action, damage
+and chance events needed by combat, and omits other diagnostic payloads.
+Detailed event requests retain the complete event log.
+
+The benchmark continues to use the same formations, action profiles,
+selection and scoring seeds, and combat mechanics. The regression suite
+compares the compact path with the full event path, including final state.
+

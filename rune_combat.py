@@ -65,8 +65,11 @@ class RuneCombatMixin:
                    caused_by=caused_by)
 
     def start_turn(self, unit_id):
-        if unit_id not in self.ready_turns():
-            return super().start_turn(unit_id)
+        unit = self.units.get(unit_id)
+        if not (self.active_actor_id is None and unit and unit.alive
+                and unit.action_progress.numerator >= unit.action_progress.denominator):
+            if unit_id not in self.ready_turns():
+                return super().start_turn(unit_id)
         self.rune_turns[unit_id] += 1
         for name, ready_at in list(self.rune_ready_at[unit_id].items()):
             if ready_at == self.rune_turns[unit_id]:
@@ -98,21 +101,23 @@ class RuneCombatMixin:
         first_event = len(self.events)
         result = super().act(actor_id, action, target_id)
         actor = self.units[actor_id]
-        if action in ETERNAL_SUN_ACTIONS:
-            cause = next((e["event_id"] for e in self.events[first_event:]
-                          if e["event_type"] == "action.resolved"
-                          and e["actor_id"] == actor_id), None)
-            stacks = self.amplify_pending.get(actor_id, 0)
-            if (actor.alive and self._rune_ready(actor, "amplify")
-                    and stacks < RUNE_TUNING["amplify"]["max_stacks"]):
-                self.amplify_pending[actor_id] = stacks + 1
-                self.apply_basic_amplification(actor_id, self._rune_value(actor, "amplify", "basic_amplification"),
-                                               actor_id, mechanic_id="rune.amplify",
-                                               caused_by=[cause] if cause else [])
-        if (action in ETERNAL_SUN_ACTIONS and self._rune_ready(actor, "eternal_sun")):
-            cause = next((e["event_id"] for e in self.events[first_event:]
-                          if e["event_type"] == "action.resolved"
-                          and e["actor_id"] == actor_id), None)
+        if action not in ETERNAL_SUN_ACTIONS:
+            return result
+        stacks = self.amplify_pending.get(actor_id, 0)
+        amplify = (actor.alive and self._rune_ready(actor, "amplify")
+                   and stacks < RUNE_TUNING["amplify"]["max_stacks"])
+        eternal_sun = self._rune_ready(actor, "eternal_sun")
+        if not amplify and not eternal_sun:
+            return result
+        cause = next((e["event_id"] for e in self.events[first_event:]
+                      if e["event_type"] == "action.resolved"
+                      and e["actor_id"] == actor_id), None)
+        if amplify:
+            self.amplify_pending[actor_id] = stacks + 1
+            self.apply_basic_amplification(actor_id, self._rune_value(actor, "amplify", "basic_amplification"),
+                                           actor_id, mechanic_id="rune.amplify",
+                                           caused_by=[cause] if cause else [])
+        if eternal_sun:
             causes = [cause] if cause else []
             self._change_energy(actor, self._rune_value(actor, "eternal_sun", "energy"),
                                 "rune.eternal_sun", caused_by=causes)
@@ -279,3 +284,4 @@ class RuneCombatMixin:
                            duration={"value": 1, "unit": "target_turns", "remaining": 1},
                            caused_by=[event])
         return result
+

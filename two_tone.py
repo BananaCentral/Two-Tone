@@ -22,11 +22,25 @@ LUNA_EXPOSED_DURATION = 2
 @lru_cache(maxsize=32768)
 def _advance_timeline(cycle_value: int, state: tuple) -> tuple:
     """Reuse exact timeline transitions for identical speed/progress states."""
-    rates = tuple(Fraction(speed, cycle_value) for speed, _ in state)
-    elapsed = max(Fraction(0), min((1 - progress) / rate
-                  for (_, progress), rate in zip(state, rates)))
-    return elapsed, tuple(progress + rate * elapsed
-                          for (_, progress), rate in zip(state, rates))
+    # Compare times using integer cross-products, constructing each resulting
+    # Fraction only once. All moving units have positive Speed.
+    speed, progress = state[0]
+    best_num = progress.denominator - progress.numerator
+    best_den = progress.denominator * speed
+    for speed, progress in state[1:]:
+        numerator = progress.denominator - progress.numerator
+        denominator = progress.denominator * speed
+        if numerator * best_den < best_num * denominator:
+            best_num, best_den = numerator, denominator
+    elapsed = Fraction(max(0, best_num) * cycle_value, best_den)
+    if not elapsed:
+        return elapsed, tuple(progress for _, progress in state)
+    num, den = elapsed.numerator, elapsed.denominator
+    scale = cycle_value * den
+    return elapsed, tuple(
+        Fraction(progress.numerator * scale + speed * num * progress.denominator,
+                 progress.denominator * scale)
+        for speed, progress in state)
 
 
 def shredded_defense(base: int, percent: int) -> int:
@@ -173,6 +187,28 @@ class UnitSpec:
             raise ValueError("Unknown damage type")
         if self.basic_multiplier_quarters < 0:
             raise ValueError("Damage multiplier cannot be negative")
+
+
+@lru_cache(maxsize=32768)
+def _prepare_rune_spec(spec: UnitSpec, sharpness_chance: int) -> tuple[UnitSpec, int | None]:
+    """Prepare immutable permanent Rune effects once per equipped specification."""
+    strengths = dict(spec.rune_set_strengths)
+    sharpness = strengths.get("sharpness", 0)
+    if sharpness in (50, 100) and "rune.sharpness" not in spec.disabled_mechanics:
+        bonus = Fraction(sharpness_chance * sharpness, 10000)
+        chance = round_percent(Fraction(str(spec.stats.critical_chance)) * (1 + bonus))
+        spec = replace(spec, stats=replace(spec.stats, critical_chance=chance))
+    strength = strengths.get("eternal_sun", 0)
+    reduction = None
+    if strength in (50, 100) and "rune.eternal_sun" not in spec.disabled_mechanics:
+        cost = max(1, spec.ultimate_cost - 10 * strength // 100)
+        reduction = spec.ultimate_cost - cost
+        spec = replace(spec, ultimate_cost=cost)
+    return spec, reduction
+
+
+_OMITTED_EVENT = {"event_type": "_omitted", "event_id": ""}
+_COMBAT_EVENT_TYPES = frozenset(("action.resolved", "health.damage", "chance.rolled"))
 
 
 @dataclass
@@ -420,8 +456,10 @@ class _BattleCore:
     """
 
     def __init__(self, allies: Iterable[UnitSpec], enemies: Iterable[UnitSpec]):
-        self.critical_rng = random.Random(0)
-        self.mechanic_rng = random.Random(0)
+        if not hasattr(self, "critical_rng"):
+            self.critical_rng = random.Random(0)
+        if not hasattr(self, "mechanic_rng"):
+            self.mechanic_rng = random.Random(0)
         self.target_random = random.Random(0)
         self._taunt_redirects: dict[str, dict[str, str]] = {}
         specs = list(allies) + list(enemies)
@@ -429,17 +467,10 @@ class _BattleCore:
         # Permanent Rune effects use the equipped stats at battle initialization.
         eternal_sun_reductions = {}
         for index, spec in enumerate(specs):
-            sharpness = dict(spec.rune_set_strengths).get("sharpness", 0)
-            if sharpness in (50, 100) and "rune.sharpness" not in spec.disabled_mechanics:
-                bonus = Fraction(RUNE_TUNING["sharpness"]["critical_chance"] * sharpness, 10000)
-                chance = round_percent(Fraction(str(spec.stats.critical_chance)) * (1 + bonus))
-                spec = replace(spec, stats=replace(spec.stats, critical_chance=chance))
-                specs[index] = spec
-            strength = dict(spec.rune_set_strengths).get("eternal_sun", 0)
-            if strength in (50, 100) and "rune.eternal_sun" not in spec.disabled_mechanics:
-                cost = max(1, spec.ultimate_cost - 10 * strength // 100)
-                eternal_sun_reductions[spec.unit_id] = spec.ultimate_cost - cost
-                specs[index] = replace(spec, ultimate_cost=cost)
+            prepared, reduction = _prepare_rune_spec(spec, RUNE_TUNING["sharpness"]["critical_chance"])
+            specs[index] = prepared
+            if reduction is not None:
+                eternal_sun_reductions[spec.unit_id] = reduction
         if not specs:
             raise ValueError("A battle requires at least one unit")
         ids = [spec.unit_id for spec in specs]
@@ -536,6 +567,11 @@ class _BattleCore:
         self.sequence += 1
         event_id = f"evt_{self.sequence:05d}"
         if getattr(self, "compact_events", False):
+            if getattr(self, "minimal_events", False) and event_type not in _COMBAT_EVENT_TYPES:
+                # Preserve event positions for causal ID lookup without retaining
+                # diagnostic payloads that the win-rate runner never reads.
+                self.events.append(_OMITTED_EVENT)
+                return event_id
             # Combat still reads IDs, causes, tags and amounts for Echo, Rune
             # triggers and enemy passives. Timeline/report metadata is omitted.
             event = {"event_id": event_id, "event_type": event_type,
@@ -636,9 +672,9 @@ class _BattleCore:
 
     @property
     def outcome(self) -> str | None:
-        if not self._living_ids("enemy"):
+        if not any(self.units[uid].alive for uid in self.formation["enemy"]):
             return "ally_victory"
-        if not self._living_ids("ally"):
+        if not any(self.units[uid].alive for uid in self.formation["ally"]):
             return "enemy_victory"
         return None
 
@@ -1506,9 +1542,12 @@ class _BattleCore:
             self.elapsed_cycles = new_time
 
     def start_turn(self, unit_id: str) -> bool:
-        ready = self.ready_turns()
-        if unit_id not in ready:
-            raise ValueError(f"{unit_id} is not ready; ready units: {ready}")
+        unit = self.units.get(unit_id)
+        if not (self.active_actor_id is None and unit and unit.alive
+                and unit.action_progress.numerator >= unit.action_progress.denominator):
+            ready = self.ready_turns()
+            if unit_id not in ready:
+                raise ValueError(f"{unit_id} is not ready; ready units: {ready}")
         unit = self.units[unit_id]
         self.turn_counter += 1
         self._tick_marks(unit)
