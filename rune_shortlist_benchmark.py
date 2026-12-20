@@ -17,25 +17,29 @@ from runes import Rune, STAT_NAMES, equip_runes
 
 
 @lru_cache(maxsize=8192)
-def _equipped_team(team, loadout_key, override, rotation):
+def _equipped_unit(name, sets, team, layout):
+    """Reuse unchanged teammates across candidate loadouts."""
+    if layout is None:
+        runes = synergy_runes(name, sets, 0, team=team)
+    else:
+        runes = [Rune(s, triple) for s, triple in zip(sets, layout)]
+    return equip_runes(CHARACTER_FACTORIES[name](), runes).unit
+
+
+@lru_cache(maxsize=8192)
+def _equipped_team(team, loadout_key, override):
     """Reuse immutable unit specs across encounter/profile batches in each worker."""
-    loadouts = dict(loadout_key)
-    allies = []
-    for n in team:
-        if override and n == override[0]:
-            runes = [Rune(s, triple) for s, triple in zip(loadouts[n], override[1])]
-        else:
-            runes = synergy_runes(n, loadouts[n], rotation, team=team)
-        allies.append(equip_runes(CHARACTER_FACTORIES[n](), runes).unit)
-    return tuple(allies)
+    return tuple(_equipped_unit(name, sets, team,
+                               override[1] if override and name == override[0] else None)
+                 for name, sets in loadout_key)
 
 
 def _battle_values(team, loadouts, override, label, profile, seeds):
     """Run a batch without opening a cache connection for each seed."""
     loadout_key = tuple((n, tuple(loadouts[n])) for n in team)
+    allies = _equipped_team(team, loadout_key, override)
     values = []
     for seed in seeds:
-        allies = _equipped_team(team, loadout_key, override, seed % len(STAT_NAMES))
         result = run_weighted_battle(allies, PHASE1_LINEUPS[label], profile, seed=seed,
                                      outcome_only=True)
         if result["outcome"] not in ("ally_victory", "enemy_victory"):

@@ -37,7 +37,7 @@ class RuneCombatMixin:
                 for name, strength in unit.spec.rune_set_strengths if name in COOLDOWNS}
 
     def _rune_strength(self, actor, name):
-        return dict(actor.spec.rune_set_strengths).get(name, 0)
+        return actor.spec._rune_strengths.get(name, 0)
 
     def _rune_value(self, actor, name, field):
         strength = self._rune_strength(actor, name)
@@ -49,8 +49,7 @@ class RuneCombatMixin:
 
     def _rune_ready(self, actor, name):
         uid = actor.spec.unit_id
-        return (self._rune_strength(actor, name) in (50, 100)
-                and f"rune.{name}" not in actor.spec.disabled_mechanics
+        return (name in actor.spec._active_runes
                 and self.rune_turns[uid] >= self.rune_ready_at[uid].get(name, 0))
 
     def _rune_cooldown(self, actor, name, caused_by=None):

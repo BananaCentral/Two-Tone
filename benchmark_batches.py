@@ -10,7 +10,6 @@ from time import process_time
 from balance_cache import _scoped_values
 from rating_report import PHASE1_LINEUPS
 from rune_benchmark import encounter_tier
-from runes import STAT_NAMES
 
 _OBSERVED_COSTS = {}
 
@@ -101,7 +100,7 @@ def execute_phase(pool, jobs, cache, *, batch_size=64):
 
         # Different Rune labels or overrides can yield exactly the same
         # immutable combat specs. Share only battles with identical specs,
-        # encounter, policy and seed, including the seed-dependent allocation.
+        # encounter, policy and seed. Synergy allocations are fixed across seeds.
         from rune_shortlist_benchmark import _equipped_team
         variant_ids, spec_ids, representatives = {}, {}, {}
         aliases = []
@@ -112,14 +111,12 @@ def execute_phase(pool, jobs, cache, *, batch_size=64):
             if missing:
                 loadout_key = tuple((n, tuple(loadouts[n])) for n in team)
                 group = (tuple(team), loadout_key, override)
+                if group not in variant_ids:
+                    specs = _equipped_team(*group)
+                    variant_ids[group] = spec_ids.setdefault(specs, len(spec_ids))
                 unique = []
                 for seed in missing:
-                    rotation = seed % len(STAT_NAMES)
-                    variant = (*group, rotation)
-                    if variant not in variant_ids:
-                        specs = _equipped_team(*group, rotation)
-                        variant_ids[variant] = spec_ids.setdefault(specs, len(spec_ids))
-                    identity = (variant_ids[variant], job[3], job[4], seed)
+                    identity = (variant_ids[group], job[3], job[4], seed)
                     if identity in representatives:
                         aliases.append((index, seed, representatives[identity]))
                     else:

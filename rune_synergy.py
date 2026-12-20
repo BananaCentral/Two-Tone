@@ -371,11 +371,16 @@ def stat_shortlist(character, limit=3, *, sets=(), team=()):
     The same stat budget applies to every wearer. Selection battles choose
     among these candidates; the priorities make no claim of optimality.
     """
+    return _stat_shortlist(character, limit, tuple(sets), tuple(team))
+
+
+@lru_cache(maxsize=32768)
+def _stat_shortlist(character, limit, sets, team):
+    """Cache immutable allocations shared by planning and battle setup."""
     from collections import Counter
     if not 1 <= limit <= 3:
         raise ValueError("Stat shortlist limit must be between 1 and 3")
     from rating_report import CHARACTER_FACTORIES
-    sets, team = tuple(sets), tuple(team)
     stats = CHARACTER_FACTORIES[character]().stats
     if sets and len(sets) != 4:
         raise ValueError("A benchmark loadout requires four Runes")

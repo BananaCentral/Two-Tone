@@ -184,6 +184,16 @@ class UnitSpec:
     def sharpness_strength(self):
         return dict(self.rune_set_strengths).get("sharpness", 0)
 
+    @cached_property
+    def _rune_strengths(self):
+        return dict(self.rune_set_strengths)
+
+    @cached_property
+    def _active_runes(self):
+        return frozenset(name for name, strength in self._rune_strengths.items()
+                         if strength in (50, 100)
+                         and f"rune.{name}" not in self.disabled_mechanics)
+
     @property
     def content_tags(self) -> frozenset[str]:
         """Static roster tags, independent of runtime event tags."""
@@ -556,6 +566,15 @@ class _BattleCore:
             self.units[uid] for uid in self.formation["ally"]
             if self.units[uid].spec.character == "shade"
             and "shade.shadow_cast" not in self.units[uid].spec.disabled_mechanics)
+        # Character identity and disabled mechanics are fixed for this battle.
+        # Keep the original iteration order, and check mutable life/status at use.
+        self._soul_sources = tuple(u for u in self.units.values() if u.spec.character == "soul")
+        self._shade_sources = tuple(self.units[uid] for uid in self.formation["ally"]
+                                    if self.units[uid].spec.character == "shade")
+        self._blood_pact_sources = tuple(
+            uid for uid in self.formation["ally"]
+            if self.units[uid].spec.character == "logan"
+            and "logan.blood_pact" not in self.units[uid].spec.disabled_mechanics)
         self.events: list[dict[str, Any]] = []
         self.sequence = 0
         self.elapsed_cycles = Fraction(0)
@@ -563,7 +582,7 @@ class _BattleCore:
         self.turn_counter = 0
         battle_started = self._emit("battle.started", "system.battle_start", None, None,
                    [],
-                   amount={"cycle_value": self.cycle_value,
+                   amount=None if self.minimal_events else {"cycle_value": self.cycle_value,
                            "skill_points": self.skill_points,
                            "maximum_skill_points": self.max_skill_points,
                            "starting_sp_sources": {
@@ -928,13 +947,9 @@ class _BattleCore:
                            effect_instance_id=taunt.instance_id)
 
     def _siphon(self, actor: UnitState, hp_lost: int, cause: str) -> None:
-        if actor.spec.side != "ally" or not actor.alive or hp_lost <= 0:
+        if not self._blood_pact_sources or actor.spec.side != "ally" or not actor.alive or hp_lost <= 0:
             return
-        sources = [uid for uid in self.formation["ally"]
-                   if self.units[uid].spec.character == "logan"
-                   and "logan.blood_pact" not in self.units[uid].spec.disabled_mechanics]
-        if not sources:
-            return
+        sources = self._blood_pact_sources
         tuning = CHARACTER_TUNING["logan"]
         percent = sum(tuning["empowered_siphon"] if uid in actor.blood_pact_boosts
                       else tuning["siphon"] for uid in sources)
@@ -945,7 +960,7 @@ class _BattleCore:
         self._emit("health.heal", "logan.blood_pact", sources[0], actor.spec.unit_id,
                    ["domain.health", "effect.siphon", "effect.heal", "metric.hp_restored"],
                    amount={"source_hp_lost": hp_lost, "percent": percent,
-                           "source_ids": sources, "requested": requested,
+                           "source_ids": list(sources), "requested": requested,
                            "applied": applied, "unapplied": requested - applied, "unit": "HP"},
                    state_change={"field": "current_hp", "before": before,
                                  "after": actor.current_hp}, caused_by=[cause])
@@ -1549,13 +1564,20 @@ class _BattleCore:
             if not unit.desolated_prison_turns:
                 self._emit("status.expired", "shade.desolated_prison", unit.spec.unit_id, unit.spec.unit_id,
                            ["domain.status", "effect.buff"], amount={"reason": "duration_elapsed"})
-        self._tick_blood_pact(unit)
-        self._tick_prismatic_field(unit)
-        self._tick_lily_amplification(unit)
-        self._tick_timed_attack_boosts(unit)
-        self._tick_critical_boosts(unit)
-        self._tick_taunts(unit)
-        self._tick_reflect(unit)
+        if unit.blood_pact_boosts:
+            self._tick_blood_pact(unit)
+        if unit.prismatic_field_turns:
+            self._tick_prismatic_field(unit)
+        if unit.magical_amplification_turns:
+            self._tick_lily_amplification(unit)
+        if unit.timed_attack_boosts:
+            self._tick_timed_attack_boosts(unit)
+        if unit.timed_critical_boosts:
+            self._tick_critical_boosts(unit)
+        if unit.taunts:
+            self._tick_taunts(unit)
+        if unit.reflect_effects:
+            self._tick_reflect(unit)
     def ready_turns(self) -> list[str]:
         """Advance the exact speed timeline and return all tied ready units."""
         if self.active_actor_id is not None:
@@ -1594,6 +1616,10 @@ class _BattleCore:
                            ["domain.turn_order", "trigger.cycle_start"],
                            amount={"cycle_number": boundary + 1}, cycle_number=boundary + 1)
             self.elapsed_cycles = new_time
+            # No unit was ready before the advance. The crossing list already
+            # contains every ready unit in formation order.
+            if newly_ready:
+                return [uid for uid, _ in newly_ready]
 
     def start_turn(self, unit_id: str) -> bool:
         unit = self.units.get(unit_id)
@@ -1604,9 +1630,11 @@ class _BattleCore:
                 raise ValueError(f"{unit_id} is not ready; ready units: {ready}")
         unit = self.units[unit_id]
         self.turn_counter += 1
-        self._tick_marks(unit)
-        self._tick_bleed(unit)
-        if unit.alive:
+        if unit.marks or unit.exposed_stacks or unit.shred_effects or unit.vulnerability_effects:
+            self._tick_marks(unit)
+        if unit.bleed_stacks:
+            self._tick_bleed(unit)
+        if unit.alive and unit.radiant_glow:
             self._tick_radiant_glow(unit)
         if not unit.alive:
             unit.action_progress -= 1
@@ -2100,10 +2128,10 @@ class _BattleCore:
         self._change_energy(actor, tuning["skill_energy"], "shade.eclipse", caused_by=[action])
 
     def _trigger_shade_desolated_prison(self, actor: UnitState, cause: str) -> None:
-        if actor.spec.side != "ally" or actor.spec.character == "shade":
+        if not self._shade_sources or actor.spec.side != "ally" or actor.spec.character == "shade":
             return
-        for uid in self.formation["ally"]:
-            shade = self.units[uid]
+        for shade in self._shade_sources:
+            uid = shade.spec.unit_id
             if (shade.spec.character != "shade" or not shade.alive or shade.stunned_turns
                     or not shade.desolated_prison_turns or uid == actor.spec.unit_id):
                 continue
@@ -2675,9 +2703,10 @@ class _BattleCore:
         if damage_increase_percent < 0:
             raise ValueError("Damage increase cannot be negative")
         base = round_ratio(actor.damage_attack * multiplier_quarters, 4)
-        increased = round_ratio(base * (100 + damage_increase_percent), 100)
+        increased = (round_ratio(base * (100 + damage_increase_percent), 100)
+                     if damage_increase_percent else base)
         amplification = sum(source["percent"] for source in sources)
-        total = round_ratio(increased * (100 + amplification), 100)
+        total = round_ratio(increased * (100 + amplification), 100) if amplification else increased
         if distribution == "distributed" and len(targets) > 1:
             base, remainder = divmod(total, len(targets))
             amounts = [base + (1 if i < remainder else 0) for i in range(len(targets))]
@@ -2717,10 +2746,13 @@ class _BattleCore:
             vulnerability_percent = target.vulnerability_percent
             fortified = min(50, target.fortified_percent)
             adjusted = (_native_adjust_damage(after_defense, vulnerability_percent, fortified)
-                        if self.minimal_events and _native_adjust_damage else NotImplemented)
+                        if (vulnerability_percent or fortified) and self.minimal_events
+                        and _native_adjust_damage else NotImplemented)
             if adjusted is NotImplemented:
-                after_vulnerability = round_ratio(after_defense * (100 + vulnerability_percent), 100)
-                before_critical = round_ratio(after_vulnerability * (100 - fortified), 100)
+                after_vulnerability = (round_ratio(after_defense * (100 + vulnerability_percent), 100)
+                                       if vulnerability_percent else after_defense)
+                before_critical = (round_ratio(after_vulnerability * (100 - fortified), 100)
+                                   if fortified else after_vulnerability)
             else:
                 after_vulnerability, before_critical = adjusted
             final_damage, critical = self._critical_damage(actor.spec.unit_id, before_critical)
@@ -2979,7 +3011,7 @@ class _BattleCore:
         target.mark_instance_ids["lethality"] = instance_id
 
     def _trigger_soul_follow_up(self, target_ids: list[str], caused_by: str) -> None:
-        soul = next((u for u in self.units.values() if u.spec.character == "soul" and u.alive), None)
+        soul = next((u for u in self._soul_sources if u.alive), None)
         if soul is None or soul.follow_up_charges <= 0:
             return
         targets = [uid for uid in target_ids if self.units[uid].alive]
