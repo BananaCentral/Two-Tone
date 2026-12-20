@@ -1,9 +1,32 @@
 """Compare compiled and Python battles in separate interpreter processes."""
 import argparse
+from fractions import Fraction
 import hashlib
 import json
 from pathlib import Path
+import random
 import sys
+
+
+def check_timelines():
+    """Check exact transitions, including large values that require fallback."""
+    import _twotone_turns
+    rng = random.Random(8192)
+    for _ in range(500):
+        cycle = rng.randint(1, 10000)
+        state = []
+        for _ in range(rng.randint(1, 12)):
+            den = rng.randint(1, 10000)
+            state.append((rng.randint(1, 10000), Fraction(rng.randrange(den), den)))
+        state = tuple(state)
+        elapsed = min((1 - progress) * cycle / speed for speed, progress in state)
+        expected = elapsed, tuple(progress + speed * elapsed / cycle
+                                  for speed, progress in state)
+        actual = _twotone_turns.advance_timeline(cycle, state)
+        if actual != expected:
+            raise RuntimeError("Typed timeline differs from exact reference")
+    if _twotone_turns.advance_timeline(10001, ((1, Fraction(0)),)) is not NotImplemented:
+        raise RuntimeError("Timeline did not reject an out-of-range cycle")
 
 
 def main():
@@ -14,11 +37,12 @@ def main():
         sys.path.insert(0, str(Path(__file__).resolve().parent / ".native-engine"))
     import two_tone, rune_combat, enemy_controller, rating_runner, runes
     if args.compiled:
-        import _twotone_batch
+        import _twotone_batch, _twotone_turns
         native_dir = Path(__file__).resolve().parent / ".native-engine"
-        for module in (two_tone, rune_combat, enemy_controller, rating_runner, runes, _twotone_batch):
+        for module in (two_tone, rune_combat, enemy_controller, rating_runner, runes, _twotone_batch, _twotone_turns):
             if Path(module.__file__).resolve().parent != native_dir:
                 raise RuntimeError("Compiled module was not loaded: " + module.__name__)
+        check_timelines()
     from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS
     from runes import balanced_runes, equip_runes
 

@@ -148,9 +148,12 @@ reuse the build until its sources or Python version change. The normal
 benchmark remains available without Cython. Use `--python-only` to disable
 the arithmetic extension as well.
 
-The compiled path retains Python objects and the GIL. It uses the existing
-worker processes for parallelism. On the initial full cold test it produced
-an identical report, with no substantial speed improvement observed.
+The compiled path uses a typed turn driver and bounded integer timeline
+arithmetic. Exact fractions are retained, with a Python fallback for values
+outside the safe bounds. Character, enemy and Rune effects still use the
+shared rules engine and Python objects. Worker processes provide parallelism.
+The earlier compiled-only version produced an identical full cold report,
+with no substantial speed improvement observed.
 
 ## Content tags and team suggestions
 

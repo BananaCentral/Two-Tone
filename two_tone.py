@@ -20,10 +20,19 @@ LUNA_EXPOSED_MAX_STACKS = 2
 LUNA_EXPOSED_VULNERABILITY_PERCENT = CHARACTER_TUNING["luna"]["exposed_vulnerability"]
 LUNA_EXPOSED_DURATION = 2
 
+try:
+    from _twotone_turns import advance_timeline as _typed_advance_timeline
+except ImportError:
+    _typed_advance_timeline = None
+
 
 @lru_cache(maxsize=32768)
 def _advance_timeline(cycle_value: int, state: tuple) -> tuple:
     """Reuse exact timeline transitions for identical speed/progress states."""
+    if _typed_advance_timeline is not None:
+        result = _typed_advance_timeline(cycle_value, state)
+        if result is not NotImplemented:
+            return result
     # Compare times using integer cross-products, constructing each resulting
     # Fraction only once. All moving units have positive Speed.
     speed, progress = state[0]

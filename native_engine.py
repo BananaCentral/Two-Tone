@@ -10,8 +10,8 @@ import time
 ROOT = Path(__file__).resolve().parent
 NATIVE = ROOT / ".native-engine"
 LOCK = ROOT / ".native-engine-build-lock"
-MODULES = ("two_tone", "rune_combat", "enemy_controller", "rating_runner", "runes", "_twotone_batch")
-SOURCES = (*[name + ".py" for name in MODULES[:-1]], "twotone_batch.pyx",
+MODULES = ("two_tone", "rune_combat", "enemy_controller", "rating_runner", "runes", "_twotone_batch", "_twotone_turns")
+SOURCES = (*[name + ".py" for name in MODULES[:5]], "twotone_batch.pyx", "twotone_turns.pyx",
            "setup_engine.py", "native_engine.py", "native_engine_check.py")
 
 

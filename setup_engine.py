@@ -12,6 +12,7 @@ MODULES = ("two_tone", "rune_combat", "enemy_controller", "rating_runner", "rune
 
 extensions = [Extension(name, [str(ROOT / (name + ".py"))]) for name in MODULES]
 extensions.append(Extension("_twotone_batch", [str(ROOT / "twotone_batch.pyx")]))
+extensions.append(Extension("_twotone_turns", [str(ROOT / "twotone_turns.pyx")]))
 
 setup(
     name="two-tone-native-engine",

@@ -9,6 +9,11 @@ from typing import Any, Iterable
 from enemy_controller import Phase1Battle, phase1_enemies, run_enemy_turn
 from two_tone import UnitSpec
 
+try:
+    from _twotone_turns import run_turns as _typed_run_turns
+except ImportError:
+    _typed_run_turns = None
+
 
 TEST_PROFILES = {
     "basic_focused": {"basic": 75, "skill": 25, "ultimate": 25},
@@ -289,6 +294,35 @@ def _perform_ally_turn(battle: Phase1Battle, actor_id: str,
     battle.act(actor_id, "basic", target_id=target_id)
 
 
+def _run_turns_python(battle, profile, dawn_target_policy, max_turns):
+    completed_turns = 0
+    while battle.outcome is None and completed_turns < max_turns:
+        ready = battle.ready_turns()
+        if not ready:
+            raise RuntimeError("Battle returned no ready units")
+        changed = check_all_ultimates(battle, profile, dawn_target_policy)
+        if battle.outcome is not None:
+            break
+        if changed:
+            ready = ready_after_ultimate_checks(battle)
+        if not ready:
+            continue
+        if len(ready) == 1:
+            actor_id = ready[0]
+        else:
+            actor_id = battle.tie_rng.choice(ready)
+            battle._emit("turn.actor_selected", "system.turn_tiebreak",
+                         actor_id, actor_id,
+                         ["domain.turn_order", "domain.random"],
+                         amount={"ready_units": ready, "selection": "seeded_random"})
+        if battle.units[actor_id].spec.side == "enemy":
+            run_enemy_turn(battle, actor_id)
+        else:
+            _perform_ally_turn(battle, actor_id, profile)
+        completed_turns += 1
+    return completed_turns
+
+
 def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
                         profile_name: str, *, seed: int,
                         max_turns: int = 10000, include_events: bool = False,
@@ -314,33 +348,11 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
     battle.action_rng = random.Random(seed + 1_000_003)
     battle.target_rng = random.Random(seed + 2_000_033)
     battle.tie_rng = random.Random(seed + 3_000_091)
-    completed_turns = 0
-
-    while battle.outcome is None and completed_turns < max_turns:
-        ready = battle.ready_turns()
-        if not ready:
-            raise RuntimeError("Battle returned no ready units")
-        changed = check_all_ultimates(battle, profile, dawn_target_policy)
-        if battle.outcome is not None:
-            break
-        if changed:
-            ready = ready_after_ultimate_checks(battle)
-        if not ready:
-            # A delay or defeat removed every ready unit. Advance the timeline.
-            continue
-        if len(ready) == 1:
-            actor_id = ready[0]
-        else:
-            actor_id = battle.tie_rng.choice(ready)
-            battle._emit("turn.actor_selected", "system.turn_tiebreak",
-                         actor_id, actor_id,
-                         ["domain.turn_order", "domain.random"],
-                         amount={"ready_units": ready, "selection": "seeded_random"})
-        if battle.units[actor_id].spec.side == "enemy":
-            run_enemy_turn(battle, actor_id)
-        else:
-            _perform_ally_turn(battle, actor_id, profile)
-        completed_turns += 1
+    if (_typed_run_turns is not None and compact and type(max_turns) is int
+            and 0 <= max_turns < 2**63):
+        completed_turns = _typed_run_turns(battle, profile, dawn_target_policy, max_turns)
+    else:
+        completed_turns = _run_turns_python(battle, profile, dawn_target_policy, max_turns)
 
     return {
         "profile": profile_name,
