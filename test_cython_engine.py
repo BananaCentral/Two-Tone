@@ -39,6 +39,38 @@ print(digest.hexdigest())
 
 
 class CythonParityTests(unittest.TestCase):
+    def test_typed_hit_defense_matches_reference(self):
+        directory = build_directory()
+        if not (directory / "ready").exists():
+            self.skipTest("Cython build not available")
+        probe = r"""
+import random, sys
+from dataclasses import replace
+sys.path.insert(0, sys.argv[1])
+import two_tone as t
+from _twotone_cy_state import FastUnitState, resolve_hit_fast
+class Battle:
+    _apply_defense = staticmethod(t.Battle._apply_defense)
+    def _critical_damage(self, source, amount):
+        return amount, False
+rng = random.Random(812)
+for _ in range(1500):
+    a = replace(t.dylan_spec(), stats=t.Stats(100, rng.randint(0, 100), 4, 4, 20),
+                defense_ignore_percent=rng.choice([0, 25, 100, 150, 12.5]),
+                physical_penetration_percent=rng.choice([0, 25]))
+    b = replace(t.luna_spec(), stats=t.Stats(1000, 20, rng.randint(-30, 70),
+                                             rng.randint(-30, 70), 20))
+    actor, target = FastUnitState(a, 100, 0), FastUnitState(b, 1000, 0)
+    kind = rng.choice(["physical", "magical", "mixed", "mixed_true", "true"])
+    raw = rng.choice([0, 1, 37, 1000, 10**20])
+    expected, _ = Battle._apply_defense(actor, target, raw, kind)
+    actual, _, _, applied, _ = resolve_hit_fast(Battle(), actor, target, raw, kind, "action")
+    assert actual == expected, (kind, raw, actual, expected)
+    assert applied == min(1000, expected)
+"""
+        subprocess.run([sys.executable, "-c", probe, str(directory / "lib")],
+                       cwd=ROOT, check=True)
+
     def test_compiled_state_matches_reference_fields_and_properties(self):
         directory = build_directory()
         if not (directory / "ready").exists():

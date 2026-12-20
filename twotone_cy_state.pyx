@@ -192,3 +192,189 @@ def outcome_fast(dict units, dict formation):
         else:
             return "ally_victory" if side == "enemy" else "enemy_victory"
     return None
+
+
+cdef inline long long _round_positive_ratio(long long n, long long d) noexcept:
+    cdef long long q = n // d
+    cdef long long r = n % d
+    return q + (r >= d - r)
+
+
+cdef object _defense_damage(FastUnitState actor, FastUnitState target,
+                            object amount, object damage_type):
+    """Calculate ordinary defense with bounded integers and exact rounding."""
+    cdef object attack_obj = actor.damage_attack
+    cdef object physical, magical, physical_pen, magical_pen, ignore_obj
+    cdef long long attack, defense_twice, ignore, numerator, denominator, raw
+    if damage_type == "true" or attack_obj == 0:
+        return amount
+    if (type(attack_obj) is not int or not 0 < attack_obj <= 1000000
+            or type(amount) is not int or not 0 <= amount <= 1000000):
+        return NotImplemented
+    physical, magical = target.effective_defenses
+    physical_pen, magical_pen = actor.spec.penetration()
+    if physical_pen or magical_pen:
+        physical, magical = engine.penetrated_defenses(
+            target.spec.stats.physical_defense, target.spec.stats.magical_defense,
+            physical, magical, physical_pen, magical_pen)
+    ignore_obj = actor.spec.defense_ignore_percent
+    if (type(physical) is not int or type(magical) is not int
+            or type(ignore_obj) is not int or abs(physical) > 1000000
+            or abs(magical) > 1000000 or abs(ignore_obj) > 10000):
+        return NotImplemented
+    if damage_type == "physical":
+        defense_twice = 2 * physical
+    elif damage_type == "magical":
+        defense_twice = 2 * magical
+    elif damage_type == "mixed" or damage_type == "mixed_true":
+        defense_twice = physical + magical
+    else:
+        return NotImplemented
+    attack = attack_obj
+    ignore = ignore_obj
+    raw = amount
+    denominator = attack * 200
+    numerator = denominator - defense_twice * (100 - ignore)
+    if numerator < 0:
+        numerator = 0
+    if damage_type == "mixed_true":
+        numerator += denominator
+        denominator *= 2
+    return _round_positive_ratio(raw * numerator, denominator)
+
+
+cdef object _absorb_shields_fast(object battle, FastUnitState target,
+                                 object damage, object caused_by):
+    """Consume shield pools in source order, preserving event IDs."""
+    cdef object shield, absorbed, before, remaining = damage
+    cdef list shields = target.shields
+    if not shields:
+        return remaining
+    for shield in shields[:]:
+        if remaining <= 0:
+            break
+        absorbed = min(shield.amount, remaining)
+        before = shield.amount
+        shield.amount -= absorbed
+        remaining -= absorbed
+        battle._emit("shield.absorbed", "status.shield", shield.source_id,
+                     target.spec.unit_id, ["domain.health", "effect.shield"],
+                     amount={"absorbed": absorbed, "unit": "HP"},
+                     state_change={"field": "shield_pool", "before": before,
+                                   "after": shield.amount},
+                     caused_by=[caused_by, shield.instance_id],
+                     effect_instance_id=shield.instance_id)
+        if shield.amount == 0:
+            shields.remove(shield)
+    return remaining
+
+
+def tick_marks_fast(battle, target):
+    """Tick plain marks in insertion order and preserve their event IDs."""
+    cdef FastUnitState unit
+    cdef object mark_id, remaining, after, instance_id
+    if not isinstance(target, FastUnitState):
+        return False
+    unit = <FastUnitState>target
+    for mark_id, remaining in list(unit.marks.items()):
+        after = remaining - 1
+        instance_id = unit.mark_instance_ids.get(mark_id)
+        unit.marks[mark_id] = after
+        battle._emit("status.ticked", f"status.{mark_id}", unit.spec.unit_id,
+                     unit.spec.unit_id, ["domain.status", "effect.mark", "trigger.turn_start"],
+                     amount={"remaining": after, "unit": "target_turns"},
+                     state_change={"field": f"marks.{mark_id}", "before": remaining, "after": after},
+                     duration={"value": remaining, "unit": "target_turns",
+                               "tick_at": "turn_start", "remaining": after},
+                     effect_instance_id=instance_id)
+        if after <= 0:
+            del unit.marks[mark_id]
+            unit.mark_instance_ids.pop(mark_id, None)
+            if mark_id == "ricochet":
+                unit.ricochet_owner_id = None
+            battle._emit("status.expired", f"status.{mark_id}", unit.spec.unit_id,
+                         unit.spec.unit_id, ["domain.status", "effect.mark"],
+                         amount={"reason": "duration_elapsed"},
+                         duration={"value": remaining, "unit": "target_turns",
+                                   "tick_at": "turn_start", "remaining": 0},
+                         effect_instance_id=instance_id)
+    return True
+
+
+def resolve_lethality_fast(battle, actor, target, was_marked, caused_by, critical):
+    """Resolve Dylan's mark and execution using typed unit state."""
+    cdef FastUnitState source, victim
+    cdef object threshold, before, instance_id
+    if not isinstance(actor, FastUnitState) or not isinstance(target, FastUnitState):
+        return False
+    source = <FastUnitState>actor
+    victim = <FastUnitState>target
+    if not victim.alive:
+        return True
+    if was_marked:
+        threshold = engine.CHARACTER_TUNING["dylan"][
+            "critical_execute_threshold" if critical else "execute_threshold"]
+        if victim.current_hp * 100 <= victim.spec.stats.hp * threshold:
+            before = victim.current_hp
+            victim.current_hp = 0
+            victim.removed = True
+            battle._emit("unit.removed", "dylan.lethality", source.spec.unit_id,
+                         victim.spec.unit_id,
+                         ["domain.health", "effect.mark", "effect.execute",
+                          "effect.knockout", "metric.units_knocked_out"],
+                         amount={"threshold_percent": threshold, "reason": "execute",
+                                 "critical": critical},
+                         state_change={"field": "current_hp", "before": before, "after": 0},
+                         caused_by=[caused_by])
+            battle._remove_source_taunts(victim)
+        return True
+    instance_id = battle._emit(
+        "status.applied", "dylan.lethality", source.spec.unit_id, victim.spec.unit_id,
+        ["domain.status", "effect.mark", "target.enemy"],
+        amount={"mark": "lethality", "duration": 2, "unit": "target_turns"},
+        state_change={"field": "marks.lethality", "before": 0, "after": 2},
+        duration={"value": 2, "unit": "target_turns", "tick_at": "turn_start", "remaining": 2})
+    victim.marks["lethality"] = 2
+    victim.mark_instance_ids["lethality"] = instance_id
+    return True
+
+
+def resolve_hit_fast(battle, attacker, defender, amount, damage_type, action_id):
+    """Resolve an outcome-only hit using typed state fields.
+
+    Shield absorption and critical rolls retain the battle's existing handlers
+    so their effects and random-number order match the reference engine.
+    """
+    cdef FastUnitState actor, target
+    cdef object after_defense, defense_factor, vulnerability, fortified
+    cdef object adjusted, after_vulnerability, before_critical, final_damage
+    cdef object remaining_damage, applied, knockout = None
+    cdef bint critical
+    if not isinstance(attacker, FastUnitState) or not isinstance(defender, FastUnitState):
+        return NotImplemented
+    actor = <FastUnitState>attacker
+    target = <FastUnitState>defender
+    after_defense = _defense_damage(actor, target, amount, damage_type)
+    if after_defense is NotImplemented:
+        after_defense, defense_factor = battle._apply_defense(actor, target, amount, damage_type)
+    vulnerability = target.vulnerability_percent
+    fortified = min(50, target.fortified_percent)
+    adjusted = (engine._native_adjust_damage(after_defense, vulnerability, fortified)
+                if engine._native_adjust_damage else NotImplemented)
+    if adjusted is NotImplemented:
+        after_vulnerability = engine.round_ratio(after_defense * (100 + vulnerability), 100)
+        before_critical = engine.round_ratio(after_vulnerability * (100 - fortified), 100)
+    else:
+        after_vulnerability, before_critical = adjusted
+    final_damage, critical = battle._critical_damage(actor.spec.unit_id, before_critical)
+    remaining_damage = _absorb_shields_fast(battle, target, final_damage, action_id)
+    applied = min(target.current_hp, remaining_damage)
+    target.current_hp = target.current_hp - applied
+    if target.current_hp == 0:
+        if target.spec.side == "ally":
+            target.downed = True
+            knockout = "unit.knocked_out"
+        else:
+            target.removed = True
+            knockout = "unit.removed"
+    return final_damage, critical, remaining_damage, applied, knockout

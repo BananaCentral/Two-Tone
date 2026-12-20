@@ -427,9 +427,13 @@ try:
     if _state_os.environ.get("TWOTONE_DISABLE_NATIVE"):
         raise ImportError
     from _twotone_cy_state import (FastUnitState as _FastUnitState,
-                                   living_ids_fast as _living_ids_fast, outcome_fast as _outcome_fast)
+                                   living_ids_fast as _living_ids_fast, outcome_fast as _outcome_fast,
+                                   resolve_hit_fast as _resolve_hit_fast,
+                                   tick_marks_fast as _tick_marks_fast,
+                                   resolve_lethality_fast as _resolve_lethality_fast)
 except ImportError:
     _FastUnitState = _living_ids_fast = _outcome_fast = None
+    _resolve_hit_fast = _tick_marks_fast = _resolve_lethality_fast = None
 
 
 def soul_spec(unit_id: str = "soul") -> UnitSpec:
@@ -1704,30 +1708,31 @@ class _BattleCore:
         return True
 
     def _tick_marks(self, target: UnitState) -> None:
-        for mark_id, remaining in list(target.marks.items()):
-            after = remaining - 1
-            instance_id = target.mark_instance_ids.get(mark_id)
-            target.marks[mark_id] = after
-            self._emit("status.ticked", f"status.{mark_id}", target.spec.unit_id,
-                       target.spec.unit_id,
-                       ["domain.status", "effect.mark", "trigger.turn_start"],
-                       amount={"remaining": after, "unit": "target_turns"},
-                       state_change={"field": f"marks.{mark_id}", "before": remaining,
-                                     "after": after},
-                       duration={"value": remaining, "unit": "target_turns",
-                                 "tick_at": "turn_start", "remaining": after},
-                       effect_instance_id=instance_id)
-            if after <= 0:
-                del target.marks[mark_id]
-                target.mark_instance_ids.pop(mark_id, None)
-                if mark_id == "ricochet":
-                    target.ricochet_owner_id = None
-                self._emit("status.expired", f"status.{mark_id}", target.spec.unit_id,
-                           target.spec.unit_id, ["domain.status", "effect.mark"],
-                           amount={"reason": "duration_elapsed"},
+        if not (self._fast_state and _tick_marks_fast and _tick_marks_fast(self, target)):
+            for mark_id, remaining in list(target.marks.items()):
+                after = remaining - 1
+                instance_id = target.mark_instance_ids.get(mark_id)
+                target.marks[mark_id] = after
+                self._emit("status.ticked", f"status.{mark_id}", target.spec.unit_id,
+                           target.spec.unit_id,
+                           ["domain.status", "effect.mark", "trigger.turn_start"],
+                           amount={"remaining": after, "unit": "target_turns"},
+                           state_change={"field": f"marks.{mark_id}", "before": remaining,
+                                         "after": after},
                            duration={"value": remaining, "unit": "target_turns",
-                                     "tick_at": "turn_start", "remaining": 0},
+                                     "tick_at": "turn_start", "remaining": after},
                            effect_instance_id=instance_id)
+                if after <= 0:
+                    del target.marks[mark_id]
+                    target.mark_instance_ids.pop(mark_id, None)
+                    if mark_id == "ricochet":
+                        target.ricochet_owner_id = None
+                    self._emit("status.expired", f"status.{mark_id}", target.spec.unit_id,
+                               target.spec.unit_id, ["domain.status", "effect.mark"],
+                               amount={"reason": "duration_elapsed"},
+                               duration={"value": remaining, "unit": "target_turns",
+                                         "tick_at": "turn_start", "remaining": 0},
+                               effect_instance_id=instance_id)
         for stack in list(target.exposed_stacks):
             before = stack.remaining_turns
             stack.remaining_turns -= 1
@@ -2752,31 +2757,36 @@ class _BattleCore:
                 target.spec.side == "enemy" and
                 target.marks.get("lethality", 0) > 0
             )
-            after_defense, defense_factor = self._apply_defense(
-                actor, target, amount, damage_type)
-            vulnerability_percent = target.vulnerability_percent
-            fortified = min(50, target.fortified_percent)
-            adjusted = (_native_adjust_damage(after_defense, vulnerability_percent, fortified)
-                        if self.minimal_events and _native_adjust_damage else NotImplemented)
-            if adjusted is NotImplemented:
-                after_vulnerability = round_ratio(after_defense * (100 + vulnerability_percent), 100)
-                before_critical = round_ratio(after_vulnerability * (100 - fortified), 100)
+            hit = (_resolve_hit_fast(self, actor, target, amount, damage_type, action_id)
+                   if self._fast_state and _resolve_hit_fast else NotImplemented)
+            if hit is not NotImplemented:
+                final_damage, critical, remaining_damage, applied, knockout = hit
             else:
-                after_vulnerability, before_critical = adjusted
-            final_damage, critical = self._critical_damage(actor.spec.unit_id, before_critical)
-            remaining_damage = self._absorb_shields(target, final_damage, action_id)
-            applied = min(target.current_hp, remaining_damage)
-            before = target.current_hp
-            target.current_hp -= applied
-            if target.current_hp == 0:
-                if target.spec.side == "ally":
-                    target.downed = True
-                    knockout = "unit.knocked_out"
+                after_defense, defense_factor = self._apply_defense(
+                    actor, target, amount, damage_type)
+                vulnerability_percent = target.vulnerability_percent
+                fortified = min(50, target.fortified_percent)
+                adjusted = (_native_adjust_damage(after_defense, vulnerability_percent, fortified)
+                            if self.minimal_events and _native_adjust_damage else NotImplemented)
+                if adjusted is NotImplemented:
+                    after_vulnerability = round_ratio(after_defense * (100 + vulnerability_percent), 100)
+                    before_critical = round_ratio(after_vulnerability * (100 - fortified), 100)
                 else:
-                    target.removed = True
-                    knockout = "unit.removed"
-            else:
-                knockout = None
+                    after_vulnerability, before_critical = adjusted
+                final_damage, critical = self._critical_damage(actor.spec.unit_id, before_critical)
+                remaining_damage = self._absorb_shields(target, final_damage, action_id)
+                applied = min(target.current_hp, remaining_damage)
+                before = target.current_hp
+                target.current_hp -= applied
+                if target.current_hp == 0:
+                    if target.spec.side == "ally":
+                        target.downed = True
+                        knockout = "unit.knocked_out"
+                    else:
+                        target.removed = True
+                        knockout = "unit.removed"
+                else:
+                    knockout = None
             damage_event_id = self._emit("health.damage", mechanic_id, actor.spec.unit_id, target.spec.unit_id,
                        ["domain.health", "effect.damage", f"damage.{damage_type}",
                         "metric.hp_loss", f"target.{target.spec.side}",
@@ -2987,6 +2997,9 @@ class _BattleCore:
 
     def _resolve_lethality(self, actor: UnitState, target: UnitState,
                            was_marked: bool, caused_by: str, *, critical: bool = False) -> None:
+        if (self._fast_state and _resolve_lethality_fast and
+                _resolve_lethality_fast(self, actor, target, was_marked, caused_by, critical)):
+            return
         if not target.alive:
             return
         if was_marked:
