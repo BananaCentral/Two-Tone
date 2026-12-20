@@ -5,3 +5,6 @@ _twotone_fast*.so
 _twotone_fast*.pyd
 .cache/
 .native-build-lock/
+.native-engine/
+.native-engine-build/
+.native-engine-build-lock/

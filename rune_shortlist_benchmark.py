@@ -15,6 +15,11 @@ from rune_synergy import (shared_ranked_sets, recommend_team, stat_shortlist, sy
                           validate_allocation_rules)
 from runes import Rune, STAT_NAMES, equip_runes
 
+try:
+    from _twotone_batch import battle_values as _compiled_battle_values
+except ImportError:
+    _compiled_battle_values = None
+
 
 @lru_cache(maxsize=8192)
 def _equipped_unit(name, sets, team, layout):
@@ -38,6 +43,8 @@ def _battle_values(team, loadouts, override, label, profile, seeds):
     """Run a batch without opening a cache connection for each seed."""
     loadout_key = tuple((n, tuple(loadouts[n])) for n in team)
     allies = _equipped_team(team, loadout_key, override)
+    if _compiled_battle_values is not None:
+        return _compiled_battle_values(allies, PHASE1_LINEUPS[label], profile, seeds)
     values = []
     for seed in seeds:
         result = run_weighted_battle(allies, PHASE1_LINEUPS[label], profile, seed=seed,

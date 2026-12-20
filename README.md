@@ -138,6 +138,20 @@ The full benchmark selects up to five full and five mixed Rune builds per charac
 
 Fresh runs reuse bounded, process-local caches for immutable equipped teams and exact speed-timeline transitions. These caches last only for the current process and do not reuse battle results. To simulate every battle again, run `python phase1_balance_benchmark.py --no-cache --workers 4`.
 
+### Optional compiled battle engine
+
+Install Cython 3 and a C compiler, then run
+`python phase1_balance_benchmark.py --native-engine --no-cache --workers 8`.
+The first run builds the combat rules, policy modules and batch runner into
+`.native-engine` and checks seeded battle states against Python. Later runs
+reuse the build until its sources or Python version change. The normal
+benchmark remains available without Cython. Use `--python-only` to disable
+the arithmetic extension as well.
+
+The compiled path retains Python objects and the GIL. It uses the existing
+worker processes for parallelism. On the initial full cold test it produced
+an identical report, with no substantial speed improvement observed.
+
 ## Content tags and team suggestions
 
 The [Content Tag Standard](Documentation/Content%20Tag%20Standard.md) defines searchable character, Rune and enemy tags. Run `python content_tags.py character --tag role.support` to find supports or `python content_tags.py teams --size 4 --tag role.sustain --tag dps.basic_attack` to suggest teams from declared synergies.

@@ -244,8 +244,11 @@ def main(default_view="all", *, full_sets_only=False, default_report=DEFAULT_REP
     parser.add_argument("--workers", type=int, default=None)
     parser.add_argument("--autotune", action="store_true",
                         help="Calibrate worker count and batch size using sample battles")
-    parser.add_argument("--python-only", action="store_true",
+    engine = parser.add_mutually_exclusive_group()
+    engine.add_argument("--python-only", action="store_true",
                         help="Use the Python engine without building the native accelerator")
+    engine.add_argument("--native-engine", action="store_true",
+                        help="Build and use the optional Cython battle engine and batch runner")
     parser.add_argument("--seed-count", type=int, default=len(FULL_TEST_SEEDS))
     parser.add_argument("--start-seed", type=int, default=0)
     parser.add_argument("--max-formations", type=int, default=5,
@@ -271,6 +274,12 @@ def main(default_view="all", *, full_sets_only=False, default_report=DEFAULT_REP
             parser.error("At least two seeds and a positive worker count are required and formations must be 1–5")
         from native_bootstrap import ensure_native
         ensure_native(python_only=args.python_only)
+        if args.native_engine:
+            from native_engine import ensure_compiled_engine
+            try:
+                ensure_compiled_engine()
+            except RuntimeError as error:
+                parser.error(str(error))
         seeds = range(args.start_seed, args.start_seed + args.seed_count)
         cache_path = None if args.no_cache else args.cache_path
         workers, batch_size = args.workers, 64
