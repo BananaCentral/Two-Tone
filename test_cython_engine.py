@@ -39,6 +39,50 @@ print(digest.hexdigest())
 
 
 class CythonParityTests(unittest.TestCase):
+    def test_native_policy_matches_reference_loop_and_random_streams(self):
+        directory = build_directory()
+        if not (directory / "ready").exists():
+            self.skipTest("Cython build not available")
+        probe = r"""
+import random, sys
+sys.path.insert(0, sys.argv[1])
+import two_tone as t
+from enemy_controller import Phase1Battle, phase1_enemies
+from rating_runner import TEST_PROFILES, _run_battle_loop
+from runes import balanced_runes, equip_runes
+from _twotone_cy_state import run_compact_battle_loop
+
+factories = [getattr(t, name + "_spec") for name in
+             "soul dawn dylan luna logan tsunade lily angel aurora shade".split()]
+sets = "amplify recycle aftermath dark_matter eternal_sun thorns sharpness armored_assault unity".split()
+rng = random.Random(914)
+for seed in range(200):
+    team = [equip_runes(f(), balanced_runes(rng.choices(sets, k=4), seed)).unit
+            for f in rng.sample(factories, 4)]
+    enemies = rng.choice([["tiger", "unicorn", "monkey", "slime"],
+                          ["bear", "tiger", "goblin", "slime"], ["monkey"] * 5])
+    profile = rng.choice(list(TEST_PROFILES.values()))
+    policy = rng.choice(["highest_attack", "other_ally", "lowest_energy"])
+    battles = []
+    for _ in range(2):
+        b = Phase1Battle(team, phase1_enemies(enemies), seed=seed,
+                         compact_events=True, minimal_events=True)
+        b.action_rng = random.Random(seed + 1_000_003)
+        b.target_rng = random.Random(seed + 2_000_033)
+        b.tie_rng = random.Random(seed + 3_000_091)
+        battles.append(b)
+    a, b = battles
+    expected = _run_battle_loop(a, profile, 10000, policy)
+    actual = run_compact_battle_loop(b, profile, 10000, policy)
+    assert actual == expected, seed
+    assert a.state() == b.state(), seed
+    assert a.events == b.events and a.sequence == b.sequence, seed
+    for stream in ("rng", "action_rng", "target_rng", "tie_rng", "mechanic_rng", "critical_rng"):
+        assert getattr(a, stream).getstate() == getattr(b, stream).getstate(), (seed, stream)
+"""
+        subprocess.run([sys.executable, "-c", probe, str(directory / "lib")],
+                       cwd=ROOT, check=True)
+
     def test_compact_energy_matches_reference(self):
         directory = build_directory()
         if not (directory / "ready").exists():

@@ -120,6 +120,12 @@ class TypedSourceSyncTests(unittest.TestCase):
             with self.subTest(method=method.name):
                 self.assertIsNotNone(match, name)
                 body = ast.parse(textwrap.dedent(match.group(1))).body
+                if name == "rune_act_fast":
+                    # Standard battles directly call the core's typed dispatcher.
+                    dispatch = body[1]
+                    self.assertIsInstance(dispatch, ast.If)
+                    self.assertEqual(dispatch.body[0].value.func.id, "act_fast")
+                    body[1:2] = dispatch.orelse
                 unit_name = {"start_turn": "unit", "end_turn": "unit", "act": "actor"}.get(
                     method.name, method.args.args[1].arg if len(method.args.args) > 1 else "unit")
                 restored = RestoreReferenceNames(unit_name).visit(ast.Module(body=body, type_ignores=[]))

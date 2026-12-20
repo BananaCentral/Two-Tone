@@ -3061,7 +3061,11 @@ def rune_act_fast(battle, actor_id, action, target_id=None):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>battle.units[actor_id]
     first_event = len(battle.events)
-    result = super(engine.RuneCombatMixin, battle).act(actor_id, action, target_id)
+    # Standard battles inherit the core action dispatcher unchanged.
+    if _standard_battle(battle):
+        result = act_fast(battle, actor_id, action, target_id)
+    else:
+        result = super(engine.RuneCombatMixin, battle).act(actor_id, action, target_id)
     typed_unit = battle.units[actor_id]
     if action not in rune_module.ETERNAL_SUN_ACTIONS or not typed_unit.spec.rune_set_strengths:
         return result
@@ -3585,3 +3589,220 @@ def selected_targets_fast(battle, actor, side, target_id):
     if target_id not in battle._living_ids(side):
         raise ValueError(f"Select a living {side} target")
     return [target_id]
+
+
+cdef object _policy_single_target(object battle):
+    cdef list living = battle._living_ids("enemy")
+    cdef list tied
+    cdef object uid, extreme, chosen
+    cdef int draw
+    if not living:
+        raise ValueError("There is no living enemy to target")
+    draw = battle.target_rng.randint(1, 100)
+    if draw <= 50:
+        extreme = min((<FastUnitState>battle.units[uid]).current_hp for uid in living)
+        tied = [uid for uid in living if (<FastUnitState>battle.units[uid]).current_hp == extreme]
+    elif draw <= 80:
+        extreme = max((<FastUnitState>battle.units[uid]).current_hp for uid in living)
+        tied = [uid for uid in living if (<FastUnitState>battle.units[uid]).current_hp == extreme]
+    else:
+        tied = living
+    chosen = battle.target_rng.choice(tied)
+    # target.selected is omitted in compact battles, but its ID is reserved.
+    battle._omit_event()
+    return chosen
+
+
+cdef object _policy_blast_target(object battle):
+    cdef list living = battle._living_ids("enemy")
+    cdef object centers, chosen
+    if not living:
+        raise ValueError("There is no living enemy to target")
+    _, centers = engine.blast_target_options(tuple(battle.formation["enemy"]), tuple(living))
+    chosen = battle.target_rng.choice(list(centers))
+    battle._omit_event()
+    return chosen
+
+
+cdef object _policy_highest_attack(object battle, object actor_id):
+    cdef list living = [uid for uid in battle._living_ids("ally") if uid != actor_id]
+    cdef object highest = max((<FastUnitState>battle.units[uid]).spec.stats.attack for uid in living)
+    cdef list tied = [uid for uid in living if (<FastUnitState>battle.units[uid]).spec.stats.attack == highest]
+    cdef object chosen = battle.target_rng.choice(tied)
+    battle._omit_event()
+    return chosen
+
+
+cdef bint _policy_ultimate(object battle, object uid, object profile, object dawn_policy):
+    cdef FastUnitState actor = <FastUnitState>battle.units[uid]
+    cdef object action, target = None, candidates
+    cdef int roll
+    # Keep the action mapping shared with the reference policy.
+    from rating_runner import ULTIMATE_ACTIONS
+    action = ULTIMATE_ACTIONS.get(actor.spec.character)
+    if not actor.alive or actor.stunned_turns or action is None or actor.energy < actor.spec.ultimate_cost:
+        return False
+    if action == "investment_ultimate" and not any(
+            other != uid for other in battle._living_ids(actor.spec.side)):
+        return False
+    roll = battle.action_rng.randint(1, 100)
+    battle._omit_event()
+    if roll > profile["ultimate"]:
+        return False
+    if action == "investment_ultimate":
+        if dawn_policy == "lowest_energy":
+            candidates = [other for other in battle._living_ids("ally") if other != uid]
+            target = min(candidates, key=lambda other: (
+                (<FastUnitState>battle.units[other]).energy,
+                -(<FastUnitState>battle.units[other]).spec.stats.attack))
+        else:
+            target = _policy_highest_attack(battle, uid)
+    rune_act_fast(battle, uid, action, target_id=target)
+    return True
+
+
+cdef object _policy_action(object battle, object uid, object profile):
+    cdef FastUnitState actor = <FastUnitState>battle.units[uid]
+    cdef object character = actor.spec.character
+    cdef bint can_skill = battle.skill_points > 0
+    cdef int basic_weight, skill_weight, draw
+    from rating_runner import SKILL_ACTIONS
+    can_skill = can_skill and character in SKILL_ACTIONS
+    if character == "aurora" and actor.cosmic_veil_stacks:
+        can_skill = True
+    if character == "shade" and actor.desolated_prison_turns:
+        return "skill"
+    if character == "logan":
+        can_skill = can_skill and battle._can_blood_shield(actor)
+    # Profiles supplied by the rating runner contain ordinary positive ints.
+    # Keep Python integer arithmetic for user-defined weights.
+    if type(profile["basic"]) is not int or type(profile["skill"]) is not int or not (
+            0 < profile["basic"] <= 1000000 and 0 < profile["skill"] <= 1000000):
+        from rating_runner import _weighted_action
+        return _weighted_action(battle, uid, profile)
+    basic_weight = profile["basic"]
+    skill_weight = profile["skill"] if can_skill else 0
+    draw = battle.action_rng.randint(1, basic_weight + skill_weight)
+    battle._omit_event()
+    return "basic" if draw <= basic_weight else "skill"
+
+
+cdef int _policy_enhances(object battle, FastUnitState actor) except -1:
+    cdef int affordable = min(battle.skill_points, 5 - actor.enhance_stacks)
+    cdef int total, draw, boundary = 0, selected = 0
+    cdef object count, weight
+    from rating_runner import SOUL_ENHANCE_WEIGHTS
+    eligible = {count: weight for count, weight in SOUL_ENHANCE_WEIGHTS.items() if count <= affordable}
+    if not eligible:
+        raise ValueError("Soul needs at least one Skill Point to select Skill")
+    total = sum(eligible.values())
+    draw = battle.action_rng.randint(1, total)
+    selected = next(iter(eligible))
+    for count, weight in eligible.items():
+        boundary += weight
+        if draw <= boundary:
+            selected = count
+            break
+    battle._omit_event()
+    return selected
+
+
+cdef void _policy_ally_turn(object battle, object uid, object profile) except *:
+    cdef FastUnitState actor
+    cdef object choice, character, target
+    cdef int count, i
+    if not battle.start_turn(uid):
+        return
+    if battle.outcome is not None:
+        battle.end_turn()
+        return
+    actor = <FastUnitState>battle.units[uid]
+    choice = _policy_action(battle, uid, profile)
+    character = actor.spec.character
+    if choice == "skill":
+        if character == "shade":
+            rune_act_fast(battle, uid, "eclipse")
+            return
+        if character == "aurora":
+            rune_act_fast(battle, uid, "radiant_glow")
+            return
+        if character == "angel":
+            target = (_policy_blast_target(battle) if actor.tidal_wave_mode == 1
+                      else _policy_single_target(battle) if actor.tidal_wave_mode == 2 else None)
+            rune_act_fast(battle, uid, "tidal_wave", target_id=target)
+            return
+        if character == "soul":
+            count = _policy_enhances(battle, actor)
+            for i in range(count):
+                rune_act_fast(battle, uid, "enhance")
+        if character == "dawn" and any(other != uid for other in battle._living_ids("ally")):
+            rune_act_fast(battle, uid, "sponsor", target_id=_policy_highest_attack(battle, uid))
+            return
+        if character == "dylan":
+            rune_act_fast(battle, uid, "first_strike", target_id=_policy_single_target(battle))
+            return
+        if character == "luna":
+            rune_act_fast(battle, uid, "exposed")
+            return
+        if character == "lily":
+            rune_act_fast(battle, uid, "arcane_acid")
+            return
+        if character == "tsunade":
+            rune_act_fast(battle, uid, "body_slam", target_id=_policy_blast_target(battle))
+            return
+        if character == "logan":
+            rune_act_fast(battle, uid, "blood_shield")
+            return
+    if character in {"dylan", "logan"}:
+        target = _policy_blast_target(battle)
+    elif character in {"soul", "dawn", "tsunade", "angel"}:
+        target = _policy_single_target(battle)
+    else:
+        target = None
+    rune_act_fast(battle, uid, "basic", target_id=target)
+
+
+def run_compact_battle_loop(battle, profile, max_turns, dawn_target_policy):
+    """Run the rating policy in Cython for standard compact battles."""
+    cdef Py_ssize_t completed = 0, limit
+    cdef bint changed
+    cdef object ready, uid, other
+    cdef FastUnitState actor
+    if (not _standard_battle(battle) or not battle._fast_state
+            or not battle.minimal_events or not battle.compact_events
+            or type(max_turns) is not int or not 0 <= max_turns <= 2147483647
+            or any(not isinstance(unit, FastUnitState) for unit in battle.units.values())):
+        return NotImplemented
+    limit = max_turns
+    while battle.outcome is None and completed < limit:
+        ready = battle.ready_turns()
+        if not ready:
+            raise RuntimeError("Battle returned no ready units")
+        changed = False
+        if battle._energy_ready_allies:
+            for other in battle.formation["ally"]:
+                if other not in battle._energy_ready_allies:
+                    continue
+                if _policy_ultimate(battle, other, profile, dawn_target_policy):
+                    changed = True
+                    if battle.outcome is not None:
+                        break
+        if battle.outcome is not None:
+            break
+        if changed:
+            ready = [uid for uid, unit in battle.units.items()
+                     if (<FastUnitState>unit).alive and (<FastUnitState>unit).action_progress >= 1]
+        if not ready:
+            continue
+        if len(ready) == 1:
+            uid = ready[0]
+        else:
+            uid = battle.tie_rng.choice(ready)
+            battle._omit_event()
+        actor = <FastUnitState>battle.units[uid]
+        if actor.spec.side == "enemy":
+            enemy_turn_fast(battle, uid)
+        else:
+            _policy_ally_turn(battle, uid, profile)
+        completed += 1
+    return completed
