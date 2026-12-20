@@ -108,7 +108,7 @@ class RuneCombatMixin:
         eternal_sun = self._rune_ready(actor, "eternal_sun")
         if not amplify and not eternal_sun:
             return result
-        cause = next((e["event_id"] for e in self.events[first_event:]
+        cause = next((e["event_id"] for e in self._events_since(first_event)
                       if e["event_type"] == "action.resolved"
                       and e["actor_id"] == actor_id), None)
         if amplify:
@@ -154,7 +154,7 @@ class RuneCombatMixin:
         result = super()._basic(actor, target_id, caused_by=caused_by)
         if actor.alive and self._rune_ready(actor, "thorns"):
             from two_tone import round_ratio
-            cause = next((e["event_id"] for e in self.events[start:]
+            cause = next((e["event_id"] for e in self._events_since(start)
                           if e["event_type"] == "action.resolved"
                           and e["actor_id"] == actor.spec.unit_id
                           and e["mechanic_id"].endswith(".basic_attack")), None)
@@ -168,7 +168,7 @@ class RuneCombatMixin:
                           and e["actor_id"] == actor.spec.unit_id
                           and e["mechanic_id"].endswith(".basic_attack")
                           and e["amount"]["applied"] + e["amount"].get("shield_absorbed", 0) > 0
-                          for e in self.events[start:]):
+                          for e in self._events_since(start)):
             self.amplify_pending.pop(actor.spec.unit_id, None)
             self._rune_cooldown(actor, "amplify")
         elif stacks and actor.alive:

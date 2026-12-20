@@ -151,7 +151,7 @@ class Phase1Battle(Battle):
         action = self._attack(actor, targets, damage_type, 4,
                               mechanic_id=f"{kind}.special_attack",
                               distribution="full", target_shape="blast")
-        damage = sum(e["amount"]["applied"] for e in self.events[start:]
+        damage = sum(e["amount"]["applied"] for e in self._events_since(start)
                      if e["event_type"] == "health.damage" and
                      e["mechanic_id"] == f"{kind}.special_attack")
         if kind == "tiger" and actor.alive:

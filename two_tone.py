@@ -7,6 +7,8 @@ player (including an AI player) can inspect state and choose actions.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from array import array
+from bisect import bisect_left
 from fractions import Fraction
 from balance_parameters import CHARACTER_STATS, CHARACTER_TUNING, RUNE_TUNING
 from functools import cached_property, lru_cache
@@ -249,6 +251,46 @@ def _prepare_rune_spec(spec: UnitSpec, sharpness_chance: int) -> tuple[UnitSpec,
 _OMITTED_EVENT = {"event_type": "_omitted", "event_id": ""}
 _COMBAT_EVENT_TYPES = frozenset(("action.resolved", "health.damage", "chance.rolled"))
 _EVENT_IDS = tuple(f"evt_{index:05d}" for index in range(4097))
+_ONE = Fraction(1)
+
+
+class _CombatHistory:
+    """Keep combat records at their original event positions in minimal mode."""
+
+    __slots__ = ("length", "positions", "records")
+
+    def __init__(self):
+        self.length = 0
+        self.positions = array("Q")
+        self.records = []
+
+    def __len__(self):
+        return self.length
+
+    def omit(self):
+        self.length += 1
+
+    def append(self, event):
+        self.positions.append(self.length)
+        self.records.append(event)
+        self.length += 1
+
+    def __getitem__(self, index):
+        if isinstance(index, slice):
+            return [self[i] for i in range(*index.indices(self.length))]
+        if index < 0:
+            index += self.length
+        if not 0 <= index < self.length:
+            raise IndexError(index)
+        position = bisect_left(self.positions, index)
+        if position < len(self.positions) and self.positions[position] == index:
+            return self.records[position]
+        return _OMITTED_EVENT
+
+    def iter_from(self, start):
+        position = bisect_left(self.positions, start)
+        for i in range(position, len(self.records)):
+            yield self.records[i]
 
 
 @lru_cache(maxsize=64)
@@ -576,7 +618,9 @@ class _BattleCore:
             uid for uid in self.formation["ally"]
             if self.units[uid].spec.character == "logan"
             and "logan.blood_pact" not in self.units[uid].spec.disabled_mechanics)
-        self.events: list[dict[str, Any]] = []
+        self._field_sources = {"ally": [], "enemy": []}
+        self._momentum_targets = any(u.spec.character == "tsunade" for u in self.units.values())
+        self.events = _CombatHistory() if self.minimal_events else []
         self.sequence = 0
         self.elapsed_cycles = Fraction(0)
         self.active_actor_id: str | None = None
@@ -620,6 +664,11 @@ class _BattleCore:
                                ["domain.status", "effect.buff", "effect.siphon"],
                                amount={"percent": CHARACTER_TUNING["logan"]["siphon"], "permanent": True})
 
+    def _events_since(self, start):
+        if self.minimal_events:
+            return self.events.iter_from(start)
+        return self.events[start:]
+
     def _emit(self, event_type: str, mechanic_id: str, actor_id: str | None,
               target_id: str | None, tags: list[str], *,
               amount: dict[str, Any] | None = None,
@@ -639,7 +688,7 @@ class _BattleCore:
             if self.minimal_events and event_type not in _COMBAT_EVENT_TYPES:
                 # Preserve event positions for causal ID lookup without retaining
                 # diagnostic payloads that the win-rate runner never reads.
-                self.events.append(_OMITTED_EVENT)
+                self.events.omit()
                 return event_id
             # Combat still reads IDs, causes, tags and amounts for Echo, Rune
             # triggers and enemy passives. Timeline/report metadata is omitted.
@@ -852,6 +901,8 @@ class _BattleCore:
     def _absorb_shields(self, target: UnitState, damage: int,
                         caused_by: str) -> int:
         # Consume older pools first while retaining each shield source.
+        if not target.shields:
+            return damage
         remaining = damage
         for shield in list(target.shields):
             if remaining <= 0:
@@ -1181,7 +1232,7 @@ class _BattleCore:
             raise ValueError("Echo requires damage from a resolved attack")
         action_id = action["event_id"]
         action_index = int(action_id.removeprefix("evt_")) - 1
-        all_hits = {event["event_id"] for event in self.events[action_index + 1:]
+        all_hits = {event["event_id"] for event in self._events_since(action_index + 1)
                     if event["event_type"] == "health.damage"
                     and event["caused_by"] == [action_id]
                     and event["target_id"] in self.units
@@ -2416,6 +2467,11 @@ class _BattleCore:
                    state_change={"field": "cosmic_veil_stacks", "before": before,
                                  "after": actor.cosmic_veil_stacks})
         actor.prismatic_field_turns = tuning["field_turns"]
+        sources = self._field_sources[actor.spec.side]
+        if actor.spec.unit_id not in sources:
+            sources.append(actor.spec.unit_id)
+            order = self.formation[actor.spec.side]
+            sources.sort(key=order.index)
         actor.prismatic_field_applied_turn = self.turn_counter if self.active_actor_id == uid else -1
         for ally_id in self.formation[actor.spec.side]:
             self.units[ally_id].field_attack_bonuses[uid] = tuning["field_attack"]
@@ -2449,7 +2505,7 @@ class _BattleCore:
     def _trigger_prismatic_field(self, attacker: UnitState, cause: str) -> None:
         if not attacker.alive:
             return
-        for uid in self.formation[attacker.spec.side]:
+        for uid in self._field_sources[attacker.spec.side]:
             source = self.units[uid]
             if uid != attacker.spec.unit_id and source.alive and source.prismatic_field_turns:
                 self._aurora_advance(source, cause, "ally_attack")
@@ -2694,10 +2750,11 @@ class _BattleCore:
         targets = [self.units[uid] for uid in target_ids if self.units[uid].alive]
         if not targets:
             raise ValueError("Attack requires at least one living target")
-        sources = list(amplification_sources or [])
+        sources = list(amplification_sources) if amplification_sources else []
         next_magical = (list(actor.next_magical_amplification_sources)
-                        if damage_type == "magical" else [])
-        sources.extend(next_magical)
+                        if damage_type == "magical" and actor.next_magical_amplification_sources else [])
+        if next_magical:
+            sources.extend(next_magical)
         if damage_type == "magical" and actor.magical_amplification_turns:
             sources.append({"source_id": actor.spec.unit_id, "percent": 25,
                             "instance_id": actor.magical_amplification_instance})
@@ -2738,6 +2795,7 @@ class _BattleCore:
         source_damage_applied: list[tuple[str, int]] = []
         source_damage_events: list[str] = []
         reflect_hits: list[tuple[UnitState, str, int, int]] = []
+        total_applied = 0
         for target_index, (target, amount) in enumerate(zip(targets, amounts)):
             had_lethality_mark = (
                 actor.spec.character == "dylan" and
@@ -2809,7 +2867,8 @@ class _BattleCore:
                        damage_type=damage_type, target_shape=target_shape,
                        damage_distribution=distribution,
                        multiplier_quarters=multiplier_quarters)
-            source_damage_events.append(damage_event_id)
+            if echo_percent is not None or ricochet_trigger:
+                source_damage_events.append(damage_event_id)
             if target.reflect_effects or final_damage > remaining_damage:
                 reflect_hits.append((target, damage_event_id, applied, final_damage - remaining_damage))
             if knockout:
@@ -2820,12 +2879,14 @@ class _BattleCore:
                 self._resolve_lethality(actor, target, had_lethality_mark, action_id,
                                         critical=critical)
             affected.append(target.spec.unit_id)
-            source_damage_applied.append((target.spec.unit_id, applied))
+            total_applied += applied
+            if ricochet_trigger:
+                source_damage_applied.append((target.spec.unit_id, applied))
             if target.spec.side == "ally":
                 self._change_energy(target, 5, "trigger.hit", actor.spec.unit_id)
         for defender, hit_id, hp_lost, shield_absorbed in reflect_hits:
             self._on_attack_received(actor, defender, hit_id, hp_lost, shield_absorbed)
-        self._siphon(actor, sum(value for _, value in source_damage_applied), action_id)
+        self._siphon(actor, total_applied, action_id)
         if actor.spec.character == "luna":
             for target_id in affected:
                 target = self.units[target_id]
@@ -2852,10 +2913,11 @@ class _BattleCore:
                 "tsunade.basic_attack", "tsunade.body_slam", "tsunade.thrash"}):
             if any(self.units[uid].spec.side != actor.spec.side for uid in affected):
                 self._momentum(actor, 1, action_id, "attack_action")
-        for uid in dict.fromkeys(affected):
-            target = self.units[uid]
-            if target.spec.character == "tsunade" and target.spec.side != actor.spec.side:
-                self._momentum(target, 1, action_id, "attacked_by_entity", percent=10)
+        if self._momentum_targets:
+            for uid in dict.fromkeys(affected):
+                target = self.units[uid]
+                if target.spec.character == "tsunade" and target.spec.side != actor.spec.side:
+                    self._momentum(target, 1, action_id, "attacked_by_entity", percent=10)
         self._trigger_prismatic_field(actor, action_id)
         return action_id
 
@@ -3068,9 +3130,11 @@ class _BattleCore:
         Negative defense therefore produces a damage factor above one. HP
         damage is rounded only after applying the full rational factor.
         """
+        if damage_type == "true":
+            return raw_damage, _ONE
         attack = attacker.damage_attack
-        if damage_type == "true" or attack == 0:
-            return raw_damage, Fraction(1)
+        if attack == 0:
+            return raw_damage, _ONE
 
         physical, magical = target.effective_defenses
         physical_pen, magical_pen = attacker.spec.penetration()
@@ -3080,6 +3144,8 @@ class _BattleCore:
                 physical, magical, physical_pen, magical_pen)
         factor = defense_factor_for(attack, physical, magical, damage_type,
                                     attacker.spec.defense_ignore_percent)
+        if factor == 1:
+            return raw_damage, factor
         return round_ratio(raw_damage * factor.numerator, factor.denominator), factor
 
     def _soul_basic_targets(self, primary: str | None) -> list[str]:

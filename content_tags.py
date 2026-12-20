@@ -524,12 +524,26 @@ def suggest_teams(required=(), size=4, candidates=None, *, connected_only=False)
         raise ValueError("Team size must fit the candidate roster")
     if any(key not in CHARACTERS for key in ids):
         raise ValueError("Unknown character in candidate roster")
+    # A directed pair has the same links in every formation. Keep this cache
+    # local so callers can still supply updated catalogs or synergy rules.
+    pair_links = {}
+    def links_for(team):
+        links = []
+        for source in team:
+            for target in team:
+                if source == target:
+                    continue
+                pair = (source, target)
+                if pair not in pair_links:
+                    pair_links[pair] = synergy_links(pair)
+                links.extend(link for link in pair_links[pair] if link[0] == source)
+        return links
     results = []
     for team in combinations(ids, size):
         tags = frozenset().union(*(CHARACTERS[key].tags for key in team))
         if not required <= tags:
             continue
-        links = synergy_links(team)
+        links = links_for(team)
         if connected_only and not _connected(team, links):
             continue
         results.append({"team": team, "links": links, "score": len(links)})
