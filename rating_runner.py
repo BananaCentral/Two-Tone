@@ -15,9 +15,7 @@ TEST_PROFILES = {
     "skill_focused": {"basic": 25, "skill": 75, "ultimate": 75},
     "balanced": {"basic": 50, "skill": 50, "ultimate": 50},
 }
-# 25 paired trials give a worst-case Wilson 95% margin of about 18.3 percentage
-# points per profile and encounter.
-DEFAULT_SEEDS = tuple(range(25))
+DEFAULT_SEEDS = tuple(range(10))
 
 SINGLE_TARGET_WEIGHTS = {"lowest_hp": 50, "highest_hp": 30, "random": 20}
 SOUL_ENHANCE_WEIGHTS = {1: 40, 3: 30, 5: 20}
@@ -403,3 +401,4 @@ def run_grunt_suite(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
         "profiles": profiles,
         "rating_status": "win_rate",
     }
+

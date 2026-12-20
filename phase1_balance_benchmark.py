@@ -9,8 +9,9 @@ from content_tags import suggest_teams, validate_profiles
 from battle_executor import default_workers
 from rating_report import (CHARACTER_FACTORIES, ranked_character_ratings, character_rating_table,
                            with_best_full_runes)
+from rating_runner import DEFAULT_SEEDS
 
-FULL_TEST_SEEDS = tuple(range(20))
+FULL_TEST_SEEDS = DEFAULT_SEEDS
 
 DEFAULT_REPORT = Path(__file__).parent / "Reports/phase1-unified-balance.json"
 
@@ -237,3 +238,4 @@ def main(default_view="all", *, full_sets_only=False, default_report=DEFAULT_REP
 
 if __name__ == "__main__":
     main()
+

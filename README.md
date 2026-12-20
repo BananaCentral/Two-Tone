@@ -35,7 +35,7 @@ weights. General Slow, Action Delay and Shields remain future work.
 
 Character and Rune ratings use observed team win rate. The three weighted action
 profiles and fixed Phase 1 enemy lineups are defined in [rating_runner.py](rating_runner.py)
-and [rating_report.py](rating_report.py). The default is 25 seeds per profile.
+and [rating_report.py](rating_report.py). The default is 10 seeds per profile.
 Detailed event traces and Wilson win-rate intervals are available.
 
 ## Programmatic interface
@@ -126,7 +126,7 @@ Use `--seed-count 50` for a larger validation run. Balanced Rune stat rotations 
 
 Run `python character_performance_test.py --workers 4` to rate characters using four-piece Rune sets only. The default report is `Reports/phase1-character-performance.json`.
 
-The test synergy-ranks up to five full Rune sets per character across their selected teams. It tests up to three stat allocations per set, using 10 selection seeds and 10 separate scoring seeds. The final character rating is team win rate. Every teammate also uses a full set. Character output includes the highest-scoring full Rune set and its win rate across that character's teams. The report retains Rune results and candidate details for inspection.
+The test synergy-ranks up to five full Rune sets per character across their selected teams. It tests up to three stat allocations per set, using 5 selection seeds and 5 separate scoring seeds. The final character rating is team win rate. Every teammate also uses a full set. Character output includes the highest-scoring full Rune set and its win rate across that character's teams. The report retains Rune results and candidate details for inspection.
 
 Use `--no-cache` for a fresh run or `--view all` to display the complete report. The older unified benchmark below remains available for comparisons involving mixed sets.
 
@@ -134,7 +134,7 @@ Use `--no-cache` for a fresh run or `--view all` to display the complete report.
 
 Run `python phase1_balance_benchmark.py --workers 4` once to save both character and Rune results in `Reports/phase1-unified-balance.json`. Use `--view character`, `--view runes`, or `--view all` to choose the displayed results. Add `--from-report Reports/phase1-unified-balance.json` to display saved results without simulating again.
 
-The full benchmark selects up to five full and five mixed Rune builds per character using synergy across their formations. Every shortlisted build is tested in all of that character’s formations, with three stat allocations per build and formation. A shared pool of ally teams maximizes total synergy while keeping character appearances as even as possible. Every selected appearance counts toward each character’s rating, including unavoidable extra appearances. The full benchmark uses 20 distinct seeds, with 10 for selection and 10 for independent scoring. Scoring battles cover each build’s selection-best stats. Character and Rune ratings reuse the same battles. See the [Rune Synergy Standard](Documentation/Rune%20Synergy%20Standard.md). The benchmark caches battles by configuration and seed. Edit supported balance values in `balance_parameters.py` to reuse unaffected battles. See [Incremental Balance Testing](Documentation/Incremental%20Balance%20Testing.md). Use `--no-cache` to disable caching. See [Phase 1 Balanced Character Performance](Documentation/Phase%201%20Balanced%20Character%20Performance.md) for details.
+The full benchmark selects up to five full and five mixed Rune builds per character using synergy across their formations. Every shortlisted build is tested in all of that character’s formations, with three stat allocations per build and formation. A shared pool of ally teams maximizes total synergy while keeping character appearances as even as possible. Every selected appearance counts toward each character’s rating, including unavoidable extra appearances. The full benchmark uses 10 distinct seeds, with 5 for selection and 5 for independent scoring. Scoring battles cover each build’s selection-best stats. Character and Rune ratings reuse the same battles. See the [Rune Synergy Standard](Documentation/Rune%20Synergy%20Standard.md). The benchmark caches battles by configuration and seed. Edit supported balance values in `balance_parameters.py` to reuse unaffected battles. See [Incremental Balance Testing](Documentation/Incremental%20Balance%20Testing.md). Use `--no-cache` to disable caching. See [Phase 1 Balanced Character Performance](Documentation/Phase%201%20Balanced%20Character%20Performance.md) for details.
 
 Fresh runs reuse bounded, process-local caches for immutable equipped teams and exact speed-timeline transitions. These caches last only for the current process and do not reuse battle results. To simulate every battle again, run `python phase1_balance_benchmark.py --no-cache --workers 4`.
 
@@ -152,3 +152,4 @@ The [Penetration Standard](Documentation/Penetration%20Standard.md) defines gene
 ### Formation selection for larger rosters
 
 For nine or more characters, the benchmark can use SciPy's MILP solver to find a maximum-synergy team pool efficiently. Install it with `python -m pip install scipy`. Without SciPy, the standard-library exact search remains available and can take substantially longer. Equally scored pools can differ between solvers.
+
