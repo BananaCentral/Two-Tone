@@ -23,11 +23,11 @@ class RuneSynergyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             shared_ranked_sets("logan", contexts["logan"], limit=0)
 
-    def test_logan_thorns_unity_is_covered_in_current_formations(self):
+    def test_logan_thorns_unity_remains_compatible(self):
         from phase1_balance_benchmark import formation_contexts
         for team in formation_contexts()["logan"]:
             self.assertIn(("thorns", "thorns", "unity", "unity"),
-                          ranked_sets("logan", team, limit=5, separate=True))
+                          ranked_sets("logan", team, limit=100, separate=True))
 
     def test_separate_shortlists_keep_five_of_each_when_available(self):
         team = ("dawn", "logan", "luna", "soul")
@@ -87,9 +87,10 @@ class RuneSynergyTests(unittest.TestCase):
                     with self.subTest(character=name, rune=rune):
                         self.assertTrue(affinity_links(name, team, rune))
 
-    def test_logan_recommends_thorns_for_shield_and_taunt(self):
+    def test_logan_recommends_armored_assault_and_keeps_thorns(self):
         team = ("logan", "dawn", "luna", "soul")
-        self.assertEqual(recommend_team(team)["logan"], ("thorns",) * 4)
+        self.assertEqual(recommend_team(team)["logan"], ("armored_assault",) * 4)
+        self.assertIn(("thorns",) * 4, ranked_sets("logan", team, separate=True))
 
     def test_stats_follow_kit_and_remain_legal(self):
         self.assertIn("hp", stat_preferences("logan"))
@@ -134,3 +135,4 @@ class RuneSynergyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

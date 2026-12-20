@@ -8,6 +8,7 @@ from fractions import Fraction
 from functools import lru_cache
 from itertools import combinations
 
+from balance_parameters import CHARACTER_STATS, RUNE_TUNING
 from content_tags import CHARACTERS, RUNES, rune_compatibility
 from runes import BASE_VALUES, Rune, STAT_NAMES
 
@@ -97,6 +98,23 @@ def affinity_links(character, team, rune):
     return frozenset(links)
 
 
+def rune_affinity_score(character, team, rune, strength=100):
+    """Score kit links, accounting for Armored Assault's actual stat conversion."""
+    links = affinity_links(character, team, rune)
+    if rune != "armored_assault" or not links:
+        return len(links)
+    _, attack, physical, magical, _, _ = CHARACTER_STATS[character]
+    tuning = RUNE_TUNING[rune]
+    multiplier = Fraction(tuning["defense_multiplier_halves" if strength == 100
+                                 else "two_piece_defense_multiplier_halves"], 2)
+    replacement = ((physical + magical) * multiplier
+                   + Fraction(attack * tuning["attack_budget_per_point"],
+                              tuning["budget_per_damage_point"]))
+    # Four Rune slots provide a scale for the relative gain in damage Attack.
+    gain = (replacement - attack) / max(1, attack)
+    return max(Fraction(0), 1 + 4 * gain)
+
+
 def ranked_sets(character, team, limit=5, *, separate=False, include_mixed=True):
     """Rank legal builds by affinity, optionally taking `limit` of each kind."""
     if limit < 1:
@@ -106,6 +124,8 @@ def ranked_sets(character, team, limit=5, *, separate=False, include_mixed=True)
     names = list(links)
     if not names:
         raise ValueError(f"No compatible Rune affinity for {character}")
+    scores = {(r, strength): rune_affinity_score(character, team, r, strength)
+              for r in names for strength in (50, 100)}
     choices = [(name,) * 4 for name in names]
     if include_mixed:
         choices += [(a, a, b, b) for a, b in combinations(names, 2)]
@@ -114,7 +134,8 @@ def ranked_sets(character, team, limit=5, *, separate=False, include_mixed=True)
         first, second = sets[0], sets[2]
         # Two half-strength sets each contribute their links. A full set
         # contributes twice. Distinct links break equal-score ties.
-        votes = len(links[first]) + len(links[second])
+        votes = (2 * scores[first, 100] if first == second else
+                 scores[first, 50] + scores[second, 50])
         coverage = len({(name, link) for name in (first, second) for link in links[name]})
         return (-votes, -coverage, sets)
 
@@ -136,10 +157,14 @@ def shared_ranked_sets(character, teams, limit=5, *, include_mixed=True):
     if not names:
         raise ValueError(f"No compatible Rune affinity for {character}")
     links = {r: [affinity_links(character, team, r) for team in teams] for r in names}
+    scores = {(r, strength): sum(rune_affinity_score(character, team, r, strength)
+                                 for team in teams)
+              for r in names for strength in (50, 100)}
 
     def rank(build):
         first, second = build[0], build[2]
-        votes = sum(len(a) + len(b) for a, b in zip(links[first], links[second]))
+        votes = (2 * scores[first, 100] if first == second else
+                 scores[first, 50] + scores[second, 50])
         coverage = sum(len({(r, link) for r in (first, second) for link in links[r][i]})
                        for i in range(len(teams)))
         return (-votes, -coverage, build)
@@ -236,7 +261,7 @@ def allocation_scores(character, sets=(), team=()):
     if links["hp"]:
         kit["hp"] += 3
     if links["attack"]:
-        kit["attack"] += 3
+        kit["attack"] += 0.6 if sets and "armored_assault" in active_rune_sets(sets) else 3
     if links["critical_chance"]:
         kit["critical_chance"] += 1
     rune_scores = dict.fromkeys(STAT_NAMES, 0)
@@ -364,7 +389,10 @@ def stat_shortlist(character, limit=3, *, sets=(), team=()):
         strength = (100 if counts[set_id] >= 4 else 50) if counts[set_id] >= 2 else 0
         for stat, required in RUNE_STAT_AFFINITIES.get(set_id, {}).items():
             if strength and _ability_matches(character, required):
-                local[stat] += (1 if stat == "critical_chance" else 2) * strength / 100
+                weight = 1 if stat == "critical_chance" else 2
+                if set_id == "armored_assault" and stat in ("physical_defense", "magical_defense"):
+                    weight = 4
+                local[stat] += weight * strength / 100
         per_piece.append(local)
     policies = ("synergy", "balanced", "critical", "survival", "offense", "physical", "magical")
     result, seen = [], set()

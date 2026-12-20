@@ -15,6 +15,15 @@ def equipped(pieces=4, disabled=False):
 
 
 class ArmoredAssaultTests(unittest.TestCase):
+    def test_synergy_accounts_for_defense_and_attack(self):
+        from rune_synergy import rune_affinity_score, ranked_sets
+        team = ("logan", "dylan", "dawn", "soul")
+        self.assertGreater(rune_affinity_score("logan", team, "armored_assault"),
+                           rune_affinity_score("dylan", team, "armored_assault"))
+        self.assertIn(("armored_assault",) * 4, ranked_sets("logan", team, separate=True))
+        self.assertGreater(rune_affinity_score("logan", team, "armored_assault", 100),
+                           rune_affinity_score("logan", team, "armored_assault", 50))
+
     def test_conversion_and_actual_stats(self):
         for pieces, disabled, expected in ((4, False, 22), (2, False, 17), (4, True, 10)):
             with self.subTest(pieces=pieces, disabled=disabled):

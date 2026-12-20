@@ -14,6 +14,8 @@ CATALOG = {
     "stat.speed": "Speed stat",
     "stat.critical_chance": "Critical Chance stat",
     "scaling.attack": "Ability damage scales with the source's Attack",
+    "scaling.physical_defense": "Effect scales with the source's Physical Defense",
+    "scaling.magical_defense": "Effect scales with the source's Magical Defense",
     "scaling.max_hp": "Effect magnitude scales with the source's maximum HP",
     "scaling.current_hp": "Effect magnitude scales with the source's current HP",
     "scaling.target_max_hp": "Effect magnitude scales with the target's maximum HP",
@@ -275,7 +277,7 @@ RUNES = {
     "sharpness": _profile("rune", "sharpness", "",
         critical="stat.critical_chance mechanic.can_crit effect.critical"),
     "armored_assault": _profile("rune", "armored_assault", "",
-        damage_scaling="effect.damage stat.physical_defense stat.magical_defense stat.attack"),
+        damage_scaling="effect.damage scaling.physical_defense scaling.magical_defense scaling.attack stat.physical_defense stat.magical_defense stat.attack"),
 }
 
 @dataclass(frozen=True)

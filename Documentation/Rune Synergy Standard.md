@@ -6,6 +6,12 @@ The full benchmark equips every team member with four Runes. Tag affinities shor
 
 Rune trigger compatibility is checked first. Each matching kit or teammate affinity contributes one vote per formation. Scores are summed across the wearer's selected formations. A full set contributes two copies of its affinity score per formation, while a mixed set contributes one score from each set. Distinct matched links across formations break ties, followed by stable Rune IDs. Battle results do not influence the synergy shortlist.
 
+Armored Assault additionally scores the change in damage Attack relative to
+the wearer's base Attack. Its score uses the appropriate two- or four-piece
+Defense multiplier. This estimate guides shortlisting and excludes combat
+buffs and enemy mitigation. Its stat allocation favors both Defenses and
+reduces the priority of Attack scaling.
+
 ## Rune stat allocation standard
 
 Every Rune has three distinct stat allocations. Each grants 25% of the shared baseline value in `runes.BASE_VALUES`, independently of the wearer’s base stats. Four pieces can therefore grant up to +100 HP, +20 Attack, +4 of either Defense, +20 Speed, or +10 percentage points of Critical Chance. These maxima cannot all be reached together.
@@ -52,3 +58,4 @@ Candidates rank by team win rate on selection seeds, with tag rank and stat rank
 The default 20 seeds are split into selection seeds 0–9 and scoring seeds 10–19. All candidates use the same split. Every stat allocation is tested during selection. Scoring runs only the selection-best stat allocation for each build and formation. Identical setups share results. Candidate rows without scoring results have null scoring metrics and retain their selection metrics. Selection metrics choose builds and stats, and scoring metrics use the held-out seeds. The nine fixed enemy lineups remain unchanged. Custom runs split the supplied seed sequence in half, with an extra scoring seed when the count is odd. At least two distinct seeds are required.
 
 Published character ratings are ordered by descending win rate. Rune ratings are ordered by descending overall win rate across all encounters. Ties use alphabetical names. Candidate results display scoring win rates, with selection rank and the selected build recorded separately.
+
