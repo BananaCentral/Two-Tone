@@ -33,6 +33,27 @@ print(digest.hexdigest())
 
 
 class CythonParityTests(unittest.TestCase):
+    def test_minimal_events_preserve_turn_and_resource_ids(self):
+        from enemy_controller import Phase1Battle, phase1_enemies
+        from two_tone import soul_spec
+        battles = [Phase1Battle([soul_spec()], phase1_enemies(["monkey"]),
+                                compact_events=True, minimal_events=minimal)
+                   for minimal in (False, True)]
+        ids = []
+        for battle in battles:
+            ready = battle.ready_turns()
+            actor = ready[0]
+            battle.start_turn(actor)
+            battle._change_energy(battle.units["soul"], 10, "test.energy")
+            battle._change_sp(1, "test.sp", "soul")
+            battle.end_turn()
+            ids.append(battle._emit("chance.rolled", "test.roll", actor, None, [],
+                                    amount={"roll": 1}))
+        self.assertEqual(ids[0], ids[1])
+        self.assertEqual(battles[0].sequence, battles[1].sequence)
+        self.assertEqual(len(battles[0].events), len(battles[1].events))
+        self.assertEqual(battles[0].events[-1], battles[1].events[-1])
+
     def test_seeded_battles_match(self):
         directory = build_directory()
         if not (directory / "ready").exists():

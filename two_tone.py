@@ -604,6 +604,14 @@ class _BattleCore:
                                ["domain.status", "effect.buff", "effect.siphon"],
                                amount={"percent": CHARACTER_TUNING["logan"]["siphon"], "permanent": True})
 
+    def _omit_event(self) -> str:
+        """Reserve an event ID in minimal mode without constructing its payload."""
+        self.sequence += 1
+        event_id = (_EVENT_IDS[self.sequence] if self.sequence < len(_EVENT_IDS)
+                    else f"evt_{self.sequence:05d}")
+        self.events.append(_OMITTED_EVENT)
+        return event_id
+
     def _emit(self, event_type: str, mechanic_id: str, actor_id: str | None,
               target_id: str | None, tags: list[str], *,
               amount: dict[str, Any] | None = None,
@@ -616,15 +624,13 @@ class _BattleCore:
               damage_distribution: str | None = None,
               multiplier_quarters: int | None = None,
               cycle_number: int | None = None) -> str:
+        if (self.minimal_events and self.compact_events
+                and event_type not in _COMBAT_EVENT_TYPES):
+            return self._omit_event()
         self.sequence += 1
         event_id = (_EVENT_IDS[self.sequence] if self.sequence < len(_EVENT_IDS)
                     else f"evt_{self.sequence:05d}")
         if getattr(self, "compact_events", False):
-            if getattr(self, "minimal_events", False) and event_type not in _COMBAT_EVENT_TYPES:
-                # Preserve event positions for causal ID lookup without retaining
-                # diagnostic payloads that the win-rate runner never reads.
-                self.events.append(_OMITTED_EVENT)
-                return event_id
             # Combat still reads IDs, causes, tags and amounts for Echo, Rune
             # triggers and enemy passives. Timeline/report metadata is omitted.
             event = {"event_id": event_id, "event_type": event_type,
@@ -1583,6 +1589,9 @@ class _BattleCore:
                     newly_ready.append((uid, value))
                 unit.action_progress = value
             for uid, value in newly_ready:
+                if self.minimal_events and self.compact_events:
+                    self._omit_event()
+                    continue
                 self._emit("turn.ready", "system.turn", uid, uid,
                            ["domain.turn_order", "trigger.action"],
                            amount=(None if self.minimal_events else
@@ -1591,6 +1600,10 @@ class _BattleCore:
             last_boundary = new_time.numerator // new_time.denominator
             for boundary in range(first_boundary, last_boundary + 1):
                 self.elapsed_cycles = Fraction(boundary)
+                if self.minimal_events and self.compact_events:
+                    self._omit_event()
+                    self._omit_event()
+                    continue
                 self._emit("cycle.ended", "system.cycle", None, None,
                            ["domain.turn_order", "trigger.cycle_end"],
                            amount={"cycle_number": boundary}, cycle_number=boundary)
@@ -1659,10 +1672,13 @@ class _BattleCore:
             self._end_slow(unit)
             return False
         self.active_actor_id = unit_id
-        turn_started_id = self._emit(
-            "turn.started", "system.turn", unit_id, unit_id,
-            ["domain.turn_order", "trigger.turn_start"],
-            amount={"action_progress": f"{unit.action_progress.numerator}/{unit.action_progress.denominator}"})
+        if self.minimal_events and self.compact_events:
+            turn_started_id = self._omit_event()
+        else:
+            turn_started_id = self._emit(
+                "turn.started", "system.turn", unit_id, unit_id,
+                ["domain.turn_order", "trigger.turn_start"],
+                amount={"action_progress": f"{unit.action_progress.numerator}/{unit.action_progress.denominator}"})
         if unit.spec.character == "luna" and unit.meteor_shower_charges > 0:
             self._launch_meteor_shower_attack(
                 unit, caused_by=[event_id for event_id in
@@ -1777,6 +1793,9 @@ class _BattleCore:
         self._end_blood_effects(unit)
         self._end_slow(unit)
         self.active_actor_id = None
+        if self.minimal_events and self.compact_events:
+            self._omit_event()
+            return
         self._emit("turn.ended", "system.turn", unit_id, unit_id,
                    ["domain.turn_order", "trigger.turn_end"],
                    amount={"progress_spent": "1/1"},
@@ -3011,6 +3030,9 @@ class _BattleCore:
                 self._energy_ready_allies.add(unit.spec.unit_id)
             else:
                 self._energy_ready_allies.discard(unit.spec.unit_id)
+        if self.minimal_events and self.compact_events:
+            self._omit_event()
+            return
         self._emit("resource.changed", mechanic_id, actor_id or unit.spec.unit_id,
                    unit.spec.unit_id, ["domain.resource"],
                    amount={"resource": "ultimate_energy", "requested_delta": delta,
@@ -3021,6 +3043,9 @@ class _BattleCore:
     def _change_sp(self, delta: int, mechanic_id: str, actor_id: str | None) -> None:
         before = self.skill_points
         self.skill_points = min(self.max_skill_points, max(0, before + delta))
+        if self.minimal_events and self.compact_events:
+            self._omit_event()
+            return
         self._emit("resource.changed", mechanic_id, actor_id, None,
                    ["domain.resource"],
                    amount={"resource": "skill_points", "requested_delta": delta,
