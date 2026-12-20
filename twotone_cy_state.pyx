@@ -269,8 +269,8 @@ cdef object _absorb_shields_fast(object battle, FastUnitState target,
     return remaining
 
 
-def tick_marks_fast(battle, target):
-    """Tick plain marks in insertion order and preserve their event IDs."""
+def tick_statuses_fast(battle, target):
+    """Tick marks, shred, and vulnerability in reference event order."""
     cdef FastUnitState unit
     cdef object mark_id, remaining, after, instance_id
     if not isinstance(target, FastUnitState):
@@ -298,6 +298,77 @@ def tick_marks_fast(battle, target):
                          duration={"value": remaining, "unit": "target_turns",
                                    "tick_at": "turn_start", "remaining": 0},
                          effect_instance_id=instance_id)
+    for stack in list(unit.exposed_stacks):
+        before = stack.remaining_turns
+        stack.remaining_turns -= 1
+        battle._emit("status.ticked", "luna.exposed", unit.spec.unit_id,
+                   unit.spec.unit_id,
+                   ["domain.status", "effect.mark", "trigger.turn_start"],
+                   amount={"mark": "exposed", "remaining": stack.remaining_turns,
+                           "unit": "target_turns"},
+                   duration={"value": before, "unit": "target_turns",
+                             "tick_at": "turn_start", "remaining": stack.remaining_turns},
+                   effect_instance_id=stack.mark_instance_id)
+        if stack.remaining_turns <= 0:
+            unit.exposed_stacks.remove(stack)
+            battle._emit("status.expired", "luna.exposed", unit.spec.unit_id,
+                       unit.spec.unit_id, ["domain.status", "effect.mark"],
+                       amount={"mark": "exposed", "reason": "duration_elapsed"},
+                       duration={"value": before, "unit": "target_turns",
+                                 "tick_at": "turn_start", "remaining": 0},
+                       effect_instance_id=stack.mark_instance_id)
+    for effect in list(unit.shred_effects):
+        before = effect.remaining_turns
+        effect.remaining_turns -= 1
+        tags = ["domain.status", "effect.debuff", "effect.shred"]
+        if effect.kind in {"both", "physical"}:
+            tags.append("effect.physical_shred")
+        if effect.kind in {"both", "magical"}:
+            tags.append("effect.magical_shred")
+        battle._emit("status.ticked", "status.shred", unit.spec.unit_id,
+                   unit.spec.unit_id, [*tags, "trigger.turn_start"],
+                   amount={"shred_kind": effect.kind, "shred_percent": effect.percent,
+                           "remaining": effect.remaining_turns},
+                   duration={"value": before, "unit": "target_turns",
+                             "tick_at": "turn_start", "remaining": effect.remaining_turns},
+                   effect_instance_id=effect.instance_id)
+        if effect.remaining_turns <= 0:
+            defenses_before = unit.effective_defenses
+            unit.shred_effects.remove(effect)
+            battle._emit("status.expired", "status.shred", unit.spec.unit_id,
+                       unit.spec.unit_id, tags,
+                       amount={"shred_kind": effect.kind, "shred_percent": effect.percent,
+                               "reason": "duration_elapsed"},
+                       state_change={"field": "defenses", "before": list(defenses_before),
+                                     "after": list(unit.effective_defenses)},
+                       duration={"value": before, "unit": "target_turns",
+                                 "tick_at": "turn_start", "remaining": 0},
+                       effect_instance_id=effect.instance_id)
+    for effect in list(unit.vulnerability_effects):
+        before_vulnerability = unit.vulnerability_percent
+        before = effect.remaining_turns
+        effect.remaining_turns -= 1
+        battle._emit("status.ticked", "status.vulnerability", unit.spec.unit_id,
+                   unit.spec.unit_id,
+                   ["domain.status", "effect.debuff", "trigger.turn_start"],
+                   amount={"vulnerability_percent": effect.percent,
+                           "remaining": effect.remaining_turns,
+                           "unit": "target_turns"},
+                   duration={"value": before, "unit": "target_turns",
+                             "tick_at": "turn_start", "remaining": effect.remaining_turns},
+                   effect_instance_id=effect.instance_id)
+        if effect.remaining_turns <= 0:
+            unit.vulnerability_effects.remove(effect)
+            battle._emit("status.expired", "status.vulnerability", unit.spec.unit_id,
+                       unit.spec.unit_id, ["domain.status", "effect.debuff"],
+                       amount={"vulnerability_percent": effect.percent,
+                               "reason": "duration_elapsed"},
+                       state_change={"field": "vulnerability_percent",
+                                     "before": before_vulnerability,
+                                     "after": unit.vulnerability_percent},
+                       duration={"value": before, "unit": "target_turns",
+                                 "tick_at": "turn_start", "remaining": 0},
+                       effect_instance_id=effect.instance_id)
     return True
 
 
@@ -378,3 +449,235 @@ def resolve_hit_fast(battle, attacker, defender, amount, damage_type, action_id)
             target.removed = True
             knockout = "unit.removed"
     return final_damage, critical, remaining_damage, applied, knockout
+
+
+def tick_reflect_fast(battle, value):
+    cdef FastUnitState target
+    if not isinstance(value, FastUnitState):
+        return False
+    target = <FastUnitState>value
+    for effect in list(target.reflect_effects):
+        if effect.applied_turn == battle.turn_counter:
+            continue
+        effect.remaining_turns -= 1
+        battle._emit("status.ticked", "status.reflect", effect.source_id,
+                   target.spec.unit_id, ["domain.status", "effect.buff", "effect.reflect"],
+                   amount={"remaining": effect.remaining_turns},
+                   effect_instance_id=effect.instance_id)
+        if effect.remaining_turns <= 0:
+            target.reflect_effects.remove(effect)
+            battle._emit("status.expired", "status.reflect", effect.source_id,
+                       target.spec.unit_id, ["domain.status", "effect.buff", "effect.reflect"],
+                       amount={"reason": "duration_elapsed"},
+                       effect_instance_id=effect.instance_id)
+    return True
+
+
+def tick_taunts_fast(battle, value):
+    cdef FastUnitState target
+    if not isinstance(value, FastUnitState):
+        return False
+    target = <FastUnitState>value
+    for taunt in list(target.taunts):
+        taunt.remaining_turns -= 1
+        if taunt.remaining_turns <= 0 or battle.units[taunt.source_id].removed:
+            target.taunts.remove(taunt)
+            battle._emit("status.expired", "status.taunt", taunt.source_id,
+                       target.spec.unit_id, ["domain.status", "effect.debuff", "effect.taunt"],
+                       amount={"reason": "duration_elapsed" if taunt.remaining_turns <= 0
+                               else "source_unavailable"},
+                       effect_instance_id=taunt.instance_id)
+    return True
+
+
+def tick_blood_pact_fast(battle, value):
+    cdef FastUnitState unit
+    if not isinstance(value, FastUnitState):
+        return False
+    unit = <FastUnitState>value
+    for source, boost in list(unit.blood_pact_boosts.items()):
+        if boost["applied_turn"] == battle.turn_counter:
+            continue
+        boost["remaining_turns"] -= 1
+        if not boost["remaining_turns"]:
+            del unit.blood_pact_boosts[source]
+            battle._emit("status.expired", "logan.blood_pact.empowered", source,
+                       unit.spec.unit_id, ["domain.status", "effect.buff", "effect.siphon"],
+                       amount={"reason": "duration_elapsed", "percent": engine.CHARACTER_TUNING["logan"]["siphon"]},
+                       effect_instance_id=boost["instance_id"])
+    return True
+
+
+def tick_bleed_fast(battle, value):
+    cdef FastUnitState target
+    if not isinstance(value, FastUnitState):
+        return False
+    target = <FastUnitState>value
+    if not target.bleed_stacks:
+        return True
+    before = len(target.bleed_stacks)
+    stack = target.bleed_stacks.pop(0)
+    tick = battle._emit("status.ticked", "status.bleed", target.spec.unit_id, target.spec.unit_id,
+                      ["domain.status", "effect.dot", "trigger.turn_start"],
+                      amount={"remaining": before - 1, "percent": 2},
+                      state_change={"field": "bleed_stacks", "before": before, "after": before - 1},
+                      caused_by=[stack["instance_id"]])
+    amount = engine.round_ratio(target.spec.stats.hp * 2, 100)
+    lost = battle._fixed_hp_damage(target, amount, stack["source_id"], "status.bleed", caused_by=[tick])
+    source = battle.units.get(stack["source_id"])
+    if source is not None:
+        battle._siphon(source, lost, tick)
+    return True
+
+
+def end_slow_fast(battle, value):
+    cdef FastUnitState unit
+    if not isinstance(value, FastUnitState):
+        return False
+    unit = <FastUnitState>value
+    for effect in list(unit.slows):
+        effect["remaining_turns"] -= 1
+        battle._emit("status.ticked", effect["mechanic_id"], effect["source_id"],
+                   unit.spec.unit_id, ["domain.status", "effect.debuff", "effect.slow"],
+                   amount={"remaining": effect["remaining_turns"], "unit": "target_turns"})
+        if effect["remaining_turns"] == 0:
+            unit.slows.remove(effect)
+            battle._emit("status.expired", effect["mechanic_id"], effect["source_id"],
+                       unit.spec.unit_id, ["domain.status", "effect.debuff", "effect.slow"],
+                       amount={"reason": "duration_elapsed"})
+    return True
+
+
+def tick_timed_attack_boosts_fast(battle, value):
+    cdef FastUnitState unit
+    if not isinstance(value, FastUnitState):
+        return False
+    unit = <FastUnitState>value
+    for boost in list(unit.timed_attack_boosts):
+        if boost.applied_turn == battle.turn_counter:
+            continue
+        boost.remaining_turns -= 1
+        if boost.remaining_turns == 0:
+            before = unit.effective_attack
+            unit.timed_attack_boosts.remove(boost)
+            battle._emit("status.expired", "tsunade.thrash.attack_boost", boost.source_id,
+                       unit.spec.unit_id, ["domain.status", "effect.attack_boost"],
+                       amount={"reason": "duration_elapsed"},
+                       state_change={"field": "effective_attack", "before": before,
+                                     "after": unit.effective_attack},
+                       duration={"value": 2, "unit": "target_turns", "remaining": 0},
+                       effect_instance_id=boost.instance_id)
+    return True
+
+
+def tick_critical_boosts_fast(battle, value):
+    cdef FastUnitState unit
+    if not isinstance(value, FastUnitState):
+        return False
+    unit = <FastUnitState>value
+    for boost in list(unit.timed_critical_boosts):
+        if boost.applied_turn == battle.turn_counter:
+            continue
+        boost.remaining_turns -= 1
+        if not boost.remaining_turns:
+            unit.timed_critical_boosts.remove(boost)
+            battle._emit("status.expired", "dylan.basic_attack.critical_boost",
+                       unit.spec.unit_id, unit.spec.unit_id,
+                       ["domain.status", "effect.buff", "stat.critical_chance"],
+                       amount={"reason": "duration_elapsed"}, effect_instance_id=boost.instance_id)
+    return True
+
+
+def tick_lily_amplification_fast(battle, value):
+    cdef FastUnitState unit
+    if not isinstance(value, FastUnitState):
+        return False
+    unit = <FastUnitState>value
+    if (not unit.magical_amplification_turns
+            or unit.magical_amplification_applied_turn == battle.turn_counter):
+        return True
+    unit.magical_amplification_turns -= 1
+    if not unit.magical_amplification_turns:
+        battle._emit("status.expired", "lily.primordial_energy.amplification",
+                   unit.spec.unit_id, unit.spec.unit_id,
+                   ["domain.status", "effect.buff", "effect.amplification"],
+                   amount={"reason": "duration_elapsed"},
+                   effect_instance_id=unit.magical_amplification_instance)
+        unit.magical_amplification_instance = None
+    return True
+
+
+def tick_radiant_glow_fast(battle, value):
+    cdef FastUnitState target
+    if not isinstance(value, FastUnitState):
+        return False
+    target = <FastUnitState>value
+    tuning = engine.CHARACTER_TUNING["aurora"]
+    for source_id, glow in list(target.radiant_glow.items()):
+        if not target.alive:
+            break
+        tick = battle._emit("status.ticked", "aurora.radiant_glow", source_id, target.spec.unit_id,
+                          ["domain.status", "effect.dot", "trigger.turn_start"],
+                          amount={"stacks": glow["stacks"], "percent_per_stack": tuning["glow_percent"]},
+                          caused_by=[glow["instance_id"]])
+        amount = engine.round_ratio(target.spec.stats.hp * tuning["glow_percent"] * glow["stacks"], 100)
+        lost = battle._fixed_hp_damage(target, amount, source_id, "aurora.radiant_glow", caused_by=[tick])
+        source = battle.units.get(source_id)
+        if source is not None:
+            battle._siphon(source, lost, tick)
+        if not target.alive:
+            break
+        glow["remaining_turns"] -= 1
+        if glow["remaining_turns"] == 0:
+            del target.radiant_glow[source_id]
+            battle._emit("status.expired", "aurora.radiant_glow", source_id, target.spec.unit_id,
+                       ["domain.status", "effect.dot"], amount={"reason": "duration_elapsed"},
+                       caused_by=[tick], effect_instance_id=glow["instance_id"])
+    return True
+
+
+def tick_prismatic_field_fast(battle, value):
+    cdef FastUnitState actor
+    if not isinstance(value, FastUnitState):
+        return False
+    actor = <FastUnitState>value
+    if not actor.prismatic_field_turns or actor.prismatic_field_applied_turn == battle.turn_counter:
+        return True
+    actor.prismatic_field_turns -= 1
+    if actor.prismatic_field_turns:
+        return True
+    uid = actor.spec.unit_id
+    for ally_id in battle.formation[actor.spec.side]:
+        battle.units[ally_id].field_attack_bonuses.pop(uid, None)
+    battle._emit("status.expired", "aurora.prismatic_field", uid, uid,
+               ["domain.status", "effect.buff", "effect.attack_boost"],
+               amount={"reason": "duration_elapsed"})
+    return True
+
+
+def end_blood_effects_fast(battle, value):
+    """Advance active turn-end effects in the same order as the reference."""
+    cdef FastUnitState unit
+    if not isinstance(value, FastUnitState):
+        return False
+    unit = <FastUnitState>value
+    if unit.desolated_prison_turns and unit.desolated_prison_applied_turn != battle.turn_counter:
+        unit.desolated_prison_turns -= 1
+        if not unit.desolated_prison_turns:
+            battle._emit("status.expired", "shade.desolated_prison", unit.spec.unit_id, unit.spec.unit_id,
+                         ["domain.status", "effect.buff"], amount={"reason": "duration_elapsed"})
+    if unit.blood_pact_boosts:
+        tick_blood_pact_fast(battle, unit)
+    if unit.prismatic_field_turns:
+        tick_prismatic_field_fast(battle, unit)
+    if unit.magical_amplification_turns:
+        tick_lily_amplification_fast(battle, unit)
+    if unit.timed_attack_boosts:
+        tick_timed_attack_boosts_fast(battle, unit)
+    if unit.timed_critical_boosts:
+        tick_critical_boosts_fast(battle, unit)
+    if unit.taunts:
+        tick_taunts_fast(battle, unit)
+    if unit.reflect_effects:
+        tick_reflect_fast(battle, unit)
+    return True
