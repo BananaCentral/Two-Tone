@@ -17,7 +17,6 @@ from rune_combat import RuneCombatMixin
 LUNA_EXPOSED_MAX_STACKS = 2
 LUNA_EXPOSED_VULNERABILITY_PERCENT = CHARACTER_TUNING["luna"]["exposed_vulnerability"]
 LUNA_EXPOSED_DURATION = 2
-LOGAN_BLOOD_VITALITY_PERCENT = CHARACTER_TUNING["logan"]["vitality"]
 
 
 @lru_cache(maxsize=32768)
@@ -46,6 +45,8 @@ def penetrated_defenses(base_physical: int, base_magical: int, physical: int,
 @lru_cache(maxsize=32768)
 def defense_factor_for(attack: int, physical: int, magical: int,
                        damage_type: str, ignore_percent: int = 0) -> Fraction:
+    if damage_type == "mixed_true":
+        return (Fraction(1) + defense_factor_for(attack, physical, magical, "mixed", ignore_percent)) / 2
     if damage_type == "true" or attack == 0:
         return Fraction(1)
     if damage_type == "physical":
@@ -155,7 +156,7 @@ class UnitSpec:
                 self.penetration_percent + self.magical_penetration_percent)
         if self.ultimate_cost <= 0:
             raise ValueError("Ultimate cost must be positive")
-        if self.basic_damage_type not in {"physical", "magical", "mixed", "true"}:
+        if self.basic_damage_type not in {"physical", "magical", "mixed", "mixed_true", "true"}:
             raise ValueError("Unknown damage type")
         if self.basic_multiplier_quarters < 0:
             raise ValueError("Damage multiplier cannot be negative")
@@ -229,7 +230,6 @@ class UnitState:
     removed: bool = False
     stunned_turns: int = 0
     enhance_stacks: int = 0
-    pending_enhance_energy: int = 0
     follow_up_charges: int = 0
     next_basic_amplification_percent: int = 0
     basic_amplification_sources: list[dict[str, Any]] = field(default_factory=list)
@@ -246,11 +246,6 @@ class UnitState:
     shields: list[ShieldState] = field(default_factory=list)
     taunts: list[TauntState] = field(default_factory=list)
     reflect_effects: list[ReflectState] = field(default_factory=list)
-    blood_vitality_stacks: int = 0
-    blood_vitality_turns: int = 0
-    blood_vitality_base: int = 0
-    blood_vitality_hp: int = 0
-    blood_vitality_applied_turn: int = -1
 
     timed_attack_boosts: list[TimedAttackBoostState] = field(default_factory=list)
     magical_amplification_turns: int = 0
@@ -263,10 +258,16 @@ class UnitState:
     empowered_hydration_turns: int = 0
     fortified_percent: int = 0
     bleed_stacks: list[dict[str, Any]] = field(default_factory=list)
+    cosmic_veil_stacks: int = 0
+    radiant_glow: dict[str, dict[str, Any]] = field(default_factory=dict)
+    prismatic_field_turns: int = 0
+    prismatic_field_applied_turn: int = -1
+    field_attack_bonuses: dict[str, int] = field(default_factory=dict)
 
     @property
     def effective_attack(self) -> int:
-        boost = self.attack_boost_percent + sum(b.percent for b in self.timed_attack_boosts)
+        boost = (self.attack_boost_percent + sum(b.percent for b in self.timed_attack_boosts)
+                 + sum(self.field_attack_bonuses.values()))
         return round_ratio(self.spec.stats.attack * (100 + boost), 100)
 
     @property
@@ -332,6 +333,12 @@ def tsunade_spec(unit_id: str = "tsunade") -> UnitSpec:
     return UnitSpec(unit_id, "Tsunade", "ally", Stats(*CHARACTER_STATS["tsunade"]),
                     character="tsunade", basic_damage_type="physical",
                     basic_multiplier_quarters=CHARACTER_TUNING["tsunade"]["basic_quarters"])
+
+
+def aurora_spec(unit_id: str = "aurora") -> UnitSpec:
+    return UnitSpec(unit_id, "Aurora", "ally", Stats(*CHARACTER_STATS["aurora"]),
+                    character="aurora", ultimate_cost=CHARACTER_TUNING["aurora"]["ultimate_cost"],
+                    basic_damage_type="mixed_true", basic_multiplier_quarters=CHARACTER_TUNING["aurora"]["basic_quarters"])
 
 
 def angel_spec(unit_id: str = "angel") -> UnitSpec:
@@ -402,6 +409,7 @@ class _BattleCore:
             self.units[spec.unit_id] = UnitState(
                 spec=spec, current_hp=spec.stats.hp, energy=energy,
                 follow_up_charges=5 if spec.character == "soul" else 0,
+                cosmic_veil_stacks=CHARACTER_TUNING["aurora"]["veil_stacks"] if spec.character == "aurora" else 0,
                 speed_boost_percent=spec.starting_speed_boost_percent,
                 fortified_percent=spec.starting_fortified_percent)
         self.events: list[dict[str, Any]] = []
@@ -431,6 +439,10 @@ class _BattleCore:
                    ["domain.turn_order", "trigger.cycle_start"],
                    amount={"cycle_number": 1})
         for spec in ally_specs:
+            if spec.character == "aurora":
+                self._emit("passive.active", "aurora.cosmic_veil", spec.unit_id, spec.unit_id,
+                           ["trigger.passive", "domain.resource"],
+                           amount={"cosmic_veil_stacks": self.units[spec.unit_id].cosmic_veil_stacks})
             if spec.character == "tsunade":
                 self._momentum(self.units[spec.unit_id], 1, battle_started, "battle_start", percent=25)
             if spec.character == "lily" and "lily.diminishing_light" not in spec.disabled_mechanics:
@@ -543,8 +555,9 @@ class _BattleCore:
                     "shield_sources": [vars(shield).copy() for shield in unit.shields],
                     "taunts": [vars(taunt).copy() for taunt in unit.taunts],
                     "reflect_sources": [vars(effect).copy() for effect in unit.reflect_effects],
-                    "blood_vitality_stacks": unit.blood_vitality_stacks,
-                    "blood_vitality_turns": unit.blood_vitality_turns,
+                    "cosmic_veil_stacks": unit.cosmic_veil_stacks,
+                    "radiant_glow": {k: v.copy() for k, v in unit.radiant_glow.items()},
+                    "prismatic_field_turns": unit.prismatic_field_turns,
                     "tidal_wave_mode": unit.tidal_wave_mode + 1,
                     "empowered_hydration_turns": unit.empowered_hydration_turns,
                     "slows": [effect.copy() for effect in unit.slows],
@@ -917,8 +930,7 @@ class _BattleCore:
         if not target.current_hp:
             self._emit("unit.knocked_out" if target.downed else "unit.removed", mechanic_id,
                        source_id, target.spec.unit_id, ["domain.health", "effect.knockout"])
-            if target.removed:
-                self._remove_source_taunts(target)
+            self._remove_source_taunts(target)
         return applied
 
     def apply_echo(self, source_id: str, damage_event_ids: list[str], percent: int) -> None:
@@ -1163,27 +1175,6 @@ class _BattleCore:
                                  "after": new_current}, caused_by=[event_id])
         return new_max, new_current
 
-    def _blood_vitality(self, actor: UnitState) -> None:
-        before = actor.blood_vitality_stacks
-        if before == 0:
-            actor.blood_vitality_base = actor.spec.stats.hp
-        actor.blood_vitality_stacks = min(5, before + 1)
-        total_percent = LOGAN_BLOOD_VITALITY_PERCENT * actor.blood_vitality_stacks
-        new_bonus = round_ratio(actor.blood_vitality_base * total_percent, 100)
-        new_max = actor.spec.stats.hp - actor.blood_vitality_hp + new_bonus
-        actor.blood_vitality_hp = new_bonus
-        actor.blood_vitality_turns = 2
-        actor.blood_vitality_applied_turn = (
-            self.turn_counter if self.active_actor_id == actor.spec.unit_id else -1)
-        self._set_max_hp(actor, new_max, actor.spec.unit_id, total_percent)
-        self._emit("status.refreshed" if before else "status.applied",
-                   "logan.blood_thirst", actor.spec.unit_id, actor.spec.unit_id,
-                   ["domain.status", "effect.buff", "effect.vitality"],
-                   amount={"stacks": actor.blood_vitality_stacks, "duration": 2},
-                   state_change={"field": "blood_vitality_stacks", "before": before,
-                                 "after": actor.blood_vitality_stacks},
-                   duration={"value": 2, "unit": "owner_turns", "remaining": 2})
-
     def _tsunade_roll(self, actor: UnitState, mechanic: str, chance: int,
                       target_id: str | None = None) -> tuple[bool, str]:
         chance = round_percent(chance)
@@ -1301,26 +1292,11 @@ class _BattleCore:
             unit.magical_amplification_instance = None
 
     def _end_blood_effects(self, unit: UnitState) -> None:
+        self._tick_prismatic_field(unit)
         self._tick_lily_amplification(unit)
         self._tick_timed_attack_boosts(unit)
         self._tick_taunts(unit)
         self._tick_reflect(unit)
-        if not unit.blood_vitality_turns or unit.blood_vitality_applied_turn == self.turn_counter:
-            return
-        unit.blood_vitality_turns -= 1
-        if unit.blood_vitality_turns == 0:
-            before = unit.blood_vitality_stacks
-            self._set_max_hp(unit, max(1, unit.spec.stats.hp - unit.blood_vitality_hp),
-                             unit.spec.unit_id, 0)
-            unit.blood_vitality_stacks = 0
-            unit.blood_vitality_hp = 0
-            unit.blood_vitality_base = 0
-            self._emit("status.expired", "logan.blood_thirst", unit.spec.unit_id,
-                       unit.spec.unit_id, ["domain.status", "effect.vitality"],
-                       amount={"reason": "duration_elapsed"},
-                       state_change={"field": "blood_vitality_stacks",
-                                     "before": before, "after": 0})
-
     def ready_turns(self) -> list[str]:
         """Advance the exact speed timeline and return all tied ready units."""
         if self.active_actor_id is not None:
@@ -1366,6 +1342,8 @@ class _BattleCore:
         self.turn_counter += 1
         self._tick_marks(unit)
         self._tick_bleed(unit)
+        if unit.alive:
+            self._tick_radiant_glow(unit)
         if not unit.alive:
             unit.action_progress -= 1
             self._emit("turn.ended", "status.bleed", unit_id, unit_id,
@@ -1567,6 +1545,9 @@ class _BattleCore:
             elif actor.spec.character == "logan" and self.skill_points >= 1 and self._can_blood_shield(actor):
                 actions.append({"action": "blood_shield", "skill_point_cost": 1,
                                 "hp_cost": round_ratio(actor.spec.stats.hp, 5)})
+            elif actor.spec.character == "aurora" and (actor.cosmic_veil_stacks or self.skill_points >= 1):
+                actions.append({"action": "radiant_glow", "skill_point_cost": 0 if actor.cosmic_veil_stacks else 1,
+                                "targets": self._living_ids("enemy")})
             elif actor.spec.character == "angel" and self.skill_points >= 1:
                 actions.append({"action": "tidal_wave", "skill_point_cost": 1,
                                 "mode": actor.tidal_wave_mode + 1,
@@ -1590,6 +1571,8 @@ class _BattleCore:
             elif actor.spec.character == "logan":
                 actions.append({"action": "blood_thirst",
                                 "targets": self._living_ids("enemy")})
+            elif actor.spec.character == "aurora":
+                actions.append({"action": "prismatic_field"})
             elif actor.spec.character == "angel":
                 actions.append({"action": "monsoon_spring", "targets": [
                     uid for uid in self._living_ids("ally") if uid != actor_id]})
@@ -1597,11 +1580,11 @@ class _BattleCore:
 
     def act(self, actor_id: str, action: str, target_id: str | None = None) -> None:
         actor = self.units[actor_id]
-        if action in {"lethal_slash", "investment_ultimate", "ambush", "meteor_shower", "blood_thirst", "thrash", "primordial_energy", "monsoon_spring"}:
+        if action in {"lethal_slash", "investment_ultimate", "ambush", "meteor_shower", "blood_thirst", "thrash", "primordial_energy", "monsoon_spring", "prismatic_field"}:
             expected = {"soul": "lethal_slash", "dawn": "investment_ultimate",
                         "dylan": "ambush", "luna": "meteor_shower",
                         "logan": "blood_thirst", "tsunade": "thrash", "lily": "primordial_energy",
-                        "angel": "monsoon_spring"}.get(actor.spec.character)
+                        "angel": "monsoon_spring", "aurora": "prismatic_field"}.get(actor.spec.character)
             if action != expected:
                 raise ValueError("Ultimate does not belong to this unit")
             self._ultimate(actor, target_id)
@@ -1639,6 +1622,9 @@ class _BattleCore:
         elif action == "blood_shield" and actor.spec.character == "logan":
             self._blood_shield(actor)
             self.end_turn()
+        elif action == "radiant_glow" and actor.spec.character == "aurora":
+            self._radiant_glow(actor)
+            self.end_turn()
         elif action == "tidal_wave" and actor.spec.character == "angel":
             self._tidal_wave(actor, target_id)
             self.end_turn()
@@ -1653,24 +1639,22 @@ class _BattleCore:
             self._attack(actor, targets, "true", quarters,
                          mechanic_id="soul.basic_attack", distribution="full",
                          target_shape="single" if n < 3 else "blast" if n < 5 else "aoe")
-            pending = actor.pending_enhance_energy
             self._consume_basic_buff(actor)
             if n:
                 self._emit("resource.changed", "soul.basic_attack", actor.spec.unit_id,
                            actor.spec.unit_id, ["domain.resource", "effect.buff"],
                            amount={"resource": "enhance_stacks", "spent": n},
                            state_change={"field": "enhance_stacks", "before": n, "after": 0})
-            if pending:
-                self._emit("resource.changed", "soul.basic_attack", actor.spec.unit_id,
-                           actor.spec.unit_id, ["domain.resource"],
-                           amount={"resource": "pending_enhance_energy", "spent": pending},
-                           state_change={"field": "pending_enhance_energy",
-                                         "before": pending, "after": 0})
             actor.enhance_stacks = 0
-            actor.pending_enhance_energy = 0
             actor.next_basic_amplification_percent = 0
-            self._change_energy(actor, 10 + pending, "soul.basic_attack")
+            self._change_energy(actor, 10, "soul.basic_attack")
             self._change_sp(1, "soul.basic_attack", actor.spec.unit_id)
+        elif actor.spec.character == "aurora":
+            self._attack(actor, self._living_ids("enemy"), "mixed_true", CHARACTER_TUNING["aurora"]["basic_quarters"],
+                         mechanic_id="aurora.basic_attack", distribution="full", target_shape="aoe")
+            self._consume_basic_buff(actor)
+            self._change_energy(actor, 10, "aurora.basic_attack")
+            self._change_sp(1, "aurora.basic_attack", actor.spec.unit_id)
         elif actor.spec.character == "angel":
             targets = self._selected_targets(actor, "enemy", target_id)
             action = self._attack(actor, targets, "magical", CHARACTER_TUNING["angel"]["basic_quarters"],
@@ -1916,14 +1900,12 @@ class _BattleCore:
                                 amount={"outcome": "applied"})
         self._change_sp(-1, "soul.enhance", actor.spec.unit_id)
         actor.enhance_stacks += 1
-        actor.pending_enhance_energy += 20
         self._emit("resource.changed", "soul.enhance", actor.spec.unit_id,
                    actor.spec.unit_id, ["domain.resource", "effect.buff"],
-                   amount={"resource": "enhance_stacks", "gained": 1,
-                           "pending_energy_added": 20},
-                   state_change={"enhance_stacks": actor.enhance_stacks,
-                                 "pending_enhance_energy": actor.pending_enhance_energy},
+                   amount={"resource": "enhance_stacks", "gained": 1},
+                   state_change={"enhance_stacks": actor.enhance_stacks},
                    caused_by=[action_id])
+        self._change_energy(actor, 20, "soul.enhance", caused_by=[action_id])
 
     def _sponsor(self, actor: UnitState, target_id: str) -> None:
         if self.skill_points < 1:
@@ -1961,6 +1943,156 @@ class _BattleCore:
                    ["domain.status"], state_change={"field": "tidal_wave_mode",
                                                    "before": mode + 1, "after": actor.tidal_wave_mode + 1})
         self._change_energy(actor, 20, "angel.tidal_wave")
+
+    def _radiant_glow(self, actor: UnitState) -> None:
+        targets = self._living_ids("enemy")
+        if not targets:
+            raise ValueError("Radiant Glow requires a living enemy")
+        tuning = CHARACTER_TUNING["aurora"]
+        uid = actor.spec.unit_id
+        if actor.cosmic_veil_stacks:
+            before = actor.cosmic_veil_stacks
+            actor.cosmic_veil_stacks -= 1
+            self._emit("resource.changed", "aurora.cosmic_veil", uid, uid,
+                       ["domain.resource", "action.skill"],
+                       amount={"resource": "cosmic_veil_stacks", "spent": 1},
+                       state_change={"field": "cosmic_veil_stacks", "before": before,
+                                     "after": actor.cosmic_veil_stacks})
+        elif self.skill_points >= 1:
+            self._change_sp(-1, "aurora.radiant_glow", uid)
+        else:
+            raise ValueError("Radiant Glow requires a Skill Point or Cosmic Veil")
+        action = self._emit("action.resolved", "aurora.radiant_glow", uid, None,
+                            ["trigger.action", "action.skill", "effect.dot", "target.aoe"],
+                            amount={"outcome": "applied"})
+        for target_id in targets:
+            target = self.units[target_id]
+            previous = target.radiant_glow.get(uid)
+            before = previous["stacks"] if previous else 0
+            stacks = min(tuning["glow_max"], before + 1)
+            instance = self._emit("status.refreshed" if previous else "status.applied",
+                                  "aurora.radiant_glow", uid, target_id,
+                                  ["domain.status", "effect.dot", "target.enemy"],
+                                  amount={"stacks": stacks, "percent_per_stack": tuning["glow_percent"]},
+                                  state_change={"field": "radiant_glow_stacks", "before": before, "after": stacks},
+                                  duration={"value": tuning["glow_turns"], "unit": "target_turns",
+                                            "tick_at": "turn_start", "remaining": tuning["glow_turns"]},
+                                  caused_by=[action])
+            target.radiant_glow[uid] = {"stacks": stacks, "remaining_turns": tuning["glow_turns"],
+                                        "instance_id": instance}
+        self._change_energy(actor, 20, "aurora.radiant_glow")
+
+    def _tick_radiant_glow(self, target: UnitState) -> None:
+        tuning = CHARACTER_TUNING["aurora"]
+        for source_id, glow in list(target.radiant_glow.items()):
+            if not target.alive:
+                break
+            tick = self._emit("status.ticked", "aurora.radiant_glow", source_id, target.spec.unit_id,
+                              ["domain.status", "effect.dot", "trigger.turn_start"],
+                              amount={"stacks": glow["stacks"], "percent_per_stack": tuning["glow_percent"]},
+                              caused_by=[glow["instance_id"]])
+            amount = round_ratio(target.spec.stats.hp * tuning["glow_percent"] * glow["stacks"], 100)
+            lost = self._fixed_hp_damage(target, amount, source_id, "aurora.radiant_glow", caused_by=[tick])
+            source = self.units.get(source_id)
+            if source is not None:
+                self._siphon(source, lost, tick)
+            if not target.alive:
+                break
+            glow["remaining_turns"] -= 1
+            if glow["remaining_turns"] == 0:
+                del target.radiant_glow[source_id]
+                self._emit("status.expired", "aurora.radiant_glow", source_id, target.spec.unit_id,
+                           ["domain.status", "effect.dot"], amount={"reason": "duration_elapsed"},
+                           caused_by=[tick], effect_instance_id=glow["instance_id"])
+
+    def _transfer_radiant_glow(self, target: UnitState) -> None:
+        if not target.radiant_glow:
+            return
+        formation = self.formation[target.spec.side]
+        index = formation.index(target.spec.unit_id)
+        next_id = next((formation[(index + offset) % len(formation)]
+                        for offset in range(1, len(formation))
+                        if self.units[formation[(index + offset) % len(formation)]].alive), None)
+        effects = list(target.radiant_glow.items())
+        target.radiant_glow.clear()
+        if next_id is None:
+            return
+        recipient = self.units[next_id]
+        for source_id, glow in effects:
+            transferred = round_ratio(glow["stacks"], 2)
+            existing = recipient.radiant_glow.get(source_id)
+            stacks = min(CHARACTER_TUNING["aurora"]["glow_max"],
+                         transferred + (existing["stacks"] if existing else 0))
+            remaining = max(glow["remaining_turns"], existing["remaining_turns"] if existing else 0)
+            instance = self._emit("status.transferred", "aurora.radiant_glow", source_id, next_id,
+                                  ["domain.status", "effect.dot", "trigger.reaction"],
+                                  amount={"from": target.spec.unit_id, "transferred_stacks": transferred,
+                                          "stacks": stacks, "remaining_turns": remaining},
+                                  caused_by=[glow["instance_id"]])
+            recipient.radiant_glow[source_id] = {"stacks": stacks, "remaining_turns": remaining,
+                                                   "instance_id": instance}
+
+    def _prismatic_field(self, actor: UnitState) -> None:
+        tuning = CHARACTER_TUNING["aurora"]
+        uid = actor.spec.unit_id
+        self._change_energy(actor, -actor.spec.ultimate_cost, "aurora.prismatic_field")
+        before = actor.cosmic_veil_stacks
+        actor.cosmic_veil_stacks = tuning["veil_stacks"]
+        self._emit("resource.changed", "aurora.cosmic_veil", uid, uid, ["domain.resource"],
+                   amount={"resource": "cosmic_veil_stacks"},
+                   state_change={"field": "cosmic_veil_stacks", "before": before,
+                                 "after": actor.cosmic_veil_stacks})
+        actor.prismatic_field_turns = tuning["field_turns"]
+        actor.prismatic_field_applied_turn = self.turn_counter if self.active_actor_id == uid else -1
+        for ally_id in self.formation[actor.spec.side]:
+            self.units[ally_id].field_attack_bonuses[uid] = tuning["field_attack"]
+        action = self._emit("action.resolved", "aurora.prismatic_field", uid, None,
+                            ["trigger.action", "action.ultimate"], amount={"outcome": "applied"})
+        event = self._emit("status.applied", "aurora.prismatic_field", uid, uid,
+                           ["domain.status", "action.ultimate", "effect.buff", "effect.attack_boost", "target.team"],
+                           amount={"attack_percent": tuning["field_attack"]},
+                           duration={"value": tuning["field_turns"], "unit": "source_turns",
+                                     "tick_at": "turn_end", "remaining": tuning["field_turns"]},
+                           caused_by=[action])
+        self._aurora_advance(actor, event, "ultimate")
+
+    def _aurora_advance(self, actor: UnitState, cause: str, reason: str) -> None:
+        if not actor.alive:
+            return
+        percent = CHARACTER_TUNING["aurora"]["advance"]
+        before = actor.action_progress
+        actor.action_progress += Fraction(percent, 100)
+        uid = actor.spec.unit_id
+        self._emit("turn.progress_changed", "aurora.prismatic_field", uid, uid,
+                   ["domain.turn_order", "effect.action_advance", "target.self"],
+                   amount={"action_advance_percent": percent, "reason": reason},
+                   state_change={"field": "action_progress", "before": str(before),
+                                 "after": str(actor.action_progress)}, caused_by=[cause])
+        if before < 1 <= actor.action_progress:
+            self._emit("turn.ready", "aurora.prismatic_field", uid, uid,
+                       ["domain.turn_order", "trigger.action_advance"],
+                       amount={"action_progress": str(actor.action_progress)}, caused_by=[cause])
+
+    def _trigger_prismatic_field(self, attacker: UnitState, cause: str) -> None:
+        if not attacker.alive:
+            return
+        for uid in self.formation[attacker.spec.side]:
+            source = self.units[uid]
+            if uid != attacker.spec.unit_id and source.alive and source.prismatic_field_turns:
+                self._aurora_advance(source, cause, "ally_attack")
+
+    def _tick_prismatic_field(self, actor: UnitState) -> None:
+        if not actor.prismatic_field_turns or actor.prismatic_field_applied_turn == self.turn_counter:
+            return
+        actor.prismatic_field_turns -= 1
+        if actor.prismatic_field_turns:
+            return
+        uid = actor.spec.unit_id
+        for ally_id in self.formation[actor.spec.side]:
+            self.units[ally_id].field_attack_bonuses.pop(uid, None)
+        self._emit("status.expired", "aurora.prismatic_field", uid, uid,
+                   ["domain.status", "effect.buff", "effect.attack_boost"],
+                   amount={"reason": "duration_elapsed"})
 
     def _monsoon_spring(self, actor: UnitState) -> None:
         targets = [uid for uid in self._living_ids("ally") if uid != actor.spec.unit_id]
@@ -2090,6 +2222,8 @@ class _BattleCore:
                            ["domain.turn_order", "trigger.action_advance"],
                            amount={"action_progress": f"{actor.action_progress.numerator}/{actor.action_progress.denominator}"},
                            caused_by=[action_id])
+        elif actor.spec.character == "aurora":
+            self._prismatic_field(actor)
         elif actor.spec.character == "angel":
             self._monsoon_spring(actor)
         elif actor.spec.character == "lily":
@@ -2120,7 +2254,6 @@ class _BattleCore:
                                   mechanic_id="logan.blood_thirst", distribution="full",
                                   target_shape="aoe")
             if actor.alive:
-                self._blood_vitality(actor)
                 if "logan.blood_thirst.taunt" not in actor.spec.disabled_mechanics:
                     for uid in self._living_ids("enemy"):
                         self.apply_taunt(uid, CHARACTER_TUNING["logan"]["taunt"], CHARACTER_TUNING["logan"]["taunt_turns"], actor.spec.unit_id, refresh=True,
@@ -2285,8 +2418,7 @@ class _BattleCore:
             if knockout:
                 self._emit(knockout, mechanic_id, actor.spec.unit_id, target.spec.unit_id,
                            ["domain.health", "effect.knockout"], caused_by=[action_id])
-                if target.removed:
-                    self._remove_source_taunts(target)
+                self._remove_source_taunts(target)
             if actor.spec.character == "dylan" and target.spec.side == "enemy":
                 self._resolve_lethality(actor, target, had_lethality_mark, action_id)
             affected.append(target.spec.unit_id)
@@ -2325,9 +2457,19 @@ class _BattleCore:
             target = self.units[uid]
             if target.spec.character == "tsunade" and target.spec.side != actor.spec.side:
                 self._momentum(target, 1, action_id, "attacked_by_entity", percent=10)
+        self._trigger_prismatic_field(actor, action_id)
         return action_id
 
     def _remove_source_taunts(self, source: UnitState) -> None:
+        if source.removed:
+            self._transfer_radiant_glow(source)
+        if source.prismatic_field_turns:
+            source.prismatic_field_turns = 0
+            for uid in self.formation[source.spec.side]:
+                self.units[uid].field_attack_bonuses.pop(source.spec.unit_id, None)
+            self._emit("status.expired", "aurora.prismatic_field", source.spec.unit_id,
+                       source.spec.unit_id, ["domain.status", "effect.buff", "effect.attack_boost"],
+                       amount={"reason": "source_unavailable"})
         for unit in self.units.values():
             for taunt in list(unit.taunts):
                 if taunt.source_id == source.spec.unit_id:
@@ -2363,7 +2505,8 @@ class _BattleCore:
                           damage_events: list[str]) -> None:
         owners = {self.units[uid].ricochet_owner_id for uid, _ in source_damage
                   if self.units[uid].marks.get("ricochet", 0) > 0}
-        for owner_id in sorted(owner for owner in owners if owner is not None):
+        for owner_id in sorted(owner for owner in owners
+                               if owner is not None and owner != actor.spec.unit_id):
             self._resolve_owned_ricochet(self.units[owner_id], source_damage,
                                         damage_type, caused_by, damage_events)
 
@@ -2435,8 +2578,7 @@ class _BattleCore:
                            target.spec.unit_id,
                            ["domain.health", "effect.knockout"],
                            caused_by=[reaction_id])
-                if target.removed:
-                    self._remove_source_taunts(target)
+                self._remove_source_taunts(target)
         self._siphon(actor, total_hp_lost, reaction_id)
 
     def _resolve_lethality(self, actor: UnitState, target: UnitState,

@@ -2,9 +2,9 @@
 
 ## Base stats
 
-| HP | Attack | Physical Defense | Magical Defense | Speed |
-|---:|---:|---:|---:|---:|
-| 150 | 25 | 5 | 3 | 5 |
+| HP | Attack | Critical Chance | Physical Defense | Magical Defense | Speed |
+|---:|---:|---:|---:|---:|---:|
+| 150 | 25 | 10% | 5 | 3 | 5 |
 
 ## Passive — Momentum
 

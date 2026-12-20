@@ -32,10 +32,11 @@ class UnifiedBalanceTests(unittest.TestCase):
     def test_shared_pool_rates_every_appearance(self):
         contexts = formation_contexts()
         teams = {team for group in contexts.values() for team in group}
-        self.assertEqual(len(teams), 10)
-        self.assertEqual(sorted(map(len, contexts.values())), [5] * 8)
+        from math import ceil
+        self.assertEqual(len(teams), ceil(5 * len(contexts) / 4))
         appearances = Counter(name for team in teams for name in team)
-        self.assertEqual(sorted(appearances.values()), [5] * 8)
+        self.assertEqual(set(appearances), set(contexts))
+        self.assertTrue(all(5 <= count <= 6 for count in appearances.values()))
         for name, group in contexts.items():
             self.assertEqual(set(group), {team for team in teams if name in team})
 

@@ -16,9 +16,10 @@ Soul is an ally whose Skill builds a damage increase for their next Basic Attack
 | Physical Defense | 4 | 100 |
 | Magical Defense | 4 | 100 |
 | Speed | 20 | 100 |
-| **Total** |  | **500** |
+| Critical Chance | 100 | 100 |
+| **Total** |  | **600** |
 
-Soul uses the baseline allocation for each stat and meets the 500-point Stat Budget Standard.
+Soul uses the baseline allocation for each stat and meets the 600-point Stat Budget Standard.
 
 ## Passive — Follow Up
 
@@ -41,7 +42,7 @@ At Soul's base Attack of 20, one Follow Up has 5 total damage before any distrib
 
 Soul deals True damage to one enemy at a base multiplier of 0.75. At base Attack, this is 15 damage before other modifiers.
 
-The Basic Attack grants 10 Ultimate energy and 1 shared Skill Point by default. It also applies all pending energy from Enhance. Energy gains follow the Skills, Ultimates, and Stun Standard, including the default energy cap.
+The Basic Attack grants 10 Ultimate energy and 1 shared Skill Point by default.  Energy gains follow the Skills, Ultimates, and Stun Standard, including the default energy cap.
 
 ### Enhance thresholds
 
@@ -55,7 +56,7 @@ Enhance activations increase this Basic Attack's damage and can change its targe
 | 3–4 | Blast | 3.00–3.75 |
 | 5 or more | AoE | 4.50 or greater |
 
-Each activation adds 100% Basic Attack damage. Percentage increases stack additively under the Value Standard. If `n` is the number of Enhance activations since Soul's previous Basic Attack:
+Each activation immediately restores 20 Energy and adds 100% Basic Attack damage. Percentage increases stack additively under the Value Standard. If `n` is the number of Enhance activations since Soul's previous Basic Attack:
 
 ```text
 effective_multiplier = 0.75 × (100 + 100 × n) ÷ 100
@@ -63,7 +64,7 @@ effective_multiplier = 0.75 × (100 + 100 × n) ÷ 100
 
 The damage multiplier is resolved using the Value Standard's rounding rules. Basic Attack damage is then calculated using the Damage Type Standard.
 
-After Soul uses Basic Attack, its accumulated Enhance activations and the associated pending Enhance energy are cleared. Enhance used afterward begins building the next Basic Attack.
+After Soul uses Basic Attack, its accumulated Enhance activations are cleared. Enhance used afterward begins building the next Basic Attack.
 
 ## Skill — Enhance
 

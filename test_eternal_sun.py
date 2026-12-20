@@ -36,22 +36,22 @@ class EternalSunTests(unittest.TestCase):
         self.assertEqual(b.rune_state("soul")["eternal_sun"]["cooldown"], 0)
         self.begin(b)
         b.act("soul", "enhance")
-        self.assertEqual(soul.energy, 60)  # 50 + 10
+        self.assertEqual(soul.energy, 80)  # 50 + 20 Enhance + 10 Eternal Sun
         self.assertEqual(b.rune_state("soul")["eternal_sun"]["cooldown"], 1)
         b.end_turn()
         self.begin(b)
         b.act("soul", "basic", "enemy")
-        self.assertEqual(soul.energy, 90)  # Basic releases the pending Enhance refund.
+        self.assertEqual(soul.energy, 90)
 
     def test_skill_and_free_repeated_skill(self):
         b = self.battle(pieces=2)
         self.begin(b)
         b.act("soul", "enhance")
-        self.assertEqual(b.units["soul"].energy, 45)  # 40 + 5
+        self.assertEqual(b.units["soul"].energy, 65)  # 40 + 20 Enhance + 5 Eternal Sun
         b.act("soul", "enhance")
-        self.assertEqual(b.units["soul"].energy, 45)
+        self.assertEqual(b.units["soul"].energy, 85)
         b.act("soul", "basic", "enemy")
-        self.assertEqual(b.units["soul"].energy, 95)  # Basic releases both pending Enhance refunds.
+        self.assertEqual(b.units["soul"].energy, 95)
 
     def test_ultimate_does_not_trigger_energy_or_cooldown(self):
         b = self.battle()

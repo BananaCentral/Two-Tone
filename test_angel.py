@@ -1,7 +1,7 @@
 import unittest
 
 from enemy_controller import Phase1Battle, phase1_enemies
-from two_tone import angel_spec, dawn_spec, soul_spec
+from two_tone import Stats, angel_spec, dawn_spec, soul_spec
 from rating_report import CHARACTER_FACTORIES
 from runes import Rune, equip_runes
 
@@ -18,7 +18,7 @@ class AngelTests(unittest.TestCase):
     def test_stats_and_hydration(self):
         b = self.battle()
         a = b.units["angel"]
-        self.assertEqual(CHARACTER_FACTORIES["angel"]().stats.hp, 125)
+        self.assertEqual(CHARACTER_FACTORIES["angel"]().stats, Stats(125, 20, 3, 3, 25, 10))
         a.current_hp = 50
         self.start(b)
         self.assertEqual(a.current_hp, 56)
@@ -68,7 +68,7 @@ class AngelTests(unittest.TestCase):
         b.act("angel", "monsoon_spring")
         self.assertEqual(a.current_hp, 60)
         self.assertEqual(a.energy, 0)
-        self.assertEqual(b.units["dawn"].current_hp, 50)
+        self.assertEqual(b.units["dawn"].current_hp, 60)
         self.assertEqual(b.units["soul"].current_hp, 50)
         drain = next(e for e in b.events if e["mechanic_id"] == "angel.monsoon_spring"
                      and e["event_type"] == "health.drain")

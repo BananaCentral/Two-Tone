@@ -15,9 +15,95 @@ FULL_TEST_SEEDS = tuple(range(20))
 DEFAULT_REPORT = Path(__file__).parent / "Reports/phase1-unified-balance.json"
 
 
+def _linear_pool(roster, ranked, target):
+    """Solve the larger exact team selection problem with SciPy when available."""
+    try:
+        import numpy as np
+        from scipy.optimize import Bounds, LinearConstraint, milp
+    except ImportError:
+        return None
+    team_count = ceil(target * len(roster) / 4)
+    if not ranked:
+        return ()
+    incidence = np.array([[int(name in team) for team, _ in ranked] for name in roster])
+    matrix = np.vstack((incidence, np.ones(len(ranked))))
+    lower = np.array([target] * len(roster) + [team_count])
+    upper = np.array([target + 1] * len(roster) + [team_count])
+    result = milp(c=-np.array([score for _, score in ranked], dtype=float),
+                  integrality=np.ones(len(ranked)), bounds=Bounds(0, 1),
+                  constraints=LinearConstraint(matrix, lower, upper),
+                  options={"mip_rel_gap": 0})
+    if result.status == 2:
+        return ()
+    if not result.success:
+        return None
+    return tuple(team for (team, _), selected in zip(ranked, result.x) if selected > 0.5)
+
+
+def _search_pool(roster, ranked, target):
+    """Exact branch-and-bound search for larger rosters."""
+    slots = target * len(roster)
+    team_count = ceil(slots / 4)
+    extra = team_count * 4 - slots
+    indexes = {name: i for i, name in enumerate(roster)}
+    ordered = sorted(enumerate(ranked), key=lambda item: (-item[1][1], item[0]))
+    teams = [tuple(indexes[n] for n in row[0]) for _, row in ordered]
+    scores = [row[1] for _, row in ordered]
+    size = len(teams)
+    prefix = [0]
+    for score in scores:
+        prefix.append(prefix[-1] + score)
+    suffix = [[0] * len(roster) for _ in range(size + 1)]
+    for pos in range(size - 1, -1, -1):
+        suffix[pos] = suffix[pos + 1].copy()
+        for member in teams[pos]:
+            suffix[pos][member] += 1
+    counts = [0] * len(roster)
+    best_score = None
+    best = ()
+    seen = {}
+
+    def search(pos, chosen, score, overflow):
+        nonlocal best_score, best
+        needed = team_count - len(chosen)
+        if not needed:
+            if min(counts) >= target and (best_score is None or score > best_score):
+                best_score, best = score, tuple(chosen)
+            return
+        if size - pos < needed:
+            return
+        if best_score is not None and score + prefix[pos + needed] - prefix[pos] <= best_score:
+            return
+        if any(counts[i] + suffix[pos][i] < target for i in range(len(roster))):
+            return
+        key = (pos, tuple(counts))
+        if seen.get(key, float("-inf")) >= score:
+            return
+        seen[key] = score
+        members = teams[pos]
+        new_overflow = overflow + sum(counts[i] >= target for i in members)
+        if new_overflow <= extra and all(counts[i] < target + 1 for i in members):
+            for i in members:
+                counts[i] += 1
+            chosen.append(ordered[pos][0])
+            search(pos + 1, chosen, score + scores[pos], new_overflow)
+            chosen.pop()
+            for i in members:
+                counts[i] -= 1
+        search(pos + 1, chosen, score, overflow)
+
+    search(0, [], 0, 0)
+    return tuple(ranked[i][0] for i in sorted(best))
+
+
 @lru_cache(maxsize=32)
 def _optimal_pool(roster, ranked, target):
     """Choose the fewest teams covering the target, maximizing total synergy."""
+    if len(roster) >= 9:
+        solution = _linear_pool(roster, ranked, target)
+        if solution is not None:
+            return solution
+        return _search_pool(roster, ranked, target)
     slots = target * len(roster)
     team_count = ceil(slots / 4)
     extra = team_count * 4 - slots

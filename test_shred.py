@@ -24,7 +24,7 @@ class ShredTests(unittest.TestCase):
 
     def test_damage_types_and_ignore(self):
         b = self.battle()
-        target, attacker = b.units["target"], b.units["dawn"]
+        target, attacker = b.units["target"], b.units["dylan"]
         b.apply_shred("target", 50, 2, "dylan", kind="physical")
         expected = {"physical": 25, "magical": 24, "mixed": 25, "true": 30}
         for kind, damage in expected.items():
@@ -39,7 +39,7 @@ class ShredTests(unittest.TestCase):
         b._attack(b.units["dylan"], ["target"], "physical", 4,
                   mechanic_id="test.attack", distribution="full", trigger_follow_up=False)
         hit = [e for e in b.events if e["event_type"] == "health.damage"][-1]
-        self.assertEqual(hit["amount"]["applied"], 30)
+        self.assertEqual(hit["amount"]["applied"], 25)
         self.assertEqual(b.units["target"].shred_effects[0].source_id, "dawn")
 
     def test_invalid_shred(self):

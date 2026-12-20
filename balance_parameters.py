@@ -6,13 +6,14 @@ Shared combat rules and code changes still invalidate the wider cache.
 
 CHARACTER_STATS = {
     "soul": (100, 20, 4, 4, 20, 10),
-    "dawn": (50, 30, 2, 6, 20, 10),
-    "dylan": (50, 35, 2, 2, 35, 10),
+    "dawn": (100, 30, 2, 6, 30, 0),
+    "dylan": (50, 30, 1, 1, 30, 20),
     "luna": (75, 20, 3, 3, 35, 10),
-    "logan": (100, 10, 4, 4, 30, 10),
+    "logan": (150, 10, 5, 5, 30, 0),
     "lily": (100, 15, 3, 5, 25, 10),
     "tsunade": (150, 25, 5, 3, 5, 10),
     "angel": (125, 20, 3, 3, 25, 10),
+    "aurora": (100, 20, 5, 5, 30, 0),
 }
 
 RUNE_TUNING = {
@@ -34,13 +35,16 @@ CHARACTER_TUNING = {
               "first_strike_unmarked_quarters": 8, "ultimate_quarters": 5},
     "luna": {"basic_quarters": 3, "skill_quarters": 4, "exposed_vulnerability": 20,
              "meteor_quarters": 2},
-    "logan": {"basic_quarters": 2, "ultimate_quarters": 5, "siphon": 15, "vitality": 5,
+    "logan": {"basic_quarters": 2, "ultimate_quarters": 5, "siphon": 15,
               "taunt": 25, "taunt_turns": 3},
     "lily": {"basic_quarters": 2, "skill_quarters": 3, "ultimate_quarters": 5,
              "magical_penetration": 25, "shred": 25},
     "tsunade": {"basic_quarters": 3, "skill_quarters": 4, "ultimate_quarters": 5,
                "stun_chance": 40, "shred_chance": 40, "shred": 25,
                "boost_chance": 40, "attack_boost": 20},
+    "aurora": {"basic_quarters": 2, "veil_stacks": 3, "glow_percent": 1,
+               "glow_max": 10, "glow_turns": 2, "field_attack": 25,
+               "field_turns": 3, "advance": 25, "ultimate_cost": 120},
     "angel": {"basic_quarters": 3, "hydration": 5, "empowered_hydration": 10,
               "hydration_turns": 2, "slow": 25, "slow_turns": 2,
               "tidal_aoe_quarters": 2, "tidal_blast_quarters": 5,

@@ -147,3 +147,8 @@ The [Content Tag Standard](Documentation/Content%20Tag%20Standard.md) defines se
 The [Shred Standard](Documentation/Shred%20Standard.md) defines general, Physical and Magical Shred. Sources supply their own percentage and duration through `Battle.apply_shred`.
 
 The [Penetration Standard](Documentation/Penetration%20Standard.md) defines general, Physical and Magical Penetration.
+
+
+### Formation selection for larger rosters
+
+For nine or more characters, the benchmark can use SciPy's MILP solver to find a maximum-synergy team pool efficiently. Install it with `python -m pip install scipy`. Without SciPy, the standard-library exact search remains available and can take substantially longer. Equally scored pools can differ between solvers.

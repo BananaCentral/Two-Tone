@@ -9,6 +9,9 @@ class DawnInvestmentTests(unittest.TestCase):
         dawn = replace(dawn_spec(), disabled_mechanics=disabled)
         return Battle([dawn, soul_spec()], [enemy_spec("enemy", "Enemy", Stats(1000, 20, 4, 4, 20))])
 
+    def test_base_stats(self):
+        self.assertEqual(dawn_spec().stats, Stats(100, 30, 2, 6, 30, 0))
+
     def test_trust_fund_and_basic_energy(self):
         battle = self.battle()
         self.assertEqual((battle.skill_points, battle.max_skill_points), (5, 7))

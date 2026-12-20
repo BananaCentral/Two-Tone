@@ -18,7 +18,7 @@ from runes import STAT_NAMES, balanced_runes, equip_runes
 
 # The loadouts used in the balanced Phase 1 pilot. All four Rune stats rotate
 # together across seeds, so every stat appears equally often in a 5-seed block.
-SETS = {"soul": "amplify", "dawn": "unity", "dylan": "aftermath",
+SETS = {"aurora": "eternal_sun", "soul": "amplify", "dawn": "unity", "dylan": "aftermath",
         "luna": "dark_matter", "logan": "unity", "tsunade": "aftermath", "lily": "aftermath",
         "angel": "eternal_sun"}
 EFFECTS = {"dawn.investment_passive": "dawn",

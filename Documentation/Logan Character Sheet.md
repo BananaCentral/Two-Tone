@@ -3,18 +3,18 @@
 **Status:** Approved design  
 **Scope:** Base stats, Blood Pact, Basic Attack, Blood Shield, and Blood Thirst
 
-Logan supports the party through Siphon and Shields. Blood Thirst increases his maximum HP and directs enemy targeting toward him.
+Logan supports the party through Siphon and Shields. Blood Thirst directs enemy targeting toward him.
 
 ## Base stats
 
 | Stat | Value | Allocation |
 |---|---:|---:|
-| HP | 100 | 100 |
+| HP | 150 | 150 |
 | Attack | 10 | 50 |
-| Physical Defense | 4 | 100 |
-| Magical Defense | 4 | 100 |
+| Physical Defense | 5 | 125 |
+| Magical Defense | 5 | 125 |
 | Speed | 30 | 150 |
-| Critical Chance | 10% | 100 |
+| Critical Chance | 0% | 0 |
 | **Total** | | **600** |
 
 ## Passive — Blood Pact
@@ -35,7 +35,7 @@ Deals full Blast Magical Damage at a 0.5× multiplier. Restores 10 energy and gr
 
 Costs 1 Skill Point and drains 20% of Logan's maximum HP. Each ally, including Logan, receives a Shield equal to the HP actually spent. The full value is granted to each recipient.
 
-At 100 maximum HP, Logan spends 20 HP and each ally gains 20 Shield. Drain must leave Logan above zero HP. If he cannot pay, the Skill cannot activate.
+At 150 maximum HP, Logan spends 30 HP and each ally gains 30 Shield. Drain must leave Logan above zero HP. If he cannot pay, the Skill cannot activate.
 
 Shields stack and last until depleted by default.
 
@@ -45,13 +45,11 @@ Shields stack and last until depleted by default.
 
 Costs 100 energy. Deals full AoE Magical Damage at a 1.25× multiplier.
 
-After use, Logan gains one 5% Vitality stack, up to five stacks. Vitality percentages add together, reaching 25% at five stacks, and preserve his current HP ratio. All stacks share a two-turn duration. Gaining a stack refreshes the duration. At five stacks, using Blood Thirst refreshes the duration without adding a stack. All stacks expire together.
-
 Blood Thirst applies 25% Taunt to every enemy on the field for three turns. Reapplying Blood Thirst refreshes Logan's existing Taunt duration on each affected enemy. It does not add another Taunt roll.
 
 ## Event and tag tracking
 
-Record Siphon healing, Drain paid, Shields granted and absorbed, Vitality stack changes and expiration, and Taunt applications, refreshes and targeting rolls under the Event and Tag Standard. Link effects to their originating ability and source in the event log.
+Record Siphon healing, Drain paid, Shields granted and absorbed, and Taunt applications, refreshes and targeting rolls under the Event and Tag Standard. Link effects to their originating ability and source in the event log.
 
 ## Implementation status
 

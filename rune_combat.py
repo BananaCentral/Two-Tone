@@ -12,7 +12,7 @@ COOLDOWNS = {name: values["cooldown"] for name, values in RUNE_TUNING.items()}
 
 # Public Skill actions that can trigger Eternal Sun.
 ETERNAL_SUN_ACTIONS = frozenset({
-    "enhance", "sponsor", "first_strike", "exposed", "blood_shield", "body_slam", "arcane_acid", "tidal_wave",
+    "enhance", "sponsor", "first_strike", "exposed", "blood_shield", "body_slam", "arcane_acid", "tidal_wave", "radiant_glow",
 })
 
 
@@ -196,6 +196,11 @@ class RuneCombatMixin:
 
     def _enhance(self, actor):
         result = super()._enhance(actor)
+        self._rune_recycle(actor)
+        return result
+
+    def _radiant_glow(self, actor):
+        result = super()._radiant_glow(actor)
         self._rune_recycle(actor)
         return result
 

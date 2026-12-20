@@ -31,6 +31,7 @@ Use `target.self` for effects that include the caster, including team Shields an
 
 | Content | Selected tags |
 |---|---|
+| Aurora | `support.buffer`, `buff.attack`, `effect.dot`, `damage.mixed_true`, `trigger.ally_attack` |
 | Dawn | `role.support`, `support.buffer`, `buff.basic_attack`, `effect.action_advance`, `resource.sp` |
 | Soul | `role.dps`, `dps.basic_attack`, `dps.skill_point`, `dps.follow_up` |
 | Dylan | `role.dps`, `dps.skill`, `dps.skill_point`, `dps.ultimate` |

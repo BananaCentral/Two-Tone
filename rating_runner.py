@@ -23,6 +23,7 @@ SINGLE_TARGET_WEIGHTS = {"lowest_hp": 50, "highest_hp": 30, "random": 20}
 SOUL_ENHANCE_WEIGHTS = {1: 40, 3: 30, 5: 20, 7: 10}
 
 SKILL_ACTIONS = {
+    "aurora": "radiant_glow",
     "angel": "tidal_wave",
     "soul": "enhance",
     "dawn": "sponsor",
@@ -33,6 +34,7 @@ SKILL_ACTIONS = {
     "lily": "arcane_acid",
 }
 ULTIMATE_ACTIONS = {
+    "aurora": "prismatic_field",
     "angel": "monsoon_spring",
     "soul": "lethal_slash",
     "dawn": "investment_ultimate",
@@ -100,6 +102,8 @@ def _weighted_action(battle: Phase1Battle, actor_id: str,
     can_skill = battle.skill_points > 0 and actor_id in battle.units
     character = battle.units[actor_id].spec.character
     can_skill = can_skill and character in SKILL_ACTIONS
+    if character == "aurora" and battle.units[actor_id].cosmic_veil_stacks:
+        can_skill = True
     if character == "logan":
         can_skill = can_skill and battle._can_blood_shield(battle.units[actor_id])
     eligible = [("basic", profile["basic"])]
@@ -217,6 +221,9 @@ def _perform_ally_turn(battle: Phase1Battle, actor_id: str,
     actor = battle.units[actor_id]
     choice = _weighted_action(battle, actor_id, profile)
     character = actor.spec.character
+    if choice == "skill" and character == "aurora":
+        battle.act(actor_id, "radiant_glow")
+        return
     if choice == "skill" and character == "angel":
         target = (choose_blast_center(battle, actor_id) if actor.tidal_wave_mode == 1
                   else choose_single_enemy_target(battle, actor_id) if actor.tidal_wave_mode == 2 else None)

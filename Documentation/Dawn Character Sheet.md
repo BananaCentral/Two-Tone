@@ -12,12 +12,12 @@ Dawn increases the team's Skill Point capacity and starting pool, buffs an ally'
 
 | Stat | Value | Allocation |
 |---|---:|---:|
-| HP | 50 | 50 |
+| HP | 100 | 100 |
 | Attack | 30 | 150 |
 | Physical Defense | 2 | 50 |
 | Magical Defense | 6 | 150 |
-| Speed | 20 | 100 |
-| Critical Chance | 10% | 100 |
+| Speed | 30 | 150 |
+| Critical Chance | 0% | 0 |
 | **Total** |  | **600** |
 
 Dawn's allocations sum to 600 and follow the Stat Budget Standard.

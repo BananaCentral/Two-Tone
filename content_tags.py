@@ -28,6 +28,7 @@ CATALOG = {
     "support.vulnerability": "Applies Vulnerability to enemies for the party",
 
     "support.debuffer": "Weakens enemies or increases damage taken",
+    "buff.attack": "Increases an ally’s Attack stat",
     "buff.basic_attack": "Amplifies the next Basic Attack",
     "buff.magical_attack": "Amplifies an ally's next Magical attack",
     "dps.basic_attack": "Basic Attacks are a meaningful damage source",
@@ -70,6 +71,7 @@ CATALOG = {
     "damage.physical": "Physical damage",
     "damage.magical": "Magical damage",
     "damage.mixed": "Mixed damage",
+    "damage.mixed_true": "Half mixed and half true damage",
     "damage.true": "True damage",
     "target.single": "Single target",
     "target.blast": "Blast targeting",
@@ -115,6 +117,11 @@ def _profile(kind, key, classification, **abilities):
 
 
 CHARACTERS = {
+    "aurora": _profile("character", "aurora", "role.support support.buffer support.debuffer",
+        cosmic_veil="resource.sp action.skill",
+        basic="effect.damage damage.mixed_true target.aoe action.basic_attack resource.energy resource.sp",
+        radiant_glow="effect.dot damage.true target.aoe effect.debuff action.skill resource.energy",
+        prismatic_field="buff.attack effect.attack_boost effect.action_advance trigger.ally_attack target.team action.ultimate resource.energy"),
     "angel": _profile("character", "angel", "role.dps role.support role.sustain dps.basic_attack dps.skill dps.skill_point",
         hydration="effect.heal target.self",
         basic="effect.damage damage.magical target.single effect.debuff effect.slow action.basic_attack resource.energy resource.sp",
@@ -154,7 +161,7 @@ CHARACTERS = {
         blood_pact="effect.siphon support.siphon effect.heal target.team target.self",
         basic="effect.damage damage.magical target.blast resource.energy resource.sp action.basic_attack",
         blood_shield="effect.shield support.shield target.team target.self resource.sp action.skill action.skill_ally",
-        blood_thirst="effect.damage damage.magical target.aoe target.self effect.vitality effect.taunt resource.energy action.ultimate"),
+        blood_thirst="effect.damage damage.magical target.aoe effect.taunt resource.energy action.ultimate"),
 }
 ENEMIES = {
     "monkey": _profile("enemy", "monkey", "tier.grunt",
@@ -269,6 +276,12 @@ class SynergyRule:
 # One equal vote per matching rule and ordered character pair.
 # Provider tags must appear on an ability with an eligible target.
 SYNERGIES = (
+    SynergyRule("attack_buff", "buff.attack", "effect.damage",
+                frozenset({"target.ally", "target.team"})),
+    SynergyRule("physical_shred_mixed_true", "support.physical_shred", "damage.mixed_true",
+                frozenset({"target.enemy"})),
+    SynergyRule("magical_shred_mixed_true", "support.magical_shred", "damage.mixed_true",
+                frozenset({"target.enemy"})),
     SynergyRule("magical_amplification", "buff.magical_attack", "damage.magical",
                 frozenset({"target.ally", "target.team"})),
     SynergyRule("basic_amplification", "buff.basic_attack", "action.basic_attack",

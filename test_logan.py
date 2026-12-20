@@ -16,8 +16,8 @@ class FixedRolls:
 
 def battle_with_logan():
     return Battle([logan_spec(), dawn_spec()],
-                  [enemy_spec("e1", "Enemy", Stats(1000, 20, 4, 4, 20)),
-                   enemy_spec("e2", "Enemy", Stats(1000, 20, 4, 4, 20))])
+                  [enemy_spec("e1", "Enemy", Stats(1000, 20, 4, 4, 20, 0)),
+                   enemy_spec("e2", "Enemy", Stats(1000, 20, 4, 4, 20, 0))])
 
 
 def begin(battle, uid):
@@ -30,14 +30,14 @@ class LoganTests(unittest.TestCase):
         battle = battle_with_logan()
         begin(battle, "logan")
         battle.act("logan", "blood_shield")
-        self.assertEqual(battle.units["logan"].current_hp, 80)
+        self.assertEqual(battle.units["logan"].current_hp, 120)
         self.assertEqual(battle.skill_points, 4)
         for uid in ("logan", "dawn"):
-            self.assertEqual(sum(s.amount for s in battle.units[uid].shields), 20)
+            self.assertEqual(sum(s.amount for s in battle.units[uid].shields), 30)
         begin(battle, "logan")
         battle.act("logan", "blood_shield")
-        self.assertEqual(battle.units["logan"].current_hp, 60)
-        self.assertEqual(sum(s.amount for s in battle.units["dawn"].shields), 40)
+        self.assertEqual(battle.units["logan"].current_hp, 90)
+        self.assertEqual(sum(s.amount for s in battle.units["dawn"].shields), 60)
 
     def test_drain_cannot_down_and_no_sp_spent_on_failure(self):
         battle = battle_with_logan()
@@ -55,11 +55,11 @@ class LoganTests(unittest.TestCase):
         battle.grant_shield("logan", 20, "dawn")
         battle._attack(battle.units["e1"], ["logan"], "true", 4,
                        mechanic_id="test.attack", distribution="full")
-        self.assertEqual(battle.units["logan"].current_hp, 100)
+        self.assertEqual(battle.units["logan"].current_hp, 150)
         self.assertEqual([s.amount for s in battle.units["logan"].shields], [5])
         battle._attack(battle.units["e1"], ["logan"], "true", 4,
                        mechanic_id="test.attack", distribution="full")
-        self.assertEqual(battle.units["logan"].current_hp, 85)
+        self.assertEqual(battle.units["logan"].current_hp, 135)
 
     def test_blood_pact_restores_fifteen_percent(self):
         battle = battle_with_logan()
@@ -80,25 +80,16 @@ class LoganTests(unittest.TestCase):
         self.assertEqual(heals[-1]["amount"]["source_hp_lost"], 5)
         self.assertEqual(heals[-1]["amount"]["applied"], 1)  # 2 + 3 actual HP lost
 
-    def test_ultimate_vitality_and_taunt_refresh(self):
+    def test_ultimate_taunt_refresh_without_vitality(self):
         battle = battle_with_logan()
         logan = battle.units["logan"]
         logan.current_hp = 50
-        for count in range(1, 7):
+        for _ in range(6):
             logan.energy = 100
             battle.act("logan", "blood_thirst")
-            self.assertEqual(logan.spec.stats.hp, 100 + 5 * min(count, 5))
-            self.assertEqual(logan.blood_vitality_stacks, min(count, 5))
-            self.assertEqual(logan.blood_vitality_turns, 2)
+            self.assertEqual(logan.spec.stats.hp, 150)
             self.assertEqual(len(battle.units["e1"].taunts), 1)
             self.assertEqual(battle.units["e1"].taunts[0].remaining_turns, 3)
-        # Siphon heals on each ultimate; Vitality itself preserves the ratio.
-        begin(battle, "logan")
-        battle.end_turn()
-        begin(battle, "logan")
-        battle.end_turn()
-        self.assertEqual(logan.spec.stats.hp, 100)
-        self.assertEqual(logan.blood_vitality_stacks, 0)
 
     def test_taunts_checked_in_order_and_expire(self):
         battle = battle_with_logan()
@@ -168,7 +159,7 @@ class LoganTests(unittest.TestCase):
         for rune in ("recycle", "unity"):
             spec = equip_runes(logan_spec(), [Rune(rune, ("hp", "speed", "physical_defense"))] * 4).unit
             battle = Battle([spec, dawn_spec()],
-                            [enemy_spec("e", "Enemy", Stats(1000, 20, 4, 4, 20))])
+                            [enemy_spec("e", "Enemy", Stats(1000, 20, 4, 4, 20, 0))])
             begin(battle, "logan")
             battle.act("logan", "blood_shield")
             self.assertFalse(battle._rune_ready(battle.units["logan"], rune))

@@ -2,9 +2,9 @@
 
 ## Base stats
 
-| HP | Attack | Physical Defense | Magical Defense | Speed |
-|---:|---:|---:|---:|---:|
-| 125 | 20 | 3 | 3 | 25 |
+| HP | Attack | Critical Chance | Physical Defense | Magical Defense | Speed |
+|---:|---:|---:|---:|---:|---:|
+| 125 | 20 | 10% | 3 | 3 | 25 |
 
 ## Passive — Hydration
 

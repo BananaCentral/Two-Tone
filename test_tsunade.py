@@ -14,7 +14,7 @@ class TsunadeTests(unittest.TestCase):
         return Battle([tsunade_spec()], enemies)
 
     def test_stats_and_builds(self):
-        self.assertEqual(CHARACTER_FACTORIES["tsunade"]().stats, Stats(150, 25, 5, 3, 5))
+        self.assertEqual(CHARACTER_FACTORIES["tsunade"]().stats, Stats(150, 25, 5, 3, 5, 10))
         builds = [sets for _, wearer, sets in configurations() if wearer == "tsunade" and sets]
         self.assertTrue(any(len(set(sets)) == 1 for sets in builds))
         self.assertTrue(any(len(set(sets)) == 2 for sets in builds))
