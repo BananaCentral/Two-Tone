@@ -10,7 +10,8 @@ Armored Assault additionally scores the change in damage Attack relative to
 the wearer's base Attack. Its score uses the appropriate two- or four-piece
 Defense multiplier. This estimate guides shortlisting and excludes combat
 buffs and enemy mitigation. Its stat allocation favors both Defenses and
-reduces the priority of Attack scaling.
+reduces the priority of Attack scaling. The first stat candidate for an
+active Armored Assault set includes both Defenses on all four pieces.
 
 ## Rune stat allocation standard
 

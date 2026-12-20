@@ -394,7 +394,8 @@ def stat_shortlist(character, limit=3, *, sets=(), team=()):
                     weight = 4
                 local[stat] += weight * strength / 100
         per_piece.append(local)
-    policies = ("synergy", "balanced", "critical", "survival", "offense", "physical", "magical")
+    policies = (("armored_defenses",) if counts["armored_assault"] >= 2 else ()) + (
+        "synergy", "balanced", "critical", "survival", "offense", "physical", "magical")
     result, seen = [], set()
     for policy in policies:
         scores = []
@@ -420,6 +421,14 @@ def stat_shortlist(character, limit=3, *, sets=(), team=()):
         if len(scores) != 4:
             continue
         layout = _tag_layout(scores, stats)
+        if policy == "armored_defenses":
+            defenses = {"physical_defense", "magical_defense"}
+            focused = []
+            for score in scores:
+                third = max((s for s in STAT_NAMES if s not in defenses),
+                            key=lambda s: (score[s], -STAT_NAMES.index(s)))
+                focused.append(tuple(s for s in STAT_NAMES if s in defenses or s == third))
+            layout = tuple(focused)
         # Equipped stats are summed across pieces. Equal totals give the
         # same combat stats even when the individual pieces differ.
         key = tuple(sum(stat in triple for triple in layout) for stat in STAT_NAMES)
