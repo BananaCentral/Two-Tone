@@ -864,6 +864,8 @@ class _BattleCore:
 
     def _resolve_reflect(self, attacker: UnitState, defender: UnitState,
                          damage_event_id: str, absorbed: int) -> None:
+        if self._fast_state and _cy_state and isinstance(attacker, _FastUnitState):
+            return _cy_state.resolve_reflect_fast(self, attacker, defender, damage_event_id, absorbed)
         if absorbed <= 0 or not attacker.alive or attacker is defender:
             return
         for effect in defender.reflect_effects:
@@ -884,6 +886,8 @@ class _BattleCore:
 
     def _on_attack_received(self, attacker: UnitState, defender: UnitState,
                             damage_event_id: str, hp_lost: int, shield_absorbed: int) -> None:
+        if self._fast_state and _cy_state and isinstance(attacker, _FastUnitState):
+            return _cy_state.on_attack_received_fast(self, attacker, defender, damage_event_id, hp_lost, shield_absorbed)
         self._resolve_reflect(attacker, defender, damage_event_id, hp_lost + shield_absorbed)
 
     def _absorb_shields(self, target: UnitState, damage: int,
@@ -987,6 +991,8 @@ class _BattleCore:
                            effect_instance_id=taunt.instance_id)
 
     def _siphon(self, actor: UnitState, hp_lost: int, cause: str) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.siphon_fast(self, actor, hp_lost, cause)
         if actor.spec.side != "ally" or not actor.alive or hp_lost <= 0:
             return
         sources = [uid for uid in self.formation["ally"]
@@ -1010,6 +1016,8 @@ class _BattleCore:
                                  "after": actor.current_hp}, caused_by=[cause])
 
     def _empower_blood_pact(self, actor: UnitState) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.empower_blood_pact_fast(self, actor)
         if "logan.blood_pact" in actor.spec.disabled_mechanics:
             return
         tuning = CHARACTER_TUNING["logan"]
@@ -1156,6 +1164,8 @@ class _BattleCore:
                          mechanic_id: str, *, caused_by: list[str] | None = None,
                          amount_extra: dict[str, Any] | None = None,
                          distributed: bool = False, reaction: bool = False) -> int:
+        if self._fast_state and _cy_state and isinstance(target, _FastUnitState):
+            return _cy_state.fixed_hp_damage_fast(self, target, amount, source_id, mechanic_id, caused_by=caused_by, amount_extra=amount_extra, distributed=distributed, reaction=reaction)
         """Resolve fixed True damage, including Vulnerability and Fortified."""
         if not target.alive:
             return 0
@@ -1467,6 +1477,8 @@ class _BattleCore:
 
     def _momentum(self, unit: UnitState, count: int, cause: str, reason: str,
                   *, percent: int = 20) -> None:
+        if self._fast_state and _cy_state and isinstance(unit, _FastUnitState):
+            return _cy_state.momentum_fast(self, unit, count, cause, reason, percent=percent)
         if (not unit.alive or count <= 0
                 or "tsunade.momentum" in unit.spec.disabled_mechanics):
             return
@@ -1530,6 +1542,8 @@ class _BattleCore:
                            effect_instance_id=boost.instance_id)
 
     def _dylan_critical_boost(self, actor: UnitState) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.dylan_critical_boost_fast(self, actor)
         tuning = CHARACTER_TUNING["dylan"]
         turns = tuning["critical_turns"]
         for boost in actor.timed_critical_boosts:
@@ -1568,6 +1582,8 @@ class _BattleCore:
                            amount={"reason": "duration_elapsed"}, effect_instance_id=boost.instance_id)
 
     def _lily_amplify(self, actor: UnitState, cause: str) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.lily_amplify_fast(self, actor, cause)
         if not actor.alive:
             return
         refreshed = actor.magical_amplification_turns > 0

@@ -1753,3 +1753,223 @@ def resolve_owned_ricochet_fast(battle, actor, source_damage, damage_type, cause
                        caused_by=[reaction_id])
             battle._remove_source_taunts(target)
     battle._siphon(typed_unit, total_hp_lost, reaction_id)
+
+
+def resolve_reflect_fast(battle, attacker, defender, damage_event_id, absorbed):
+    cdef FastUnitState typed_unit
+    if not isinstance(attacker, FastUnitState):
+        raise TypeError("Expected FastUnitState")
+    typed_unit = <FastUnitState>attacker
+    if absorbed <= 0 or not typed_unit.alive or typed_unit is defender:
+        return
+    for effect in defender.reflect_effects:
+        if not typed_unit.alive:
+            break
+        amount = engine.round_ratio(absorbed * effect.percent, 100)
+        if not amount:
+            continue
+        reaction = battle._emit(
+            "action.resolved", "mechanic.reflect", defender.spec.unit_id, typed_unit.spec.unit_id,
+            ["trigger.reaction", "effect.reflect", "damage.true"],
+            amount={"source_damage": absorbed, "reflect_percent": effect.percent,
+                    "requested": amount, "grant_source_id": effect.source_id},
+            caused_by=[damage_event_id, effect.instance_id])
+        lost = battle._fixed_hp_damage(typed_unit, amount, defender.spec.unit_id, "mechanic.reflect",
+                                     caused_by=[reaction], reaction=True)
+        battle._siphon(defender, lost, reaction)
+
+
+def on_attack_received_fast(battle, attacker, defender, damage_event_id, hp_lost, shield_absorbed):
+    cdef FastUnitState typed_unit
+    if not isinstance(attacker, FastUnitState):
+        raise TypeError("Expected FastUnitState")
+    typed_unit = <FastUnitState>attacker
+    battle._resolve_reflect(typed_unit, defender, damage_event_id, hp_lost + shield_absorbed)
+
+
+def siphon_fast(battle, actor, hp_lost, cause):
+    cdef FastUnitState typed_unit
+    if not isinstance(actor, FastUnitState):
+        raise TypeError("Expected FastUnitState")
+    typed_unit = <FastUnitState>actor
+    if typed_unit.spec.side != "ally" or not typed_unit.alive or hp_lost <= 0:
+        return
+    sources = [uid for uid in battle.formation["ally"]
+               if battle.units[uid].spec.character == "logan"
+               and "logan.blood_pact" not in battle.units[uid].spec.disabled_mechanics]
+    if not sources:
+        return
+    tuning = engine.CHARACTER_TUNING["logan"]
+    percent = sum(tuning["empowered_siphon"] if uid in typed_unit.blood_pact_boosts
+                  else tuning["siphon"] for uid in sources)
+    requested = engine.round_ratio(hp_lost * percent, 100)
+    before = typed_unit.current_hp
+    applied = min(requested, max(0, typed_unit.spec.stats.hp - before))
+    typed_unit.current_hp += applied
+    battle._emit("health.heal", "logan.blood_pact", sources[0], typed_unit.spec.unit_id,
+               ["domain.health", "effect.siphon", "effect.heal", "metric.hp_restored"],
+               amount={"source_hp_lost": hp_lost, "percent": percent,
+                       "source_ids": sources, "requested": requested,
+                       "applied": applied, "unapplied": requested - applied, "unit": "HP"},
+               state_change={"field": "current_hp", "before": before,
+                             "after": typed_unit.current_hp}, caused_by=[cause])
+
+
+def empower_blood_pact_fast(battle, actor):
+    cdef FastUnitState typed_unit
+    if not isinstance(actor, FastUnitState):
+        raise TypeError("Expected FastUnitState")
+    typed_unit = <FastUnitState>actor
+    if "logan.blood_pact" in typed_unit.spec.disabled_mechanics:
+        return
+    tuning = engine.CHARACTER_TUNING["logan"]
+    for uid in battle._living_ids("ally"):
+        ally = battle.units[uid]
+        source = typed_unit.spec.unit_id
+        existing = ally.blood_pact_boosts.get(source)
+        instance = existing["instance_id"] if existing else f"evt_{battle.sequence + 1:05d}"
+        ally.blood_pact_boosts[source] = {
+            "remaining_turns": tuning["siphon_turns"],
+            "applied_turn": battle.turn_counter if battle.active_actor_id == uid else -1,
+            "instance_id": instance,
+        }
+        battle._emit("status.refreshed" if existing else "status.applied",
+                   "logan.blood_pact.empowered", source, uid,
+                   ["domain.status", "effect.buff", "effect.siphon"],
+                   amount={"percent": tuning["empowered_siphon"]},
+                   duration={"value": tuning["siphon_turns"], "unit": "target_turns",
+                             "tick_at": "turn_end", "remaining": tuning["siphon_turns"]},
+                   effect_instance_id=instance)
+
+
+def fixed_hp_damage_fast(battle, target, amount, source_id, mechanic_id, *, caused_by=None, amount_extra=None, distributed=False, reaction=False):
+    cdef FastUnitState typed_unit
+    if not isinstance(target, FastUnitState):
+        raise TypeError("Expected FastUnitState")
+    typed_unit = <FastUnitState>target
+    """Resolve fixed True damage, including Vulnerability and Fortified."""
+    if not typed_unit.alive:
+        return 0
+    after_vulnerability = engine.round_ratio(amount * (100 + typed_unit.vulnerability_percent), 100)
+    fortified = min(50, typed_unit.fortified_percent)
+    final = engine.round_ratio(after_vulnerability * (100 - fortified), 100)
+    critical = False
+    if mechanic_id == "status.bleed":
+        final, critical = battle._critical_damage(source_id, final)
+    before = typed_unit.current_hp
+    remaining = battle._absorb_shields(typed_unit, final, (caused_by or ["system"])[0])
+    applied = min(before, remaining)
+    typed_unit.current_hp -= applied
+    if not typed_unit.current_hp:
+        if typed_unit.spec.side == "ally":
+            typed_unit.downed = True
+        else:
+            typed_unit.removed = True
+    context = (["target.aoe", "distribution.distributed", "trigger.reaction"] if distributed
+               else ["trigger.reaction"] if reaction else [])
+    battle._emit("health.damage", mechanic_id, source_id, typed_unit.spec.unit_id,
+               ["domain.health", "effect.damage", "damage.true", "metric.hp_loss",
+                f"target.{typed_unit.spec.side}", *(["effect.critical"] if critical else []), *context],
+               amount={"calculated": amount, "critical": critical,
+                       "critical_multiplier": str(float(battle._critical_multiplier(source_id))) if critical else "1.0",
+                       "after_defense": amount, "applied": applied,
+                       "final_before_hp_cap": final, "overkill": remaining - applied,
+                       "shield_absorbed": final - remaining,
+                       "fortified_percent": fortified, "unit": "HP", **(amount_extra or {})},
+               state_change={"field": "current_hp", "before": before, "after": typed_unit.current_hp},
+               caused_by=caused_by, damage_type="true",
+               target_shape="aoe" if distributed else None,
+               damage_distribution="distributed" if distributed else None)
+    if not typed_unit.current_hp:
+        battle._emit("unit.knocked_out" if typed_unit.downed else "unit.removed", mechanic_id,
+                   source_id, typed_unit.spec.unit_id, ["domain.health", "effect.knockout"])
+        battle._remove_source_taunts(typed_unit)
+    return applied
+
+
+def momentum_fast(battle, unit, count, cause, reason, *, percent=20):
+    cdef FastUnitState typed_unit
+    if not isinstance(unit, FastUnitState):
+        raise TypeError("Expected FastUnitState")
+    typed_unit = <FastUnitState>unit
+    if (not typed_unit.alive or count <= 0
+            or "tsunade.momentum" in typed_unit.spec.disabled_mechanics):
+        return
+    before = typed_unit.action_progress
+    advance = percent * count
+    typed_unit.action_progress += Fraction(advance, 100)
+    battle._emit("turn.progress_changed", "tsunade.momentum", typed_unit.spec.unit_id,
+               typed_unit.spec.unit_id, ["domain.turn_order", "effect.action_advance", "target.self"],
+               amount={"action_advance_percent": advance, "entity_count": count, "reason": reason},
+               state_change={"field": "action_progress", "before": str(before),
+                             "after": str(typed_unit.action_progress)}, caused_by=[cause])
+    if before < 1 <= typed_unit.action_progress:
+        battle._emit("turn.ready", "tsunade.momentum", typed_unit.spec.unit_id, typed_unit.spec.unit_id,
+                   ["domain.turn_order", "trigger.action_advance"],
+                   amount={"action_progress": str(typed_unit.action_progress)}, caused_by=[cause])
+
+
+def dylan_critical_boost_fast(battle, actor):
+    cdef FastUnitState typed_unit
+    if not isinstance(actor, FastUnitState):
+        raise TypeError("Expected FastUnitState")
+    typed_unit = <FastUnitState>actor
+    tuning = engine.CHARACTER_TUNING["dylan"]
+    turns = tuning["critical_turns"]
+    for boost in typed_unit.timed_critical_boosts:
+        boost.remaining_turns = turns
+        boost.applied_turn = battle.turn_counter
+    if len(typed_unit.timed_critical_boosts) >= tuning["critical_max_stacks"]:
+        for boost in typed_unit.timed_critical_boosts:
+            battle._emit("status.refreshed", "dylan.basic_attack.critical_boost",
+                       typed_unit.spec.unit_id, typed_unit.spec.unit_id,
+                       ["domain.status", "effect.buff", "stat.critical_chance"],
+                       amount={"duration": turns}, effect_instance_id=boost.instance_id)
+        return
+    before = typed_unit.effective_critical_chance
+    instance = f"evt_{battle.sequence + 1:05d}"
+    typed_unit.timed_critical_boosts.append(engine.TimedCriticalBoostState(turns, instance, battle.turn_counter))
+    battle._emit("status.applied", "dylan.basic_attack.critical_boost",
+               typed_unit.spec.unit_id, typed_unit.spec.unit_id,
+               ["domain.status", "effect.buff", "stat.critical_chance"],
+               amount={"relative_percent": tuning["critical_boost"], "maximum_stacks": tuning["critical_max_stacks"]},
+               state_change={"field": "critical_chance", "before": before, "after": typed_unit.effective_critical_chance},
+               duration={"value": turns, "unit": "target_turns", "tick_at": "turn_end", "remaining": turns},
+               effect_instance_id=instance)
+
+
+def lily_amplify_fast(battle, actor, cause):
+    cdef FastUnitState typed_unit
+    if not isinstance(actor, FastUnitState):
+        raise TypeError("Expected FastUnitState")
+    typed_unit = <FastUnitState>actor
+    if not typed_unit.alive:
+        return
+    refreshed = typed_unit.magical_amplification_turns > 0
+    instance = typed_unit.magical_amplification_instance if refreshed else f"evt_{battle.sequence + 1:05d}"
+    typed_unit.magical_amplification_turns = 2
+    typed_unit.magical_amplification_applied_turn = (
+        battle.turn_counter if battle.active_actor_id == typed_unit.spec.unit_id else -1)
+    typed_unit.magical_amplification_instance = instance
+    battle._emit("status.refreshed" if refreshed else "status.applied",
+               "lily.primordial_energy.amplification", typed_unit.spec.unit_id, typed_unit.spec.unit_id,
+               ["domain.status", "effect.buff", "effect.amplification", "damage.magical"],
+               amount={"percent": 25, "damage_type": "magical"},
+               duration={"value": 2, "unit": "target_turns", "tick_at": "turn_end", "remaining": 2},
+               caused_by=[cause], effect_instance_id=instance)
+    for uid in battle._living_ids(typed_unit.spec.side):
+        if uid == typed_unit.spec.unit_id:
+            continue
+        ally = battle.units[uid]
+        existing = next((s for s in ally.next_magical_amplification_sources
+                         if s["source_id"] == typed_unit.spec.unit_id), None)
+        if existing:
+            ally.next_magical_amplification_sources.remove(existing)
+        event = battle._emit("status.refreshed" if existing else "status.applied",
+                           "lily.primordial_energy.ally_amplification",
+                           typed_unit.spec.unit_id, uid,
+                           ["domain.status", "effect.buff", "effect.amplification", "damage.magical"],
+                           amount={"percent": 25, "damage_type": "magical", "uses": 1},
+                           caused_by=[cause])
+        ally.next_magical_amplification_sources.append(
+            {"source_id": typed_unit.spec.unit_id, "percent": 25, "instance_id": event})
