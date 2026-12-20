@@ -2794,6 +2794,8 @@ class _BattleCore:
                 damage_increase_percent: int = 0,
                 amplification_sources: list[dict[str, Any]] | None = None,
                 caused_by: list[str] | None = None) -> str:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.attack_fast(self, actor, target_ids, damage_type, multiplier_quarters, mechanic_id=mechanic_id, distribution=distribution, target_shape=target_shape, trigger_follow_up=trigger_follow_up, echo_percent=echo_percent, echo_source_id=echo_source_id, damage_increase_percent=damage_increase_percent, amplification_sources=amplification_sources, caused_by=caused_by)
         targets = [self.units[uid] for uid in target_ids if self.units[uid].alive]
         if not targets:
             raise ValueError("Attack requires at least one living target")
@@ -2984,6 +2986,8 @@ class _BattleCore:
 
     def _apply_ricochet_mark(self, actor: UnitState, target: UnitState,
                              caused_by: str) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.apply_ricochet_mark_fast(self, actor, target, caused_by)
         if target.marks.get("ricochet", 0) > 0:
             return
         instance_id = f"evt_{self.sequence + 1:05d}"
@@ -3006,6 +3010,8 @@ class _BattleCore:
                           source_damage: list[tuple[str, int]],
                           damage_type: str, caused_by: str,
                           damage_events: list[str]) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.resolve_ricochet_fast(self, actor, source_damage, damage_type, caused_by, damage_events)
         owners = {self.units[uid].ricochet_owner_id for uid, _ in source_damage
                   if self.units[uid].marks.get("ricochet", 0) > 0}
         for owner_id in sorted(owner for owner in owners
@@ -3017,6 +3023,8 @@ class _BattleCore:
                                source_damage: list[tuple[str, int]],
                                damage_type: str, caused_by: str,
                                damage_events: list[str]) -> None:
+        if self._fast_state and _cy_state and isinstance(actor, _FastUnitState):
+            return _cy_state.resolve_owned_ricochet_fast(self, actor, source_damage, damage_type, caused_by, damage_events)
         ricochet_amount = sum(
             round_ratio(applied, 10) for _, applied in source_damage)
         if ricochet_amount <= 0:

@@ -1468,3 +1468,288 @@ def launch_meteor_shower_attack_fast(battle, actor, caused_by):
                  target_shape="aoe", caused_by=[*caused_by, charge_event])
     if typed_unit.meteor_shower_charges == 0:
         typed_unit.meteor_shower_instance_id = None
+
+
+def attack_fast(battle, actor, target_ids, damage_type, multiplier_quarters, *, mechanic_id, distribution, target_shape=None, trigger_follow_up=True, echo_percent=None, echo_source_id=None, damage_increase_percent=0, amplification_sources=None, caused_by=None):
+    cdef FastUnitState typed_unit
+    if not isinstance(actor, FastUnitState):
+        raise TypeError("Expected FastUnitState")
+    typed_unit = <FastUnitState>actor
+    targets = [battle.units[uid] for uid in target_ids if battle.units[uid].alive]
+    if not targets:
+        raise ValueError("Attack requires at least one living target")
+    sources = list(amplification_sources or [])
+    next_magical = (list(typed_unit.next_magical_amplification_sources)
+                    if damage_type == "magical" else [])
+    sources.extend(next_magical)
+    if damage_type == "magical" and typed_unit.magical_amplification_turns:
+        sources.append({"source_id": typed_unit.spec.unit_id, "percent": 25,
+                        "instance_id": typed_unit.magical_amplification_instance})
+    if mechanic_id.endswith(".basic_attack"):
+        sources.extend(typed_unit.basic_amplification_sources)
+    if damage_increase_percent < 0:
+        raise ValueError("Damage increase cannot be negative")
+    base = engine.round_ratio(typed_unit.damage_attack * multiplier_quarters, 4)
+    increased = engine.round_ratio(base * (100 + damage_increase_percent), 100)
+    amplification = sum(source["percent"] for source in sources)
+    total = engine.round_ratio(increased * (100 + amplification), 100)
+    if distribution == "distributed" and len(targets) > 1:
+        base, remainder = divmod(total, len(targets))
+        amounts = [base + (1 if i < remainder else 0) for i in range(len(targets))]
+    else:
+        amounts = [total] * len(targets)
+    if target_shape is None:
+        target_shape = "single" if len(targets) == 1 else "aoe"
+    redirect = battle._taunt_redirects.pop(typed_unit.spec.unit_id, None)
+    context_tags = [f"target.{target_shape}", f"distribution.{distribution}"]
+    ricochet_trigger = (
+        typed_unit.spec.side == "ally" and
+        any(target.marks.get("ricochet", 0) > 0 for target in targets)
+    )
+    action_id = battle._emit("action.resolved", mechanic_id, typed_unit.spec.unit_id, None,
+                           ["trigger.action", f"damage.{damage_type}", *context_tags],
+                           amount=(None if battle.minimal_events else
+                                   {"outcome": "hit", "target_ids": target_ids,
+                                   "multiplier_quarters": multiplier_quarters,
+                                   "damage_distribution": distribution,
+                                   "taunt_redirect": redirect}),
+                           caused_by=caused_by, damage_type=damage_type,
+                           target_shape=target_shape,
+                           damage_distribution=distribution,
+                           multiplier_quarters=multiplier_quarters)
+    affected: list[str] = []
+    source_damage_applied: list[tuple[str, int]] = []
+    source_damage_events: list[str] = []
+    reflect_hits: list[tuple[UnitState, str, int, int]] = []
+    for target_index, (target, amount) in enumerate(zip(targets, amounts)):
+        had_lethality_mark = (
+            typed_unit.spec.character == "dylan" and
+            target.spec.side == "enemy" and
+            target.marks.get("lethality", 0) > 0
+        )
+        hit = (engine._resolve_hit_fast(battle, typed_unit, target, amount, damage_type, action_id)
+               if battle._fast_state and engine._resolve_hit_fast else NotImplemented)
+        if hit is not NotImplemented:
+            final_damage, critical, remaining_damage, applied, knockout = hit
+        else:
+            after_defense, defense_factor = battle._apply_defense(
+                typed_unit, target, amount, damage_type)
+            vulnerability_percent = target.vulnerability_percent
+            fortified = min(50, target.fortified_percent)
+            adjusted = (engine._native_adjust_damage(after_defense, vulnerability_percent, fortified)
+                        if battle.minimal_events and engine._native_adjust_damage else NotImplemented)
+            if adjusted is NotImplemented:
+                after_vulnerability = engine.round_ratio(after_defense * (100 + vulnerability_percent), 100)
+                before_critical = engine.round_ratio(after_vulnerability * (100 - fortified), 100)
+            else:
+                after_vulnerability, before_critical = adjusted
+            final_damage, critical = battle._critical_damage(typed_unit.spec.unit_id, before_critical)
+            remaining_damage = battle._absorb_shields(target, final_damage, action_id)
+            applied = min(target.current_hp, remaining_damage)
+            before = target.current_hp
+            target.current_hp -= applied
+            if target.current_hp == 0:
+                if target.spec.side == "ally":
+                    target.downed = True
+                    knockout = "unit.knocked_out"
+                else:
+                    target.removed = True
+                    knockout = "unit.removed"
+            else:
+                knockout = None
+        damage_event_id = battle._emit("health.damage", mechanic_id, typed_unit.spec.unit_id, target.spec.unit_id,
+                   ["domain.health", "effect.damage", f"damage.{damage_type}",
+                    "metric.hp_loss", f"target.{target.spec.side}",
+                    *(["effect.critical"] if critical else []), *context_tags],
+                   amount=({"applied": applied, "shield_absorbed": final_damage - remaining_damage}
+                           if battle.minimal_events else
+                          {"calculated": amount, "critical": critical,
+                           "critical_multiplier": str(float(battle._critical_multiplier(typed_unit.spec.unit_id))) if critical else "1.0",
+                           "damage_increase_percent": damage_increase_percent,
+                           "amplification_percent": amplification,
+                           "damage_before_amplification": increased,
+                           "prevented": max(0, amount - after_defense),
+                           "after_defense": after_defense,
+                           "vulnerability_percent": vulnerability_percent,
+                           "vulnerability_bonus": after_vulnerability - after_defense,
+                           "final_before_hp_cap": final_damage,
+                           "fortified_percent": fortified,
+                           "fortified_prevented": after_vulnerability - before_critical,
+                           "bonus_damage": max(0, after_vulnerability - amount),
+                           "defense_factor": {
+                               "numerator": defense_factor.numerator,
+                               "denominator": defense_factor.denominator},
+                           "attacker_attack": typed_unit.effective_attack,
+                           "damage_attack": typed_unit.damage_attack,
+                           "physical_defense": target.spec.stats.physical_defense,
+                           "magical_defense": target.spec.stats.magical_defense,
+                           "shield_absorbed": final_damage - remaining_damage,
+                           "overkill": remaining_damage - applied, "applied": applied,
+                           "damage_type": damage_type, "target_shape": target_shape,
+                           "damage_distribution": distribution,
+                           "multiplier_quarters": multiplier_quarters, "unit": "HP"}),
+                   state_change=(None if battle.minimal_events else
+                                 {"field": "current_hp", "before": before,
+                                  "after": target.current_hp}), caused_by=[action_id],
+                   damage_type=damage_type, target_shape=target_shape,
+                   damage_distribution=distribution,
+                   multiplier_quarters=multiplier_quarters)
+        source_damage_events.append(damage_event_id)
+        if target.reflect_effects or final_damage > remaining_damage:
+            reflect_hits.append((target, damage_event_id, applied, final_damage - remaining_damage))
+        if knockout:
+            battle._emit(knockout, mechanic_id, typed_unit.spec.unit_id, target.spec.unit_id,
+                       ["domain.health", "effect.knockout"], caused_by=[action_id])
+            battle._remove_source_taunts(target)
+        if typed_unit.spec.character == "dylan" and target.spec.side == "enemy":
+            battle._resolve_lethality(typed_unit, target, had_lethality_mark, action_id,
+                                    critical=critical)
+        affected.append(target.spec.unit_id)
+        source_damage_applied.append((target.spec.unit_id, applied))
+        if target.spec.side == "ally":
+            battle._change_energy(target, 5, "trigger.hit", typed_unit.spec.unit_id)
+    for defender, hit_id, hp_lost, shield_absorbed in reflect_hits:
+        battle._on_attack_received(typed_unit, defender, hit_id, hp_lost, shield_absorbed)
+    battle._siphon(typed_unit, sum(value for _, value in source_damage_applied), action_id)
+    if typed_unit.spec.character == "luna":
+        for target_id in affected:
+            target = battle.units[target_id]
+            if target.alive and target.spec.side == "enemy":
+                battle._apply_ricochet_mark(typed_unit, target, action_id)
+    if next_magical:
+        for source in next_magical:
+            if source in typed_unit.next_magical_amplification_sources:
+                typed_unit.next_magical_amplification_sources.remove(source)
+        battle._emit("status.removed", "system.next_magical_amplification",
+                   typed_unit.spec.unit_id, typed_unit.spec.unit_id,
+                   ["domain.status", "effect.buff", "effect.amplification"],
+                   amount={"reason": "next_magical_attack_used"},
+                   caused_by=[s["instance_id"] for s in next_magical])
+    if ricochet_trigger:
+        battle._resolve_ricochet(typed_unit, source_damage_applied, damage_type, action_id,
+                               source_damage_events)
+    if echo_percent is not None:
+        battle.apply_echo(echo_source_id or typed_unit.spec.unit_id, source_damage_events, echo_percent)
+    if trigger_follow_up and typed_unit.spec.side == "ally" and typed_unit.spec.character != "soul":
+        battle._trigger_soul_follow_up(affected, action_id)
+    battle._trigger_shade_desolated_prison(typed_unit, action_id)
+    if (typed_unit.spec.character == "tsunade" and mechanic_id in {
+            "tsunade.basic_attack", "tsunade.body_slam", "tsunade.thrash"}):
+        if any(battle.units[uid].spec.side != typed_unit.spec.side for uid in affected):
+            battle._momentum(typed_unit, 1, action_id, "attack_action")
+    for uid in dict.fromkeys(affected):
+        target = battle.units[uid]
+        if target.spec.character == "tsunade" and target.spec.side != typed_unit.spec.side:
+            battle._momentum(target, 1, action_id, "attacked_by_entity", percent=10)
+    battle._trigger_prismatic_field(typed_unit, action_id)
+    return action_id
+
+
+def apply_ricochet_mark_fast(battle, actor, target, caused_by):
+    cdef FastUnitState typed_unit
+    if not isinstance(actor, FastUnitState):
+        raise TypeError("Expected FastUnitState")
+    typed_unit = <FastUnitState>actor
+    if target.marks.get("ricochet", 0) > 0:
+        return
+    instance_id = f"evt_{battle.sequence + 1:05d}"
+    instance_id = battle._emit(
+        "status.applied", "luna.ricochet", typed_unit.spec.unit_id,
+        target.spec.unit_id,
+        ["domain.status", "effect.mark", "target.enemy"],
+        amount={"mark": "ricochet", "duration": 2,
+                "unit": "target_turns", "refresh_on_reapplication": False},
+        state_change={"field": "marks.ricochet", "before": 0, "after": 2},
+        caused_by=[caused_by],
+        duration={"value": 2, "unit": "target_turns",
+                  "tick_at": "turn_start", "remaining": 2},
+        effect_instance_id=instance_id)
+    target.marks["ricochet"] = 2
+    target.mark_instance_ids["ricochet"] = instance_id
+    target.ricochet_owner_id = typed_unit.spec.unit_id
+
+
+def resolve_ricochet_fast(battle, actor, source_damage, damage_type, caused_by, damage_events):
+    cdef FastUnitState typed_unit
+    if not isinstance(actor, FastUnitState):
+        raise TypeError("Expected FastUnitState")
+    typed_unit = <FastUnitState>actor
+    owners = {battle.units[uid].ricochet_owner_id for uid, _ in source_damage
+              if battle.units[uid].marks.get("ricochet", 0) > 0}
+    for owner_id in sorted(owner for owner in owners
+                           if owner is not None and owner != typed_unit.spec.unit_id):
+        battle._resolve_owned_ricochet(battle.units[owner_id], source_damage,
+                                    damage_type, caused_by, damage_events)
+
+
+def resolve_owned_ricochet_fast(battle, actor, source_damage, damage_type, caused_by, damage_events):
+    cdef FastUnitState typed_unit
+    if not isinstance(actor, FastUnitState):
+        raise TypeError("Expected FastUnitState")
+    typed_unit = <FastUnitState>actor
+    ricochet_amount = sum(
+        engine.round_ratio(applied, 10) for _, applied in source_damage)
+    if ricochet_amount <= 0:
+        return
+    recipients = [battle.units[uid] for uid in battle._living_ids("enemy")
+                  if battle.units[uid].marks.get("ricochet", 0) > 0
+                  and battle.units[uid].ricochet_owner_id == typed_unit.spec.unit_id]
+    if not recipients:
+        return
+    reaction_id = battle._emit(
+        "action.resolved", "luna.ricochet", typed_unit.spec.unit_id, None,
+        ["trigger.reaction", f"damage.{damage_type}", "target.aoe",
+         "distribution.full"],
+        amount={"outcome": "triggered", "source_damage_percent": 10,
+                "source_damage_total": sum(value for _, value in source_damage),
+                "source_targets": [uid for uid, _ in source_damage]},
+        caused_by=[caused_by], damage_type=damage_type,
+        target_shape="aoe", damage_distribution="full")
+    total_hp_lost = 0
+    for target in recipients:
+        before = target.current_hp
+        vulnerability_percent = target.vulnerability_percent
+        final_amount = engine.round_ratio(ricochet_amount * (100 + vulnerability_percent), 100)
+        final_amount = engine.round_ratio(final_amount * (100 - min(50, target.fortified_percent)), 100)
+        remaining_damage = battle._absorb_shields(target, final_amount, reaction_id)
+        applied = min(before, remaining_damage)
+        total_hp_lost += applied
+        target.current_hp -= applied
+        if target.current_hp == 0:
+            if target.spec.side == "ally":
+                target.downed = True
+                knockout = "unit.knocked_out"
+            else:
+                target.removed = True
+                knockout = "unit.removed"
+        else:
+            knockout = None
+        battle._emit(
+            "health.damage", "luna.ricochet", typed_unit.spec.unit_id,
+            target.spec.unit_id,
+            ["domain.health", "effect.damage", f"damage.{damage_type}",
+             "metric.hp_loss", f"target.{target.spec.side}", "target.aoe",
+             "distribution.full", "trigger.reaction"],
+            amount={"calculated": ricochet_amount,
+                    "after_defense": ricochet_amount,
+                    "defense_ignored": True,
+                    "vulnerability_percent": vulnerability_percent,
+                    "final_before_hp_cap": final_amount,
+                    "prevented": 0,
+                    "shield_absorbed": final_amount - remaining_damage,
+                    "overkill": remaining_damage - applied,
+                    "applied": applied,
+                    "source_damage_percent": 10,
+                    "source_damage_total": sum(value for _, value in source_damage),
+                    "unit": "HP"},
+            state_change={"field": "current_hp", "before": before,
+                          "after": target.current_hp},
+            caused_by=[reaction_id], damage_type=damage_type,
+            target_shape="aoe", damage_distribution="full")
+        if knockout:
+            battle._emit(knockout, "luna.ricochet", typed_unit.spec.unit_id,
+                       target.spec.unit_id,
+                       ["domain.health", "effect.knockout"],
+                       caused_by=[reaction_id])
+            battle._remove_source_taunts(target)
+    battle._siphon(typed_unit, total_hp_lost, reaction_id)
