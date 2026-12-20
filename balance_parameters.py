@@ -14,6 +14,7 @@ CHARACTER_STATS = {
     "tsunade": (150, 25, 5, 3, 5, 10),
     "angel": (125, 20, 3, 3, 25, 10),
     "aurora": (100, 20, 5, 5, 30, 0),
+    "shade": (125, 20, 3, 3, 25, 10),
 }
 
 RUNE_TUNING = {
@@ -38,6 +39,7 @@ CHARACTER_TUNING = {
     "luna": {"basic_quarters": 3, "skill_quarters": 4, "exposed_vulnerability": 20,
              "meteor_quarters": 2},
     "logan": {"basic_quarters": 2, "ultimate_quarters": 5, "siphon": 15,
+              "empowered_siphon": 20, "siphon_turns": 2,
               "taunt": 25, "taunt_turns": 3},
     "lily": {"basic_quarters": 2, "skill_quarters": 3, "ultimate_quarters": 5,
              "magical_penetration": 25, "shred": 25},
@@ -51,4 +53,7 @@ CHARACTER_TUNING = {
               "hydration_turns": 2, "slow": 25, "slow_turns": 2,
               "tidal_aoe_quarters": 2, "tidal_blast_quarters": 5,
               "tidal_single_quarters": 8, "drain": 25, "ultimate_cost": 100},
+    "shade": {"basic_quarters": 1, "proc_boost": 25, "delay_chance": 20,
+              "delay": 25, "heal": 10, "party_energy": 5, "skill_energy": 10,
+              "desolated_prison_turns": 2, "ultimate_cost": 120},
 }

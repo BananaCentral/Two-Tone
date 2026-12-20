@@ -256,6 +256,11 @@ class UnitState:
 
     timed_attack_boosts: list[TimedAttackBoostState] = field(default_factory=list)
     timed_critical_boosts: list[TimedCriticalBoostState] = field(default_factory=list)
+    blood_pact_boosts: dict[str, dict[str, Any]] = field(default_factory=dict)
+    desolated_prison_turns: int = 0
+    desolated_prison_applied_turn: int = -1
+    desolated_prison_trigger_turn: int = -1
+    desolated_prison_sources: set[str] = field(default_factory=set)
     magical_amplification_turns: int = 0
     magical_amplification_applied_turn: int = -1
     magical_amplification_instance: str | None = None
@@ -361,6 +366,13 @@ def angel_spec(unit_id: str = "angel") -> UnitSpec:
                     character="angel", ultimate_cost=CHARACTER_TUNING["angel"]["ultimate_cost"],
                     basic_damage_type="magical",
                     basic_multiplier_quarters=CHARACTER_TUNING["angel"]["basic_quarters"])
+
+
+def shade_spec(unit_id: str = "shade") -> UnitSpec:
+    return UnitSpec(unit_id, "Shade", "ally", Stats(*CHARACTER_STATS["shade"]),
+                    character="shade", ultimate_cost=CHARACTER_TUNING["shade"]["ultimate_cost"],
+                    basic_damage_type="mixed",
+                    basic_multiplier_quarters=CHARACTER_TUNING["shade"]["basic_quarters"])
 
 
 def enemy_spec(unit_id: str, name: str, stats: Stats, *,
@@ -540,8 +552,11 @@ class _BattleCore:
                 unit_id: {
                     "name": unit.spec.name, "side": unit.spec.side,
                     "hp": unit.current_hp, "max_hp": unit.spec.stats.hp,
-                    "critical_chance": unit.effective_critical_chance,
+                    "critical_chance": self._critical_chance(unit),
                     "critical_boost_stacks": len(unit.timed_critical_boosts),
+                    "blood_pact_empowered_turns": {
+                        source: boost["remaining_turns"] for source, boost in unit.blood_pact_boosts.items()},
+                    "desolated_prison_turns": unit.desolated_prison_turns,
                     "energy": unit.energy, "ultimate_cost": unit.spec.ultimate_cost,
                     "attack": unit.effective_attack, "speed": unit.effective_speed,
                     "attack_boost_percent": unit.attack_boost_percent,
@@ -770,10 +785,11 @@ class _BattleCore:
                            amount={"reason": "source_unavailable"},
                            effect_instance_id=taunt.instance_id)
                 continue
-            roll, success = roll_percent(rng, taunt.percent)
+            chance = self._proc_chance(source, taunt.percent)
+            roll, success = roll_percent(rng, chance)
             self._emit("chance.rolled", "status.taunt", taunt.source_id, actor_id,
                        ["domain.random", "domain.targeting", "effect.taunt"],
-                       amount={"roll": roll, "chance_percent": taunt.percent,
+                       amount={"roll": roll, "chance_percent": chance,
                                "success": success},
                        effect_instance_id=taunt.instance_id)
             if success:
@@ -802,7 +818,9 @@ class _BattleCore:
                    and "logan.blood_pact" not in self.units[uid].spec.disabled_mechanics]
         if not sources:
             return
-        percent = CHARACTER_TUNING["logan"]["siphon"] * len(sources)
+        tuning = CHARACTER_TUNING["logan"]
+        percent = sum(tuning["empowered_siphon"] if uid in actor.blood_pact_boosts
+                      else tuning["siphon"] for uid in sources)
         requested = round_ratio(hp_lost * percent, 100)
         before = actor.current_hp
         applied = min(requested, max(0, actor.spec.stats.hp - before))
@@ -814,6 +832,40 @@ class _BattleCore:
                            "applied": applied, "unapplied": requested - applied, "unit": "HP"},
                    state_change={"field": "current_hp", "before": before,
                                  "after": actor.current_hp}, caused_by=[cause])
+
+    def _empower_blood_pact(self, actor: UnitState) -> None:
+        if "logan.blood_pact" in actor.spec.disabled_mechanics:
+            return
+        tuning = CHARACTER_TUNING["logan"]
+        for uid in self._living_ids("ally"):
+            ally = self.units[uid]
+            source = actor.spec.unit_id
+            existing = ally.blood_pact_boosts.get(source)
+            instance = existing["instance_id"] if existing else f"evt_{self.sequence + 1:05d}"
+            ally.blood_pact_boosts[source] = {
+                "remaining_turns": tuning["siphon_turns"],
+                "applied_turn": self.turn_counter if self.active_actor_id == uid else -1,
+                "instance_id": instance,
+            }
+            self._emit("status.refreshed" if existing else "status.applied",
+                       "logan.blood_pact.empowered", source, uid,
+                       ["domain.status", "effect.buff", "effect.siphon"],
+                       amount={"percent": tuning["empowered_siphon"]},
+                       duration={"value": tuning["siphon_turns"], "unit": "target_turns",
+                                 "tick_at": "turn_end", "remaining": tuning["siphon_turns"]},
+                       effect_instance_id=instance)
+
+    def _tick_blood_pact(self, unit: UnitState) -> None:
+        for source, boost in list(unit.blood_pact_boosts.items()):
+            if boost["applied_turn"] == self.turn_counter:
+                continue
+            boost["remaining_turns"] -= 1
+            if not boost["remaining_turns"]:
+                del unit.blood_pact_boosts[source]
+                self._emit("status.expired", "logan.blood_pact.empowered", source,
+                           unit.spec.unit_id, ["domain.status", "effect.buff", "effect.siphon"],
+                           amount={"reason": "duration_elapsed", "percent": CHARACTER_TUNING["logan"]["siphon"]},
+                           effect_instance_id=boost["instance_id"])
 
     def apply_vulnerability(self, target_id: str, percent: int, turns: int,
                             source_id: str, *, caused_by: list[str] | None = None,
@@ -916,7 +968,7 @@ class _BattleCore:
         source = self.units.get(source_id)
         if source is None or amount <= 0:
             return amount, False
-        chance = source.effective_critical_chance
+        chance = self._critical_chance(source)
         critical = chance >= 100 or (chance > 0 and self.critical_rng.randint(1, 400) <= round(chance * 4))
         multiplier = self._critical_multiplier(source_id)
         return (round_ratio(amount * multiplier.numerator, multiplier.denominator) if critical else amount), critical
@@ -1206,9 +1258,25 @@ class _BattleCore:
                                  "after": new_current}, caused_by=[event_id])
         return new_max, new_current
 
+    def _shadow_cast_bonus(self, actor: UnitState) -> int:
+        if actor.spec.side != "ally":
+            return 0
+        return sum(CHARACTER_TUNING["shade"]["proc_boost"]
+                    for uid in self.formation["ally"]
+                    if self.units[uid].spec.character == "shade" and self.units[uid].alive
+                    and "shade.shadow_cast" not in self.units[uid].spec.disabled_mechanics)
+
+    def _critical_chance(self, actor: UnitState) -> int | float:
+        return round_percent(Fraction(str(actor.effective_critical_chance))
+                             * (100 + self._shadow_cast_bonus(actor)) / 100)
+
+    def _proc_chance(self, actor: UnitState, chance: int | float) -> int | float:
+        bonus = self._shadow_cast_bonus(actor)
+        return min(100, round_percent(Fraction(str(chance)) * (100 + bonus) / 100))
+
     def _tsunade_roll(self, actor: UnitState, mechanic: str, chance: int,
                       target_id: str | None = None) -> tuple[bool, str]:
-        chance = round_percent(chance)
+        chance = self._proc_chance(actor, chance)
         roll, success = roll_percent(self.mechanic_rng, chance)
         event = self._emit("chance.rolled", mechanic, actor.spec.unit_id, target_id,
                            ["domain.random"], amount={"chance_percent": chance,
@@ -1359,6 +1427,12 @@ class _BattleCore:
             unit.magical_amplification_instance = None
 
     def _end_blood_effects(self, unit: UnitState) -> None:
+        if unit.desolated_prison_turns and unit.desolated_prison_applied_turn != self.turn_counter:
+            unit.desolated_prison_turns -= 1
+            if not unit.desolated_prison_turns:
+                self._emit("status.expired", "shade.desolated_prison", unit.spec.unit_id, unit.spec.unit_id,
+                           ["domain.status", "effect.buff"], amount={"reason": "duration_elapsed"})
+        self._tick_blood_pact(unit)
         self._tick_prismatic_field(unit)
         self._tick_lily_amplification(unit)
         self._tick_timed_attack_boosts(unit)
@@ -1590,8 +1664,12 @@ class _BattleCore:
             return []
         actions: list[dict[str, Any]] = []
         if self.active_actor_id == actor_id:
-            actions.append({"action": "basic", "targets": self._living_ids(self._opposing_side(actor))})
-            if actor.spec.character == "soul" and self.skill_points >= 1 and actor.enhance_stacks < 5:
+            if not (actor.spec.character == "shade" and actor.desolated_prison_turns):
+                actions.append({"action": "basic", "targets": self._living_ids(self._opposing_side(actor))})
+            if actor.spec.character == "shade":
+                if actor.desolated_prison_turns or self.skill_points >= 1:
+                    actions.append({"action": "eclipse", "skill_point_cost": 0 if actor.desolated_prison_turns else 1})
+            elif actor.spec.character == "soul" and self.skill_points >= 1 and actor.enhance_stacks < 5:
                 actions.append({"action": "enhance", "skill_point_cost": 1,
                                 "consumes_turn": False})
             elif actor.spec.character == "dawn" and self.skill_points >= 1:
@@ -1621,7 +1699,9 @@ class _BattleCore:
                                 "mode": actor.tidal_wave_mode + 1,
                                 "targets": self._living_ids("enemy")})
         if actor.energy >= actor.spec.ultimate_cost:
-            if actor.spec.character == "soul":
+            if actor.spec.character == "shade":
+                actions.append({"action": "desolated_prison"})
+            elif actor.spec.character == "soul":
                 actions.append({"action": "lethal_slash", "targets": self._living_ids("enemy")})
             elif actor.spec.character == "dawn":
                 targets = [uid for uid in self._living_ids("ally") if uid != actor_id]
@@ -1648,11 +1728,12 @@ class _BattleCore:
 
     def act(self, actor_id: str, action: str, target_id: str | None = None) -> None:
         actor = self.units[actor_id]
-        if action in {"lethal_slash", "investment_ultimate", "ambush", "meteor_shower", "blood_thirst", "thrash", "primordial_energy", "monsoon_spring", "prismatic_field"}:
+        if action in {"lethal_slash", "investment_ultimate", "ambush", "meteor_shower", "blood_thirst", "thrash", "primordial_energy", "monsoon_spring", "prismatic_field", "desolated_prison"}:
             expected = {"soul": "lethal_slash", "dawn": "investment_ultimate",
                         "dylan": "ambush", "luna": "meteor_shower",
                         "logan": "blood_thirst", "tsunade": "thrash", "lily": "primordial_energy",
-                        "angel": "monsoon_spring", "aurora": "prismatic_field"}.get(actor.spec.character)
+                        "angel": "monsoon_spring", "aurora": "prismatic_field",
+                        "shade": "desolated_prison"}.get(actor.spec.character)
             if action != expected:
                 raise ValueError("Ultimate does not belong to this unit")
             self._ultimate(actor, target_id)
@@ -1662,9 +1743,14 @@ class _BattleCore:
         if not actor.alive or actor.stunned_turns:
             raise ValueError("A downed or stunned unit cannot act")
         if action == "basic":
+            if actor.spec.character == "shade" and actor.desolated_prison_turns:
+                raise ValueError("Shade cannot use a regular Basic while Desolated Prison is active")
             if actor.spec.side == "enemy":
                 target_id = self.resolve_taunt(actor_id, target_id)
             self._basic(actor, target_id)
+            self.end_turn()
+        elif action == "eclipse" and actor.spec.character == "shade":
+            self._shade_eclipse(actor)
             self.end_turn()
         elif action == "enhance" and actor.spec.character == "soul":
             self._enhance(actor)
@@ -1699,8 +1785,10 @@ class _BattleCore:
         else:
             raise ValueError(f"Unknown or unavailable action: {action}")
 
-    def _basic(self, actor: UnitState, target_id: str | None) -> None:
-        if actor.spec.character == "soul":
+    def _basic(self, actor: UnitState, target_id: str | None, *, caused_by=None) -> None:
+        if actor.spec.character == "shade":
+            self._shade_basic(actor, caused_by=caused_by)
+        elif actor.spec.character == "soul":
             n = actor.enhance_stacks
             targets = self._soul_basic_targets(target_id)
             quarters = CHARACTER_TUNING["soul"]["basic_quarters"] * (1 + n)
@@ -1843,6 +1931,67 @@ class _BattleCore:
                                      mechanic_id="tsunade.body_slam.shred", caused_by=[attack, event],
                                      stack_group="tsunade.body_slam.shred")
         self._change_energy(actor, 20, "tsunade.body_slam")
+
+    def _shade_basic(self, actor: UnitState, caused_by=None) -> None:
+        targets = self._living_ids("enemy")
+        if not targets:
+            return
+        tuning = CHARACTER_TUNING["shade"]
+        action = self._attack(actor, targets, "mixed", tuning["basic_quarters"],
+                              mechanic_id="shade.basic_attack", distribution="full",
+                              target_shape="aoe", caused_by=caused_by)
+        chance = self._proc_chance(actor, tuning["delay_chance"])
+        roll, success = roll_percent(self.mechanic_rng, chance)
+        event = self._emit("chance.rolled", "shade.shadow_cast.delay", actor.spec.unit_id, None,
+                           ["domain.random"], amount={"chance_percent": chance, "roll": roll,
+                           "success": success}, caused_by=[action])
+        if success:
+            for uid in targets:
+                target = self.units[uid]
+                if not target.alive:
+                    continue
+                before = target.action_progress
+                target.action_progress -= Fraction(tuning["delay"], 100)
+                self._emit("turn.progress_changed", "shade.basic_attack.delay", actor.spec.unit_id, uid,
+                           ["domain.turn_order", "effect.action_delay"],
+                           amount={"action_delay_percent": tuning["delay"]},
+                           state_change={"field": "action_progress", "before": str(before),
+                                         "after": str(target.action_progress)}, caused_by=[event])
+        self._consume_basic_buff(actor)
+        self._change_energy(actor, 10, "shade.basic_attack")
+        self._change_sp(1, "shade.basic_attack", actor.spec.unit_id)
+
+    def _shade_eclipse(self, actor: UnitState) -> None:
+        cost = 0 if actor.desolated_prison_turns else 1
+        if self.skill_points < cost:
+            raise ValueError("Eclipse requires one Skill Point outside Desolated Prison")
+        tuning = CHARACTER_TUNING["shade"]
+        action = self._emit("action.resolved", "shade.eclipse", actor.spec.unit_id, None,
+                            ["trigger.action", "effect.heal"], amount={"outcome": "applied"})
+        if cost:
+            self._change_sp(-cost, "shade.eclipse", actor.spec.unit_id)
+        healing = round_ratio(actor.spec.stats.hp * tuning["heal"], 100)
+        for uid in self._living_ids("ally"):
+            self.heal_flat(uid, healing, actor.spec.unit_id, "shade.eclipse", caused_by=[action])
+            self._change_energy(self.units[uid], tuning["party_energy"], "shade.eclipse",
+                                actor.spec.unit_id, caused_by=[action])
+        self._change_energy(actor, tuning["skill_energy"], "shade.eclipse", caused_by=[action])
+
+    def _trigger_shade_desolated_prison(self, actor: UnitState, cause: str) -> None:
+        if actor.spec.side != "ally" or actor.spec.character == "shade":
+            return
+        for uid in self.formation["ally"]:
+            shade = self.units[uid]
+            if (shade.spec.character != "shade" or not shade.alive or shade.stunned_turns
+                    or not shade.desolated_prison_turns or uid == actor.spec.unit_id):
+                continue
+            if shade.desolated_prison_trigger_turn != self.turn_counter:
+                shade.desolated_prison_trigger_turn = self.turn_counter
+                shade.desolated_prison_sources.clear()
+            if actor.spec.unit_id in shade.desolated_prison_sources:
+                continue
+            shade.desolated_prison_sources.add(actor.spec.unit_id)
+            self._basic(shade, None, caused_by=[cause])
 
     def _first_strike(self, actor: UnitState, target_id: str) -> None:
         if self.skill_points < 1:
@@ -2214,7 +2363,16 @@ class _BattleCore:
             raise ValueError("A downed or stunned unit cannot use an Ultimate")
         if actor.energy < actor.spec.ultimate_cost:
             raise ValueError("Not enough Ultimate energy")
-        if actor.spec.character == "soul" and actor.energy >= actor.spec.ultimate_cost:
+        if actor.spec.character == "shade":
+            self._change_energy(actor, -actor.spec.ultimate_cost, "shade.desolated_prison")
+            actor.desolated_prison_turns = CHARACTER_TUNING["shade"]["desolated_prison_turns"]
+            actor.desolated_prison_applied_turn = self.turn_counter if self.active_actor_id == actor.spec.unit_id else -1
+            self._emit("status.applied", "shade.desolated_prison", actor.spec.unit_id, actor.spec.unit_id,
+                       ["domain.status", "effect.buff", "action.ultimate"],
+                       amount={"turns": actor.desolated_prison_turns},
+                       duration={"value": actor.desolated_prison_turns, "unit": "target_turns",
+                                 "tick_at": "turn_end", "remaining": actor.desolated_prison_turns})
+        elif actor.spec.character == "soul" and actor.energy >= actor.spec.ultimate_cost:
             targets = self._living_ids("enemy")
             if not targets:
                 raise ValueError("Lethal Slash requires at least one living enemy")
@@ -2321,6 +2479,7 @@ class _BattleCore:
             if not targets:
                 raise ValueError("Blood Thirst requires at least one living enemy")
             self._change_energy(actor, -actor.spec.ultimate_cost, "logan.blood_thirst")
+            self._empower_blood_pact(actor)
             action = self._attack(actor, targets, "magical", CHARACTER_TUNING["logan"]["ultimate_quarters"],
                                   mechanic_id="logan.blood_thirst", distribution="full",
                                   target_shape="aoe")
@@ -2520,6 +2679,7 @@ class _BattleCore:
             self.apply_echo(echo_source_id or actor.spec.unit_id, source_damage_events, echo_percent)
         if trigger_follow_up and actor.spec.side == "ally" and actor.spec.character != "soul":
             self._trigger_soul_follow_up(affected, action_id)
+        self._trigger_shade_desolated_prison(actor, action_id)
         if (actor.spec.character == "tsunade" and mechanic_id in {
                 "tsunade.basic_attack", "tsunade.body_slam", "tsunade.thrash"}):
             if any(self.units[uid].spec.side != actor.spec.side for uid in affected):

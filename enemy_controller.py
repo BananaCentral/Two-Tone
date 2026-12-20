@@ -116,14 +116,14 @@ class Phase1Battle(Battle):
                            amount={"defense_ignore_percent": 25, "permanent": True})
 
 
-    def _basic(self, actor: UnitState, target_id: str | None) -> None:
+    def _basic(self, actor: UnitState, target_id: str | None, *, caused_by=None) -> None:
         if actor.spec.character in {"tiger", "unicorn"}:
             targets = self._enemy_blast_targets(target_id)
             self._attack(actor, targets, actor.spec.basic_damage_type, 3,
                          mechanic_id=f"{actor.spec.character}.basic_attack",
                          distribution="full", target_shape="blast")
         else:
-            super()._basic(actor, target_id)
+            super()._basic(actor, target_id, caused_by=caused_by)
 
     def _enemy_blast_targets(self, primary: str | None) -> list[str]:
         living = self._living_ids("ally")

@@ -23,6 +23,7 @@ SINGLE_TARGET_WEIGHTS = {"lowest_hp": 50, "highest_hp": 30, "random": 20}
 SOUL_ENHANCE_WEIGHTS = {1: 40, 3: 30, 5: 20}
 
 SKILL_ACTIONS = {
+    "shade": "eclipse",
     "aurora": "radiant_glow",
     "angel": "tidal_wave",
     "soul": "enhance",
@@ -34,6 +35,7 @@ SKILL_ACTIONS = {
     "lily": "arcane_acid",
 }
 ULTIMATE_ACTIONS = {
+    "shade": "desolated_prison",
     "aurora": "prismatic_field",
     "angel": "monsoon_spring",
     "soul": "lethal_slash",
@@ -104,6 +106,8 @@ def _weighted_action(battle: Phase1Battle, actor_id: str,
     can_skill = can_skill and character in SKILL_ACTIONS
     if character == "aurora" and battle.units[actor_id].cosmic_veil_stacks:
         can_skill = True
+    if character == "shade" and battle.units[actor_id].desolated_prison_turns:
+        return "skill"
     if character == "logan":
         can_skill = can_skill and battle._can_blood_shield(battle.units[actor_id])
     eligible = [("basic", profile["basic"])]
@@ -221,6 +225,9 @@ def _perform_ally_turn(battle: Phase1Battle, actor_id: str,
     actor = battle.units[actor_id]
     choice = _weighted_action(battle, actor_id, profile)
     character = actor.spec.character
+    if choice == "skill" and character == "shade":
+        battle.act(actor_id, "eclipse")
+        return
     if choice == "skill" and character == "aurora":
         battle.act(actor_id, "radiant_glow")
         return

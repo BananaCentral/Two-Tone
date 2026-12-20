@@ -12,6 +12,7 @@ COOLDOWNS = {name: values["cooldown"] for name, values in RUNE_TUNING.items()}
 
 # Public Skill actions that can trigger Eternal Sun.
 ETERNAL_SUN_ACTIONS = frozenset({
+    "eclipse",
     "enhance", "sponsor", "first_strike", "exposed", "blood_shield", "body_slam", "arcane_acid", "tidal_wave", "radiant_glow",
 })
 
@@ -143,10 +144,10 @@ class RuneCombatMixin:
                        ["domain.turn_order", "trigger.reaction"], caused_by=[event])
         return event
 
-    def _basic(self, actor, target_id):
+    def _basic(self, actor, target_id, *, caused_by=None):
         stacks = self.amplify_pending.get(actor.spec.unit_id, 0)
         start = len(self.events)
-        result = super()._basic(actor, target_id)
+        result = super()._basic(actor, target_id, caused_by=caused_by)
         if actor.alive and self._rune_ready(actor, "thorns"):
             from two_tone import round_ratio
             cause = next((e["event_id"] for e in self.events[start:]

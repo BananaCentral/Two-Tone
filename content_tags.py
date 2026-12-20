@@ -18,6 +18,8 @@ CATALOG = {
     "scaling.current_hp": "Effect magnitude scales with the source's current HP",
     "scaling.target_max_hp": "Effect magnitude scales with the target's maximum HP",
     "mechanic.can_crit": "Damage can roll Critical Chance",
+    "mechanic.chance_proc": "Ability has a chance-based proc",
+    "support.proc_chance": "Increases allied chance-based proc rates",
     "mechanic.turn_frequency": "Speed affects action frequency",
     "role.dps": "Primary or secondary damage dealer",
     "role.sub_dps": "Secondary damage dealer",
@@ -129,6 +131,11 @@ def _profile(kind, key, classification, **abilities):
 
 
 CHARACTERS = {
+    "shade": _profile("character", "shade", "role.support role.sustain dps.basic_attack dps.follow_up",
+        shadow_cast="support.proc_chance stat.critical_chance target.team",
+        basic="effect.damage damage.mixed target.aoe effect.action_delay mechanic.chance_proc resource.energy resource.sp action.basic_attack",
+        eclipse="effect.heal target.team target.self resource.energy resource.sp action.skill",
+        desolated_prison="trigger.ally_attack effect.damage target.team resource.energy action.ultimate"),
     "aurora": _profile("character", "aurora", "role.support support.buffer support.debuffer",
         cosmic_veil="resource.sp action.skill",
         basic="effect.damage damage.mixed_true target.aoe action.basic_attack resource.energy resource.sp",
@@ -166,18 +173,19 @@ CHARACTERS = {
         primordial_energy="effect.damage damage.magical target.aoe target.team effect.amplification buff.magical_attack resource.energy action.ultimate"),
     "tsunade": _profile("character", "tsunade", "role.dps dps.basic_attack dps.skill dps.skill_point dps.ultimate",
         momentum="effect.action_advance",
-        basic="effect.damage damage.physical target.single resource.energy resource.sp effect.stun action.basic_attack",
-        body_slam="effect.damage damage.physical target.blast target.enemy effect.debuff effect.shred effect.physical_shred support.physical_shred resource.sp resource.energy action.skill action.skill_attack",
-        thrash="effect.damage damage.physical target.aoe effect.attack_boost resource.energy action.ultimate"),
+        basic="effect.damage damage.physical target.single resource.energy resource.sp effect.stun mechanic.chance_proc action.basic_attack",
+        body_slam="effect.damage damage.physical target.blast target.enemy effect.debuff effect.shred effect.physical_shred support.physical_shred mechanic.chance_proc resource.sp resource.energy action.skill action.skill_attack",
+        thrash="effect.damage damage.physical target.aoe effect.attack_boost mechanic.chance_proc resource.energy action.ultimate"),
     "logan": _profile("character", "logan", "role.support role.sustain role.tank dps.ultimate",
         blood_pact="effect.siphon support.siphon effect.heal target.team target.self",
         basic="effect.damage damage.magical target.blast resource.energy resource.sp action.basic_attack",
         blood_shield="effect.shield support.shield target.team target.self resource.sp action.skill action.skill_ally",
-        blood_thirst="effect.damage damage.magical target.aoe effect.taunt resource.energy action.ultimate"),
+        blood_thirst="effect.damage damage.magical target.aoe effect.taunt effect.siphon support.siphon mechanic.chance_proc target.team resource.energy action.ultimate"),
 }
 # Scaling is ability-scoped. Fixed damage, reflected damage and echoes do not
 # inherit Attack scaling or roll Critical Chance from their source damage.
 CHARACTER_SCALING = {
+    "shade": {"basic": "scaling.attack mechanic.can_crit", "eclipse": "scaling.max_hp"},
     "aurora": {"basic": "scaling.attack mechanic.can_crit",
                "radiant_glow": "scaling.target_max_hp mechanic.can_crit"},
     "angel": {"basic": "scaling.attack mechanic.can_crit",
@@ -346,6 +354,8 @@ class SynergyRule:
 # One equal vote per matching rule and ordered character pair.
 # Provider tags must appear on an ability with an eligible target.
 SYNERGIES = (
+    SynergyRule("proc_chance", "support.proc_chance", "mechanic.chance_proc",
+                frozenset({"target.team"})),
     SynergyRule("attack_buff", "buff.attack", "effect.damage",
                 frozenset({"target.ally", "target.team"})),
     SynergyRule("physical_shred_mixed_true", "support.physical_shred", "damage.mixed_true",
