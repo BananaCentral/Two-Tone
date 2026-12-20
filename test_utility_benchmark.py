@@ -1,5 +1,6 @@
 import unittest
 from dataclasses import replace
+from unittest.mock import patch
 
 from two_tone import Battle, Stats, dawn_spec, soul_spec, enemy_spec
 from utility_benchmark import equipped_team, run_utility_benchmark
@@ -49,16 +50,28 @@ class UtilityBenchmarkTests(unittest.TestCase):
             self.assertEqual(battle.units["soul"].energy, 40 + energy)
 
     def test_small_paired_benchmark(self):
-        report = run_utility_benchmark(range(1), workers=1)
+        from math import comb
+        from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS
+        from rating_runner import TEST_PROFILES
+        # Exercise real paired battles with a small roster for a fast unit test.
+        roster = {name: CHARACTER_FACTORIES[name]
+                  for name in ("dawn", "soul", "luna", "logan", "shade")}
+        with patch("utility_benchmark.CHARACTER_FACTORIES", roster):
+            report = run_utility_benchmark(
+                range(1), workers=1,
+                effects=("dawn.investment_passive", "rune.dark_matter.luna"))
         for effect in report["effects"].values():
-            from math import comb
-            from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS
-            from rating_runner import TEST_PROFILES
-            self.assertEqual(effect["paired_battles"], comb(len(CHARACTER_FACTORIES) - 1, 3) * len(PHASE1_LINEUPS) * len(TEST_PROFILES))
+            self.assertEqual(effect["paired_battles"], comb(len(roster) - 1, 3)
+                             * len(PHASE1_LINEUPS) * len(TEST_PROFILES))
             self.assertIsNone(effect["paired_seed_approx_95_interval_pp"])
             self.assertAlmostEqual(effect["win_rate_delta_pp"],
                                    effect["win_rate_enabled_percent"] -
                                    effect["win_rate_disabled_percent"], places=1)
+
+    def test_standard_sets_cover_every_character(self):
+        from rating_report import CHARACTER_FACTORIES
+        from utility_benchmark import SETS
+        self.assertEqual(set(SETS), set(CHARACTER_FACTORIES))
 
 
 if __name__ == "__main__":

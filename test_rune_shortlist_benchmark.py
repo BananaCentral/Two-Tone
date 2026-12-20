@@ -7,6 +7,7 @@ from phase1_balance_benchmark import FULL_TEST_SEEDS, run_balance, view
 from rune_benchmark import encounter_tier
 from rune_shortlist_benchmark import _battle_batch, run_shortlist
 from rune_synergy import recommend_team
+from test_benchmark_helpers import phase_from_batch
 
 
 class RuneShortlistBenchmarkTests(unittest.TestCase):
@@ -15,7 +16,7 @@ class RuneShortlistBenchmarkTests(unittest.TestCase):
             team, loadouts, override, label, profile, seeds, cache = job
             return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), len(seeds), len(seeds)
 
-        with patch("rune_shortlist_benchmark._battle_batch", side_effect=batch):
+        with patch("benchmark_batches.execute_phase", side_effect=phase_from_batch(batch)):
             report = run_shortlist([0, 1], workers=1, stat_count=1)
         for formations in report["candidate_results"].values():
             build_sets = [{tuple(row["sets"]) for row in rows} for rows in formations.values()]
@@ -43,15 +44,16 @@ class RuneShortlistBenchmarkTests(unittest.TestCase):
             run_shortlist([0], workers=1, stat_count=4)
 
     def test_selection_and_scoring_are_disjoint(self):
-        self.assertEqual(FULL_TEST_SEEDS, tuple(range(20)))
+        self.assertEqual(FULL_TEST_SEEDS, tuple(range(10)))
         seen = set()
         def batch(job):
             team, loadouts, override, label, profile, seeds, cache = job
             seen.add(seeds)
             return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), len(seeds), len(seeds)
-        with patch("rune_shortlist_benchmark._battle_batch", side_effect=batch):
+        with patch("benchmark_batches.execute_phase", side_effect=phase_from_batch(batch)):
             report = run_balance(workers=1, stat_count=1, max_formations=1)
-        self.assertEqual(seen, {FULL_TEST_SEEDS[:10], FULL_TEST_SEEDS[10:]})
+        split = len(FULL_TEST_SEEDS) // 2
+        self.assertEqual(seen, {FULL_TEST_SEEDS[:split], FULL_TEST_SEEDS[split:]})
         self.assertFalse(set(report["selection_seeds"]) & set(report["scoring_seeds"]))
         self.assertGreater(report["candidate_battles"]["scoring"], 0)
         self.assertTrue(view(report, "character")["ratings"])
@@ -67,9 +69,9 @@ class RuneShortlistBenchmarkTests(unittest.TestCase):
             _, loadouts, override, label, _, seeds, _ = job
             won = int(loadouts["dawn"] == builds[seeds[0]])
             return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), won, 1
-        with patch("rune_shortlist_benchmark.formation_contexts", return_value={"dawn": [team]}), \
+        with patch("rune_shortlist_benchmark.cached_formation_contexts", return_value={"dawn": [team]}), \
              patch("rune_shortlist_benchmark.shared_ranked_sets", return_value=builds), \
-             patch("rune_shortlist_benchmark._battle_batch", side_effect=battle):
+             patch("benchmark_batches.execute_phase", side_effect=phase_from_batch(battle)):
             report = run_shortlist([0, 1], workers=1, stat_count=1)
         self.assertEqual(report["character_ratings"]["dawn"]["win_rate"], 0)
         self.assertEqual(report["character_ratings"]["dawn"]["winning_builds_by_team"][",".join(team)], builds[0])
@@ -82,9 +84,9 @@ class RuneShortlistBenchmarkTests(unittest.TestCase):
             first = loadouts["dawn"] == builds[0]
             wins = int(first if seeds[0] == 0 else not first)
             return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), wins, 1
-        with patch("rune_shortlist_benchmark.formation_contexts", return_value={"dawn": [team]}), \
+        with patch("rune_shortlist_benchmark.cached_formation_contexts", return_value={"dawn": [team]}), \
              patch("rune_shortlist_benchmark.shared_ranked_sets", return_value=builds), \
-             patch("rune_shortlist_benchmark._battle_batch", side_effect=battle):
+             patch("benchmark_batches.execute_phase", side_effect=phase_from_batch(battle)):
             report = run_shortlist([0, 1], workers=1, stat_count=1)
         rows = report["candidate_results"]["dawn"][",".join(team)]
         self.assertEqual([r["win_rate"] for r in rows], [100, 0])
@@ -125,7 +127,7 @@ class RuneShortlistBenchmarkTests(unittest.TestCase):
         def batch(job):
             team, loadouts, override, label, _, seeds, _ = job
             return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), len(seeds), len(seeds)
-        with patch("rune_shortlist_benchmark._battle_batch", side_effect=batch):
+        with patch("benchmark_batches.execute_phase", side_effect=phase_from_batch(batch)):
             report = run_shortlist([0, 1], workers=1, max_formations=1)
         self.assertLess(report["candidate_battles"]["scoring"], report["candidate_battles"]["selection"])
         for teams in report["candidate_results"].values():

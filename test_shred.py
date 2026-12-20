@@ -1,11 +1,14 @@
 import unittest
+from dataclasses import replace
 
 from two_tone import Battle, Stats, dawn_spec, dylan_spec, enemy_spec
 
 
 class ShredTests(unittest.TestCase):
     def battle(self):
-        return Battle([dawn_spec(), dylan_spec()], [
+        dylan = dylan_spec()
+        dylan = replace(dylan, stats=replace(dylan.stats, attack=20, critical_chance=0))
+        return Battle([dawn_spec(), dylan], [
             enemy_spec("target", "Target", Stats(1000, 20, 10, 6, 20))])
 
     def test_types_stack_and_expire_independently(self):
@@ -26,7 +29,7 @@ class ShredTests(unittest.TestCase):
         b = self.battle()
         target, attacker = b.units["target"], b.units["dylan"]
         b.apply_shred("target", 50, 2, "dylan", kind="physical")
-        expected = {"physical": 25, "magical": 24, "mixed": 25, "true": 30}
+        expected = {"physical": 23, "magical": 21, "mixed": 22, "true": 30}
         for kind, damage in expected.items():
             with self.subTest(kind=kind):
                 self.assertEqual(b._apply_defense(attacker, target, 30, kind)[0], damage)
@@ -35,11 +38,13 @@ class ShredTests(unittest.TestCase):
 
     def test_shred_increases_physical_damage(self):
         b = self.battle()
+        baseline = b._apply_defense(b.units["dylan"], b.units["target"], 20, "physical")[0]
         b.apply_shred("target", 50, 2, "dawn", kind="physical")
         b._attack(b.units["dylan"], ["target"], "physical", 4,
                   mechanic_id="test.attack", distribution="full", trigger_follow_up=False)
         hit = [e for e in b.events if e["event_type"] == "health.damage"][-1]
-        self.assertEqual(hit["amount"]["applied"], 25)
+        self.assertEqual(hit["amount"]["applied"], 15)
+        self.assertGreater(hit["amount"]["applied"], baseline)
         self.assertEqual(b.units["target"].shred_effects[0].source_id, "dawn")
 
     def test_invalid_shred(self):

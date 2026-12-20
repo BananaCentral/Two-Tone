@@ -31,8 +31,8 @@ class WeightedEnhanceTests(unittest.TestCase):
 
         for sp, draw, count, total in [(1, 40, 1, 40), (2, 40, 1, 40),
                                       (3, 41, 3, 70), (4, 70, 3, 70),
-                                      (5, 71, 5, 90), (7, 90, 5, 100),
-                                      (7, 91, 7, 100)]:
+                                      (5, 71, 5, 90), (7, 90, 5, 90),
+                                      (7, 40, 1, 90), (7, 70, 3, 90)]:
             battle = self.make_battle(sp)
             battle.action_rng = FixedRoll(draw)
             self.assertEqual(_weighted_soul_enhances(battle, "soul"), count)

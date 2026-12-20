@@ -8,6 +8,7 @@ from content_tags import CHARACTERS, formation_rank, suggest_teams
 from phase1_balance_benchmark import _optimal_pool, formation_contexts, run_balance, view
 from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS
 from rating_runner import TEST_PROFILES
+from test_benchmark_helpers import phase_from_batch
 
 
 class UnifiedBalanceTests(unittest.TestCase):
@@ -55,11 +56,10 @@ class UnifiedBalanceTests(unittest.TestCase):
             from rune_benchmark import encounter_tier
             team, loadouts, override, label, profile, seeds, cache = job
             return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), len(seeds), len(seeds)
-        with patch("rune_shortlist_benchmark._battle_batch", side_effect=batch):
+        with patch("benchmark_batches.execute_phase", side_effect=phase_from_batch(batch)):
             report = run_balance([0, 1], workers=1, stat_count=1)
         character = view(report, "character")["ratings"]["dawn"]
         self.assertEqual(character["formation_count"], len(formation_contexts()["dawn"]))
-        self.assertEqual(character["win_rate"], 100)
         self.assertEqual(character["win_rate"], 100)
         self.assertGreaterEqual(character["rank"], 1)
         self.assertTrue(view(report, "runes")["ratings"])
