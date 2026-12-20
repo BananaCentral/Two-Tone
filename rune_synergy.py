@@ -29,7 +29,7 @@ def rule(id, character="", ability="", teammate=""):
 # match another member of the selected team.
 AFFINITIES = {
     "amplify": (
-        rule("basic_use", ability="action.basic_attack"),
+        rule("skill_use", ability="action.skill"),
         rule("basic_damage", character="dps.basic_attack", ability="action.basic_attack"),
         rule("basic_enhancement", ability="action.skill effect.amplification target.self"),
         rule("basic_support", character="dps.basic_attack", teammate="buff.basic_attack"),

@@ -23,6 +23,7 @@ class RuneCombatTests(unittest.TestCase):
         b = battle_with(equipped(soul_spec(), "amplify"))
         b.grant_shield("e1", 1000, "e1")
         begin(b, "soul")
+        b.act("soul", "enhance")
         b.act("soul", "basic", "e1")
         self.assertFalse(b._rune_ready(b.units["soul"], "amplify"))
         self.assertEqual(b.units["e1"].current_hp, 1000)
@@ -31,10 +32,11 @@ class RuneCombatTests(unittest.TestCase):
         b = battle_with(equipped(soul_spec(), "Amplify"), dawn_spec())
         b.apply_basic_amplification("soul", 100, "dawn")
         begin(b, "soul")
+        b.act("soul", "enhance")
         b.act("soul", "basic", "e1")
         damage = [e["amount"]["applied"] for e in b.events
                   if e["event_type"] == "health.damage" and e["mechanic_id"] == "soul.basic_attack"]
-        self.assertEqual(damage, [38])  # 15 × 2.5, rounded
+        self.assertEqual(damage, [66])  # 30 × 2.2, including Sponsor and Amplify
         self.assertFalse(b._rune_ready(b.units["soul"], "amplify"))
         begin(b, "soul")
         self.assertFalse(b._rune_ready(b.units["soul"], "amplify"))
@@ -42,6 +44,32 @@ class RuneCombatTests(unittest.TestCase):
         begin(b, "soul")
         self.assertTrue(b._rune_ready(b.units["soul"], "amplify"))
         b.end_turn()
+
+    def test_amplify_stacks_caps_and_resets(self):
+        for strength, per_stack in ((100, 20), (50, 10)):
+            with self.subTest(strength=strength):
+                b = battle_with(equipped(soul_spec(), "amplify", strength))
+                b.skill_points = 10
+                begin(b, "soul")
+                b.act("soul", "basic", "e1")
+                self.assertTrue(b._rune_ready(b.units["soul"], "amplify"))
+                begin(b, "soul")
+                for _ in range(5):
+                    b.act("soul", "enhance")
+                self.assertEqual(b.units["soul"].next_basic_amplification_percent, 3 * per_stack)
+                b.act("soul", "basic")
+                self.assertFalse(b._rune_ready(b.units["soul"], "amplify"))
+                self.assertNotIn("soul", b.amplify_pending)
+                self.assertEqual(b.units["soul"].next_basic_amplification_percent, 0)
+                begin(b, "soul")
+                b.act("soul", "enhance")
+                self.assertEqual(b.units["soul"].next_basic_amplification_percent, 0)
+                b.end_turn()
+                begin(b, "soul")
+                b.skill_points = 1
+                b.act("soul", "enhance")
+                self.assertEqual(b.units["soul"].next_basic_amplification_percent, per_stack)
+                b.end_turn()
 
     def test_recycle_enhance_and_half_strength(self):
         b = battle_with(equipped(soul_spec(), "recycle", 50))
@@ -77,6 +105,14 @@ class RuneCombatTests(unittest.TestCase):
         b.act("dawn", "sponsor", "soul")
         self.assertEqual(b.units["soul"].action_progress, __import__("fractions").Fraction(13, 100))
         self.assertFalse(b._rune_ready(b.units["dawn"], "unity"))
+        self.assertEqual(b.units["dawn"].action_progress, __import__("fractions").Fraction(13, 100))
+        for _ in range(2):
+            begin(b, "dawn")
+            self.assertFalse(b._rune_ready(b.units["dawn"], "unity"))
+            b.end_turn()
+        begin(b, "dawn")
+        self.assertTrue(b._rune_ready(b.units["dawn"], "unity"))
+        b.end_turn()
 
     def test_dark_matter_ultimate(self):
         b = battle_with(equipped(dawn_spec(), "dark_matter"), soul_spec())

@@ -18,6 +18,7 @@ ETERNAL_SUN_ACTIONS = frozenset({
 
 class RuneCombatMixin:
     def __init__(self, *args, **kwargs):
+        self.amplify_pending = {}
         self.rune_turns = {}
         self.rune_ready_at = {}
         self.dark_matter_immunity = {}
@@ -92,6 +93,17 @@ class RuneCombatMixin:
         first_event = len(self.events)
         result = super().act(actor_id, action, target_id)
         actor = self.units[actor_id]
+        if action in ETERNAL_SUN_ACTIONS:
+            cause = next((e["event_id"] for e in self.events[first_event:]
+                          if e["event_type"] == "action.resolved"
+                          and e["actor_id"] == actor_id), None)
+            stacks = self.amplify_pending.get(actor_id, 0)
+            if (actor.alive and self._rune_ready(actor, "amplify")
+                    and stacks < RUNE_TUNING["amplify"]["max_stacks"]):
+                self.amplify_pending[actor_id] = stacks + 1
+                self.apply_basic_amplification(actor_id, self._rune_value(actor, "amplify", "basic_amplification"),
+                                               actor_id, mechanic_id="rune.amplify",
+                                               caused_by=[cause] if cause else [])
         if (action in ETERNAL_SUN_ACTIONS and self._rune_ready(actor, "eternal_sun")):
             cause = next((e["event_id"] for e in self.events[first_event:]
                           if e["event_type"] == "action.resolved"
@@ -128,11 +140,7 @@ class RuneCombatMixin:
         return event
 
     def _basic(self, actor, target_id):
-        active = self._rune_ready(actor, "amplify")
-        if active:
-            self.apply_basic_amplification(actor.spec.unit_id,
-                                           self._rune_value(actor, "amplify", "basic_amplification"),
-                                           actor.spec.unit_id, mechanic_id="rune.amplify")
+        stacks = self.amplify_pending.get(actor.spec.unit_id, 0)
         start = len(self.events)
         result = super()._basic(actor, target_id)
         if actor.alive and self._rune_ready(actor, "thorns"):
@@ -147,12 +155,18 @@ class RuneCombatMixin:
                 self.grant_shield(actor.spec.unit_id, shield, actor.spec.unit_id,
                                   caused_by=[cause], mechanic_id="rune.thorns")
                 self._rune_cooldown(actor, "thorns", [cause])
-        if active and any(e["event_type"] == "health.damage"
+        if stacks and any(e["event_type"] == "health.damage"
                           and e["actor_id"] == actor.spec.unit_id
                           and e["mechanic_id"].endswith(".basic_attack")
                           and e["amount"]["applied"] + e["amount"].get("shield_absorbed", 0) > 0
                           for e in self.events[start:]):
+            self.amplify_pending.pop(actor.spec.unit_id, None)
             self._rune_cooldown(actor, "amplify")
+        elif stacks and actor.alive:
+            # Restore the consumed Rune bonus if the Basic dealt no damage.
+            self.apply_basic_amplification(actor.spec.unit_id,
+                                           stacks * self._rune_value(actor, "amplify", "basic_amplification"),
+                                           actor.spec.unit_id, mechanic_id="rune.amplify")
         return result
 
     def _on_attack_received(self, attacker, defender, damage_event_id, hp_lost, shield_absorbed):

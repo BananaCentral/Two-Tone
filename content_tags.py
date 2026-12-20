@@ -175,7 +175,7 @@ ENEMIES = {
 }
 
 RUNES = {
-    "amplify": _profile("rune", "amplify", "rune.basic_attack buff.basic_attack",
+    "amplify": _profile("rune", "amplify", "rune.skill buff.basic_attack",
         amplification="effect.amplification"),
     "recycle": _profile("rune", "recycle", "rune.skill resource.sp",
         restoration="resource.sp"),
@@ -201,10 +201,10 @@ class RuneActivation:
 
 # Set activation metadata mirrors the combat hooks in rune_combat.py.
 RUNE_ACTIVATION = {
-    "amplify": RuneActivation("basic_hit", 1),
+    "amplify": RuneActivation("skill_used", 1),
     "recycle": RuneActivation("skill_used", 2),
     "aftermath": RuneActivation("skill_attack", 1),
-    "unity": RuneActivation("skill_targets_other_ally", 1),
+    "unity": RuneActivation("skill_targets_other_ally", 2),
     "dark_matter": RuneActivation("ultimate_used", 0),
     "eternal_sun": RuneActivation("skill_used", 1),
     "thorns": RuneActivation("basic_used", 2),

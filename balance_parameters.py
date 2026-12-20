@@ -16,13 +16,13 @@ CHARACTER_STATS = {
 }
 
 RUNE_TUNING = {
-    "amplify": {"cooldown": 1, "basic_amplification": 50},
+    "amplify": {"cooldown": 1, "basic_amplification": 20, "max_stacks": 3},
     "recycle": {"cooldown": 2, "skill_points": 2},
     "aftermath": {"cooldown": 1, "echo": 50},
-    "unity": {"cooldown": 1, "advance": 25},
+    "unity": {"cooldown": 2, "advance": 25},
     "dark_matter": {"cooldown": 0, "delay": 100},
     "eternal_sun": {"cooldown": 1, "energy": 10},
-    "thorns": {"cooldown": 2, "shield": 10, "reflect": 20},
+    "thorns": {"cooldown": 2, "shield": 10, "reflect": 25},
 }
 
 CHARACTER_TUNING = {

@@ -10,19 +10,19 @@ The following values follow the existing half-strength rule. Cooldown lengths re
 
 | Set | 100% strength | 50% strength | Cooldown |
 |---|---|---|---|
-| Amplify | 50% next Basic Attack Amplification | 25% | 1 turn |
+| Amplify | 20% next Basic Attack Amplification per Skill, up to 3 stacks | 10% per stack | 1 turn after landing |
 | Recycle | Restore 2 shared Skill Points | Restore 1 | 2 turns |
 | Aftermath | 50% Echo | 25% Echo | 1 turn |
-| Unity | 25% Action Advance | 13% Action Advance | 1 turn |
+| Unity | 25% Action Advance | 13% Action Advance | 2 turns |
 | Dark Matter | 100% Action Delay on Ultimate | 50% Action Delay | 1 target turn immunity |
 | Eternal Sun | Reduce Ultimate cost by 10, restore 10 Energy after a Skill | Reduce cost by 5, restore 5 Energy | 1 wearer turn |
-| Thorns | 10% max HP Shield, 20% Shield damage Reflect | 5% Shield, 10% Reflect | 2 wearer turns for Shield grant |
+| Thorns | 10% max HP Shield, 25% Shield damage Reflect | 5% Shield, 13% Reflect | 2 wearer turns for Shield grant |
 
 Unity's half-strength value is 12.5% before rounding. The [Value Standard](Value%20Standard.md) rounds it to 13%.
 
 ## 2. Amplify
 
-Apply 50% [Amplification](Phase%201%20Mechanics%20Standard.md#7-amplification) to the wearer's next Basic Attack. After the wearer lands a Basic Attack, the Amplify Rune Set enters its one-turn cooldown. At half strength, it grants 25% Amplification.
+When the wearer uses a Skill, add 20% [Amplification](Phase%201%20Mechanics%20Standard.md#7-amplification) to the wearer's next Basic Attack, up to three stacks (60%). At half strength, each stack grants 10%, up to 30%. After the wearer lands a Basic Attack, all Amplify stacks are consumed and the Rune enters its one-turn cooldown. Skills used during cooldown do not add stacks.
 
 The bonus applies to the next Basic Attack as a whole. The draft treats a landed attack as one activation even if it hits multiple targets.
 
@@ -40,7 +40,7 @@ Echo captures actual HP lost from the Skill across its targets, excludes overkil
 
 ## 5. Unity
 
-When the wearer targets another ally with a Skill, Action Advance all living allies, including the wearer, by 25%. Unity then enters its one-turn cooldown. Other allies using Skills do not activate the wearer’s Unity.
+When the wearer targets another ally with a Skill, Action Advance all living allies, including the wearer, by 25%. Unity then enters its two-turn cooldown. Other allies using Skills do not activate the wearer’s Unity.
 
 ## 6. Dark Matter
 
@@ -84,8 +84,8 @@ The combat hooks are implemented in [rune_combat.py](../rune_combat.py). The tim
 
 When the wearer uses a Basic Attack, grant a Shield equal to 10% of their maximum HP. The Shield grant then enters a two-wearer-turn cooldown. At half strength, grant 5% of maximum HP.
 
-While the wearer has a Shield, Thorns reflects 20% of damage absorbed by the Shield as True Damage to the attacker. At half strength, Reflect is 10%. Any Shield qualifies, including Shields granted by allies. Reflect remains active during the Shield grant's cooldown.
+While the wearer has a Shield, Thorns reflects 25% of damage absorbed by the Shield as True Damage to the attacker. At half strength, Reflect is 13% after rounding 12.5%. Any Shield qualifies, including Shields granted by allies. Reflect remains active during the Shield grant's cooldown.
 
-If an attack breaks the Shield and also damages HP, only the Shield absorption contributes to Thorns. For example, an attack that removes 20 Shield and 40 HP returns 4 True Damage at full strength. Reflected damage cannot trigger Reflect.
+If an attack breaks the Shield and also damages HP, only the Shield absorption contributes to Thorns. For example, an attack that removes 20 Shield and 40 HP returns 5 True Damage at full strength. Reflected damage cannot trigger Reflect.
 
 Shields follow the standard stacking and duration rules. Thorns has no separate Reflect cooldown. The simulator records Shield absorption and links the reflected damage to the incoming attack.
