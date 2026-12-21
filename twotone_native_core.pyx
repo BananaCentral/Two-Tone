@@ -38,6 +38,7 @@ cdef struct Unit:
     int64_t critical_n
     int64_t critical_d
     int field_percent
+    int shadow_bonus
     Ratio progress
     bint ally
     bint removed
@@ -110,7 +111,7 @@ cdef int random_below(RandomState* rng, int bound) noexcept nogil:
 # Inputs are bounded at the Python boundary. Products fit signed 64-bit.
 cdef Hit resolve_hit(Unit* attacker, Unit* target, int64_t raw, int kind,
                      int64_t ignore, RandomState* rng, vector[int64_t]* shields) noexcept nogil:
-    cdef int64_t defense_twice = 0, numerator, denominator, damage, n, absorbed = 0, take
+    cdef int64_t defense_twice = 0, numerator, denominator, damage, n, absorbed = 0, take, chance
     cdef size_t i = 0
     cdef int64_t* pool
     cdef Hit hit
@@ -145,10 +146,13 @@ cdef Hit resolve_hit(Unit* attacker, Unit* target, int64_t raw, int kind,
     if damage > <int64_t>4000000000000000000 // attacker.critical_n:
         return hit
     if damage > 0:
-        if attacker.critical_quarters >= 400:
+        chance = attacker.critical_quarters
+        if attacker.ally and attacker.shadow_bonus:
+            chance = rounded(chance * (100 + attacker.shadow_bonus), 100)
+        if chance >= 400:
             hit.critical = True
-        elif attacker.critical_quarters > 0:
-            hit.critical = random_below(rng, 400) + 1 <= attacker.critical_quarters
+        elif chance > 0:
+            hit.critical = random_below(rng, 400) + 1 <= chance
         if hit.critical:
             damage = rounded(damage * attacker.critical_n, attacker.critical_d)
     hit.damage = damage
@@ -900,49 +904,6 @@ cdef bint deferred_echo_attack(vector[Unit]* units, vector[int64_t]* damage,
     blood_siphon(units, max_hp, blood_expiry, source, logan, lost)
     return True
 
-cdef bint after_native_attack(vector[Unit]* units, vector[int]* kinds, vector[int]* charges,
-                              vector[vector[TimedPercent]]* vuln, size_t source, size_t center,
-                              int shape, int quarters, RandomState* crit,
-                              vector[int64_t]* max_hp, vector[int]* blood_expiry,
-                              size_t logan, int64_t before, int64_t echo_lost,
-                              size_t luna, vector[int]* luna_expiry, vector[int]* turns,
-                              vector[int64_t]* damage, int deferred_echo,
-                              size_t aurora, int field, vector[int]* glow_stacks,
-                              vector[int]* glow_duration) noexcept nogil:
-    cdef size_t i, soul = units.size()
-    cdef int64_t after
-    if logan == units.size() and luna == units.size() and aurora == units.size():
-        return soul_follow(units, kinds, charges, vuln, source, center, shape, quarters, crit)
-    transfer_attack_glow(units, glow_stacks, glow_duration, damage)
-    blood_siphon(units, max_hp, blood_expiry, source, logan, before - enemy_health(units))
-    if not luna_react(units, luna_expiry, turns, vuln, damage, max_hp, blood_expiry,
-                      source, luna, logan, crit, glow_stacks, glow_duration):
-        return False
-    if deferred_echo and damage != NULL:
-        if not deferred_echo_attack(units, damage, vuln, max_hp, blood_expiry,
-                                    source, logan, deferred_echo, crit, glow_stacks, glow_duration):
-            return False
-    blood_siphon(units, max_hp, blood_expiry, source, logan, echo_lost)
-    after = enemy_health(units)
-    cdef int soul_charges = 0
-    for i in range(units.size()):
-        if kinds[0][i] == 10 and alive(&units[0][i]):
-            soul = i
-            soul_charges = charges[0][i]
-            break
-    reset_damage(damage)
-    if not soul_follow(units, kinds, charges, vuln, source, center, shape, quarters, crit, damage):
-        return False
-    if soul != units.size() and charges[0][soul] < soul_charges:
-        transfer_attack_glow(units, glow_stacks, glow_duration, damage)
-        blood_siphon(units, max_hp, blood_expiry, soul, logan, after - enemy_health(units))
-        if not luna_react(units, luna_expiry, turns, vuln, damage, max_hp, blood_expiry,
-                          soul, luna, logan, crit, glow_stacks, glow_duration):
-            return False
-        aurora_trigger(units, soul, aurora, field)
-    aurora_trigger(units, source, aurora, field)
-    return True
-
 cdef bint dylan_attack(vector[Unit]* units, vector[int]* marks, vector[int]* crit_stacks,
                        vector[int64_t]* max_hp,
                        vector[vector[PhysicalShred]]* physical_shred,
@@ -1142,11 +1103,11 @@ cdef struct SkillRunes:
 
 cdef void skill_runes(vector[Unit]* units, vector[SkillRunes]* runes,
                       vector[int64_t]* basic_amp, vector[int]* turns,
-                      size_t actor, int* sp, int cap, bint sponsor) noexcept nogil:
+                      size_t actor, int* sp, int cap, bint sponsor, bint recycle=True) noexcept nogil:
     cdef SkillRunes* r = &runes[0][actor]
     cdef size_t i
     cdef Ratio p
-    if r.recycle and turns[0][actor] >= r.recycle_ready and sp[0] < cap:
+    if recycle and r.recycle and turns[0][actor] >= r.recycle_ready and sp[0] < cap:
         sp[0] += r.recycle
         if sp[0] > cap:
             sp[0] = cap
@@ -1198,6 +1159,151 @@ cdef void eternal_sun(vector[int64_t]* energy, vector[int64_t]* costs,
         ready_at[0][actor] = turns[0][actor] + cooldown[0][actor] + 1
 
 
+cdef struct ShadeContext:
+    size_t shade
+    int expiry
+    int trigger_turn
+    uint32_t sources
+    int completed
+    int cap
+    int* sp
+    vector[int64_t]* energy
+    vector[int64_t]* costs
+    vector[int64_t]* max_hp
+    vector[int64_t]* basic_amp
+    vector[int]* turns
+    vector[int]* stun
+    vector[SkillRunes]* runes
+    vector[vector[int64_t]]* shields
+    vector[vector[PhysicalShred]]* physical_shred
+    vector[vector[TimedPercent]]* shred
+    RandomState* mechanic_rng
+    RandomState* crit
+
+cdef bint shade_proc(RandomState* rng, ShadeContext* ctx, vector[Unit]* units, int base) noexcept nogil:
+    cdef int quarters = base * 4
+    if ctx.shade != units.size() and alive(&units[0][ctx.shade]):
+        quarters = rounded(quarters * 125, 100)
+    if quarters % 4:
+        return random_below(rng, 400) + 1 <= quarters
+    return random_below(rng, 100) + 1 <= quarters // 4
+
+cdef bint shade_attack(vector[Unit]* units, vector[vector[TimedPercent]]* vuln,
+                        ShadeContext* ctx, vector[int64_t]* damage) noexcept nogil:
+    cdef size_t i, j, actor = ctx.shade
+    cdef int defense
+    cdef int64_t raw
+    cdef Unit attacker = units[0][actor], target
+    cdef vector[int64_t] empty
+    cdef Hit hit
+    raw = rounded(rounded(attacker.attack, 4) * (100 + ctx.basic_amp[0][actor]), 100)
+    ctx.basic_amp[0][actor] = 0
+    for i in range(units.size()):
+        if units[0][i].ally or not alive(&units[0][i]):
+            continue
+        target = units[0][i]
+        defense = 0
+        for j in range(ctx.physical_shred[0][i].size()):
+            defense += ctx.physical_shred[0][i][j].percent
+        target.physical = rounded(target.physical * (100 - defense), 100)
+        target.magical = rounded(target.magical * (100 - sum_percent(&ctx.shred[0][i])), 100)
+        target.vulnerability = sum_percent(&vuln[0][i])
+        hit = resolve_hit(&attacker, &target, raw, MIXED, 0, ctx.crit, &empty)
+        if hit.damage < 0:
+            return False
+        if damage != NULL:
+            damage[0][i] = hit.applied
+        units[0][i].hp = target.hp
+        units[0][i].removed = target.removed
+    return True
+
+cdef void shade_finish(vector[Unit]* units, ShadeContext* ctx, bint hit) noexcept nogil:
+    cdef size_t i, actor = ctx.shade
+    if random_below(ctx.mechanic_rng, 100) + 1 <= 25:
+        for i in range(units.size()):
+            if not units[0][i].ally and alive(&units[0][i]):
+                units[0][i].progress = reduced(units[0][i].progress.n * 4 - units[0][i].progress.d,
+                                                units[0][i].progress.d * 4)
+    basic_runes(ctx.runes, ctx.basic_amp, ctx.turns, actor, hit)
+    if ctx.runes[0][actor].thorns_shield and ctx.turns[0][actor] >= ctx.runes[0][actor].thorns_ready:
+        ctx.shields[0][actor].push_back(rounded(ctx.max_hp[0][actor] * ctx.runes[0][actor].thorns_shield, 400))
+        ctx.runes[0][actor].thorns_ready = ctx.turns[0][actor] + ctx.runes[0][actor].thorns_cd + 1
+    ctx.energy[0][actor] = min(ctx.costs[0][actor], ctx.energy[0][actor] + 10)
+    ctx.sp[0] = min(ctx.cap, ctx.sp[0] + 1)
+
+cdef bint after_native_attack(vector[Unit]* units, vector[int]* kinds, vector[int]* charges,
+                              vector[vector[TimedPercent]]* vuln, size_t source, size_t center,
+                              int shape, int quarters, RandomState* crit,
+                              vector[int64_t]* max_hp, vector[int]* blood_expiry,
+                              size_t logan, int64_t before, int64_t echo_lost,
+                              size_t luna, vector[int]* luna_expiry, vector[int]* turns,
+                              vector[int64_t]* damage, int deferred_echo,
+                              size_t aurora, int field, vector[int]* glow_stacks,
+                              vector[int]* glow_duration, ShadeContext* ctx) noexcept nogil:
+    cdef size_t i, soul = units.size(), candidate, pass_id
+    cdef int64_t shade_before
+    cdef bint soul_triggered = False
+    cdef int64_t after
+    if logan == units.size() and luna == units.size() and aurora == units.size() and ctx.shade == units.size():
+        return soul_follow(units, kinds, charges, vuln, source, center, shape, quarters, crit)
+    transfer_attack_glow(units, glow_stacks, glow_duration, damage)
+    blood_siphon(units, max_hp, blood_expiry, source, logan, before - enemy_health(units))
+    if not luna_react(units, luna_expiry, turns, vuln, damage, max_hp, blood_expiry,
+                      source, luna, logan, crit, glow_stacks, glow_duration):
+        return False
+    if deferred_echo and damage != NULL:
+        if not deferred_echo_attack(units, damage, vuln, max_hp, blood_expiry,
+                                    source, logan, deferred_echo, crit, glow_stacks, glow_duration):
+            return False
+    blood_siphon(units, max_hp, blood_expiry, source, logan, echo_lost)
+    after = enemy_health(units)
+    cdef int soul_charges = 0
+    for i in range(units.size()):
+        if kinds[0][i] == 10 and alive(&units[0][i]):
+            soul = i
+            soul_charges = charges[0][i]
+            break
+    reset_damage(damage)
+    if not soul_follow(units, kinds, charges, vuln, source, center, shape, quarters, crit, damage):
+        return False
+    if soul != units.size() and charges[0][soul] < soul_charges:
+        transfer_attack_glow(units, glow_stacks, glow_duration, damage)
+        blood_siphon(units, max_hp, blood_expiry, soul, logan, after - enemy_health(units))
+        if not luna_react(units, luna_expiry, turns, vuln, damage, max_hp, blood_expiry,
+                          soul, luna, logan, crit, glow_stacks, glow_duration):
+            return False
+        soul_triggered = True
+        aurora_trigger(units, soul, aurora, field)
+    if ctx.shade != units.size() and ctx.expiry and alive(&units[0][ctx.shade]) and not ctx.stun[0][ctx.shade]:
+        for pass_id in range(2):
+            if pass_id == 0:
+                if not soul_triggered:
+                    continue
+                candidate = soul
+            else:
+                candidate = source
+            if not units[0][candidate].ally or candidate == ctx.shade:
+                continue
+            if ctx.trigger_turn != ctx.completed:
+                ctx.trigger_turn = ctx.completed
+                ctx.sources = 0
+            if ctx.sources & (<uint32_t>1 << candidate):
+                continue
+            ctx.sources |= <uint32_t>1 << candidate
+            shade_before = enemy_health(units)
+            if not shade_before:
+                continue
+            reset_damage(damage)
+            if not shade_attack(units, vuln, ctx, damage):
+                return False
+            if not after_native_attack(units, kinds, charges, vuln, ctx.shade, 0, 2, quarters,
+                    crit, max_hp, blood_expiry, logan, shade_before, 0, luna, luna_expiry,
+                    turns, damage, 0, aurora, field, glow_stacks, glow_duration, ctx):
+                return False
+            shade_finish(units, ctx, enemy_health(units) < shade_before)
+    aurora_trigger(units, source, aurora, field)
+    return True
+
 cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* stun,
                           vector[int]* bleed, vector[int]* boosts, vector[int64_t]* basic_amp, vector[int64_t]* max_hp,
                           vector[int]* sun, vector[int]* sun_cd, vector[int]* dark,
@@ -1232,6 +1338,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
     cdef vector[int64_t] empty_shields
     cdef vector[int64_t] reflections
     cdef Unit attacker, target, reflector
+    cdef PhysicalShred item
     cdef int echo
     cdef Hit hit
     cdef size_t i, j, actor, target_id
@@ -1240,6 +1347,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
     cdef size_t source, logan = units.size()
     cdef size_t luna = units.size()
     cdef size_t aurora = units.size()
+    cdef ShadeContext shade_ctx
     cdef int field_expiry = 0
     cdef vector[int] luna_expiry
     cdef vector[int] glow_stacks, glow_duration
@@ -1248,6 +1356,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
     cdef int64_t attack_before = 0, excluded = 0, executed = 0
     cdef int64_t raw
     cdef bint ally_alive, enemy_alive, changed
+    shade_ctx.shade = units.size()
     elapsed.n = 0
     elapsed.d = 1
     for i in range(units.size()):
@@ -1257,14 +1366,36 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
             luna = i
         if kinds[0][i] == 14:
             aurora = i
+        if kinds[0][i] == 15:
+            shade_ctx.shade = i
     glow_stacks.assign(units.size(), 0)
     glow_duration.assign(units.size(), 0)
     if luna != units.size():
         luna_expiry.assign(units.size(), 0)
-    if luna != units.size() or aurora != units.size():
+    if luna != units.size() or aurora != units.size() or shade_ctx.shade != units.size():
         damage_values.assign(units.size(), -1)
         damage_ptr = &damage_values
+    shade_ctx.expiry = 0
+    shade_ctx.trigger_turn = -1
+    shade_ctx.sources = 0
+    shade_ctx.sp = &sp
+    shade_ctx.cap = 5 + 2 * dawn_count
+    shade_ctx.energy = energy
+    shade_ctx.costs = costs
+    shade_ctx.max_hp = max_hp
+    shade_ctx.basic_amp = basic_amp
+    shade_ctx.turns = turns
+    shade_ctx.stun = stun
+    shade_ctx.runes = runes
+    shade_ctx.shields = shields
+    shade_ctx.physical_shred = physical_shred
+    shade_ctx.shred = shred
+    shade_ctx.mechanic_rng = mechanic_rng
+    shade_ctx.crit = crit
     while completed < max_turns:
+        shade_ctx.completed = completed - 1
+        for i in range(units.size()):
+            units[0][i].shadow_bonus = 25 if shade_ctx.shade != units.size() and alive(&units[0][shade_ctx.shade]) else 0
         if field_expiry and not alive(&units[0][aurora]):
             field_expiry = 0
             set_aurora_field(units, 0)
@@ -1299,6 +1430,12 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
             echo = 0
             reset_damage(damage_ptr)
             attack_before = enemy_health(units) if logan != units.size() else 0
+            if kinds[0][i] == 15:
+                energy[0][i] -= costs[0][i]
+                shade_ctx.expiry = turns[0][i] + 2
+                dark_matter(units, dark, immunity, i)
+                changed = True
+                continue
             if kinds[0][i] == 14:
                 energy[0][i] -= costs[0][i]
                 charges[0][i] = 3
@@ -1316,7 +1453,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                     return -3
                 if not after_native_attack(units, kinds, charges, vuln, i, 0, 2, soul_follow_q,
                                            crit, max_hp, blood_expiry, logan, attack_before,
-                                           excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration):
+                                           excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
                     return -3
                 dark_matter(units, dark, immunity, i)
                 changed = True
@@ -1332,7 +1469,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                                     i, 0, 2, 5, crit, 0, False, NULL, damage_ptr):
                     return -3
                 if not after_native_attack(units, kinds, charges, vuln, i, 0, 2, soul_follow_q,
-                                           crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration):
+                                           crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
                     return -3
                 for j in range(units.size()):
                     if not units[0][j].ally and alive(&units[0][j]):
@@ -1347,7 +1484,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 if not dylan_attack(units, marks, crit_stacks, max_hp, physical_shred, vuln,
                                     basic_amp, i, 0, 2, 5, False, 5, 10, 15, crit, 0, &excluded, &executed, damage_ptr):
                     return -3
-                if not after_native_attack(units, kinds, charges, vuln, i, 0, 2, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration):
+                if not after_native_attack(units, kinds, charges, vuln, i, 0, 2, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
                     return -3
                 progress_add(&units[0][i], 100)
                 dark_matter(units, dark, immunity, i)
@@ -1360,7 +1497,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 if not soul_attack(units, vuln, basic_amp, i, 0, 2, soul_ult, False, crit, damage_ptr):
                     return -3
                 if not after_native_attack(units, kinds, charges, vuln, i, 0, 2, soul_follow_q, crit,
-                                           max_hp, blood_expiry, logan, attack_before, 0, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration):
+                                           max_hp, blood_expiry, logan, attack_before, 0, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
                     return -3
                 charges[0][i] = 5
                 dark_matter(units, dark, immunity, i)
@@ -1393,9 +1530,9 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 if not tsunade_attack(units, physical_shred, attack_boosts, basic_amp, i, 0, 2,
                                       ts_ult, 0, False, crit, 0, NULL, damage_ptr, vuln):
                     return -3
-                if not after_native_attack(units, kinds, charges, vuln, i, 0, 2, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration):
+                if not after_native_attack(units, kinds, charges, vuln, i, 0, 2, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
                     return -3
-                if random_below(mechanic_rng, 100) + 1 <= ts_boost_chance:
+                if shade_proc(mechanic_rng, &shade_ctx, units, ts_boost_chance):
                     if attack_boosts[0][i].size() >= 2:
                         for j in range(attack_boosts[0][i].size()):
                             attack_boosts[0][i][j].turns = 2
@@ -1429,7 +1566,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
             if not lily_attack(units, shred, vuln, amp_turns, pending, basic_amp, False, energy, base_magic,
                                i, ult_quarters, penetration, shred_percent, False, crit, 0, NULL, damage_ptr):
                 return -3
-            if not after_native_attack(units, kinds, charges, vuln, i, 0, 2, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration):
+            if not after_native_attack(units, kinds, charges, vuln, i, 0, 2, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
                 return -3
             if alive(&units[0][i]):
                 amp_turns[0][i] = 2
@@ -1445,6 +1582,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                     break
             if not enemy_alive:
                 return 1
+        shade_ctx.completed = completed
         ready.clear()
         for i in range(units.size()):
             if alive(&units[0][i]) and units[0][i].progress.n >= units[0][i].progress.d:
@@ -1516,6 +1654,8 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
             if hydration[0][actor]:
                 hydration[0][actor] -= 1
         if stun[0][actor]:
+            if actor == shade_ctx.shade and shade_ctx.expiry and turns[0][actor] >= shade_ctx.expiry:
+                shade_ctx.expiry = 0
             if actor == aurora and field_expiry and turns[0][actor] >= field_expiry:
                 field_expiry = 0
                 set_aurora_field(units, 0)
@@ -1537,6 +1677,30 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
         echo = 0
         reset_damage(damage_ptr)
         attack_before = enemy_health(units) if logan != units.size() else 0
+        if units[0][actor].ally and kinds[0][actor] == 15:
+            draw = basic_weight + 1 if shade_ctx.expiry else random_below(action_rng, basic_weight + (skill_weight if sp > 0 else 0)) + 1
+            if (sp > 0 or shade_ctx.expiry) and draw > basic_weight:
+                if not shade_ctx.expiry:
+                    sp -= 1
+                heal = rounded(max_hp[0][actor], 10)
+                for i in range(units.size()):
+                    if units[0][i].ally and alive(&units[0][i]):
+                        units[0][i].hp = min(max_hp[0][i], units[0][i].hp + heal)
+                        energy[0][i] = min(costs[0][i], energy[0][i] + 5)
+                energy[0][actor] = min(costs[0][actor], energy[0][actor] + 10)
+                skill_runes(units, runes, basic_amp, turns, actor, &sp, 5 + 2 * dawn_count, False, False)
+                eternal_sun(energy, costs, sun, sun_cd, turns, sun_ready, actor)
+            else:
+                before_hp = enemy_health(units)
+                if not shade_attack(units, vuln, &shade_ctx, damage_ptr):
+                    return -3
+                if not after_native_attack(units, kinds, charges, vuln, actor, 0, 2, soul_follow_q,
+                        crit, max_hp, blood_expiry, logan, attack_before, 0, luna, &luna_expiry,
+                        turns, damage_ptr, 0, aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
+                    return -3
+                shade_finish(units, &shade_ctx, enemy_health(units) < before_hp)
+            if amp_turns[0][actor]:
+                amp_turns[0][actor] -= 1
         if units[0][actor].ally and kinds[0][actor] == 14:
             draw = random_below(action_rng, basic_weight + (skill_weight if sp > 0 or charges[0][actor] else 0)) + 1
             if (sp > 0 or charges[0][actor]) and draw > basic_weight:
@@ -1558,7 +1722,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 if not after_native_attack(units, kinds, charges, vuln, actor, 0, 2, soul_follow_q,
                                            crit, max_hp, blood_expiry, logan, attack_before, 0,
                                            luna, &luna_expiry, turns, damage_ptr, 0, aurora, field_expiry,
-                                           &glow_stacks, &glow_duration):
+                                           &glow_stacks, &glow_duration, &shade_ctx):
                     return -3
                 basic_runes(runes, basic_amp, turns, actor, enemy_health(units) < before_hp)
                 if runes[0][actor].thorns_shield and turns[0][actor] >= runes[0][actor].thorns_ready:
@@ -1576,7 +1740,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 return -3
             if not after_native_attack(units, kinds, charges, vuln, actor, 0, 2, soul_follow_q,
                                        crit, max_hp, blood_expiry, logan, attack_before,
-                                       excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration):
+                                       excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
                 return -3
             if enemy_health(units) == 0:
                 completed += 1
@@ -1595,7 +1759,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                     return -3
                 if not after_native_attack(units, kinds, charges, vuln, actor, 0, 2, soul_follow_q,
                                            crit, max_hp, blood_expiry, logan, attack_before,
-                                           excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration):
+                                           excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
                     return -3
                 luna_exposed(units, vuln)
                 if echo:
@@ -1610,7 +1774,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                     return -3
                 if not after_native_attack(units, kinds, charges, vuln, actor, 0, 2, soul_follow_q,
                                            crit, max_hp, blood_expiry, logan, attack_before,
-                                           excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration):
+                                           excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
                     return -3
                 basic_runes(runes, basic_amp, turns, actor, enemy_health(units) < before_hp)
                 if runes[0][actor].thorns_shield and turns[0][actor] >= runes[0][actor].thorns_ready:
@@ -1644,7 +1808,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                                     actor, target_id, 1, 2, crit, 0, True, NULL, damage_ptr):
                     return -3
                 if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 1,
-                                           soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration):
+                                           soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
                     return -3
                 basic_runes(runes, basic_amp, turns, actor, enemy_health(units) < before_hp)
                 if runes[0][actor].thorns_shield and turns[0][actor] >= runes[0][actor].thorns_ready:
@@ -1669,7 +1833,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                     return -3
                 if echo:
                     runes[0][actor].aftermath_ready = turns[0][actor] + runes[0][actor].aftermath_cd + 1
-                if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 0, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration):
+                if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 0, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
                     return -3
                 energy[0][actor] += 20
                 skill_runes(units, runes, basic_amp, turns, actor, &sp, 5 + 2 * dawn_count, False)
@@ -1685,7 +1849,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 if not dylan_attack(units, marks, crit_stacks, max_hp, physical_shred, vuln,
                                     basic_amp, actor, target_id, 1, 2, True, 5, 10, 15, crit, 0, &excluded, &executed, damage_ptr):
                     return -3
-                if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 1, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration):
+                if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 1, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
                     return -3
                 after_hp = 0
                 for i in range(units.size()):
@@ -1731,7 +1895,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 return -3
             if not after_native_attack(units, kinds, charges, vuln, actor, target_id,
                                        2 if roll >= 5 else 1 if roll >= 3 else 0, soul_follow_q, crit,
-                                       max_hp, blood_expiry, logan, attack_before, 0, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration):
+                                       max_hp, blood_expiry, logan, attack_before, 0, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
                 return -3
             after_hp = 0
             for i in range(units.size()):
@@ -1765,7 +1929,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                                     angel_aoe if category == 0 else angel_blast if category == 1 else angel_single,
                                     crit, (0 if damage_ptr != NULL else echo), False, &excluded, damage_ptr):
                     return -3
-                if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 2 if category == 0 else 1 if category == 1 else 0, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration):
+                if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 2 if category == 0 else 1 if category == 1 else 0, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
                     return -3
                 if echo:
                     runes[0][actor].aftermath_ready = turns[0][actor] + runes[0][actor].aftermath_cd + 1
@@ -1781,7 +1945,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 if not angel_attack(units, shred, vuln, base_magic, amp_turns, pending, basic_amp,
                                     actor, target_id, 0, angel_basic, crit, 0, True, NULL, damage_ptr):
                     return -3
-                if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 0, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration):
+                if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 0, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
                     return -3
                 basic_runes(runes, basic_amp, turns, actor, units[0][target_id].hp < before_hp)
                 if alive(&units[0][target_id]):
@@ -1804,13 +1968,29 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 target_id = blast_enemy(units, target_rng)
                 if target_id == units.size():
                     return 1
-                roll = random_below(mechanic_rng, 100) + 1
                 echo = runes[0][actor].aftermath if turns[0][actor] >= runes[0][actor].aftermath_ready else 0
                 if not tsunade_attack(units, physical_shred, attack_boosts, basic_amp, actor,
-                                      target_id, 1, ts_skill, ts_shred, roll <= ts_shred_chance, crit, (0 if damage_ptr != NULL else echo), &excluded, damage_ptr, vuln):
+                                      target_id, 1, ts_skill, ts_shred, False, crit, (0 if damage_ptr != NULL else echo), &excluded, damage_ptr, vuln):
                     return -3
-                if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 1, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration):
+                if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 1, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
                     return -3
+                if shade_proc(mechanic_rng, &shade_ctx, units, ts_shred_chance):
+                    for i in range(units.size()):
+                        if units[0][i].ally or not alive(&units[0][i]) or i + 1 < target_id or i > target_id + 1:
+                            continue
+                        score = 0
+                        for j in range(physical_shred[0][i].size()):
+                            if physical_shred[0][i][j].source == actor:
+                                score += 1
+                        if score >= 2:
+                            for j in range(physical_shred[0][i].size()):
+                                if physical_shred[0][i][j].source == actor:
+                                    physical_shred[0][i][j].turns = 2
+                        else:
+                            item.source = actor
+                            item.percent = ts_shred
+                            item.turns = 2
+                            physical_shred[0][i].push_back(item)
                 if echo:
                     runes[0][actor].aftermath_ready = turns[0][actor] + runes[0][actor].aftermath_cd + 1
                 energy[0][actor] += 20
@@ -1824,11 +2004,11 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 if not tsunade_attack(units, physical_shred, attack_boosts, basic_amp, actor,
                                       target_id, 0, ts_basic, 0, False, crit, 0, NULL, damage_ptr, vuln):
                     return -3
-                if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 0, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration):
+                if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 0, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
                     return -3
                 basic_runes(runes, basic_amp, turns, actor, units[0][target_id].hp < before_hp)
                 if alive(&units[0][target_id]) and not stun[0][target_id]:
-                    if random_below(mechanic_rng, 100) + 1 <= ts_stun:
+                    if shade_proc(mechanic_rng, &shade_ctx, units, ts_stun):
                         stun[0][target_id] = 1
                 if runes[0][actor].thorns_shield and turns[0][actor] >= runes[0][actor].thorns_ready:
                     shields[0][actor].push_back(rounded(max_hp[0][actor] * runes[0][actor].thorns_shield, 400))
@@ -1858,7 +2038,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 if not dawn_basic(units, shred, vuln, base_magic, amp_turns, pending,
                                   basic_amp, actor, target_id, dawn_basic_q, crit, damage_ptr):
                     return -3
-                if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 0, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration):
+                if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 0, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
                     return -3
                 basic_runes(runes, basic_amp, turns, actor, units[0][target_id].hp < before_hp)
                 if runes[0][actor].thorns_shield and turns[0][actor] >= runes[0][actor].thorns_ready:
@@ -1872,7 +2052,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 energy[0][actor] = costs[0][actor]
             if amp_turns[0][actor]:
                 amp_turns[0][actor] -= 1
-        elif units[0][actor].ally and kinds[0][actor] != 14:
+        elif units[0][actor].ally and kinds[0][actor] != 14 and kinds[0][actor] != 15:
             draw = random_below(action_rng, basic_weight + (skill_weight if sp > 0 else 0)) + 1
             if sp > 0 and draw > basic_weight:
                 sp -= 1
@@ -1882,7 +2062,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 if not lily_attack(units, shred, vuln, amp_turns, pending, basic_amp, False, energy, base_magic,
                                    actor, skill_quarters, penetration, shred_percent, True, crit, (0 if damage_ptr != NULL else echo), &excluded, damage_ptr):
                     return -3
-                if not after_native_attack(units, kinds, charges, vuln, actor, 0, 2, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration):
+                if not after_native_attack(units, kinds, charges, vuln, actor, 0, 2, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
                     return -3
                 if echo:
                     runes[0][actor].aftermath_ready = turns[0][actor] + runes[0][actor].aftermath_cd + 1
@@ -1904,7 +2084,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 for i in range(units.size()):
                     if not units[0][i].ally:
                         after_hp += units[0][i].hp
-                if not after_native_attack(units, kinds, charges, vuln, actor, 0, 2, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration):
+                if not after_native_attack(units, kinds, charges, vuln, actor, 0, 2, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
                     return -3
                 basic_runes(runes, basic_amp, turns, actor, after_hp < before_hp)
                 if runes[0][actor].thorns_shield and turns[0][actor] >= runes[0][actor].thorns_ready:
@@ -1957,7 +2137,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 quarters = 4
                 damage_kind = MIXED if kind == 1 else PHYSICAL if kind in (2, 6) else MAGICAL
             if not (kind == 6 and category > 90) and taunt_expiry[0][actor] and logan != units.size():
-                if alive(&units[0][logan]) and random_below(enemy_rng, 100) + 1 <= 25:
+                if alive(&units[0][logan]) and shade_proc(enemy_rng, &shade_ctx, units, 25):
                     target_id = logan
                     targets.clear()
                     if kind >= 4 and (kind != 6 or category > 60):
@@ -2040,6 +2220,8 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                     units[0][actor].removed = True
                     transfer_glow(units, &glow_stacks, &glow_duration, actor)
         end_slow(&units[0][actor], &slows[0][actor])
+        if actor == shade_ctx.shade and shade_ctx.expiry and turns[0][actor] >= shade_ctx.expiry:
+            shade_ctx.expiry = 0
         if actor == aurora and field_expiry and turns[0][actor] >= field_expiry:
             field_expiry = 0
             set_aurora_field(units, 0)
@@ -2161,6 +2343,7 @@ def run_lily_enemy_battle(rows, int cycle, seed, int max_turns, profile, tuning,
         u.critical_n = row.get("critical_n", 3)
         u.critical_d = row.get("critical_d", 2)
         u.field_percent = 0
+        u.shadow_bonus = 0
         u.ally = bool(row["ally"])
         u.removed = False
         u.fortified = row["fortified"]

@@ -277,7 +277,7 @@ class NativeCoreTests(unittest.TestCase):
                   reference.angel_spec, reference.tsunade_spec, reference.dawn_spec, reference.lily_spec)
         for seed in range(250):
             chosen = [reference.luna_spec, *rng.choices(others, k=3)]
-            if sum(f is reference.logan_spec for f in chosen) > 1:
+            if any(chosen.count(f) > 1 for f in (reference.logan_spec, reference.luna_spec, reference.aurora_spec)):
                 continue
             allies = [equip_runes(f(str(i)), [
                 Rune(rng.choice(sets), tuple(rng.sample(STAT_NAMES, 3))) for _ in range(4)
@@ -303,7 +303,33 @@ class NativeCoreTests(unittest.TestCase):
                   reference.angel_spec, reference.tsunade_spec, reference.dawn_spec, reference.lily_spec)
         for seed in range(250):
             chosen = [reference.aurora_spec, *rng.choices(others, k=3)]
-            if sum(f is reference.logan_spec for f in chosen) > 1:
+            if any(chosen.count(f) > 1 for f in (reference.logan_spec, reference.luna_spec, reference.aurora_spec)):
+                continue
+            allies = [equip_runes(f(str(i)), [
+                Rune(rng.choice(sets), tuple(rng.sample(STAT_NAMES, 3))) for _ in range(4)
+            ]).unit for i, f in enumerate(chosen)]
+            kinds = rng.choice((["monkey", "goblin", "slime"], ["tiger", "unicorn", "bear"]))
+            profile = rng.choice(list(runner.TEST_PROFILES))
+            with patch.object(runner, "_try_native_lily_enemies", return_value=None), \
+                    patch.object(reference, "_FastUnitState", None):
+                expected = runner.run_weighted_battle(allies, kinds, profile, seed=seed,
+                                                      outcome_only=True)
+            with patch.object(runner, "_cy_state", object()):
+                actual = runner._try_native_lily_enemies(
+                    allies, kinds, runner.TEST_PROFILES[profile], seed, 10000)
+            self.assertEqual(actual, (expected["outcome"], expected["completed_turns"]), seed)
+
+    def test_shade_prison_mixed_teams_match_reference(self):
+        import rating_runner as runner
+        from runes import Rune, equip_runes, STAT_NAMES
+        rng = random.Random(42)
+        sets = ("sharpness", "armored_assault", "eternal_sun", "dark_matter",
+                "amplify", "recycle", "unity", "aftermath", "thorns")
+        others = (reference.soul_spec, reference.dylan_spec, reference.logan_spec, reference.luna_spec, reference.aurora_spec,
+                  reference.angel_spec, reference.tsunade_spec, reference.dawn_spec, reference.lily_spec)
+        for seed in range(250):
+            chosen = [reference.shade_spec, *rng.choices(others, k=3)]
+            if any(chosen.count(f) > 1 for f in (reference.logan_spec, reference.luna_spec, reference.aurora_spec)):
                 continue
             allies = [equip_runes(f(str(i)), [
                 Rune(rng.choice(sets), tuple(rng.sample(STAT_NAMES, 3))) for _ in range(4)
@@ -322,7 +348,7 @@ class NativeCoreTests(unittest.TestCase):
     def test_unsupported_rosters_use_reference(self):
         import rating_runner as runner
         with patch.object(runner, "_cy_state", object()):
-            for allies, kinds in (([reference.shade_spec()], ["slime"]),
+            for allies, kinds in (([reference.shade_spec(), reference.shade_spec("second")], ["slime"]),
                                   ([reference.lily_spec()], ["unknown"]),
                                   ([reference.lily_spec()], [])):
                 self.assertIsNone(runner._try_native_lily_enemies(

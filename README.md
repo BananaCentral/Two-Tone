@@ -179,11 +179,12 @@ The engine still uses Python objects for collections, specifications, random
 streams and event records. Unusual values and custom battle classes can use
 reference paths. Gains depend on the workload.
 
-A separate C-only combat loop currently handles outcome-only battles with
-Lily, Dawn, Tsunade, Angel, Soul, Dylan, one Logan and one Luna against Phase 1 enemies, with all Phase 1 Rune sets. It owns combat
-state in C structures and C++ vectors and runs the battle without the GIL.
-Other ally kits, state snapshots and event traces still use the
-existing engine. The native loop is checked against seeded reference battles
+A C-only combat loop handles outcome-only battles with the full Phase 1 roster
+against Phase 1 enemies, with all Phase 1 Rune sets. It owns combat state in C
+structures and C++ vectors and runs the battle without the GIL. The native
+path supports one each of Logan, Luna, Aurora and Shade per team. Custom
+mechanics, unsupported configurations, state snapshots and event traces
+still use the existing engine. The native loop is checked against seeded reference battles
 in `test_native_core.py`.
 Compare timings with the same seeds, worker count and cache settings. The first
 build adds compilation time.
