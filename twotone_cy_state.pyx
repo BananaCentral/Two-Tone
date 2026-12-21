@@ -4827,20 +4827,41 @@ def selected_targets_fast(battle, actor, side, target_id):
     return [target_id]
 
 
+cdef list _policy_hp_ties(object battle, list living, bint lowest):
+    """Find HP ties in formation order, using native integers when possible."""
+    cdef FastUnitState unit
+    cdef object uid, extreme
+    cdef long long best
+    cdef list tied = []
+    cdef bint first = True
+    for uid in living:
+        unit = <FastUnitState>battle.units[uid]
+        if not unit._hp_is_native:
+            # Preserve comparisons for custom non-integer or oversized HP.
+            extreme = (min((<FastUnitState>battle.units[key])._get_hp() for key in living)
+                       if lowest else
+                       max((<FastUnitState>battle.units[key])._get_hp() for key in living))
+            return [key for key in living
+                    if (<FastUnitState>battle.units[key])._get_hp() == extreme]
+        if first or (unit._hp_native < best if lowest else unit._hp_native > best):
+            best = unit._hp_native
+            tied = [uid]
+            first = False
+        elif unit._hp_native == best:
+            tied.append(uid)
+    return tied
+
+
 cdef object _policy_single_target(object battle):
     cdef list living = _dispatch_living_ids(battle, "enemy")
     cdef list tied
-    cdef object uid, extreme, chosen
+    cdef object chosen
     cdef int draw
     if not living:
         raise ValueError("There is no living enemy to target")
     draw = battle.target_rng.randint(1, 100)
-    if draw <= 50:
-        extreme = min((<FastUnitState>battle.units[uid])._get_hp() for uid in living)
-        tied = [uid for uid in living if (<FastUnitState>battle.units[uid])._get_hp() == extreme]
-    elif draw <= 80:
-        extreme = max((<FastUnitState>battle.units[uid])._get_hp() for uid in living)
-        tied = [uid for uid in living if (<FastUnitState>battle.units[uid])._get_hp() == extreme]
+    if draw <= 80:
+        tied = _policy_hp_ties(battle, living, draw <= 50)
     else:
         tied = living
     chosen = battle.target_rng.choice(tied)
@@ -4861,10 +4882,23 @@ cdef object _policy_blast_target(object battle):
 
 
 cdef object _policy_highest_attack(object battle, object actor_id):
+    cdef list tied = []
     cdef list living = [uid for uid in _dispatch_living_ids(battle, "ally") if uid != actor_id]
-    cdef object highest = max((<FastUnitState>battle.units[uid]).spec.stats.attack for uid in living)
-    cdef list tied = [uid for uid in living if (<FastUnitState>battle.units[uid]).spec.stats.attack == highest]
-    cdef object chosen = battle.target_rng.choice(tied)
+    cdef object uid, attack, highest, chosen
+    cdef FastUnitState unit
+    for uid in living:
+        unit = <FastUnitState>battle.units[uid]
+        attack = unit.base_attack
+        if type(attack) is not int:
+            highest = max((<FastUnitState>battle.units[key]).base_attack for key in living)
+            tied = [key for key in living if (<FastUnitState>battle.units[key]).base_attack == highest]
+            break
+        if not tied or attack > highest:
+            highest = attack
+            tied = [uid]
+        elif attack == highest:
+            tied.append(uid)
+    chosen = battle.target_rng.choice(tied)
     _omit_native(battle)
     return chosen
 
@@ -4875,11 +4909,11 @@ cdef bint _policy_ultimate(object battle, object uid, object profile, object daw
     cdef int roll
     # Keep the action mapping shared with the reference policy.
     from rating_runner import ULTIMATE_ACTIONS
-    action = ULTIMATE_ACTIONS.get(actor.spec.character)
+    action = ULTIMATE_ACTIONS.get(actor.character)
     if not actor.alive or actor.stunned_turns or action is None or actor._get_energy() < actor.spec.ultimate_cost:
         return False
     if action == "investment_ultimate" and not any(
-            other != uid for other in _dispatch_living_ids(battle, actor.spec.side)):
+            other != uid for other in _dispatch_living_ids(battle, actor.side)):
         return False
     roll = battle.action_rng.randint(1, 100)
     _omit_native(battle)
@@ -4890,7 +4924,7 @@ cdef bint _policy_ultimate(object battle, object uid, object profile, object daw
             candidates = [other for other in _dispatch_living_ids(battle, "ally") if other != uid]
             target = min(candidates, key=lambda other: (
                 (<FastUnitState>battle.units[other])._get_energy(),
-                -(<FastUnitState>battle.units[other]).spec.stats.attack))
+                -(<FastUnitState>battle.units[other]).base_attack))
         else:
             target = _policy_highest_attack(battle, uid)
     rune_act_fast(battle, uid, action, target_id=target)
@@ -4899,7 +4933,7 @@ cdef bint _policy_ultimate(object battle, object uid, object profile, object daw
 
 cdef object _policy_action(object battle, object uid, object profile):
     cdef FastUnitState actor = <FastUnitState>battle.units[uid]
-    cdef object character = actor.spec.character
+    cdef object character = actor.character
     cdef bint can_skill = battle.skill_points > 0
     cdef int basic_weight, skill_weight, draw
     from rating_runner import SKILL_ACTIONS
@@ -4954,7 +4988,7 @@ cdef void _policy_ally_turn(object battle, object uid, object profile) except *:
         return
     actor = <FastUnitState>battle.units[uid]
     choice = _policy_action(battle, uid, profile)
-    character = actor.spec.character
+    character = actor.character
     if choice == "skill":
         if character == "shade":
             rune_act_fast(battle, uid, "eclipse")
@@ -5038,7 +5072,7 @@ def run_compact_battle_loop(battle, profile, max_turns, dawn_target_policy):
             uid = battle.tie_rng.choice(ready)
             _omit_native(battle)
         actor = <FastUnitState>battle.units[uid]
-        if actor.spec.side == "enemy":
+        if actor.side == "enemy":
             enemy_turn_fast(battle, uid)
         else:
             _policy_ally_turn(battle, uid, profile)
