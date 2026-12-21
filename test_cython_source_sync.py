@@ -279,6 +279,14 @@ class TypedSourceSyncTests(unittest.TestCase):
                     self.assertIsInstance(body[0], ast.Assign)
                     self.assertEqual(body[0].targets[0].id, "action_code")
                     body = body[1:]
+                    # Expand the typed dispatcher before comparing its logic.
+                    dispatch = body.pop()
+                    self.assertEqual(dispatch.value.func.id, "_act_code_native")
+                    match_dispatch = re.search(
+                        r"^cdef void _act_code_native\([^\n]*\) except \*:\n(.*?)(?=^cpdef object act_fast)",
+                        native, re.M | re.S)
+                    self.assertIsNotNone(match_dispatch)
+                    body.extend(ast.parse(textwrap.dedent(match_dispatch.group(1))).body)
                 if name == "change_energy_fast":
                     # The bounded integer path has separate behavior tests.
                     fast_path = body[0]
@@ -352,6 +360,13 @@ class TypedSourceSyncTests(unittest.TestCase):
                     self.assertIsInstance(dispatch, ast.If)
                     self.assertEqual(dispatch.body[0].value.func.id, "act_fast")
                     body[1:2] = dispatch.orelse
+                    post_call = body.pop()
+                    self.assertEqual(post_call.value.func.id, "_rune_after_action")
+                    post = re.search(
+                        r"^cdef object _rune_after_action\([^\n]*\):\n    cdef FastUnitState typed_unit\n(.*?)(?=^cpdef object rune_act_fast)",
+                        native, re.M | re.S)
+                    self.assertIsNotNone(post)
+                    body.extend(ast.parse(textwrap.dedent(post.group(1))).body)
                 unit_name = {"start_turn": "unit", "end_turn": "unit", "act": "actor"}.get(
                     method.name, method.args.args[1].arg if len(method.args.args) > 1 else "unit")
                 restored = RestoreReferenceNames(unit_name).visit(ast.Module(body=body, type_ignores=[]))

@@ -2080,7 +2080,7 @@ def blast_scores_fast(tuple formation, tuple living):
     return tuple(scores), tuple(tied)
 
 
-def rune_ready_fast(battle, actor, name):
+cpdef object rune_ready_fast(battle, actor, name):
     """Check an equipped rune's cooldown through typed unit state."""
     cdef FastUnitState unit
     cdef object uid, strength
@@ -2093,7 +2093,7 @@ def rune_ready_fast(battle, actor, name):
             and battle.rune_turns[uid] >= battle.rune_ready_at[uid].get(name, 0))
 
 
-def rune_progress_fast(battle, actor, target, name, percent, sign):
+cpdef object rune_progress_fast(battle, actor, target, name, percent, sign):
     """Advance or delay a typed unit while retaining exact turn progress."""
     cdef FastUnitState source, unit
     cdef object before, uid, event
@@ -3060,7 +3060,7 @@ cdef object _absorb_shields_fast(object battle, FastUnitState target,
     return remaining
 
 
-def absorb_shields_fast(battle, target, damage, caused_by):
+cpdef object absorb_shields_fast(battle, target, damage, caused_by):
     if not isinstance(target, FastUnitState):
         return NotImplemented
     return _absorb_shields_fast(battle, <FastUnitState>target, damage, caused_by)
@@ -3302,7 +3302,7 @@ def tick_statuses_fast(battle, target):
     return True
 
 
-def resolve_lethality_fast(battle, actor, target, was_marked, caused_by, critical):
+cpdef object resolve_lethality_fast(battle, actor, target, was_marked, caused_by, critical):
     """Resolve Dylan's mark and execution using typed unit state."""
     cdef FastUnitState source, victim
     cdef object threshold, before, instance_id
@@ -3579,7 +3579,7 @@ def tick_blood_pact_fast(battle, value):
     return True
 
 
-def tick_bleed_fast(battle, value):
+cpdef object tick_bleed_fast(battle, value):
     cdef FastUnitState target
     if not isinstance(value, FastUnitState):
         return False
@@ -3661,7 +3661,7 @@ def tick_critical_boosts_fast(battle, value):
     return True
 
 
-def tick_lily_amplification_fast(battle, value):
+cpdef object tick_lily_amplification_fast(battle, value):
     cdef FastUnitState unit
     if not isinstance(value, FastUnitState):
         return False
@@ -3728,7 +3728,7 @@ def tick_prismatic_field_fast(battle, value):
     return True
 
 
-def end_blood_effects_fast(battle, value):
+cpdef object end_blood_effects_fast(battle, value):
     """Advance active turn-end effects in the same order as the reference."""
     cdef FastUnitState unit
     if not isinstance(value, FastUnitState):
@@ -3994,7 +3994,7 @@ def trigger_shade_desolated_prison_fast(battle, actor, cause):
         _dispatch_basic(battle, shade, None, caused_by=[cause])
 
 
-def first_strike_fast(battle, actor, target_id):
+cpdef object first_strike_fast(battle, actor, target_id):
     cdef FastUnitState typed_unit
     if not isinstance(actor, FastUnitState):
         raise TypeError("Expected FastUnitState")
@@ -4275,7 +4275,7 @@ def prismatic_field_fast(battle, actor):
     _dispatch_extra__aurora_advance(battle, typed_unit, event, "ultimate")
 
 
-def aurora_advance_fast(battle, actor, cause, reason):
+cpdef object aurora_advance_fast(battle, actor, cause, reason):
     cdef FastUnitState typed_unit
     if not isinstance(actor, FastUnitState):
         raise TypeError("Expected FastUnitState")
@@ -4515,7 +4515,7 @@ cpdef object ultimate_fast(battle, actor, target_id):
         raise ValueError("This unit has no implemented Ultimate")
 
 
-def launch_meteor_shower_attack_fast(battle, actor, caused_by):
+cpdef object launch_meteor_shower_attack_fast(battle, actor, caused_by):
     cdef FastUnitState typed_unit
     if not isinstance(actor, FastUnitState):
         raise TypeError("Expected FastUnitState")
@@ -4727,7 +4727,7 @@ cpdef object attack_fast(battle, actor, target_ids, damage_type, multiplier_quar
     return action_id
 
 
-def apply_ricochet_mark_fast(battle, actor, target, caused_by):
+cpdef object apply_ricochet_mark_fast(battle, actor, target, caused_by):
     cdef FastUnitState typed_unit
     if not isinstance(actor, FastUnitState):
         raise TypeError("Expected FastUnitState")
@@ -4907,7 +4907,7 @@ cpdef object resolve_reflect_fast(battle, attacker, defender, damage_event_id, a
         _dispatch_extra__siphon(battle, defender, lost, reaction)
 
 
-def on_attack_received_fast(battle, attacker, defender, damage_event_id, hp_lost, shield_absorbed):
+cpdef object on_attack_received_fast(battle, attacker, defender, damage_event_id, hp_lost, shield_absorbed):
     cdef FastUnitState typed_unit
     if not isinstance(attacker, FastUnitState):
         raise TypeError("Expected FastUnitState")
@@ -5488,7 +5488,7 @@ def heal_flat_fast(battle, target_id, amount, source_id, mechanic_id, *, caused_
     return applied
 
 
-def heal_fast(battle, target_id, percent, source_id):
+cpdef object heal_fast(battle, target_id, percent, source_id):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>_map_at(battle.units, target_id)
     """Heal a living unit by a percent of max HP, capped at max HP."""
@@ -5511,7 +5511,7 @@ def heal_fast(battle, target_id, percent, source_id):
     return applied
 
 
-def overheal_fast(battle, target_id, percent, source_id):
+cpdef object overheal_fast(battle, target_id, percent, source_id):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>_map_at(battle.units, target_id)
     """Fill missing HP, then add any surplus above max HP."""
@@ -5539,7 +5539,7 @@ def overheal_fast(battle, target_id, percent, source_id):
     return hp_filled, overheal_added
 
 
-def revive_fast(battle, target_id, percent, source_id):
+cpdef object revive_fast(battle, target_id, percent, source_id):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>_map_at(battle.units, target_id)
     """Revive a downed ally at a percent of max HP."""
@@ -5568,7 +5568,7 @@ def revive_fast(battle, target_id, percent, source_id):
     return restored
 
 
-def vitality_fast(battle, target_id, percent, source_id):
+cpdef object vitality_fast(battle, target_id, percent, source_id):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>_map_at(battle.units, target_id)
     """Increase max HP while preserving the current-to-max HP ratio."""
@@ -5583,7 +5583,7 @@ def vitality_fast(battle, target_id, percent, source_id):
     return _dispatch_extra__set_max_hp(battle, typed_unit, new_max, source_id, percent)
 
 
-def set_max_hp_fast(battle, target, new_max, source_id, percent):
+cpdef object set_max_hp_fast(battle, target, new_max, source_id, percent):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>target
     old_max = typed_unit.base_hp
@@ -5609,7 +5609,7 @@ def set_max_hp_fast(battle, target, new_max, source_id, percent):
     return new_max, new_current
 
 
-def tsunade_roll_fast(battle, actor, mechanic, chance, target_id=None):
+cpdef object tsunade_roll_fast(battle, actor, mechanic, chance, target_id=None):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     chance = _dispatch_extra__proc_chance(battle, typed_unit, chance)
@@ -5819,7 +5819,7 @@ def start_turn_fast(battle, unit_id):
     return True
 
 
-def end_turn_fast(battle):
+cpdef object end_turn_fast(battle):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>_map_at(battle.units, battle.active_actor_id)
     if battle.active_actor_id is None:
@@ -5913,22 +5913,7 @@ def available_actions_fast(battle, actor_id):
     return actions
 
 
-cpdef object act_fast(battle, actor_id, action, target_id=None):
-    cdef int action_code
-    cdef FastUnitState typed_unit
-    typed_unit = <FastUnitState>_map_at(battle.units, actor_id)
-    action_code = _ACTION_CODES.get(action, _ACT_UNKNOWN)
-    typed_unit = _map_at(battle.units, actor_id)
-    if action in {"lethal_slash", "investment_ultimate", "ambush", "meteor_shower", "blood_thirst", "thrash", "primordial_energy", "monsoon_spring", "prismatic_field", "desolated_prison"}:
-        expected = {"soul": "lethal_slash", "dawn": "investment_ultimate",
-                    "dylan": "ambush", "luna": "meteor_shower",
-                    "logan": "blood_thirst", "tsunade": "thrash", "lily": "primordial_energy",
-                    "angel": "monsoon_spring", "aurora": "prismatic_field",
-                    "shade": "desolated_prison"}.get(typed_unit.character)
-        if action != expected:
-            raise ValueError("Ultimate does not belong to this unit")
-        _dispatch_ultimate(battle, typed_unit, target_id)
-        return
+cdef void _act_code_native(object battle, FastUnitState typed_unit, object actor_id, int action_code, object action, object target_id) except *:
     if battle.active_actor_id != actor_id:
         raise ValueError("This action requires the actor's active turn")
     if not typed_unit.alive or typed_unit.stunned_turns:
@@ -5977,6 +5962,25 @@ cpdef object act_fast(battle, actor_id, action, target_id=None):
         raise ValueError(f"Unknown or unavailable action: {action}")
 
 
+cpdef object act_fast(battle, actor_id, action, target_id=None):
+    cdef int action_code
+    cdef FastUnitState typed_unit
+    typed_unit = <FastUnitState>_map_at(battle.units, actor_id)
+    action_code = _ACTION_CODES.get(action, _ACT_UNKNOWN)
+    typed_unit = _map_at(battle.units, actor_id)
+    if action in {"lethal_slash", "investment_ultimate", "ambush", "meteor_shower", "blood_thirst", "thrash", "primordial_energy", "monsoon_spring", "prismatic_field", "desolated_prison"}:
+        expected = {"soul": "lethal_slash", "dawn": "investment_ultimate",
+                    "dylan": "ambush", "luna": "meteor_shower",
+                    "logan": "blood_thirst", "tsunade": "thrash", "lily": "primordial_energy",
+                    "angel": "monsoon_spring", "aurora": "prismatic_field",
+                    "shade": "desolated_prison"}.get(typed_unit.character)
+        if action != expected:
+            raise ValueError("Ultimate does not belong to this unit")
+        _dispatch_ultimate(battle, typed_unit, target_id)
+        return
+    _act_code_native(battle, typed_unit, actor_id, action_code, action, target_id)
+
+
 cpdef object rune_rune_strength_fast(battle, FastUnitState actor, name):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
@@ -5991,7 +5995,7 @@ cpdef object rune_rune_value_fast(battle, FastUnitState actor, name, field):
     return rune_module._scaled_rune_value(value, strength, field in rune_module._PERCENT_FIELDS)
 
 
-def rune_rune_cooldown_fast(battle, actor, name, caused_by=None):
+cpdef object rune_rune_cooldown_fast(battle, actor, name, caused_by=None):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     uid = typed_unit.unit_id
@@ -6026,7 +6030,7 @@ def rune_start_turn_fast(battle, unit_id):
     return started
 
 
-def rune_end_turn_fast(battle):
+cpdef object rune_end_turn_fast(battle):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>_map_at(battle.units, battle.active_actor_id)
     unit_id = battle.active_actor_id
@@ -6035,15 +6039,8 @@ def rune_end_turn_fast(battle):
     return result
 
 
-def rune_act_fast(battle, actor_id, action, target_id=None):
+cdef object _rune_after_action(object battle, object actor_id, object action, Py_ssize_t first_event, object result):
     cdef FastUnitState typed_unit
-    typed_unit = <FastUnitState>_map_at(battle.units, actor_id)
-    first_event = len(battle._event_log)
-    # Standard battles inherit the core action dispatcher unchanged.
-    if _standard_battle(battle):
-        result = act_fast(battle, actor_id, action, target_id)
-    else:
-        result = super(engine.RuneCombatMixin, battle).act(actor_id, action, target_id)
     typed_unit = _map_at(battle.units, actor_id)
     if action not in rune_module.ETERNAL_SUN_ACTIONS or not typed_unit.spec.rune_set_strengths:
         return result
@@ -6067,7 +6064,24 @@ def rune_act_fast(battle, actor_id, action, target_id=None):
     return result
 
 
-def rune_rune_recycle_fast(battle, actor):
+cpdef object rune_act_fast(battle, actor_id, action, target_id=None):
+    cdef FastUnitState typed_unit
+    typed_unit = <FastUnitState>_map_at(battle.units, actor_id)
+    first_event = len(battle._event_log)
+    # Standard battles inherit the core action dispatcher unchanged.
+    if _standard_battle(battle):
+        result = act_fast(battle, actor_id, action, target_id)
+    else:
+        result = super(engine.RuneCombatMixin, battle).act(actor_id, action, target_id)
+    return _rune_after_action(battle, actor_id, action, first_event, result)
+
+
+cdef void _policy_rune_action(object battle, FastUnitState actor, object uid, int code, object action, object target) except *:
+    cdef Py_ssize_t first_event = len(battle._event_log)
+    _act_code_native(battle, actor, uid, code, action, target)
+    _rune_after_action(battle, uid, action, first_event, None)
+
+cpdef object rune_rune_recycle_fast(battle, actor):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     if not typed_unit.spec.rune_set_strengths or not _dispatch_extra__rune_ready(battle, typed_unit, "recycle"):
@@ -6107,7 +6121,7 @@ def rune_basic_fast(battle, actor, target_id, *, caused_by=None):
     return result
 
 
-def rune_on_attack_received_fast(battle, attacker, defender, damage_event_id, hp_lost, shield_absorbed):
+cpdef object rune_on_attack_received_fast(battle, attacker, defender, damage_event_id, hp_lost, shield_absorbed):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>attacker
     (on_attack_received_fast(battle, typed_unit, defender, damage_event_id, hp_lost, shield_absorbed) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._on_attack_received(typed_unit, defender, damage_event_id, hp_lost, shield_absorbed))
@@ -6131,7 +6145,7 @@ def rune_on_attack_received_fast(battle, attacker, defender, damage_event_id, hp
     _dispatch_extra__siphon(battle, defender, lost, reaction)
 
 
-def rune_enhance_fast(battle, actor):
+cpdef object rune_enhance_fast(battle, actor):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     result = (enhance_fast(battle, typed_unit) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._enhance(typed_unit))
@@ -6139,7 +6153,7 @@ def rune_enhance_fast(battle, actor):
     return result
 
 
-def rune_radiant_glow_fast(battle, actor):
+cpdef object rune_radiant_glow_fast(battle, actor):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     result = (radiant_glow_fast(battle, typed_unit) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._radiant_glow(typed_unit))
@@ -6147,7 +6161,7 @@ def rune_radiant_glow_fast(battle, actor):
     return result
 
 
-def rune_tidal_wave_fast(battle, actor, target_id):
+cpdef object rune_tidal_wave_fast(battle, actor, target_id):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     result = (tidal_wave_fast(battle, typed_unit, target_id) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._tidal_wave(typed_unit, target_id))
@@ -6168,7 +6182,7 @@ def rune_sponsor_fast(battle, actor, target_id):
     return result
 
 
-def rune_first_strike_fast(battle, actor, target_id):
+cpdef object rune_first_strike_fast(battle, actor, target_id):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     result = (first_strike_fast(battle, typed_unit, target_id) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._first_strike(typed_unit, target_id))
@@ -6176,7 +6190,7 @@ def rune_first_strike_fast(battle, actor, target_id):
     return result
 
 
-def rune_luna_exposed_fast(battle, actor):
+cpdef object rune_luna_exposed_fast(battle, actor):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     result = (luna_exposed_fast(battle, typed_unit) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._luna_exposed(typed_unit))
@@ -6184,7 +6198,7 @@ def rune_luna_exposed_fast(battle, actor):
     return result
 
 
-def rune_arcane_acid_fast(battle, actor):
+cpdef object rune_arcane_acid_fast(battle, actor):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     result = (arcane_acid_fast(battle, typed_unit) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._arcane_acid(typed_unit))
@@ -6192,7 +6206,7 @@ def rune_arcane_acid_fast(battle, actor):
     return result
 
 
-def rune_body_slam_fast(battle, actor, target_id):
+cpdef object rune_body_slam_fast(battle, actor, target_id):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     result = (body_slam_fast(battle, typed_unit, target_id) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._body_slam(typed_unit, target_id))
@@ -6289,7 +6303,7 @@ def enemy_enemy_special_fast(battle, actor, target_id):
             _dispatch_extra_apply_bleed(battle, uid, typed_unit.unit_id, maximum_stacks=2)
 
 
-def enemy_enemy_ultimate_fast(battle, actor):
+cpdef object enemy_enemy_ultimate_fast(battle, actor):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     if typed_unit._core.character_code != _CHAR_BEAR:
@@ -6303,7 +6317,7 @@ def enemy_enemy_ultimate_fast(battle, actor):
     _dispatch_extra_apply_recoil(battle, typed_unit.unit_id, 10, typed_unit.unit_id, caused_by=[action])
 
 
-def enemy_change_energy_fast(battle, unit, delta, mechanic_id, actor_id=None, caused_by=None):
+cpdef object enemy_change_energy_fast(battle, unit, delta, mechanic_id, actor_id=None, caused_by=None):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>unit
     if typed_unit.side == "enemy":
@@ -6406,7 +6420,7 @@ def enemy_passive_roll_fast(battle, actor, target, mechanic_id, caused_by, *, ch
         caused_by=[caused_by])
 
 
-def enemy_apply_passive_stun_fast(battle, actor, target, caused_by):
+cpdef object enemy_apply_passive_stun_fast(battle, actor, target, caused_by):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     before = target.stunned_turns
@@ -6483,7 +6497,7 @@ def enemy_turn_fast(battle, unit_id):
     return True
 
 
-def critical_multiplier_fast(battle, source_id):
+cpdef object critical_multiplier_fast(battle, source_id):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>_map_at(battle.units, source_id)
     typed_unit = _map_get(battle.units, source_id)
@@ -6508,7 +6522,7 @@ def critical_damage_fast(battle, source_id, amount):
     return engine.round_ratio(amount * multiplier.numerator, multiplier.denominator), True
 
 
-def shadow_cast_bonus_fast(battle, actor):
+cpdef object shadow_cast_bonus_fast(battle, actor):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     if typed_unit.side != "ally" or not battle._shadow_cast_sources:
@@ -6516,7 +6530,7 @@ def shadow_cast_bonus_fast(battle, actor):
     return _shadow_bonus_native(battle)
 
 
-def critical_chance_fast(battle, actor):
+cpdef object critical_chance_fast(battle, actor):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     chance = typed_unit.effective_critical_chance
@@ -6524,14 +6538,14 @@ def critical_chance_fast(battle, actor):
     return engine._scaled_percent(chance, 100 + bonus) if bonus else chance
 
 
-def proc_chance_fast(battle, actor, chance):
+cpdef object proc_chance_fast(battle, actor, chance):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     bonus = _dispatch_extra__shadow_cast_bonus(battle, typed_unit)
     return min(100, engine._scaled_percent(chance, 100 + bonus))
 
 
-def can_blood_shield_fast(battle, actor):
+cpdef object can_blood_shield_fast(battle, actor):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     return typed_unit.alive and typed_unit._get_hp() > engine.round_ratio(typed_unit.base_hp, 5)
@@ -6764,37 +6778,37 @@ cdef void _policy_ally_turn(object battle, object uid, object profile) except *:
     character = actor._core.character_code
     if choice == "skill":
         if character == _CHAR_SHADE:
-            rune_act_fast(battle, uid, "eclipse")
+            _policy_rune_action(battle, actor, uid, _ACT_ECLIPSE, "eclipse", None)
             return
         if character == _CHAR_AURORA:
-            rune_act_fast(battle, uid, "radiant_glow")
+            _policy_rune_action(battle, actor, uid, _ACT_RADIANT_GLOW, "radiant_glow", None)
             return
         if character == _CHAR_ANGEL:
             target = (_policy_blast_target(battle) if actor.tidal_wave_mode == 1
                       else _policy_single_target(battle) if actor.tidal_wave_mode == 2 else None)
-            rune_act_fast(battle, uid, "tidal_wave", target_id=target)
+            _policy_rune_action(battle, actor, uid, _ACT_TIDAL_WAVE, "tidal_wave", target)
             return
         if character == _CHAR_SOUL:
             count = _policy_enhances(battle, actor)
             for i in range(count):
-                rune_act_fast(battle, uid, "enhance")
+                _policy_rune_action(battle, actor, uid, _ACT_ENHANCE, "enhance", None)
         if character == _CHAR_DAWN and any(other != uid for other in _dispatch_living_ids(battle, "ally")):
-            rune_act_fast(battle, uid, "sponsor", target_id=_policy_highest_attack(battle, uid))
+            _policy_rune_action(battle, actor, uid, _ACT_SPONSOR, "sponsor", _policy_highest_attack(battle, uid))
             return
         if character == _CHAR_DYLAN:
-            rune_act_fast(battle, uid, "first_strike", target_id=_policy_single_target(battle))
+            _policy_rune_action(battle, actor, uid, _ACT_FIRST_STRIKE, "first_strike", _policy_single_target(battle))
             return
         if character == _CHAR_LUNA:
-            rune_act_fast(battle, uid, "exposed")
+            _policy_rune_action(battle, actor, uid, _ACT_EXPOSED, "exposed", None)
             return
         if character == _CHAR_LILY:
-            rune_act_fast(battle, uid, "arcane_acid")
+            _policy_rune_action(battle, actor, uid, _ACT_ARCANE_ACID, "arcane_acid", None)
             return
         if character == _CHAR_TSUNADE:
-            rune_act_fast(battle, uid, "body_slam", target_id=_policy_blast_target(battle))
+            _policy_rune_action(battle, actor, uid, _ACT_BODY_SLAM, "body_slam", _policy_blast_target(battle))
             return
         if character == _CHAR_LOGAN:
-            rune_act_fast(battle, uid, "blood_shield")
+            _policy_rune_action(battle, actor, uid, _ACT_BLOOD_SHIELD, "blood_shield", None)
             return
     if (character == _CHAR_DYLAN or character == _CHAR_LOGAN):
         target = _policy_blast_target(battle)
@@ -6802,7 +6816,7 @@ cdef void _policy_ally_turn(object battle, object uid, object profile) except *:
         target = _policy_single_target(battle)
     else:
         target = None
-    rune_act_fast(battle, uid, "basic", target_id=target)
+    _policy_rune_action(battle, actor, uid, _ACT_BASIC, "basic", target)
 
 
 def run_compact_battle_loop(battle, profile, max_turns, dawn_target_policy):
