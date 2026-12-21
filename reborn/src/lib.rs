@@ -5,17 +5,21 @@ use std::collections::HashMap;
 use std::thread;
 
 mod characters;
+mod enemies;
 mod extended;
+mod runes;
 mod timing;
 mod wide_timing;
 pub use characters::Character;
 use characters::{CharacterState, HitSet};
+pub use enemies::Enemy;
+pub use runes::{Rune, RuneSet, RuneStat};
 use timing::{Ratio, Timeline};
 use wide_timing::WideTimeline;
 
 pub const MAX_UNITS: usize = 8;
 pub const MAX_TEAM: usize = 4;
-pub const RULES_VERSION: u32 = 4;
+pub const RULES_VERSION: u32 = 5;
 pub const RNG_VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -88,6 +92,11 @@ pub struct Prepared {
     force_timeline: bool,
     characters: Vec<Character>,
     has_characters: bool,
+    enemies: Vec<Option<Enemy>>,
+    has_enemies: bool,
+    runes: Vec<runes::Loadout>,
+    has_runes: bool,
+    rune_equipped: bool,
 }
 
 impl Prepared {
@@ -149,7 +158,27 @@ impl Prepared {
             force_timeline: false,
             characters: vec![Character::Generic; allies.len() + enemies.len()],
             has_characters: false,
+            enemies: vec![None; allies.len() + enemies.len()],
+            has_enemies: false,
+            runes: vec![runes::Loadout::default(); allies.len() + enemies.len()],
+            has_runes: false,
+            rune_equipped: false,
         })
+    }
+
+    /// Prepare a Phase 1 enemy formation, including its kit behavior.
+    pub fn against_enemies(
+        allies: &[UnitSpec],
+        enemies: &[Enemy],
+        turn_limit: u32,
+    ) -> Result<Self, &'static str> {
+        let specs: Vec<_> = enemies.iter().map(|e| e.spec()).collect();
+        let mut prep = Self::new(allies, &specs, turn_limit)?;
+        for (i, &enemy) in enemies.iter().enumerate() {
+            prep.enemies[prep.split + i] = Some(enemy);
+        }
+        prep.has_enemies = true;
+        Ok(prep)
     }
 
     /// Attach kit behavior to the prepared unit stats, in ally then enemy order.
@@ -176,6 +205,13 @@ impl Prepared {
                     return Err("named characters must be unique on each side");
                 }
             }
+        }
+        if characters
+            .iter()
+            .zip(&self.enemies)
+            .any(|(&character, enemy)| character != Character::Generic && enemy.is_some())
+        {
+            return Err("enemy kits cannot also have a character kit");
         }
         self.has_characters = characters.iter().any(|&c| c != Character::Generic);
         self.characters = characters.to_vec();
@@ -362,6 +398,8 @@ struct Battle<'a, 't> {
     sp_cap: [u32; 2],
     shreds: Vec<extended::Shred>,
     opportunity: u32,
+    enemy_state: Option<Box<enemies::EnemyState>>,
+    rune_state: Option<Box<runes::RuneState>>,
 }
 impl<'a, 't> Battle<'a, 't> {
     fn new(prep: &'a Prepared, seed: u64, trace: Option<&'t mut Vec<Event>>) -> Self {
@@ -406,6 +444,12 @@ impl<'a, 't> Battle<'a, 't> {
             sp_cap: [5, 5],
             shreds: Vec::new(),
             opportunity: 0,
+            enemy_state: prep
+                .has_enemies
+                .then(|| Box::new(enemies::EnemyState::default())),
+            rune_state: prep
+                .has_runes
+                .then(|| Box::new(runes::RuneState::default())),
         };
         for side in [0, 1] {
             if prep
@@ -714,6 +758,11 @@ impl<'a, 't> Battle<'a, 't> {
     ) -> HitSet {
         let n = targets.len();
         let attack = self.effective_attack(actor);
+        let attack = if self.rune_state.is_some() {
+            self.rune_attack_value(actor, attack).max(0)
+        } else {
+            attack
+        };
         let total = rounded(attack * i64::from(quarters), 4);
         let total = rounded(total * (100 + i64::from(amplification)), 100);
         let mut hits = HitSet::default();
@@ -726,10 +775,17 @@ impl<'a, 't> Battle<'a, 't> {
             let defense = self.effective_defense(actor, target);
             let mut damage = defended(raw, attack, defense, strike.damage);
             damage = rounded(damage * (100 + self.vulnerability(target)), 100);
+            if self.enemy_state.is_some() {
+                damage = rounded(damage * (100 - self.enemy_fortified(target)), 100);
+            }
             let crit = self.critical_chance(actor);
             let critical = damage > 0 && crit > 0 && self.rng.below(400) < u64::from(crit);
             if critical {
-                damage = rounded(damage * 3, 2);
+                damage = if self.rune_state.is_some() {
+                    self.rune_critical_damage(actor, damage)
+                } else {
+                    rounded(damage * 3, 2)
+                };
             }
             let absorbed = self.units[target].shield.min(damage);
             self.units[target].shield -= absorbed;
@@ -737,8 +793,8 @@ impl<'a, 't> Battle<'a, 't> {
             self.units[target].hp -= lost;
             // A hit grants ally energy even when shield or defense absorbs all damage.
             if target < self.prep.split || self.prep.characters[target] != Character::Generic {
-                self.units[target].energy = (self.units[target].energy + 5)
-                    .min(u32::from(self.prep.units[target].ultimate_cost));
+                self.units[target].energy =
+                    (self.units[target].energy + 5).min(self.energy_cost(target));
             }
             emit(
                 &mut self.trace,
@@ -753,6 +809,10 @@ impl<'a, 't> Battle<'a, 't> {
                 self.extended_death(target);
             }
             hits.push(target, lost, critical);
+            hits.landed |= lost + absorbed > 0;
+            if self.rune_state.is_some() {
+                self.rune_reflect(actor, target, absorbed);
+            }
         }
         hits
     }
@@ -763,7 +823,7 @@ impl<'a, 't> Battle<'a, 't> {
         let side = self.prep.side(actor);
         match ability {
             Ability::Strike(strike) => {
-                let hit = if self.prep.has_characters {
+                let hit = if self.prep.has_characters || self.rune_state.is_some() {
                     !self
                         .character_attack(
                             actor,
@@ -806,6 +866,9 @@ impl<'a, 't> Battle<'a, 't> {
                 if let Some(target) = self.random_living(side, Some(actor)) {
                     if self.adjust_progress(target, i32::from(q)).is_none() {
                         self.timing_error = true;
+                    }
+                    if self.rune_state.is_some() {
+                        self.rune_unity(actor);
                     }
                 }
             }
@@ -898,6 +961,7 @@ impl<'a, 't> Battle<'a, 't> {
                 break;
             }
             if self.units[i].hp <= 0
+                || self.prep.enemies[i].is_some()
                 || !self.character_ultimate_available(i)
                 || self.units[i].stunned > 0
                 || !self.alive(0)
@@ -906,8 +970,9 @@ impl<'a, 't> Battle<'a, 't> {
                 continue;
             }
             let spec = self.prep.units[i];
-            if self.units[i].energy >= u32::from(spec.ultimate_cost) {
-                self.units[i].energy -= u32::from(spec.ultimate_cost);
+            let cost = self.energy_cost(i);
+            if self.units[i].energy >= cost {
+                self.units[i].energy -= cost;
                 if self.prep.characters[i] == Character::Generic {
                     self.units[i].charges = spec.follow_up_charges;
                 }
@@ -916,6 +981,9 @@ impl<'a, 't> Battle<'a, 't> {
                     self.ability(i, spec.ultimate, true);
                 } else {
                     self.character_ultimate(i);
+                }
+                if self.rune_state.is_some() {
+                    self.rune_ultimate(i);
                 }
             }
         }
@@ -940,6 +1008,9 @@ impl<'a, 't> Battle<'a, 't> {
                 self.character_start_statuses(actor);
                 self.extended_start(actor);
             }
+            if self.prep.has_enemies {
+                self.enemy_start(actor);
+            }
             if self.units[actor].hp <= 0 {
                 emit(&mut self.trace, Event::TurnSkipped(actor));
             } else if self.units[actor].stunned > 0 {
@@ -959,6 +1030,8 @@ impl<'a, 't> Battle<'a, 't> {
                     self.units[actor].stun_source = None;
                 }
                 emit(&mut self.trace, Event::TurnSkipped(actor));
+            } else if let Some(enemy) = self.prep.enemies[actor] {
+                self.enemy_turn(actor, enemy);
             } else if self.prep.characters[actor] != Character::Generic {
                 self.character_start_turn(actor);
                 if self.units[actor].hp > 0 && self.alive(1 - self.prep.side(actor)) {
@@ -976,12 +1049,37 @@ impl<'a, 't> Battle<'a, 't> {
                     self.character_state[actor].amplification = 0;
                     (spec.basic, 10, amp)
                 };
-                self.ability_amplified(actor, ability, true, amp);
-                self.units[actor].energy =
-                    (self.units[actor].energy + energy).min(u32::from(spec.ultimate_cost));
+                if self.rune_state.is_some() && energy == 20 {
+                    self.rune_skill_begin(actor);
+                }
+                let amp = amp
+                    + if energy == 10 && self.rune_state.is_some() {
+                        self.rune_basic_amp(actor)
+                    } else {
+                        0
+                    };
+                if energy == 10 && self.rune_state.is_some() {
+                    if let Ability::Strike(s) = ability {
+                        let hits =
+                            self.character_attack(actor, s, None, u32::from(s.quarters), amp, true);
+                        self.rune_basic_end(actor, hits);
+                    } else {
+                        self.ability_amplified(actor, ability, true, amp);
+                    }
+                } else {
+                    self.ability_amplified(actor, ability, true, amp);
+                }
+                self.energy(actor, energy);
+            }
+            if self.rune_state.is_some() {
+                self.rune_skill_end(actor);
+                self.rune_finish(actor);
             }
             if self.prep.has_characters {
                 self.character_finish_turn(actor);
+            }
+            if self.prep.has_enemies {
+                self.enemy_finish(actor);
             }
             if self.finish_turn(actor).is_none() {
                 self.timing_error = true;

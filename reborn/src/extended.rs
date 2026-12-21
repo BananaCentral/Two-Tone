@@ -49,10 +49,8 @@ impl Battle<'_, '_> {
         for i in 0..self.prep.units.len() {
             match self.prep.characters[i] {
                 Character::Aurora => self.character_state[i].extra.veil = 3,
-                Character::Tsunade => {
-                    if self.adjust_progress(i, 100).is_none() {
-                        self.timing_error = true;
-                    }
+                Character::Tsunade if self.adjust_progress(i, 100).is_none() => {
+                    self.timing_error = true;
                 }
                 _ => {}
             }
@@ -60,16 +58,17 @@ impl Battle<'_, '_> {
     }
 
     pub(super) fn effective_attack(&self, actor: usize) -> i64 {
-        if !self.prep.has_characters {
+        if !self.prep.has_characters && self.enemy_state.is_none() {
             return i64::from(self.prep.units[actor].attack);
         }
-        let mut bonus = self.character_state[actor]
-            .extra
-            .boost
-            .iter()
-            .filter(|&&n| n > 0)
-            .count() as i64
-            * 20;
+        let mut bonus = self.enemy_attack_bonus(actor)
+            + self.character_state[actor]
+                .extra
+                .boost
+                .iter()
+                .filter(|&&n| n > 0)
+                .count() as i64
+                * 20;
         for i in self.prep.range(self.prep.side(actor)) {
             if self.prep.characters[i] == Character::Aurora
                 && self.units[i].hp > 0
@@ -199,7 +198,7 @@ impl Battle<'_, '_> {
         amp
     }
 
-    fn heal(&mut self, target: usize, amount: i64) {
+    pub(super) fn heal(&mut self, target: usize, amount: i64) {
         if self.units[target].hp <= 0 {
             return;
         }
@@ -386,9 +385,17 @@ impl Battle<'_, '_> {
     fn extended_basic(&mut self, actor: usize) {
         let side = self.prep.side(actor);
         if let Ability::Strike(s) = self.prep.units[actor].basic {
-            let amp = self.character_state[actor].amplification;
+            let amp = self.character_state[actor].amplification
+                + if self.rune_state.is_some() {
+                    self.rune_basic_amp(actor)
+                } else {
+                    0
+                };
             self.character_state[actor].amplification = 0;
             let hits = self.character_attack(actor, s, None, u32::from(s.quarters), amp, true);
+            if self.rune_state.is_some() {
+                self.rune_basic_end(actor, hits);
+            }
             match self.prep.characters[actor] {
                 Character::Tsunade if hits.len > 0 => {
                     let t = hits.targets[0];
@@ -414,12 +421,10 @@ impl Battle<'_, '_> {
                         self.timing_error = true;
                     }
                 }
-                Character::Shade => {
-                    if self.proc_roll(actor, 20) {
-                        for t in &hits.targets[..hits.len] {
-                            if self.units[*t].hp > 0 && self.adjust_progress(*t, -100).is_none() {
-                                self.timing_error = true;
-                            }
+                Character::Shade if self.proc_roll(actor, 20) => {
+                    for t in &hits.targets[..hits.len] {
+                        if self.units[*t].hp > 0 && self.adjust_progress(*t, -100).is_none() {
+                            self.timing_error = true;
                         }
                     }
                 }
@@ -439,6 +444,9 @@ impl Battle<'_, '_> {
                 let cost = rounded(i64::from(self.prep.units[actor].hp) * 20, 100);
                 if self.units[actor].hp > cost {
                     self.sp[side] -= 1;
+                    if self.rune_state.is_some() {
+                        self.rune_skill_begin(actor);
+                    }
                     self.units[actor].hp -= cost;
                     for i in self.prep.range(side) {
                         if self.units[i].hp > 0 {
@@ -458,6 +466,9 @@ impl Battle<'_, '_> {
             }
             Character::Lily | Character::Tsunade | Character::Angel if self.sp[side] > 0 => {
                 self.sp[side] -= 1;
+                if self.rune_state.is_some() {
+                    self.rune_skill_begin(actor);
+                }
                 let s = if character == Character::Angel {
                     match extra.mode {
                         0 => Strike {
@@ -500,6 +511,9 @@ impl Battle<'_, '_> {
                 return;
             }
             Character::Aurora if extra.veil > 0 || self.sp[side] > 0 => {
+                if self.rune_state.is_some() {
+                    self.rune_skill_begin(actor);
+                }
                 if extra.veil > 0 {
                     self.character_state[actor].extra.veil -= 1;
                 } else {
@@ -524,6 +538,9 @@ impl Battle<'_, '_> {
                             || self.units[i].energy < u32::from(self.prep.units[i].ultimate_cost))
                 });
                 if useful || extra.prison > 0 {
+                    if self.rune_state.is_some() {
+                        self.rune_skill_begin(actor);
+                    }
                     let amount = rounded(i64::from(self.prep.units[actor].hp) * 10, 100);
                     for i in self.prep.range(side) {
                         self.heal(i, amount);

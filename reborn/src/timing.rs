@@ -50,6 +50,9 @@ impl Ratio {
         if other.n == 0 {
             return Some(self);
         }
+        if self.d == other.d {
+            return Self::new(self.n.checked_add(other.n)?, self.d);
+        }
         if let (Some((n, d)), Some((m, e))) = (self.small(), other.small()) {
             // For reduced inputs, any remaining common factor divides gcd(d, e).
             let g = gcd64(d as u64, e as u64) as i64;
@@ -92,10 +95,28 @@ impl Ratio {
         })
     }
     fn sub(self, other: Self) -> Option<Self> {
+        if self == other {
+            return Some(Self::ZERO);
+        }
+        if other.n == 0 {
+            return Some(self);
+        }
         let n = other.n.checked_neg()?;
         self.add(Self { n, d: other.d })
     }
     fn scale(self, n: i128) -> Option<Self> {
+        if n == 0 || self.n == 0 {
+            return Some(Self::ZERO);
+        }
+        if n == 1 {
+            return Some(self);
+        }
+        if n == -1 {
+            return Some(Self {
+                n: self.n.checked_neg()?,
+                d: self.d,
+            });
+        }
         if let (Some((num, den)), Ok(factor)) = (self.small(), i64::try_from(n)) {
             let g = gcd64(factor.unsigned_abs(), den as u64) as i64;
             if let Some(product) = num.checked_mul(factor / g) {
@@ -108,6 +129,9 @@ impl Ratio {
     fn divide(self, n: u32) -> Option<Self> {
         if n == 0 {
             return None;
+        }
+        if n == 1 || self.n == 0 {
+            return Some(self);
         }
         if let Some((num, den)) = self.small() {
             let g = gcd64(num.unsigned_abs(), u64::from(n)) as i64;
@@ -122,15 +146,14 @@ impl Ratio {
         if self.d == other.d {
             return Some(self.n.cmp(&other.n));
         }
+        // Two signed 64-bit operands always have an exact i128 product.
+        // This also covers cross products too large for the narrow path.
+        if let (Some((n, d)), Some((m, e))) = (self.small(), other.small()) {
+            return Some((i128::from(n) * i128::from(e)).cmp(&(i128::from(m) * i128::from(d))));
+        }
         let signs = self.n.signum().cmp(&other.n.signum());
         if signs != Ordering::Equal {
             return Some(signs);
-        }
-        // Cross products usually fit. Avoid a GCD unless they overflow.
-        if let (Some((n, d)), Some((m, e))) = (self.small(), other.small()) {
-            if let Some((a, b)) = n.checked_mul(e).zip(m.checked_mul(d)) {
-                return Some(a.cmp(&b));
-            }
         }
         if let Some((a, b)) = self.n.checked_mul(other.d).zip(other.n.checked_mul(self.d)) {
             return Some(a.cmp(&b));
@@ -166,6 +189,11 @@ impl Clock {
             Some(self.at)
         } else if self.speed == 0 {
             None
+        } else if self.progress.n == 0 {
+            Some(self.at.add(Ratio {
+                n: 1,
+                d: i128::from(self.speed),
+            })?)
         } else {
             Some(
                 self.at
@@ -240,12 +268,20 @@ impl Timeline {
         if due == clock.at {
             // An advance may have made multiple turns ready at the same instant.
             clock.progress = clock.progress.sub(Ratio::ONE)?;
+            clock.update_due()?;
         } else {
-            // A future due time is the exact instant progress reaches one.
+            // A future turn consumes exactly one unit of progress. Schedule
+            // its successor directly from the known zero-progress boundary.
             clock.at = due;
             clock.progress = Ratio::ZERO;
+            if clock.speed == 0 {
+                return None;
+            }
+            clock.due = Some(due.add(Ratio {
+                n: 1,
+                d: i128::from(clock.speed),
+            })?);
         }
-        clock.update_due()?;
         Some(Some(i))
     }
     pub(crate) fn change_speed(&mut self, i: usize, speed: u32) -> Option<()> {
@@ -255,7 +291,34 @@ impl Timeline {
         clock.update_due()
     }
     pub(crate) fn adjust(&mut self, i: usize, quarters: i32) -> Option<()> {
+        if quarters == 0 {
+            return Some(());
+        }
         let clock = &mut self.clocks[i];
+        // With unchanged Speed, an adjustment shifts the deadline by
+        // -advance / Speed. Keep the clock's reference time until it needs
+        // synchronization. Immediate turns retain excess progress via the
+        // general path below.
+        if clock.speed > 0 {
+            let future = (|| {
+                let due = clock.due?;
+                if due.cmp(self.now)? != Ordering::Greater {
+                    return None;
+                }
+                let shift = Ratio::new(i128::from(quarters), 400 * i128::from(clock.speed))?;
+                let shifted = due.sub(shift)?;
+                if shifted.cmp(self.now)? != Ordering::Greater {
+                    return None;
+                }
+                let progress = clock.progress.add(Ratio::new(i128::from(quarters), 400)?)?;
+                Some((shifted, progress))
+            })();
+            if let Some((due, progress)) = future {
+                clock.due = Some(due);
+                clock.progress = progress;
+                return Some(());
+            }
+        }
         clock.sync(self.now)?;
         clock.progress = clock.progress.add(Ratio::new(i128::from(quarters), 400)?)?;
         clock.update_due()
@@ -267,6 +330,76 @@ mod tests {
     use super::*;
     fn alive() -> [bool; 8] {
         [true; 8]
+    }
+    // The original synchronization path provides an independent scheduling
+    // reference for the deadline-shift fast path.
+    fn reference_adjust(t: &mut Timeline, i: usize, quarters: i32) -> Option<()> {
+        let clock = &mut t.clocks[i];
+        clock.sync(t.now)?;
+        clock.progress = clock.progress.add(Ratio::new(i128::from(quarters), 400)?)?;
+        clock.update_due()
+    }
+    fn reference_turn(t: &mut Timeline, alive: &[bool; 8]) -> Option<Option<usize>> {
+        let mut best: Option<(usize, Ratio)> = None;
+        for (i, clock) in t.clocks[..t.len].iter().enumerate() {
+            if !alive[i] {
+                continue;
+            }
+            if let Some(due) = clock.due {
+                if best.is_none() || due.cmp(best?.1)? == Ordering::Less {
+                    best = Some((i, due));
+                }
+            }
+        }
+        let Some((i, due)) = best else {
+            return Some(None);
+        };
+        t.now = due;
+        let clock = &mut t.clocks[i];
+        if due == clock.at {
+            clock.progress = clock.progress.sub(Ratio::ONE)?;
+        } else {
+            clock.at = due;
+            clock.progress = Ratio::ZERO;
+        }
+        clock.update_due()?;
+        Some(Some(i))
+    }
+    #[test]
+    fn deadline_shifts_match_synchronized_reference() {
+        let speeds = [5, 20, 25, 30, 35, 15, 10, 40];
+        let mut random = 123456789u64;
+        for _ in 0..200 {
+            let mut fast = Timeline::from_turns(&speeds, &[0; 8], Ratio::ZERO).unwrap();
+            let mut reference = Timeline::from_turns(&speeds, &[0; 8], Ratio::ZERO).unwrap();
+            for _ in 0..35 {
+                random = random.wrapping_mul(6364136223846793005).wrapping_add(1);
+                let i = ((random >> 32) % 8) as usize;
+                let q = [-400, -100, -80, 0, 40, 80, 100, 400][((random >> 40) % 8) as usize];
+                match (random >> 48) % 4 {
+                    0 => assert_eq!(fast.adjust(i, q), reference_adjust(&mut reference, i, q)),
+                    1 => {
+                        let speed = ((random >> 24) % 41) as u32;
+                        assert_eq!(
+                            fast.change_speed(i, speed),
+                            reference.change_speed(i, speed)
+                        );
+                    }
+                    _ => assert_eq!(
+                        fast.take_next(&alive()),
+                        reference_turn(&mut reference, &alive())
+                    ),
+                }
+                assert_eq!(fast.now, reference.now);
+                for i in 0..8 {
+                    let (mut a, mut b) = (fast.clocks[i], reference.clocks[i]);
+                    assert_eq!(a.due, b.due);
+                    a.sync(fast.now).unwrap();
+                    b.sync(reference.now).unwrap();
+                    assert_eq!(a.progress, b.progress);
+                }
+            }
+        }
     }
     #[test]
     fn speed_change_retains_progress() {
@@ -331,6 +464,25 @@ mod tests {
             large.add(Ratio::ONE),
             Some(reference(large.n + large.d, large.d))
         );
+    }
+
+    #[test]
+    fn comparison_handles_large_signed_products() {
+        let max = i128::from(i64::MAX);
+        let cases = [
+            (max, max - 1, max - 1, max),
+            (-max, max - 1, 1 - max, max),
+            (-max, max - 1, max, max - 1),
+            (max - 2, max - 1, max - 1, max),
+        ];
+        for (a, b, c, d) in cases {
+            let left = Ratio::new(a, b).unwrap();
+            let right = Ratio::new(c, d).unwrap();
+            assert_eq!(left.cmp(right), Some((a * d).cmp(&(c * b))));
+        }
+        let wide = Ratio::new(1 << 90, (1 << 70) + 1).unwrap();
+        assert_eq!(wide.cmp(Ratio::ONE), Some(Ordering::Greater));
+        assert_eq!(Ratio::ONE.cmp(wide), Some(Ordering::Less));
     }
 
     #[test]

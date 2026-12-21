@@ -1,7 +1,7 @@
 use std::time::Instant;
 use twotone_reborn::{
-    simulate_parallel, Ability, Character, Damage, Outcome, Prepared, ResultCache, Shape, Strike,
-    UnitSpec,
+    simulate_parallel, Ability, Character, Damage, Enemy, Outcome, Prepared, ResultCache, Rune,
+    RuneSet, RuneStat, Shape, Strike, UnitSpec,
 };
 
 fn strike(damage: Damage, shape: Shape, quarters: u8, distributed: bool) -> Ability {
@@ -80,12 +80,19 @@ fn main() {
     while i < args.len() {
         let name = &args[i];
         if name == "--help" {
-            println!("reborn-bench [--battles N] [--workers N] [--incremental] [--timing] [--exact-timeline] [--characters | --roster]");
+            println!("reborn-bench [--battles N] [--workers N] [--incremental] [--timing] [--exact-timeline] [--characters | --roster | --kit NAME] [--enemies grunt|elite|boss] [--rune NAME]");
             return;
         }
         match name.as_str() {
             "--incremental" | "--timing" | "--exact-timeline" | "--characters" | "--roster" => {
                 i += 1;
+            }
+            "--kit" | "--enemies" | "--rune" => {
+                if args.get(i + 1).is_none() {
+                    eprintln!("Expected a value after {name}");
+                    std::process::exit(2);
+                }
+                i += 2;
             }
             "--battles" | "--workers" => {
                 let value = args
@@ -111,9 +118,65 @@ fn main() {
     }
     let mirror = args.iter().any(|a| a == "--characters");
     let roster_mode = args.iter().any(|a| a == "--roster");
+    let enemy_formation = args.iter().position(|a| a == "--enemies").map(|i| {
+        match args[i + 1].to_ascii_lowercase().as_str() {
+            "grunt" => vec![Enemy::Monkey, Enemy::Goblin, Enemy::Slime, Enemy::Monkey],
+            "elite" => vec![Enemy::Tiger, Enemy::Unicorn, Enemy::Monkey, Enemy::Slime],
+            "boss" => vec![Enemy::Bear, Enemy::Tiger, Enemy::Goblin, Enemy::Slime],
+            _ => {
+                eprintln!("Unknown enemy formation: {}", args[i + 1]);
+                std::process::exit(2);
+            }
+        }
+    });
+    let rune = args.iter().position(|a| a == "--rune").map(|i| {
+        match args[i + 1].to_ascii_lowercase().as_str() {
+            "amplify" => RuneSet::Amplify,
+            "recycle" => RuneSet::Recycle,
+            "aftermath" => RuneSet::Aftermath,
+            "unity" => RuneSet::Unity,
+            "dark_matter" => RuneSet::DarkMatter,
+            "eternal_sun" => RuneSet::EternalSun,
+            "thorns" => RuneSet::Thorns,
+            "sharpness" => RuneSet::Sharpness,
+            "armored_assault" => RuneSet::ArmoredAssault,
+            _ => {
+                eprintln!("Unknown rune: {}", args[i + 1]);
+                std::process::exit(2);
+            }
+        }
+    });
+    let kit = args.iter().position(|a| a == "--kit").map(|i| {
+        match args[i + 1].to_ascii_lowercase().as_str() {
+            "soul" => Character::Soul,
+            "dawn" => Character::Dawn,
+            "dylan" => Character::Dylan,
+            "luna" => Character::Luna,
+            "logan" => Character::Logan,
+            "lily" => Character::Lily,
+            "tsunade" => Character::Tsunade,
+            "angel" => Character::Angel,
+            "aurora" => Character::Aurora,
+            "shade" => Character::Shade,
+            _ => {
+                eprintln!("Unknown character: {}", args[i + 1]);
+                std::process::exit(2);
+            }
+        }
+    });
     let real = mirror || roster_mode;
-    if (real && args.iter().any(|a| a == "--timing")) || (mirror && roster_mode) {
-        eprintln!("Select only one of --characters, --roster, and --timing");
+    if ((real || kit.is_some()) && args.iter().any(|a| a == "--timing"))
+        || (mirror && roster_mode)
+        || (real && kit.is_some())
+    {
+        eprintln!("Select only one of --characters, --roster, --kit, and --timing");
+        std::process::exit(2);
+    }
+    if (enemy_formation.is_some() && (!real || kit.is_some()))
+        || ((enemy_formation.is_some() || rune.is_some())
+            && args.iter().any(|a| a == "--incremental"))
+    {
+        eprintln!("Enemy fixtures require --characters or --roster; incremental mode requires a base fixture");
         std::process::exit(2);
     }
     let (roster, enemy_roster) = if roster_mode {
@@ -149,6 +212,9 @@ fn main() {
     } else {
         fixture()
     };
+    if let Some(character) = kit {
+        allies[0] = character.spec().unwrap();
+    }
     let timing = args.iter().any(|a| a == "--timing");
     if timing {
         allies[0].skill = Ability::AdvanceAlly(200);
@@ -163,11 +229,38 @@ fn main() {
         };
         enemies[1].ultimate = Ability::DelayEnemy(200);
     }
-    let mut prep = Prepared::new(&allies, &enemies, 500).expect("valid fixture");
+    let mut prep = if let Some(formation) = &enemy_formation {
+        Prepared::against_enemies(&allies, formation, 500).expect("valid enemy fixture")
+    } else {
+        Prepared::new(&allies, &enemies, 500).expect("valid fixture")
+    };
     let exact = args.iter().any(|a| a == "--exact-timeline");
     if real {
-        let characters: Vec<_> = roster.iter().chain(enemy_roster.iter()).copied().collect();
+        let mut characters: Vec<_> = roster.clone();
+        if let Some(formation) = &enemy_formation {
+            characters.extend(vec![Character::Generic; formation.len()]);
+        } else {
+            characters.extend(enemy_roster.iter().copied());
+        }
         prep = prep.with_characters(&characters).expect("valid roster");
+    } else if let Some(character) = kit {
+        let mut characters = vec![Character::Generic; allies.len() + enemies.len()];
+        characters[0] = character;
+        prep = prep.with_characters(&characters).expect("valid kit");
+    }
+    if let Some(set) = rune {
+        let enemy_count = enemy_formation.as_ref().map_or(enemies.len(), Vec::len);
+        let mut equipment = vec![Vec::new(); allies.len() + enemy_count];
+        for slot in equipment.iter_mut().take(allies.len()) {
+            *slot = vec![
+                Rune {
+                    set,
+                    stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed]
+                };
+                4
+            ];
+        }
+        prep = prep.with_runes(&equipment).expect("valid rune fixture");
     }
     if exact {
         prep = prep.with_exact_timeline();
@@ -191,7 +284,7 @@ fn main() {
     let turns: u64 = results.iter().map(|r| u64::from(r.turns)).sum();
     println!(
         "{} cold benchmark | battles={battles} workers={workers} timing_effects={timing} exact_timeline={exact}",
-        if roster_mode { "Phase 1 combat slice" } else if real { "Four-character mirror" } else { "Synthetic" }
+        if kit.is_some() { "Individual kit with synthetic teams" } else if roster_mode { "Phase 1 combat slice" } else if real { "Four-character mirror" } else { "Synthetic" }
     );
     println!(
         "elapsed={elapsed:.4}s battles/s={:.0} wins={wins} limits={limits} errors={errors} turns={turns}",
@@ -224,6 +317,10 @@ fn main() {
         if real {
             let characters: Vec<_> = roster.iter().chain(enemy_roster.iter()).copied().collect();
             edited = edited.with_characters(&characters).expect("valid roster");
+        } else if let Some(character) = kit {
+            let mut characters = vec![Character::Generic; allies.len() + enemies.len()];
+            characters[0] = character;
+            edited = edited.with_characters(&characters).expect("valid kit");
         }
         let start = Instant::now();
         let (_, edit) = cache.evaluate(&edited, &seeds);

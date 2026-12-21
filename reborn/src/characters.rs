@@ -218,6 +218,7 @@ pub(super) struct HitSet {
     pub lost: [i64; MAX_TEAM],
     pub critical: [bool; MAX_TEAM],
     pub len: usize,
+    pub landed: bool,
 }
 impl Default for HitSet {
     fn default() -> Self {
@@ -226,6 +227,7 @@ impl Default for HitSet {
             lost: [0; MAX_TEAM],
             critical: [false; MAX_TEAM],
             len: 0,
+            landed: false,
         }
     }
 }
@@ -261,12 +263,17 @@ impl Battle<'_, '_> {
     }
 
     pub(super) fn vulnerability(&self, target: usize) -> i64 {
-        self.character_state[target]
+        let exposed = self.character_state[target]
             .exposed
             .iter()
             .filter(|t| t.active())
             .count() as i64
-            * 20
+            * 20;
+        if self.enemy_state.is_some() {
+            exposed + self.enemy_vulnerability(target)
+        } else {
+            exposed
+        }
     }
 
     pub(super) fn critical_chance(&self, actor: usize) -> u16 {
@@ -277,7 +284,13 @@ impl Battle<'_, '_> {
             .count();
         let base = u32::from(self.prep.units[actor].crit_quarters);
         let shade = self.shade_bonus(actor);
-        ((base * (100 + stacks as u32 * 5) * (100 + shade) + 5000) / 10000).min(400) as u16
+        let chance =
+            ((base * (100 + stacks as u32 * 5) * (100 + shade) + 5000) / 10000).min(400) as u16;
+        if self.rune_state.is_some() {
+            self.rune_crit_chance(actor, chance)
+        } else {
+            chance
+        }
     }
 
     pub(super) fn character_ultimate_available(&self, actor: usize) -> bool {
@@ -289,8 +302,7 @@ impl Battle<'_, '_> {
     }
 
     pub(super) fn energy(&mut self, actor: usize, amount: u32) {
-        self.units[actor].energy = (self.units[actor].energy + amount)
-            .min(u32::from(self.prep.units[actor].ultimate_cost));
+        self.units[actor].energy = (self.units[actor].energy + amount).min(self.energy_cost(actor));
     }
 
     // The selected ally policy prioritizes skills. Soul spends available SP on
@@ -307,25 +319,42 @@ impl Battle<'_, '_> {
             self.sp[side] = 0;
             self.character_state[actor].enhance = n;
             if n > 0 {
+                if self.rune_state.is_some() {
+                    for _ in 0..n {
+                        self.rune_skill_begin(actor);
+                    }
+                }
                 self.energy(actor, n * 20);
                 self.effect(actor, actor, "soul.enhance", i64::from(n));
+                if self.rune_state.is_some() {
+                    self.rune_skill_end(actor);
+                }
             }
         } else if self.sp[side] > 0 {
             match character {
                 Character::Dawn => {
                     if let Some(target) = self.random_living(side, Some(actor)) {
                         self.sp[side] -= 1;
+                        if self.rune_state.is_some() {
+                            self.rune_skill_begin(actor);
+                        }
                         self.character_state[target].amplification = self.character_state[target]
                             .amplification
                             .saturating_add(100);
                         self.effect(actor, target, "dawn.sponsor", 100);
                         self.energy(actor, 20);
                         self.sp[side] = (self.sp[side] + 1).min(self.sp_cap[side]);
+                        if self.rune_state.is_some() {
+                            self.rune_unity(actor);
+                        }
                         return;
                     }
                 }
                 Character::Dylan => {
                     self.sp[side] -= 1;
+                    if self.rune_state.is_some() {
+                        self.rune_skill_begin(actor);
+                    }
                     let target = self
                         .taunt_target(actor)
                         .or_else(|| self.random_living(1 - side, None));
@@ -347,6 +376,9 @@ impl Battle<'_, '_> {
                 }
                 Character::Luna => {
                     self.sp[side] -= 1;
+                    if self.rune_state.is_some() {
+                        self.rune_skill_begin(actor);
+                    }
                     if let Ability::Strike(s) = self.prep.units[actor].skill {
                         let hits =
                             self.character_attack(actor, s, None, u32::from(s.quarters), 0, true);
@@ -396,7 +428,16 @@ impl Battle<'_, '_> {
             self.character_state[actor].amplification = 0;
             amp
         };
-        self.character_attack(actor, basic, None, quarters, amp, true);
+        let amp = amp
+            + if self.rune_state.is_some() {
+                self.rune_basic_amp(actor)
+            } else {
+                0
+            };
+        let hits = self.character_attack(actor, basic, None, quarters, amp, true);
+        if self.rune_state.is_some() {
+            self.rune_basic_end(actor, hits);
+        }
         if character == Character::Dylan {
             let turn = self.units[actor].turns;
             let stacks = &mut self.character_state[actor].critical;
@@ -493,11 +534,22 @@ impl Battle<'_, '_> {
         self.extended_finish(actor);
     }
 
-    fn derived_damage(&mut self, source: usize, target: usize, amount: i64, effect: &'static str) {
+    pub(super) fn derived_damage(
+        &mut self,
+        source: usize,
+        target: usize,
+        amount: i64,
+        effect: &'static str,
+    ) {
         if self.units[target].hp <= 0 {
             return;
         }
         let damage = rounded(amount * (100 + self.vulnerability(target)), 100);
+        let damage = if self.enemy_state.is_some() {
+            rounded(damage * (100 - self.enemy_fortified(target)), 100)
+        } else {
+            damage
+        };
         let absorbed = self.units[target].shield.min(damage);
         self.units[target].shield -= absorbed;
         let lost = self.units[target].hp.min(damage - absorbed);
@@ -530,6 +582,9 @@ impl Battle<'_, '_> {
     ) -> HitSet {
         let amp = amp + self.magical_amplification(actor, strike.damage);
         let hits = self.strike_hits(actor, strike, primary, quarters, amp);
+        if self.rune_state.is_some() {
+            self.rune_echo(actor, hits);
+        }
         let side = self.prep.side(actor);
         let character = self.prep.characters[actor];
         if character == Character::Dylan {
