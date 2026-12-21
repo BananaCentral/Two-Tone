@@ -189,8 +189,9 @@ def rune_progress_fast(battle, actor, target, name, percent, sign):
 
 cdef class FastUnitState:
     cdef public object spec
-    cdef public object current_hp
-    cdef public object energy
+    cdef long long _hp_native, _energy_native
+    cdef bint _hp_is_native, _energy_is_native
+    cdef object _hp_other, _energy_other
     cdef public object action_progress
     cdef public bint downed
     cdef public bint removed
@@ -234,6 +235,44 @@ cdef class FastUnitState:
     cdef public object prismatic_field_turns
     cdef public object prismatic_field_applied_turn
     cdef public object field_attack_bonuses
+
+    cdef inline object _get_hp(self):
+        if self._hp_is_native:
+            return self._hp_native
+        return self._hp_other
+
+    cdef inline object _get_energy(self):
+        if self._energy_is_native:
+            return self._energy_native
+        return self._energy_other
+
+    @property
+    def current_hp(self):
+        return self._get_hp()
+
+    @current_hp.setter
+    def current_hp(self, value):
+        if type(value) is int and -1152921504606846976 <= value <= 1152921504606846976:
+            self._hp_native = value
+            self._hp_is_native = True
+            self._hp_other = None
+        else:
+            self._hp_other = value
+            self._hp_is_native = False
+
+    @property
+    def energy(self):
+        return self._get_energy()
+
+    @energy.setter
+    def energy(self, value):
+        if type(value) is int and -1152921504606846976 <= value <= 1152921504606846976:
+            self._energy_native = value
+            self._energy_is_native = True
+            self._energy_other = None
+        else:
+            self._energy_other = value
+            self._energy_is_native = False
 
     def __init__(self, spec, current_hp, energy, *, follow_up_charges=0,
                  cosmic_veil_stacks=0, speed_boost_percent=0, fortified_percent=0):
@@ -606,8 +645,8 @@ def resolve_lethality_fast(battle, actor, target, was_marked, caused_by, critica
     if was_marked:
         threshold = engine.CHARACTER_TUNING["dylan"][
             "critical_execute_threshold" if critical else "execute_threshold"]
-        if victim.current_hp * 100 <= victim.spec.stats.hp * threshold:
-            before = victim.current_hp
+        if victim._get_hp() * 100 <= victim.spec.stats.hp * threshold:
+            before = victim._get_hp()
             victim.current_hp = 0
             victim.removed = True
             battle._emit("unit.removed", "dylan.lethality", source.spec.unit_id,
@@ -641,7 +680,8 @@ def resolve_hit_fast(battle, attacker, defender, amount, damage_type, action_id)
     cdef object after_defense, defense_factor, vulnerability, fortified
     cdef object adjusted, after_vulnerability, before_critical, final_damage
     cdef object remaining_damage, applied, knockout = None
-    cdef bint critical
+    cdef long long damage_native, applied_native
+    cdef bint critical, knocked_out
     if not isinstance(attacker, FastUnitState) or not isinstance(defender, FastUnitState):
         return NotImplemented
     actor = <FastUnitState>attacker
@@ -663,9 +703,18 @@ def resolve_hit_fast(battle, attacker, defender, amount, damage_type, action_id)
     else:
         final_damage, critical = battle._critical_damage(actor.spec.unit_id, before_critical)
     remaining_damage = _absorb_shields_fast(battle, target, final_damage, action_id)
-    applied = min(target.current_hp, remaining_damage)
-    target.current_hp = target.current_hp - applied
-    if target.current_hp == 0:
+    if (target._hp_is_native and type(remaining_damage) is int
+            and 0 <= remaining_damage <= 1152921504606846976):
+        damage_native = remaining_damage
+        applied_native = min(target._hp_native, damage_native)
+        target._hp_native -= applied_native
+        applied = applied_native
+        knocked_out = target._hp_native == 0
+    else:
+        applied = min(target.current_hp, remaining_damage)
+        target.current_hp = target.current_hp - applied
+        knocked_out = target.current_hp == 0
+    if knocked_out:
         if target.spec.side == "ally":
             target.downed = True
             knockout = "unit.knocked_out"
@@ -1471,13 +1520,13 @@ def monsoon_spring_fast(battle, actor):
     targets = [uid for uid in battle._living_ids("ally") if uid != typed_unit.spec.unit_id]
     tuning = engine.CHARACTER_TUNING["angel"]
     battle._change_energy(typed_unit, -typed_unit.spec.ultimate_cost, "angel.monsoon_spring")
-    before = typed_unit.current_hp
+    before = typed_unit._get_hp()
     drained = min(max(0, before - 1), engine.round_ratio(before * tuning["drain"], 100))
     typed_unit.current_hp -= drained
     event = battle._emit("health.drain", "angel.monsoon_spring", typed_unit.spec.unit_id, typed_unit.spec.unit_id,
                        ["domain.health", "effect.drain", "effect.toll"],
                        amount={"applied": drained, "unit": "HP"},
-                       state_change={"field": "current_hp", "before": before, "after": typed_unit.current_hp})
+                       state_change={"field": "current_hp", "before": before, "after": typed_unit._get_hp()})
     for uid in targets:
         battle.heal_flat(uid, drained, typed_unit.spec.unit_id, "angel.monsoon_spring", caused_by=[event])
     previous = typed_unit.empowered_hydration_turns
@@ -1501,14 +1550,14 @@ def blood_shield_fast(battle, actor):
                             None, ["trigger.action", "target.allies", "effect.shield"],
                             amount={"outcome": "activated", "hp_cost": cost})
     battle._change_sp(-1, "logan.blood_shield", typed_unit.spec.unit_id)
-    before = typed_unit.current_hp
+    before = typed_unit._get_hp()
     typed_unit.current_hp -= cost
     drain = battle._emit("health.drain", "logan.blood_shield", typed_unit.spec.unit_id,
                        typed_unit.spec.unit_id, ["domain.health", "effect.toll", "effect.drain"],
                        amount={"percent": 20, "maximum_hp": typed_unit.spec.stats.hp,
                                "paid": cost, "unit": "HP"},
                        state_change={"field": "current_hp", "before": before,
-                                     "after": typed_unit.current_hp}, caused_by=[activation])
+                                     "after": typed_unit._get_hp()}, caused_by=[activation])
     if "logan.blood_shield.protection" not in typed_unit.spec.disabled_mechanics:
         for uid in battle._living_ids("ally"):
             battle.grant_shield(uid, cost, typed_unit.spec.unit_id, caused_by=[drain])
@@ -1521,7 +1570,7 @@ def ultimate_fast(battle, actor, target_id):
     typed_unit = <FastUnitState>actor
     if not typed_unit.alive or typed_unit.stunned_turns:
         raise ValueError("A downed or stunned unit cannot use an Ultimate")
-    if typed_unit.energy < typed_unit.spec.ultimate_cost:
+    if typed_unit._get_energy() < typed_unit.spec.ultimate_cost:
         raise ValueError("Not enough Ultimate energy")
     if typed_unit.spec.character == "shade":
         battle._change_energy(typed_unit, -typed_unit.spec.ultimate_cost, "shade.desolated_prison")
@@ -1532,7 +1581,7 @@ def ultimate_fast(battle, actor, target_id):
                    amount={"turns": typed_unit.desolated_prison_turns},
                    duration={"value": typed_unit.desolated_prison_turns, "unit": "target_turns",
                              "tick_at": "turn_end", "remaining": typed_unit.desolated_prison_turns})
-    elif typed_unit.spec.character == "soul" and typed_unit.energy >= typed_unit.spec.ultimate_cost:
+    elif typed_unit.spec.character == "soul" and typed_unit._get_energy() >= typed_unit.spec.ultimate_cost:
         targets = battle._living_ids("enemy")
         if not targets:
             raise ValueError("Lethal Slash requires at least one living enemy")
@@ -2027,7 +2076,7 @@ def siphon_fast(battle, actor, hp_lost, cause):
     percent = sum(tuning["empowered_siphon"] if uid in typed_unit.blood_pact_boosts
                   else tuning["siphon"] for uid in sources)
     requested = engine.round_ratio(hp_lost * percent, 100)
-    before = typed_unit.current_hp
+    before = typed_unit._get_hp()
     applied = min(requested, max(0, typed_unit.spec.stats.hp - before))
     typed_unit.current_hp += applied
     battle._emit("health.heal", "logan.blood_pact", sources[0], typed_unit.spec.unit_id,
@@ -2036,7 +2085,7 @@ def siphon_fast(battle, actor, hp_lost, cause):
                        "source_ids": sources, "requested": requested,
                        "applied": applied, "unapplied": requested - applied, "unit": "HP"},
                state_change={"field": "current_hp", "before": before,
-                             "after": typed_unit.current_hp}, caused_by=[cause])
+                             "after": typed_unit._get_hp()}, caused_by=[cause])
 
 
 def empower_blood_pact_fast(battle, actor):
@@ -2080,11 +2129,11 @@ def fixed_hp_damage_fast(battle, target, amount, source_id, mechanic_id, *, caus
     critical = False
     if mechanic_id == "status.bleed":
         final, critical = battle._critical_damage(source_id, final)
-    before = typed_unit.current_hp
+    before = typed_unit._get_hp()
     remaining = _absorb_shields_fast(battle, typed_unit, final, (caused_by or ["system"])[0])
     applied = min(before, remaining)
     typed_unit.current_hp -= applied
-    if not typed_unit.current_hp:
+    if not typed_unit._get_hp():
         if typed_unit.spec.side == "ally":
             typed_unit.downed = True
         else:
@@ -2100,11 +2149,11 @@ def fixed_hp_damage_fast(battle, target, amount, source_id, mechanic_id, *, caus
                        "final_before_hp_cap": final, "overkill": remaining - applied,
                        "shield_absorbed": final - remaining,
                        "fortified_percent": fortified, "unit": "HP", **(amount_extra or {})},
-               state_change={"field": "current_hp", "before": before, "after": typed_unit.current_hp},
+               state_change={"field": "current_hp", "before": before, "after": typed_unit._get_hp()},
                caused_by=caused_by, damage_type="true",
                target_shape="aoe" if distributed else None,
                damage_distribution="distributed" if distributed else None)
-    if not typed_unit.current_hp:
+    if not typed_unit._get_hp():
         battle._emit("unit.knocked_out" if typed_unit.downed else "unit.removed", mechanic_id,
                    source_id, typed_unit.spec.unit_id, ["domain.health", "effect.knockout"])
         battle._remove_source_taunts(typed_unit)
@@ -2499,7 +2548,7 @@ def heal_flat_fast(battle, target_id, amount, source_id, mechanic_id, *, caused_
     typed_unit = battle.units[target_id]
     if not typed_unit.alive:
         return 0
-    before = typed_unit.current_hp
+    before = typed_unit._get_hp()
     applied = min(amount, max(0, typed_unit.spec.stats.hp - before))
     typed_unit.current_hp += applied
     battle._emit("health.heal", mechanic_id, source_id, target_id,
@@ -2507,7 +2556,7 @@ def heal_flat_fast(battle, target_id, amount, source_id, mechanic_id, *, caused_
                amount={"requested": amount, "applied": applied,
                        "unapplied": amount - applied, "unit": "HP"},
                state_change={"field": "current_hp", "before": before,
-                             "after": typed_unit.current_hp}, caused_by=caused_by)
+                             "after": typed_unit._get_hp()}, caused_by=caused_by)
     return applied
 
 
@@ -2522,7 +2571,7 @@ def heal_fast(battle, target_id, percent, source_id):
     if not typed_unit.alive:
         raise ValueError("Downed or removed units cannot be healed")
     requested = engine.round_ratio(typed_unit.spec.stats.hp * percent, 100)
-    before = typed_unit.current_hp
+    before = typed_unit._get_hp()
     applied = min(requested, max(0, typed_unit.spec.stats.hp - before))
     typed_unit.current_hp += applied
     battle._emit("health.heal", source_id, source_id, target_id,
@@ -2530,7 +2579,7 @@ def heal_fast(battle, target_id, percent, source_id):
                amount={"requested": requested, "applied": applied,
                        "unapplied": requested - applied, "unit": "HP"},
                state_change={"field": "current_hp", "before": before,
-                             "after": typed_unit.current_hp})
+                             "after": typed_unit._get_hp()})
     return applied
 
 
@@ -2545,10 +2594,10 @@ def overheal_fast(battle, target_id, percent, source_id):
     if not typed_unit.alive:
         raise ValueError("Downed or removed units cannot be Overhealed")
     maximum = typed_unit.spec.stats.hp
-    if typed_unit.current_hp > maximum:
+    if typed_unit._get_hp() > maximum:
         raise ValueError("Overheal can only be applied at or below maximum HP")
     requested = engine.round_ratio(maximum * percent, 100)
-    before = typed_unit.current_hp
+    before = typed_unit._get_hp()
     hp_filled = min(requested, maximum - before)
     overheal_added = requested - hp_filled
     typed_unit.current_hp += requested
@@ -2558,7 +2607,7 @@ def overheal_fast(battle, target_id, percent, source_id):
                amount={"requested": requested, "hp_filled": hp_filled,
                        "overheal_added": overheal_added, "unit": "HP"},
                state_change={"field": "current_hp", "before": before,
-                             "after": typed_unit.current_hp})
+                             "after": typed_unit._get_hp()})
     return hp_filled, overheal_added
 
 
@@ -2575,7 +2624,7 @@ def revive_fast(battle, target_id, percent, source_id):
     restored = engine.round_ratio(typed_unit.spec.stats.hp * percent, 100)
     if restored <= 0:
         raise ValueError("Revive must restore at least 1 HP")
-    before = typed_unit.current_hp
+    before = typed_unit._get_hp()
     typed_unit.current_hp = restored
     typed_unit.downed = False
     action_id = battle._emit("health.revive_restore", source_id, source_id, target_id,
@@ -2584,7 +2633,7 @@ def revive_fast(battle, target_id, percent, source_id):
                                    "overheal_added": max(0, restored - typed_unit.spec.stats.hp),
                                    "unit": "HP"},
                            state_change={"field": "current_hp", "before": before,
-                                         "after": typed_unit.current_hp})
+                                         "after": typed_unit._get_hp()})
     battle._emit("unit.revived", source_id, source_id, target_id,
                ["domain.health", "effect.revival", "metric.units_revived"],
                caused_by=[action_id])
@@ -2613,8 +2662,8 @@ def set_max_hp_fast(battle, target, new_max, source_id, percent):
     target_id = typed_unit.spec.unit_id
     if new_max <= old_max:
         if new_max == old_max:
-            return old_max, typed_unit.current_hp
-    before_current = typed_unit.current_hp
+            return old_max, typed_unit._get_hp()
+    before_current = typed_unit._get_hp()
     new_current = (0 if typed_unit.downed else
                    engine.round_ratio(before_current * new_max, old_max))
     typed_unit.spec = engine.replace(typed_unit.spec, stats=engine.replace(typed_unit.spec.stats, hp=new_max))
@@ -2726,12 +2775,11 @@ def change_energy_fast(battle, unit, delta, mechanic_id, actor_id=None, caused_b
     # Outcome-only battles omit resource payloads. Keep the common integer
     # path in C arithmetic and retain the reference path for unusual values.
     if (battle.minimal_events and battle.compact_events
-            and type(delta) is int and type(typed_unit.energy) is int
+            and type(delta) is int and typed_unit._energy_is_native
             and type(typed_unit.spec.ultimate_cost) is int
             and abs(delta) <= 1152921504606846976
-            and abs(typed_unit.energy) <= 1152921504606846976
             and abs(typed_unit.spec.ultimate_cost) <= 1152921504606846976):
-        old_energy = typed_unit.energy
+        old_energy = typed_unit._energy_native
         change = delta
         cost = typed_unit.spec.ultimate_cost
         new_energy = old_energy + change
@@ -2739,7 +2787,7 @@ def change_energy_fast(battle, unit, delta, mechanic_id, actor_id=None, caused_b
             new_energy = 0
         if new_energy > cost:
             new_energy = cost
-        typed_unit.energy = new_energy
+        typed_unit._energy_native = new_energy
         if typed_unit.spec.side == "ally" and (old_energy >= cost) != (new_energy >= cost):
             if new_energy >= cost:
                 battle._energy_ready_allies.add(typed_unit.spec.unit_id)
@@ -2747,11 +2795,11 @@ def change_energy_fast(battle, unit, delta, mechanic_id, actor_id=None, caused_b
                 battle._energy_ready_allies.discard(typed_unit.spec.unit_id)
         battle._omit_event()
         return
-    before = typed_unit.energy
+    before = typed_unit._get_energy()
     typed_unit.energy = min(typed_unit.spec.ultimate_cost, max(0, typed_unit.energy + delta))
     if (battle.minimal_events and typed_unit.spec.side == "ally"
-            and (before >= typed_unit.spec.ultimate_cost) != (typed_unit.energy >= typed_unit.spec.ultimate_cost)):
-        if typed_unit.energy >= typed_unit.spec.ultimate_cost:
+            and (before >= typed_unit.spec.ultimate_cost) != (typed_unit._get_energy() >= typed_unit.spec.ultimate_cost)):
+        if typed_unit._get_energy() >= typed_unit.spec.ultimate_cost:
             battle._energy_ready_allies.add(typed_unit.spec.unit_id)
         else:
             battle._energy_ready_allies.discard(typed_unit.spec.unit_id)
@@ -2761,8 +2809,8 @@ def change_energy_fast(battle, unit, delta, mechanic_id, actor_id=None, caused_b
     battle._emit("resource.changed", mechanic_id, actor_id or typed_unit.spec.unit_id,
                typed_unit.spec.unit_id, ["domain.resource"],
                amount={"resource": "ultimate_energy", "requested_delta": delta,
-                       "applied_delta": typed_unit.energy - before},
-               state_change={"field": "energy", "before": before, "after": typed_unit.energy},
+                       "applied_delta": typed_unit._get_energy() - before},
+               state_change={"field": "energy", "before": before, "after": typed_unit._get_energy()},
                caused_by=caused_by)
 
 
@@ -2908,7 +2956,7 @@ def available_actions_fast(battle, actor_id):
             actions.append({"action": "tidal_wave", "skill_point_cost": 1,
                             "mode": typed_unit.tidal_wave_mode + 1,
                             "targets": battle._living_ids("enemy")})
-    if typed_unit.energy >= typed_unit.spec.ultimate_cost:
+    if typed_unit._get_energy() >= typed_unit.spec.ultimate_cost:
         if typed_unit.spec.character == "shade":
             actions.append({"action": "desolated_prison"})
         elif typed_unit.spec.character == "soul":
@@ -3337,7 +3385,7 @@ def enemy_change_energy_fast(battle, unit, delta, mechanic_id, actor_id=None, ca
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>unit
     if typed_unit.spec.side == "enemy":
-        before = typed_unit.energy
+        before = typed_unit._get_energy()
         battle._emit("resource.change_suppressed", mechanic_id,
                    actor_id or typed_unit.spec.unit_id, typed_unit.spec.unit_id,
                    ["domain.resource", "target.enemy"],
@@ -3561,7 +3609,7 @@ def proc_chance_fast(battle, actor, chance):
 def can_blood_shield_fast(battle, actor):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
-    return typed_unit.alive and typed_unit.current_hp > engine.round_ratio(typed_unit.spec.stats.hp, 5)
+    return typed_unit.alive and typed_unit._get_hp() > engine.round_ratio(typed_unit.spec.stats.hp, 5)
 
 
 def soul_basic_targets_fast(battle, primary):
@@ -3600,11 +3648,11 @@ cdef object _policy_single_target(object battle):
         raise ValueError("There is no living enemy to target")
     draw = battle.target_rng.randint(1, 100)
     if draw <= 50:
-        extreme = min((<FastUnitState>battle.units[uid]).current_hp for uid in living)
-        tied = [uid for uid in living if (<FastUnitState>battle.units[uid]).current_hp == extreme]
+        extreme = min((<FastUnitState>battle.units[uid])._get_hp() for uid in living)
+        tied = [uid for uid in living if (<FastUnitState>battle.units[uid])._get_hp() == extreme]
     elif draw <= 80:
-        extreme = max((<FastUnitState>battle.units[uid]).current_hp for uid in living)
-        tied = [uid for uid in living if (<FastUnitState>battle.units[uid]).current_hp == extreme]
+        extreme = max((<FastUnitState>battle.units[uid])._get_hp() for uid in living)
+        tied = [uid for uid in living if (<FastUnitState>battle.units[uid])._get_hp() == extreme]
     else:
         tied = living
     chosen = battle.target_rng.choice(tied)
@@ -3640,7 +3688,7 @@ cdef bint _policy_ultimate(object battle, object uid, object profile, object daw
     # Keep the action mapping shared with the reference policy.
     from rating_runner import ULTIMATE_ACTIONS
     action = ULTIMATE_ACTIONS.get(actor.spec.character)
-    if not actor.alive or actor.stunned_turns or action is None or actor.energy < actor.spec.ultimate_cost:
+    if not actor.alive or actor.stunned_turns or action is None or actor._get_energy() < actor.spec.ultimate_cost:
         return False
     if action == "investment_ultimate" and not any(
             other != uid for other in battle._living_ids(actor.spec.side)):
@@ -3653,7 +3701,7 @@ cdef bint _policy_ultimate(object battle, object uid, object profile, object daw
         if dawn_policy == "lowest_energy":
             candidates = [other for other in battle._living_ids("ally") if other != uid]
             target = min(candidates, key=lambda other: (
-                (<FastUnitState>battle.units[other]).energy,
+                (<FastUnitState>battle.units[other])._get_energy(),
                 -(<FastUnitState>battle.units[other]).spec.stats.attack))
         else:
             target = _policy_highest_attack(battle, uid)

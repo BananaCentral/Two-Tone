@@ -39,6 +39,31 @@ print(digest.hexdigest())
 
 
 class CythonParityTests(unittest.TestCase):
+    def test_native_hp_and_energy_storage_preserves_python_values(self):
+        directory = build_directory()
+        if not (directory / "ready").exists():
+            self.skipTest("Cython build not available")
+        probe = r"""
+import sys
+from fractions import Fraction
+sys.path.insert(0, sys.argv[1])
+import two_tone as t
+from _twotone_cy_state import FastUnitState, resolve_hit_fast
+
+class SpecialInt(int):
+    pass
+
+unit = FastUnitState(t.dylan_spec(), 100, 40)
+for field in ("current_hp", "energy"):
+    for value in (0, 100, -(2**60), 2**60, 2**60 + 1, 10**100,
+                  None, False, 3.5, Fraction(2, 3), SpecialInt(7), 42):
+        setattr(unit, field, value)
+        actual = getattr(unit, field)
+        assert actual == value and type(actual) is type(value), (field, value, actual)
+"""
+        subprocess.run([sys.executable, "-c", probe, str(directory / "lib")],
+                       cwd=ROOT, check=True)
+
     def test_native_policy_matches_reference_loop_and_random_streams(self):
         directory = build_directory()
         if not (directory / "ready").exists():

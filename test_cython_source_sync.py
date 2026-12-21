@@ -22,6 +22,11 @@ class RestoreReferenceNames(ast.NodeTransformer):
         return self.generic_visit(node)
 
     def visit_Call(self, node):
+        if (isinstance(node.func, ast.Attribute) and node.func.attr in {"_get_hp", "_get_energy"}
+                and not node.args and not node.keywords):
+            field = "current_hp" if node.func.attr == "_get_hp" else "energy"
+            return self.generic_visit(ast.copy_location(
+                ast.Attribute(value=node.func.value, attr=field, ctx=ast.Load()), node))
         if (isinstance(node.func, ast.Name) and node.func.id == "_absorb_shields_fast"
                 and len(node.args) == 4):
             # The typed path calls the same shield handler directly.
