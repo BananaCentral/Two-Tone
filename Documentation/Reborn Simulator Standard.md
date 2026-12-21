@@ -1,66 +1,52 @@
 # Two-Tone Reborn Simulator Standard
 
-**Status:** Proposed v0.1  
-**Scope:** Turn-based combat, simulation and performance rating
+**Status:** Proposed v0.2  
+**Scope:** Lightweight execution of the existing Two-Tone rules
 
 ## Purpose
 
-Keep combat accurate, repeatable, fair and efficient as the roster expands. The playable game and automated battles should use the same combat rules. This proposal defines how to verify those qualities throughout development.
+Reborn is a lightweight Rust simulator for running large numbers of turn-based battles and rating characters. Existing mechanic standards and character sheets define the rules. This standard describes how to execute and verify them efficiently.
 
-## 1. Accuracy
+## 1. Keep the battle loop small
 
-- Treat the documented mechanics as the source of intended behavior. Record unresolved rules before implementing them.
-- Implement shared rules for damage, defenses, healing, shields, resources, statuses, targeting and turn timing.
-- Follow the Value Standard for rounding, stacking and exact turn ratios. Test boundary values and the order of operations.
-- Give each mechanic focused tests and add interaction tests for reactions, follow-ups, expiration and simultaneous effects.
-- Keep a trace mode with causal links and resolved values following the Event and Tag Standard. Check expected outcomes against hand-calculated examples and legacy behavior where appropriate.
-- Review legacy disagreements against the written rules. Record deliberate corrections.
+- Store unit IDs, current HP, resources, turn progress and active effects in compact typed structures. Use indexed storage for the small teams.
+- Prepare base stats, equipment, enemy formations and immutable ability data once per configuration. Reset only mutable battle state for each seed.
+- Advance directly to the next relevant turn or effect boundary. Avoid polling in small time increments. Preserve exact turn timing and duration rules.
+- Resolve only applicable effects and triggers. Keep reusable mechanic functions for damage, shields, resources and reactions.
+- Avoid formatting text, serializing state and allocating full event histories during ordinary ratings. Enable detailed traces for individual battles using the same resolution functions.
 
-## 2. Consistency
+## 2. Run independent battles efficiently
 
-- Give every battle an explicit seed and a specified random generator. Record the engine and rules versions with results.
-- Resolve turns on the action timeline using the fixed starting Cycle Value and retained action progress. Follow the Turn and Cycle Standard for speed changes, advances and delays.
-- Specify a stable tie-break rule and a resolution order for simultaneous triggers before relying on them in ratings. The existing Turn and Cycle Standard leaves ties open.
-- Keep simulation state local to each battle. Identical inputs and seeds must produce identical outcomes regardless of worker count or scheduling.
-- Use the same combat resolution in trace and outcome-only modes. Test that tracing leaves outcomes unchanged.
-- Retain reproducible seeds and configurations for failures.
+- Give each worker its own reusable battle storage and random state. Share immutable prepared data.
+- Assign seeds deterministically and distribute batches across workers. Results must agree per seed across worker counts.
+- Deduplicate identical battle configurations within a run. If results are cached across runs, include all relevant inputs and the rules and engine versions in the cache identity.
+- Keep result caching optional. Cold measurements execute the requested battles without cached results.
 
-## 3. Fairness
+## 3. Preserve accuracy and consistency
 
-- Apply the same rules to all units, with explicit exceptions defined by their kits.
-- Use fixed, documented encounter weights, team selection rules and action policies. Track coverage and disclose unavoidable differences in appearances.
-- Compare builds in matched contexts with the same seed schedule where practical. Random decisions can diverge after actions differ.
-- Separate build selection from final scoring seeds to limit selection bias. Report sample sizes and uncertainty alongside win rates.
-- Use team win rate as the rating metric. Record the team, build and encounter context so a rating can be interpreted correctly.
-- Detect unfinished battles and report them separately. Define a consistent battle limit and treatment before publishing ratings.
+- Implement the existing Value, Turn and Cycle, targeting, resource and mechanic standards. Use their rounding and timing rules.
+- Test individual mechanics with known values and interactions with small controlled battles.
+- Check that tracing and outcome-only execution produce the same result for the same seed.
+- Keep failing seeds and configurations reproducible. Use legacy behavior as a comparison where it agrees with the written rules.
 
-## 4. Efficiency
+## 4. Preserve rating fairness
 
-- Prepare immutable stats, loadouts and encounter data before repeated battles. Keep mutable state compact and reuse worker-local storage where safe.
-- Run independent battles in parallel using deterministic seed assignment and bounded batches.
-- Avoid allocating detailed traces during ordinary ratings. Keep trace mode available for investigation.
-- Deduplicate identical configurations and cache results only when all relevant inputs and rules versions match. Measure cold runs with result caching disabled.
-- Profile total runtime across build selection, battle execution, aggregation and reporting. Optimize measured bottlenecks while retaining mechanics.
-- Keep full benchmark coverage available. Label any smaller development or adaptive evaluation clearly and validate its rankings against the full benchmark.
+- Use the documented team selection, encounter weights, action policies and seed schedule consistently.
+- Compare builds in matched contexts. Keep selection and scoring seeds separate.
+- Report observed team win rate, battle counts and coverage. Record incomplete battles explicitly.
+- Run the same full evaluation after optimization to check that outcomes and coverage remain consistent. Any faster development sample must be labeled separately.
 
-## 5. Verification
+## 5. Measure the whole run
 
-| Check | Evidence |
-|---|---|
-| Mechanic correctness | Hand-calculated cases and interaction tests |
-| Reproducibility | Repeated seeds produce the same state and outcome |
-| Parallel consistency | Serial and parallel runs agree per seed |
-| Trace consistency | Traced and outcome-only battles agree |
-| Rating fairness | Coverage, seed split and uncertainty are reported |
-| Performance | Cold elapsed time, battles per second, peak memory and worker scaling |
+Track cold elapsed time, battles per second, memory use and scaling across worker counts. Measure preparation, simulation and reporting separately. Use equivalent workloads and hardware for comparisons.
 
-Run correctness checks with each mechanic change. Measure representative workloads as the engine grows and run the full cold benchmark at major milestones on comparable hardware. Record the workload, build mode, worker count and cache settings.
+Optimize the largest measured costs first. Verify mechanics and per-seed outcomes after changes. Track performance as the roster grows.
 
-## 6. Open decisions
+## 6. Implementation choices to validate
 
-- Exact tie-breaking and simultaneous reaction order.
-- Battle limits, draw handling and incomplete-battle reporting.
-- Random generator and seed derivation scheme.
-- Benchmark workload, performance targets and sampling policy for Reborn.
+- Benchmark indexed storage and reusable worker memory on representative battles.
+- Select a reproducible random generator and record its version.
+- Confirm event ordering and tie handling against existing standards. Record any gaps only where the written rules leave them open.
+- Establish a full cold benchmark workload and measure the legacy baseline on the same machine.
 
-Resolve these decisions before treating benchmark ratings as final. Record changes to mechanics and benchmark methodology with their versions.
+These implementation choices are proposals pending measurement. Changes to game rules remain separately documented.
