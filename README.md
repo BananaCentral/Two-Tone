@@ -180,7 +180,7 @@ streams and event records. Unusual values and custom battle classes can use
 reference paths. Gains depend on the workload.
 
 A separate C-only combat loop currently handles outcome-only battles with
-Lily, Dawn and Tsunade allies against Phase 1 enemies, with all Phase 1 Rune sets. It owns combat
+Lily, Dawn, Tsunade and Angel allies against Phase 1 enemies, with all Phase 1 Rune sets. It owns combat
 state in C structures and C++ vectors and runs the battle without the GIL.
 Other ally kits, state snapshots and event traces still use the
 existing engine. The native loop is checked against seeded reference battles

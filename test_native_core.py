@@ -195,6 +195,30 @@ class NativeCoreTests(unittest.TestCase):
                     allies, kinds, runner.TEST_PROFILES[profile], seed, 10000)
             self.assertEqual(actual, (expected["outcome"], expected["completed_turns"]), seed)
 
+    def test_angel_mixed_teams_match_reference(self):
+        import rating_runner as runner
+        from runes import Rune, equip_runes, STAT_NAMES
+        rng = random.Random(1901)
+        sets = ("sharpness", "armored_assault", "eternal_sun", "dark_matter",
+                "amplify", "recycle", "unity", "aftermath", "thorns")
+        factories = (reference.angel_spec, reference.tsunade_spec,
+                     reference.dawn_spec, reference.lily_spec)
+        for seed in range(150):
+            chosen = [reference.angel_spec, *rng.choices(factories, k=3)]
+            allies = [equip_runes(f(str(i)), [
+                Rune(rng.choice(sets), tuple(rng.sample(STAT_NAMES, 3))) for _ in range(4)
+            ]).unit for i, f in enumerate(chosen)]
+            kinds = rng.choice((["monkey", "goblin", "slime"], ["tiger", "unicorn", "bear"]))
+            profile = rng.choice(list(runner.TEST_PROFILES))
+            with patch.object(runner, "_try_native_lily_enemies", return_value=None), \
+                    patch.object(reference, "_FastUnitState", None):
+                expected = runner.run_weighted_battle(allies, kinds, profile, seed=seed,
+                                                      outcome_only=True)
+            with patch.object(runner, "_cy_state", object()):
+                actual = runner._try_native_lily_enemies(
+                    allies, kinds, runner.TEST_PROFILES[profile], seed, 10000)
+            self.assertEqual(actual, (expected["outcome"], expected["completed_turns"]), seed)
+
     def test_unsupported_rosters_use_reference(self):
         import rating_runner as runner
         with patch.object(runner, "_cy_state", object()):
