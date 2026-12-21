@@ -39,6 +39,65 @@ print(digest.hexdigest())
 
 
 class CythonParityTests(unittest.TestCase):
+    def test_native_collection_buffers_match_order_and_release_references(self):
+        directory = build_directory()
+        if not (directory / "ready").exists():
+            self.skipTest("Cython build not available")
+        probe = r"""
+import gc, random, sys, weakref
+sys.path.insert(0, sys.argv[1])
+from _twotone_cy_state import NativeEffectVector, NativeEffectMap
+rng = random.Random(1729)
+native, reference = NativeEffectVector(), []
+mapping, expected = NativeEffectMap(), {}
+for i in range(3000):
+    if reference and rng.randrange(3) == 0:
+        index = rng.randrange(-len(reference), len(reference))
+        assert native.pop(index) == reference.pop(index)
+    else:
+        native.append(i)
+        reference.append(i)
+    key = str(rng.randrange(20))
+    if key in expected and rng.randrange(3) == 0:
+        assert mapping.pop(key) == expected.pop(key)
+    else:
+        mapping[key] = expected[key] = i
+    assert list(native) == reference
+    assert native[::-2] == reference[::-2]
+    assert mapping.items() == list(expected.items())
+    assert dict(mapping) == expected
+class Item:
+    pass
+item = Item()
+ref = weakref.ref(item)
+native.append(item)
+mapping["item"] = item
+del item
+native.clear()
+assert ref() is not None
+mapping.clear()
+gc.collect()
+assert ref() is None
+class Collision:
+    def __init__(self, value):
+        self.value = value
+    def __hash__(self):
+        return 7
+    def __eq__(self, other):
+        return isinstance(other, Collision) and self.value == other.value
+keys = [Collision(i) for i in range(80)]
+mapping, expected = NativeEffectMap(), {}
+for key in keys:
+    mapping[key] = expected[key] = key.value
+for key in keys[::2]:
+    assert mapping.pop(key) == expected.pop(key)
+for key in keys:
+    assert mapping.get(Collision(key.value)) == expected.get(Collision(key.value))
+assert mapping.items() == list(expected.items())
+"""
+        subprocess.run([sys.executable, "-c", probe, str(directory / "lib")],
+                       cwd=ROOT, check=True)
+
     def test_native_effect_fields_preserve_snapshots_and_mutations(self):
         directory = build_directory()
         if not (directory / "ready").exists():

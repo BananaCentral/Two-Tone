@@ -66,6 +66,18 @@ class RestoreReferenceNames(ast.NodeTransformer):
         return self.generic_visit(node)
 
     def visit_Call(self, node):
+        if (isinstance(node.func, ast.Name) and node.func.id in {"_map_at", "_map_get"}
+                and len(node.args) == 2):
+            mapping, key = node.args
+            replacement = (ast.Subscript(value=mapping, slice=key, ctx=ast.Load())
+                           if node.func.id == "_map_at" else
+                           ast.Call(func=ast.Attribute(value=mapping, attr="get", ctx=ast.Load()),
+                                    args=[key], keywords=[]))
+            return self.generic_visit(replacement)
+        if (isinstance(node.func, ast.Name) and node.func.id == "NativeEffectVector"
+                and len(node.args) == 1 and isinstance(node.args[0], ast.GeneratorExp)):
+            expr = node.args[0]
+            return self.generic_visit(ast.ListComp(elt=expr.elt, generators=expr.generators))
         fields = {
             "_slow_record": ("source_id", "mechanic_id", "percent", "remaining_turns"),
             "_bleed_record": ("source_id", "instance_id"),

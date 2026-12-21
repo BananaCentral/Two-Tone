@@ -628,6 +628,12 @@ class _BattleCore:
                 cosmic_veil_stacks=CHARACTER_TUNING["aurora"]["veil_stacks"] if spec.character == "aurora" else 0,
                 speed_boost_percent=spec.starting_speed_boost_percent,
                 fortified_percent=spec.starting_fortified_percent)
+        if self._fast_state:
+            # Keep the roster and formation in the same native storage as effects.
+            self.units = _cy_state.NativeEffectMap(self.units)
+            self.formation = _cy_state.NativeEffectMap(
+                (side, _cy_state.NativeEffectVector(order))
+                for side, order in self.formation.items())
         if self.minimal_events:
             self._energy_ready_allies = {
                 uid for uid in self.formation["ally"]
