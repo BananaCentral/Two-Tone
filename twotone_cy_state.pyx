@@ -495,6 +495,69 @@ cdef object _emit_compact_action(object battle, object mechanic_id, object actor
     return event_id
 
 
+cdef object _find_action_event(object log_obj, Py_ssize_t start, object actor_id, object suffix):
+    cdef NativeEventLog log
+    cdef _CompactEvent event
+    cdef object record, mapping
+    cdef Py_ssize_t i
+    if type(log_obj) is NativeEventLog:
+        log = <NativeEventLog>log_obj
+        for i in range(start, log._records._size):
+            record = log._records._at(i)
+            if record is engine._OMITTED_EVENT:
+                continue
+            if type(record) is _CompactEvent and (<_CompactEvent>record)._mapping is None:
+                event = <_CompactEvent>record
+                if (event.event_type == "action.resolved" and event.actor_id == actor_id
+                        and (suffix is None or event.mechanic_id.endswith(suffix))):
+                    return event.event_id
+                continue
+            mapping = (<_CompactEvent>record).mapping() if type(record) is _CompactEvent else record
+            if (mapping["event_type"] == "action.resolved" and mapping["actor_id"] == actor_id
+                    and (suffix is None or mapping["mechanic_id"].endswith(suffix))):
+                return mapping["event_id"]
+        return None
+    return next((e["event_id"] for e in log_obj[start:]
+                 if e["event_type"] == "action.resolved" and e["actor_id"] == actor_id
+                 and (suffix is None or e["mechanic_id"].endswith(suffix))), None)
+
+
+cdef bint _has_basic_damage(object log_obj, Py_ssize_t start, object actor_id) except -1:
+    cdef NativeEventLog log
+    cdef _CompactEvent event
+    cdef _DamageAmounts amounts
+    cdef object record, mapping
+    cdef Py_ssize_t i
+    if type(log_obj) is NativeEventLog:
+        log = <NativeEventLog>log_obj
+        for i in range(start, log._records._size):
+            record = log._records._at(i)
+            if record is engine._OMITTED_EVENT:
+                continue
+            if type(record) is _CompactEvent and (<_CompactEvent>record)._mapping is None:
+                event = <_CompactEvent>record
+                if (event.event_type != "health.damage" or event.actor_id != actor_id
+                        or not event.mechanic_id.endswith(".basic_attack")):
+                    continue
+                if type(event.amount) is _DamageAmounts:
+                    amounts = <_DamageAmounts>event.amount
+                    if amounts.applied + amounts.absorbed > 0:
+                        return True
+                elif event.amount["applied"] + event.amount.get("shield_absorbed", 0) > 0:
+                    return True
+                continue
+            mapping = (<_CompactEvent>record).mapping() if type(record) is _CompactEvent else record
+            if (mapping["event_type"] == "health.damage" and mapping["actor_id"] == actor_id
+                    and mapping["mechanic_id"].endswith(".basic_attack")
+                    and mapping["amount"]["applied"] + mapping["amount"].get("shield_absorbed", 0) > 0):
+                return True
+        return False
+    return any(e["event_type"] == "health.damage" and e["actor_id"] == actor_id
+               and e["mechanic_id"].endswith(".basic_attack")
+               and e["amount"]["applied"] + e["amount"].get("shield_absorbed", 0) > 0
+               for e in log_obj[start:])
+
+
 cdef object _echo_total_native(object battle, object ids, object opposing_side):
     """Read compact records directly. Defer unusual records to the general validator."""
     cdef object log_obj = battle._event_log
@@ -5298,9 +5361,7 @@ def rune_act_fast(battle, actor_id, action, target_id=None):
     eternal_sun = _dispatch_extra__rune_ready(battle, typed_unit, "eternal_sun")
     if not amplify and not eternal_sun:
         return result
-    cause = next((e["event_id"] for e in battle._event_log[first_event:]
-                  if e["event_type"] == "action.resolved"
-                  and e["actor_id"] == actor_id), None)
+    cause = _find_action_event(battle._event_log, first_event, actor_id, None)
     if amplify:
         battle.amplify_pending[actor_id] = stacks + 1
         _dispatch_extra_apply_basic_amplification(battle, actor_id, _dispatch_extra__rune_value(battle, typed_unit, "amplify", "basic_amplification"),
@@ -5336,21 +5397,14 @@ def rune_basic_fast(battle, actor, target_id, *, caused_by=None):
     result = (basic_fast(battle, typed_unit, target_id, caused_by=caused_by) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._basic(typed_unit, target_id, caused_by=caused_by))
     if typed_unit.alive and _dispatch_extra__rune_ready(battle, typed_unit, "thorns"):
         from two_tone import round_ratio
-        cause = next((e["event_id"] for e in battle._event_log[start:]
-                      if e["event_type"] == "action.resolved"
-                      and e["actor_id"] == typed_unit.unit_id
-                      and e["mechanic_id"].endswith(".basic_attack")), None)
+        cause = _find_action_event(battle._event_log, start, typed_unit.unit_id, ".basic_attack")
         if cause:
             percent = _dispatch_extra__rune_value(battle, typed_unit, "thorns", "shield")
             shield = round_ratio(typed_unit.base_hp * percent, 100)
             _dispatch_extra_grant_shield(battle, typed_unit.unit_id, shield, typed_unit.unit_id,
                               caused_by=[cause], mechanic_id="rune.thorns")
             _dispatch_extra__rune_cooldown(battle, typed_unit, "thorns", [cause])
-    if stacks and any(e["event_type"] == "health.damage"
-                      and e["actor_id"] == typed_unit.unit_id
-                      and e["mechanic_id"].endswith(".basic_attack")
-                      and e["amount"]["applied"] + e["amount"].get("shield_absorbed", 0) > 0
-                      for e in battle._event_log[start:]):
+    if stacks and _has_basic_damage(battle._event_log, start, typed_unit.unit_id):
         battle.amplify_pending.pop(typed_unit.unit_id, None)
         _dispatch_extra__rune_cooldown(battle, typed_unit, "amplify")
     elif stacks and typed_unit.alive:

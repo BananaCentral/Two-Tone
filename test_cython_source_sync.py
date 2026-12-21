@@ -82,6 +82,20 @@ class RestoreReferenceNames(ast.NodeTransformer):
         return self.generic_visit(node)
 
     def visit_Call(self, node):
+        if isinstance(node.func, ast.Name) and node.func.id == "_find_action_event":
+            log, start, actor, suffix = map(ast.unparse, node.args)
+            suffix_test = "" if suffix == "None" else f' and e["mechanic_id"].endswith({suffix})'
+            expression = (f'next((e["event_id"] for e in {log}[{start}:] '
+                          f'if e["event_type"] == "action.resolved" '
+                          f'and e["actor_id"] == {actor}{suffix_test}), None)')
+            return self.visit(ast.parse(expression, mode="eval").body)
+        if isinstance(node.func, ast.Name) and node.func.id == "_has_basic_damage":
+            log, start, actor = map(ast.unparse, node.args)
+            expression = (f'any(e["event_type"] == "health.damage" and e["actor_id"] == {actor} '
+                          f'and e["mechanic_id"].endswith(".basic_attack") '
+                          f'and e["amount"]["applied"] + e["amount"].get("shield_absorbed", 0) > 0 '
+                          f'for e in {log}[{start}:])')
+            return self.visit(ast.parse(expression, mode="eval").body)
         if (isinstance(node.func, ast.Name) and node.func.id == "_shadow_bonus_native"
                 and len(node.args) == 1 and isinstance(node.args[0], ast.Name)
                 and node.args[0].id == "battle"):
