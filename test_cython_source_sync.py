@@ -34,6 +34,16 @@ class RestoreReferenceNames(ast.NodeTransformer):
         return self.generic_visit(node)
 
     def visit_IfExp(self, node):
+        if (isinstance(node.body, ast.Call) and isinstance(node.body.func, ast.Name)
+                and node.body.func.id == "_resolve_hit_native"):
+            return self.generic_visit(ast.IfExp(
+                test=ast.BoolOp(op=ast.And(), values=[
+                    ast.Attribute(value=ast.Name(id="battle", ctx=ast.Load()),
+                                  attr="_fast_state", ctx=ast.Load()),
+                    ast.Name(id="_resolve_hit_fast", ctx=ast.Load())]),
+                body=ast.Call(func=ast.Name(id="_resolve_hit_fast", ctx=ast.Load()),
+                              args=node.body.args, keywords=node.body.keywords),
+                orelse=node.orelse))
         if (isinstance(node.test, ast.Call) and isinstance(node.test.func, ast.Name)
                 and node.test.func.id == "_standard_battle"):
             # The native branch dispatches directly to the same base handler.
@@ -188,7 +198,7 @@ class TypedSourceSyncTests(unittest.TestCase):
             match = re.search(pattern, native, re.M | re.S)
             with self.subTest(method=method.name):
                 self.assertIsNotNone(match, name)
-                body = ast.parse(textwrap.dedent(match.group(1))).body
+                body = ast.parse(textwrap.dedent(match.group(1)).replace("<FastUnitState>target", "target")).body
                 if name == "change_energy_fast":
                     # The bounded integer path has separate behavior tests.
                     fast_path = body[0]

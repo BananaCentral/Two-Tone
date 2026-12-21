@@ -2524,34 +2524,31 @@ def resolve_lethality_fast(battle, actor, target, was_marked, caused_by, critica
     return True
 
 
-def resolve_hit_fast(battle, attacker, defender, amount, damage_type, action_id):
-    """Resolve an outcome-only hit using typed state fields.
-
-    Shield absorption and critical rolls retain the battle's existing handlers
-    so their effects and random-number order match the reference engine.
-    """
-    cdef FastUnitState actor, target
+cdef tuple _resolve_hit_native(object battle, FastUnitState actor, FastUnitState target,
+                               object amount, object damage_type, object action_id):
     cdef object after_defense, defense_factor, vulnerability, fortified
-    cdef object adjusted, after_vulnerability, before_critical, final_damage
+    cdef object after_vulnerability, before_critical, final_damage
     cdef object remaining_damage, applied, knockout = None
-    cdef long long damage_native, applied_native
+    cdef long long damage_native, applied_native, n, v, f
     cdef bint critical, knocked_out
-    if not isinstance(attacker, FastUnitState) or not isinstance(defender, FastUnitState):
-        return NotImplemented
-    actor = <FastUnitState>attacker
-    target = <FastUnitState>defender
     after_defense = _defense_damage(actor, target, amount, damage_type)
     if after_defense is NotImplemented:
         after_defense, defense_factor = _dispatch_extra__apply_defense(battle, actor, target, amount, damage_type)
     vulnerability = target.vulnerability_percent
     fortified = min(50, target.fortified_percent)
-    adjusted = (engine._native_adjust_damage(after_defense, vulnerability, fortified)
-                if engine._native_adjust_damage else NotImplemented)
-    if adjusted is NotImplemented:
+    if (type(after_defense) is int and -100000000 <= after_defense <= 100000000
+            and type(vulnerability) is int and -10000 <= vulnerability <= 10000
+            and type(fortified) is int and -10000 <= fortified <= 10000):
+        n = after_defense * (100 + vulnerability)
+        v = _round_positive_ratio(-n if n < 0 else n, 100)
+        if n < 0:
+            v = -v
+        n = v * (100 - fortified)
+        f = _round_positive_ratio(-n if n < 0 else n, 100)
+        before_critical = -f if n < 0 else f
+    else:
         after_vulnerability = engine.round_ratio(after_defense * (100 + vulnerability), 100)
         before_critical = engine.round_ratio(after_vulnerability * (100 - fortified), 100)
-    else:
-        after_vulnerability, before_critical = adjusted
     if _standard_battle(battle):
         final_damage, critical = _critical_damage_typed(battle, actor, before_critical)
     else:
@@ -2577,6 +2574,13 @@ def resolve_hit_fast(battle, attacker, defender, amount, damage_type, action_id)
             knockout = "unit.removed"
     return final_damage, critical, remaining_damage, applied, knockout
 
+
+def resolve_hit_fast(battle, attacker, defender, amount, damage_type, action_id):
+    """Public entry point for the typed hit resolver."""
+    if not isinstance(attacker, FastUnitState) or not isinstance(defender, FastUnitState):
+        return NotImplemented
+    return _resolve_hit_native(battle, <FastUnitState>attacker, <FastUnitState>defender,
+                               amount, damage_type, action_id)
 
 def tick_reflect_fast(battle, value):
     cdef FastUnitState target
@@ -3652,8 +3656,8 @@ def attack_fast(battle, actor, target_ids, damage_type, multiplier_quarters, *, 
             target.spec.side == "enemy" and
             target.marks.get("lethality", 0) > 0
         )
-        hit = (engine._resolve_hit_fast(battle, typed_unit, target, amount, damage_type, action_id)
-               if battle._fast_state and engine._resolve_hit_fast else NotImplemented)
+        hit = (_resolve_hit_native(battle, typed_unit, <FastUnitState>target, amount, damage_type, action_id)
+               if battle._fast_state and isinstance(target, FastUnitState) else NotImplemented)
         if hit is not NotImplemented:
             final_damage, critical, remaining_damage, applied, knockout = hit
         else:
