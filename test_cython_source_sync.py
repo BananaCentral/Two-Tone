@@ -13,8 +13,20 @@ class RestoreReferenceNames(ast.NodeTransformer):
         self.unit_name = unit_name
 
     def visit_Name(self, node):
+        if node.id.startswith("_CHAR_") and node.id != "_CHAR_UNKNOWN":
+            return ast.copy_location(ast.Constant(value=node.id[6:].lower()), node)
+        if node.id.startswith("_ACT_") and node.id != "_ACT_UNKNOWN":
+            return ast.copy_location(ast.Constant(value=node.id[5:].lower()), node)
+        if node.id == "action_code":
+            return ast.copy_location(ast.Name(id="action", ctx=node.ctx), node)
         names = {"battle": "self", "typed_unit": self.unit_name}
         return ast.copy_location(ast.Name(id=names.get(node.id, node.id), ctx=node.ctx), node)
+
+    def visit_Compare(self, node):
+        if (isinstance(node.left, ast.Attribute) and node.left.attr == "_character_code"
+                and len(node.comparators) == 1 and isinstance(node.comparators[0], ast.Tuple)):
+            node.comparators[0] = ast.Set(elts=node.comparators[0].elts)
+        return self.generic_visit(node)
 
     def visit_Expr(self, node):
         call = node.value
@@ -63,6 +75,9 @@ class RestoreReferenceNames(ast.NodeTransformer):
         assert node.func.id.endswith("_fast")
 
     def visit_Attribute(self, node):
+        if (isinstance(node.value, ast.Name) and node.value.id == "typed_unit"
+                and node.attr == "_character_code"):
+            node = ast.copy_location(ast.Attribute(value=node.value, attr="character", ctx=node.ctx), node)
         cached = {
             "base_hp": ("stats", "hp"), "base_attack": ("stats", "attack"),
             "base_speed": ("stats", "speed"),
@@ -221,6 +236,7 @@ class TypedSourceSyncTests(unittest.TestCase):
                 continue
             name = ret.value.func.attr
             pattern = (r"^def " + re.escape(name) + r"\([^\n]*\):\n"
+                       r"(?:    cdef int action_code\n)?"
                        r"(?:    cdef long long [^\n]*\n)?"
                        r"    cdef FastUnitState typed_unit\n"
                        r"(?:    if not isinstance\(\w+, FastUnitState\):\n"
@@ -231,6 +247,10 @@ class TypedSourceSyncTests(unittest.TestCase):
             with self.subTest(method=method.name):
                 self.assertIsNotNone(match, name)
                 body = ast.parse(textwrap.dedent(match.group(1)).replace("<FastUnitState>target", "target")).body
+                if name == "act_fast":
+                    self.assertIsInstance(body[0], ast.Assign)
+                    self.assertEqual(body[0].targets[0].id, "action_code")
+                    body = body[1:]
                 if name == "change_energy_fast":
                     # The bounded integer path has separate behavior tests.
                     fast_path = body[0]
