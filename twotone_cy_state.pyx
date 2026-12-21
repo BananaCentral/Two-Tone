@@ -915,12 +915,31 @@ cdef inline bint _dispatch_enabled(object battle):
     return _standard_battle(battle) and battle._fast_state
 
 
-def _dispatch_attack(battle, actor, target_ids, damage_type, multiplier_quarters, **kwargs):
+cdef object _dispatch_attack(object battle, object actor, object target_ids,
+                             object damage_type, object multiplier_quarters,
+                             object mechanic_id=None, object distribution=None,
+                             object target_shape=None, object caused_by=None, bint trigger_follow_up=True,
+                             object echo_percent=None, object echo_source_id=None,
+                             object damage_increase_percent=0,
+                             object amplification_sources=None):
+    cdef FastUnitState unit
+    cdef object action
     if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        unit = <FastUnitState>actor
+        action = _rune_attack_native(battle, unit, target_ids, damage_type,
+                                     multiplier_quarters, mechanic_id, distribution,
+                                     target_shape, trigger_follow_up, echo_percent,
+                                     echo_source_id, damage_increase_percent,
+                                     amplification_sources, caused_by)
         if type(battle) is enemy_module.Phase1Battle:
-            return enemy_attack_fast(battle, actor, target_ids, damage_type, multiplier_quarters, **kwargs)
-        return rune_attack_fast(battle, actor, target_ids, damage_type, multiplier_quarters, **kwargs)
-    return battle._attack(actor, target_ids, damage_type, multiplier_quarters, **kwargs)
+            return _enemy_attack_reactions(battle, unit, target_ids, action)
+        return action
+    return battle._attack(actor, target_ids, damage_type, multiplier_quarters,
+                          mechanic_id=mechanic_id, distribution=distribution,
+                          target_shape=target_shape, trigger_follow_up=trigger_follow_up,
+                          echo_percent=echo_percent, echo_source_id=echo_source_id,
+                          damage_increase_percent=damage_increase_percent,
+                          amplification_sources=amplification_sources, caused_by=caused_by)
 
 
 def _dispatch_basic(battle, actor, target_id, caused_by=None):
@@ -4704,7 +4723,7 @@ cpdef object ultimate_fast(battle, actor, target_id):
         _dispatch_change_energy(battle, typed_unit, -typed_unit.spec.ultimate_cost, "soul.lethal_slash")
         action_id = _dispatch_attack(battle, typed_unit, targets, "true", engine.CHARACTER_TUNING["soul"]["ultimate_quarters"],
                      mechanic_id="soul.lethal_slash", distribution="full",
-                     trigger_follow_up=False, target_shape="aoe")
+                     trigger_follow_up=False, target_shape="aoe", caused_by=None)
         before = typed_unit.follow_up_charges
         typed_unit.follow_up_charges = 5
         _emit_native(battle, "resource.changed", "soul.lethal_slash", typed_unit.unit_id,
@@ -6562,6 +6581,26 @@ def rune_blood_shield_fast(battle, actor):
     return result
 
 
+cdef object _rune_attack_native(object battle, FastUnitState unit, object targets,
+                                object damage_type, object quarters, object mechanic_id,
+                                object distribution, object shape, bint follow_up,
+                                object echo_percent, object echo_source, object increase,
+                                object sources, object caused_by):
+    cdef bint active = (mechanic_id in {"dylan.first_strike", "luna.exposed", "tsunade.body_slam",
+                                        "lily.arcane_acid", "angel.tidal_wave"}
+                        and _dispatch_extra__rune_ready(battle, unit, "aftermath"))
+    cdef object action
+    if active:
+        echo_percent = _dispatch_extra__rune_value(battle, unit, "aftermath", "echo")
+        echo_source = unit.unit_id
+    action = attack_fast(battle, unit, targets, damage_type, quarters, mechanic_id,
+                         distribution, shape, follow_up, echo_percent, echo_source,
+                         increase, sources, caused_by)
+    if active:
+        _dispatch_extra__rune_cooldown(battle, unit, "aftermath", [action])
+    return action
+
+
 def rune_attack_fast(battle, actor, target_ids, damage_type, multiplier_quarters, *, mechanic_id, **kwargs):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
@@ -6665,18 +6704,7 @@ cpdef object enemy_change_energy_fast(battle, unit, delta, mechanic_id, actor_id
     (change_energy_fast(battle, typed_unit, delta, mechanic_id, actor_id, caused_by=caused_by) if _standard_battle(battle) else super(enemy_module.Phase1Battle, battle)._change_energy(typed_unit, delta, mechanic_id, actor_id, caused_by=caused_by))
 
 
-def enemy_attack_fast(battle, actor, target_ids, damage_type, multiplier_quarters, *, mechanic_id, distribution, target_shape=None, trigger_follow_up=True, caused_by=None):
-    cdef FastUnitState typed_unit
-    typed_unit = <FastUnitState>actor
-    action_id = (rune_attack_fast(battle,
-        typed_unit, target_ids, damage_type, multiplier_quarters,
-        mechanic_id=mechanic_id, distribution=distribution,
-        target_shape=target_shape, trigger_follow_up=trigger_follow_up,
-        caused_by=caused_by) if _standard_battle(battle) else super(enemy_module.Phase1Battle, battle)._attack(
-        typed_unit, target_ids, damage_type, multiplier_quarters,
-        mechanic_id=mechanic_id, distribution=distribution,
-        target_shape=target_shape, trigger_follow_up=trigger_follow_up,
-        caused_by=caused_by))
+cdef object _enemy_attack_reactions(object battle, FastUnitState typed_unit, object target_ids, object action_id):
     if typed_unit.side != "enemy":
         return action_id
 
@@ -6737,6 +6765,21 @@ def enemy_attack_fast(battle, actor, target_ids, damage_type, multiplier_quarter
                             "duration": 2, "unit": "target_turns"},
                     caused_by=[action_id])
     return action_id
+
+
+def enemy_attack_fast(battle, actor, target_ids, damage_type, multiplier_quarters, *, mechanic_id, distribution, target_shape=None, trigger_follow_up=True, caused_by=None):
+    cdef FastUnitState typed_unit
+    typed_unit = <FastUnitState>actor
+    action_id = (rune_attack_fast(battle,
+        typed_unit, target_ids, damage_type, multiplier_quarters,
+        mechanic_id=mechanic_id, distribution=distribution,
+        target_shape=target_shape, trigger_follow_up=trigger_follow_up,
+        caused_by=caused_by) if _standard_battle(battle) else super(enemy_module.Phase1Battle, battle)._attack(
+        typed_unit, target_ids, damage_type, multiplier_quarters,
+        mechanic_id=mechanic_id, distribution=distribution,
+        target_shape=target_shape, trigger_follow_up=trigger_follow_up,
+        caused_by=caused_by))
+    return _enemy_attack_reactions(battle, typed_unit, target_ids, action_id)
 
 
 def enemy_passive_roll_fast(battle, actor, target, mechanic_id, caused_by, *, chance):

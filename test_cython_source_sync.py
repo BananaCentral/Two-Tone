@@ -108,6 +108,10 @@ class RestoreReferenceNames(ast.NodeTransformer):
         return self.generic_visit(node)
 
     def visit_Call(self, node):
+        if isinstance(node.func, ast.Name) and node.func.id == "_dispatch_attack":
+            node.keywords = [kw for kw in node.keywords
+                             if not (kw.arg == "caused_by" and isinstance(kw.value, ast.Constant)
+                                     and kw.value.value is None)]
         if isinstance(node.func, ast.Name) and node.func.id == "_dispatch_extra__fixed_hp_damage":
             node.keywords = [kw for kw in node.keywords
                              if not (kw.arg == "amount_extra" and isinstance(kw.value, ast.Constant)
@@ -421,6 +425,14 @@ class TypedSourceSyncTests(unittest.TestCase):
             with self.subTest(method=method.name):
                 self.assertIsNotNone(match, name)
                 body = ast.parse(textwrap.dedent(match.group(1))).body
+                if name == "enemy_attack_fast":
+                    dispatch = body.pop()
+                    self.assertEqual(dispatch.value.func.id, "_enemy_attack_reactions")
+                    reactions = re.search(
+                        r"^cdef object _enemy_attack_reactions\([^\n]*\):\n(.*?)(?=^def enemy_attack_fast)",
+                        native, re.M | re.S)
+                    self.assertIsNotNone(reactions)
+                    body.extend(ast.parse(textwrap.dedent(reactions.group(1))).body)
                 restored = RestoreReferenceNames(method.args.args[1].arg).visit(
                     ast.Module(body=body, type_ignores=[]))
                 expected = ast.Module(body=method.body[:index] + method.body[index + 1:],
