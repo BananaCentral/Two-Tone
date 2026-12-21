@@ -324,7 +324,7 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
             or type(max_turns) is not int or not 0 <= max_turns <= 10_000_000):
         return None
     from dataclasses import replace
-    from two_tone import (lily_spec, dawn_spec, round_ratio, _prepare_rune_spec,
+    from two_tone import (lily_spec, dawn_spec, tsunade_spec, round_ratio, _prepare_rune_spec,
                           _critical_multiplier_for)
     from balance_parameters import CHARACTER_TUNING, RUNE_TUNING
     from rune_combat import _scaled_rune_value
@@ -334,7 +334,7 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
             *(tuning[key] for key in ("basic_quarters", "skill_quarters", "ultimate_quarters",
                                       "magical_penetration", "shred")))):
         return None
-    factories = {"lily": lily_spec, "dawn": dawn_spec}
+    factories = {"lily": lily_spec, "dawn": dawn_spec, "tsunade": tsunade_spec}
     for spec in allies:
         if spec.character not in factories:
             return None
@@ -360,14 +360,17 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
         sharpness = s.sharpness_strength
         critical = _critical_multiplier_for(sharpness, RUNE_TUNING["sharpness"]["critical_damage"])
         attack = s.stats.attack
+        armor_n, armor_d, armor_offset = 1, 1, 0
         strength = s.armored_assault_strength
         if strength in (50, 100):
             values = RUNE_TUNING["armored_assault"]
             multiplier = values["defense_multiplier_halves" if strength == 100
                                 else "two_piece_defense_multiplier_halves"]
             budget = values["budget_per_damage_point"]
-            attack = round_ratio((s.stats.physical_defense + s.stats.magical_defense) * multiplier * budget
-                                 + 2 * attack * values["attack_budget_per_point"], 2 * budget)
+            armor_offset = (s.stats.physical_defense + s.stats.magical_defense) * multiplier * budget
+            armor_n = 2 * values["attack_budget_per_point"]
+            armor_d = 2 * budget
+            attack = round_ratio(armor_offset + attack * armor_n, armor_d)
         strengths = dict(s.rune_set_strengths)
         sun = strengths.get("eternal_sun", 0)
         dark = strengths.get("dark_matter", 0)
@@ -399,8 +402,9 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
         if RUNE_TUNING["amplify"]["max_stacks"] != 3:
             return None
         rows.append(dict(**extra, sun_energy=sun_energy, sun_cooldown=RUNE_TUNING["eternal_sun"]["cooldown"],
-                         dark_delay=int(delay), kind=7 if s.character == "dawn" else enemy_kinds.get(s.character, 0),
-                         hp=s.stats.hp, attack=attack, target_attack=s.stats.attack, physical=s.stats.physical_defense,
+                         dark_delay=int(delay), kind=7 if s.character == "dawn" else 8 if s.character == "tsunade" else enemy_kinds.get(s.character, 0),
+                         hp=s.stats.hp, attack=attack, target_attack=s.stats.attack,
+                         armor_n=armor_n, armor_d=armor_d, armor_offset=armor_offset, physical=s.stats.physical_defense,
                          magical=s.stats.magical_defense,
                          speed=round_ratio(s.stats.speed * (100 + s.starting_speed_boost_percent), 100),
                          fortified=s.starting_fortified_percent,
@@ -411,7 +415,7 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
     cycle = round_ratio(sum(s.stats.speed for s in allies), len(allies))
     try:
         return run_lily_enemy_battle(rows, cycle, seed, max_turns, profile, tuning,
-                                     CHARACTER_TUNING["dawn"])
+                                     CHARACTER_TUNING["dawn"], CHARACTER_TUNING["tsunade"])
     except (OverflowError, ValueError):
         # Unusual tuning or timeline values can exceed the native bounds.
         return None
