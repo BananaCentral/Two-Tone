@@ -79,11 +79,11 @@ fn main() {
     while i < args.len() {
         let name = &args[i];
         if name == "--help" {
-            println!("reborn-bench [--battles N] [--workers N] [--incremental] [--timing]");
+            println!("reborn-bench [--battles N] [--workers N] [--incremental] [--timing] [--exact-timeline]");
             return;
         }
         match name.as_str() {
-            "--incremental" | "--timing" => {
+            "--incremental" | "--timing" | "--exact-timeline" => {
                 i += 1;
             }
             "--battles" | "--workers" => {
@@ -123,7 +123,11 @@ fn main() {
         };
         enemies[1].ultimate = Ability::DelayEnemy(200);
     }
-    let prep = Prepared::new(&allies, &enemies, 500).expect("valid fixture");
+    let mut prep = Prepared::new(&allies, &enemies, 500).expect("valid fixture");
+    let exact = args.iter().any(|a| a == "--exact-timeline");
+    if exact {
+        prep = prep.with_exact_timeline();
+    }
     let seeds: Vec<_> = (0..battles as u64).collect();
     let start = Instant::now();
     let results = simulate_parallel(&prep, &seeds, workers);
@@ -142,7 +146,7 @@ fn main() {
         .count();
     let turns: u64 = results.iter().map(|r| u64::from(r.turns)).sum();
     println!(
-        "Synthetic cold benchmark | battles={battles} workers={workers} timing_effects={timing}"
+        "Synthetic cold benchmark | battles={battles} workers={workers} timing_effects={timing} exact_timeline={exact}"
     );
     println!(
         "elapsed={elapsed:.4}s battles/s={:.0} wins={wins} limits={limits} errors={errors} turns={turns}",

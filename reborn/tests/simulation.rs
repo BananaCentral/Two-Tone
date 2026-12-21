@@ -281,3 +281,22 @@ fn turn_effect_inputs_require_positive_duration() {
         .is_err());
     }
 }
+
+#[test]
+fn exact_diagnostic_matches_fixed_scheduler_per_seed() {
+    let a = UnitSpec {
+        speed: 31,
+        crit_quarters: 107,
+        ..unit()
+    };
+    let b = UnitSpec {
+        speed: 17,
+        ..unit()
+    };
+    let fixed = Prepared::new(&[a, b], &[b, a], 300).unwrap();
+    let exact = fixed.clone().with_exact_timeline();
+    for seed in 0..300 {
+        assert_eq!(simulate(&fixed, seed), simulate(&exact, seed));
+        assert_eq!(trace_battle(&fixed, seed), trace_battle(&exact, seed));
+    }
+}

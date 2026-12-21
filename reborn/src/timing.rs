@@ -15,6 +15,13 @@ fn gcd(mut a: u128, mut b: u128) -> u128 {
     a
 }
 
+fn gcd64(mut a: u64, mut b: u64) -> u64 {
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a
+}
+
 impl Ratio {
     pub(crate) const ZERO: Self = Self { n: 0, d: 1 };
     const ONE: Self = Self { n: 1, d: 1 };
@@ -23,10 +30,32 @@ impl Ratio {
         if d <= 0 || n == i128::MIN {
             return None;
         }
+        if let (Ok(n), Ok(d)) = (i64::try_from(n), i64::try_from(d)) {
+            let g = gcd64(n.unsigned_abs(), d as u64) as i64;
+            return Some(Self {
+                n: i128::from(n / g),
+                d: i128::from(d / g),
+            });
+        }
         let g = gcd(n.unsigned_abs(), d as u128) as i128;
         Some(Self { n: n / g, d: d / g })
     }
+    fn small(self) -> Option<(i64, i64)> {
+        Some((i64::try_from(self.n).ok()?, i64::try_from(self.d).ok()?))
+    }
     fn add(self, other: Self) -> Option<Self> {
+        if let (Some((n, d)), Some((m, e))) = (self.small(), other.small()) {
+            let g = gcd64(d as u64, e as u64) as i64;
+            let a = e / g;
+            let b = d / g;
+            if let Some((num, den)) = n
+                .checked_mul(a)
+                .and_then(|x| m.checked_mul(b).and_then(|y| x.checked_add(y)))
+                .zip(d.checked_mul(a))
+            {
+                return Self::new(i128::from(num), i128::from(den));
+            }
+        }
         let g = gcd(self.d as u128, other.d as u128) as i128;
         let a = other.d / g;
         let b = self.d / g;
@@ -41,6 +70,12 @@ impl Ratio {
         self.add(Self::new(other.n.checked_neg()?, other.d)?)
     }
     fn scale(self, n: i128) -> Option<Self> {
+        if let (Some((num, den)), Ok(factor)) = (self.small(), i64::try_from(n)) {
+            let g = gcd64(factor.unsigned_abs(), den as u64) as i64;
+            if let Some(product) = num.checked_mul(factor / g) {
+                return Self::new(i128::from(product), i128::from(den / g));
+            }
+        }
         let g = gcd(n.unsigned_abs(), self.d as u128) as i128;
         Self::new(self.n.checked_mul(n / g)?, self.d / g)
     }
@@ -48,10 +83,22 @@ impl Ratio {
         if n == 0 {
             return None;
         }
+        if let Some((num, den)) = self.small() {
+            let g = gcd64(num.unsigned_abs(), u64::from(n)) as i64;
+            if let Some(d) = den.checked_mul(i64::from(n) / g) {
+                return Self::new(i128::from(num / g), i128::from(d));
+            }
+        }
         let g = gcd(self.n.unsigned_abs(), u128::from(n)) as i128;
         Self::new(self.n / g, self.d.checked_mul(i128::from(n) / g)?)
     }
     fn cmp(self, other: Self) -> Option<Ordering> {
+        if let (Some((n, d)), Some((m, e))) = (self.small(), other.small()) {
+            let g = gcd64(d as u64, e as u64) as i64;
+            if let Some((a, b)) = n.checked_mul(e / g).zip(m.checked_mul(d / g)) {
+                return Some(a.cmp(&b));
+            }
+        }
         let g = gcd(self.d as u128, other.d as u128) as i128;
         Some(
             self.n
@@ -197,6 +244,36 @@ mod tests {
         t.adjust(0, 400).unwrap();
         assert_eq!(t.take_next(&alive()), Some(Some(0)));
     }
+    #[test]
+    fn narrow_arithmetic_matches_wide_reference() {
+        fn reference(n: i128, d: i128) -> Ratio {
+            let g = gcd(n.unsigned_abs(), d as u128) as i128;
+            Ratio { n: n / g, d: d / g }
+        }
+        for a in -37..=37i128 {
+            for b in 1..=19i128 {
+                let x = Ratio::new(a, b).unwrap();
+                let y = Ratio::new(31 - a, 23 - b).unwrap();
+                assert_eq!(
+                    x.add(y),
+                    Some(reference(a * (23 - b) + (31 - a) * b, b * (23 - b)))
+                );
+                assert_eq!(
+                    x.sub(y),
+                    Some(reference(a * (23 - b) - (31 - a) * b, b * (23 - b)))
+                );
+                assert_eq!(x.scale(17), Some(reference(a * 17, b)));
+                assert_eq!(x.divide(13), Some(reference(a, b * 13)));
+                assert_eq!(x.cmp(y), Some((a * (23 - b)).cmp(&((31 - a) * b))));
+            }
+        }
+        let large = Ratio::new(1i128 << 90, (1i128 << 70) + 1).unwrap();
+        assert_eq!(
+            large.add(Ratio::ONE),
+            Some(reference(large.n + large.d, large.d))
+        );
+    }
+
     #[test]
     fn cycles_include_exact_boundary() {
         assert_eq!(Ratio::new(1, 20).unwrap().cycle(20), Some(1));

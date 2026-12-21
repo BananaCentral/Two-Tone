@@ -78,6 +78,7 @@ pub struct Prepared {
     turn_limit: u32,
     rules_version: u32,
     rng_version: u32,
+    force_timeline: bool,
 }
 
 impl Prepared {
@@ -136,7 +137,14 @@ impl Prepared {
             turn_limit,
             rules_version: RULES_VERSION,
             rng_version: RNG_VERSION,
+            force_timeline: false,
         })
+    }
+
+    /// Diagnostic mode for measuring the exact scheduler on identical inputs.
+    pub fn with_exact_timeline(mut self) -> Self {
+        self.force_timeline = true;
+        self
     }
 
     fn side(&self, i: usize) -> usize {
@@ -319,6 +327,9 @@ impl<'a, 't> Battle<'a, 't> {
             timing_error: false,
             stalled: false,
         };
+        if prep.force_timeline && battle.ensure_timeline().is_none() {
+            battle.timing_error = true;
+        }
         emit(&mut battle.trace, Event::BattleStarted { cycle_value });
         emit(&mut battle.trace, Event::CycleStarted(1));
         battle
