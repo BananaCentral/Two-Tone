@@ -1034,7 +1034,7 @@ cdef object _dispatch_extra__siphon(battle, actor, hp_lost, cause):
     return battle._siphon(actor, hp_lost, cause)
 
 
-def _dispatch_extra__fixed_hp_damage(battle, target, amount, source_id, mechanic_id, caused_by=None, amount_extra=None, distributed=False, reaction=False):
+cdef object _dispatch_extra__fixed_hp_damage(battle, target, amount, source_id, mechanic_id, caused_by=None, amount_extra=None, distributed=False, reaction=False):
     if _dispatch_enabled(battle) and isinstance(target, FastUnitState):
         result = fixed_hp_damage_fast(battle, target, amount, source_id, mechanic_id, caused_by=caused_by, amount_extra=amount_extra, distributed=distributed, reaction=reaction)
         if result is not NotImplemented:
@@ -1491,14 +1491,76 @@ cdef object _dispatch_extra__opposing_side(object battle, object actor):
     return battle._opposing_side(actor)
 
 
+cdef object _native_target_alive(object battle, object side, object target_id):
+    cdef object formation = battle.formation[side]
+    cdef object units = battle.units
+    cdef NativeEffectVector order
+    cdef NativeEffectMap roster
+    cdef FastUnitState unit
+    cdef object uid, value
+    cdef Py_ssize_t i, slot
+    cdef bint alive = False
+    if (type(formation) is not NativeEffectVector or type(units) is not NativeEffectMap
+            or type(target_id) is not str):
+        return NotImplemented
+    order = <NativeEffectVector>formation
+    roster = <NativeEffectMap>units
+    for i in range(order._size):
+        uid = order._at(i)
+        slot = roster._find(uid)
+        if slot < 0:
+            return NotImplemented
+        value = roster._values._at(slot)
+        if type(value) is not FastUnitState:
+            return NotImplemented
+        if uid == target_id:
+            unit = <FastUnitState>value
+            alive = not unit.downed and not unit.removed
+    return bool(alive)
+
+
 cdef object _native_blast_targets(object battle, object primary, object side, object error):
+    cdef object formation = battle.formation[side]
+    cdef object units = battle.units
+    cdef NativeEffectVector order
+    cdef NativeEffectMap roster
+    cdef FastUnitState unit
+    cdef object uid, value
+    cdef Py_ssize_t i, index = -1, slot
+    cdef list result
+    if (type(formation) is NativeEffectVector and type(units) is NativeEffectMap
+            and type(primary) is str):
+        order = <NativeEffectVector>formation
+        roster = <NativeEffectMap>units
+        for i in range(order._size):
+            uid = order._at(i)
+            slot = roster._find(uid)
+            if slot < 0:
+                break
+            value = roster._values._at(slot)
+            if type(value) is not FastUnitState:
+                break
+            if index < 0 and uid == primary:
+                unit = <FastUnitState>value
+                if not unit.downed and not unit.removed:
+                    index = i
+        else:
+            if index < 0:
+                raise ValueError(error)
+            result = []
+            for i in range(max(0, index - 1), min(order._size, index + 2)):
+                uid = order._at(i)
+                slot = roster._find(uid)
+                unit = <FastUnitState>roster._values._at(slot)
+                if not unit.downed and not unit.removed:
+                    result.append(uid)
+            return result
+    # Preserve the general collection behavior for custom rosters.
     cdef list living = _dispatch_living_ids(battle, side)
-    cdef object order = battle.formation[side]
-    cdef Py_ssize_t index
     if primary not in living:
         raise ValueError(error)
-    index = order.index(primary)
-    return [uid for uid in order[max(0, index - 1):index + 2] if uid in living]
+    index = formation.index(primary)
+    return [uid for uid in formation[max(0, index - 1):index + 2] if uid in living]
 
 
 cdef object _dispatch_extra__blast_targets(object battle, object primary):
@@ -2818,6 +2880,35 @@ cdef inline bint _standard_battle(object battle):
     return type(battle) is _battle_type or type(battle) is _phase1_type
 
 
+cdef object _absorb_integer_shields(object battle, NativeEffectVector shields, long long remaining):
+    cdef NativeShieldState shield
+    cdef object item
+    cdef Py_ssize_t i, j
+    cdef long long absorbed
+    # Validate before changing any pools so unusual external effects can
+    # still use the general implementation.
+    for i in range(shields._size):
+        item = shields._at(i)
+        if type(item) is not NativeShieldState or (<NativeShieldState>item).amount < 0:
+            return NotImplemented
+        for j in range(i):
+            if shields._at(j) is item:
+                return NotImplemented
+    i = 0
+    while i < shields._size and remaining > 0:
+        shield = <NativeShieldState>shields._at(i)
+        absorbed = min(shield.amount, remaining)
+        shield.amount -= absorbed
+        remaining -= absorbed
+        # Shield absorption events are omitted in compact minimal mode.
+        _omit_native(battle)
+        if shield.amount == 0:
+            shields._pop(i)
+        else:
+            i += 1
+    return remaining
+
+
 cdef object _absorb_shields_fast(object battle, FastUnitState target,
                                  object damage, object caused_by):
     """Consume shield pools in source order, preserving event IDs."""
@@ -2825,6 +2916,12 @@ cdef object _absorb_shields_fast(object battle, FastUnitState target,
     cdef object shields = target.shields
     if not shields:
         return remaining
+    if (_standard_battle(battle) and battle.minimal_events and battle.compact_events
+            and type(shields) is NativeEffectVector and type(damage) is int
+            and 0 < damage <= 1152921504606846976):
+        result = _absorb_integer_shields(battle, <NativeEffectVector>shields, damage)
+        if result is not NotImplemented:
+            return result
     for shield in shields[:]:
         if remaining <= 0:
             break
@@ -4362,11 +4459,57 @@ def resolve_owned_ricochet_fast(battle, actor, source_damage, damage_type, cause
     _dispatch_extra__siphon(battle, typed_unit, total_hp_lost, reaction_id)
 
 
-def resolve_reflect_fast(battle, attacker, defender, damage_event_id, absorbed):
+cdef bint _resolve_native_reflect(object battle, object attacker, object defender,
+                                  object damage_event_id, object absorbed) except -1:
+    cdef FastUnitState source, target
+    cdef NativeEffectVector effects
+    cdef NativeReflectState effect
+    cdef object item, reaction, lost
+    cdef Py_ssize_t i
+    cdef long long damage, amount
+    if (not _dispatch_enabled(battle) or type(attacker) is not FastUnitState
+            or type(defender) is not FastUnitState or type(absorbed) is not int
+            or not -1000000000000 <= absorbed <= 1000000000000):
+        return False
+    source = <FastUnitState>attacker
+    target = <FastUnitState>defender
+    if absorbed <= 0 or source.downed or source.removed or source is target:
+        return True
+    if type(target.reflect_effects) is not NativeEffectVector:
+        return False
+    effects = <NativeEffectVector>target.reflect_effects
+    for i in range(effects._size):
+        item = effects._at(i)
+        if (type(item) is not NativeReflectState
+                or not -1000000 <= (<NativeReflectState>item).percent <= 1000000):
+            return False
+    damage = absorbed
+    for i in range(effects._size):
+        if source.downed or source.removed:
+            break
+        effect = <NativeReflectState>effects._at(i)
+        amount = _round_signed_ratio(damage * effect.percent, 100)
+        if not amount:
+            continue
+        reaction = _emit_native(battle, "action.resolved", "mechanic.reflect",
+                                target.unit_id, source.unit_id,
+                                ["trigger.reaction", "effect.reflect", "damage.true"],
+                                amount={"source_damage": absorbed, "reflect_percent": effect.percent,
+                                        "requested": amount, "grant_source_id": effect.source_id},
+                                caused_by=[damage_event_id, effect.instance_id])
+        lost = fixed_hp_damage_fast(battle, source, amount, target.unit_id,
+                                    "mechanic.reflect", caused_by=[reaction], reaction=True)
+        siphon_fast(battle, target, lost, reaction)
+    return True
+
+
+cpdef object resolve_reflect_fast(battle, attacker, defender, damage_event_id, absorbed):
     cdef FastUnitState typed_unit
     if not isinstance(attacker, FastUnitState):
         raise TypeError("Expected FastUnitState")
     typed_unit = <FastUnitState>attacker
+    if _resolve_native_reflect(battle, attacker, defender, damage_event_id, absorbed):
+        return
     if absorbed <= 0 or not typed_unit.alive or typed_unit is defender:
         return
     for effect in defender.reflect_effects:
@@ -4382,7 +4525,7 @@ def resolve_reflect_fast(battle, attacker, defender, damage_event_id, absorbed):
                     "requested": amount, "grant_source_id": effect.source_id},
             caused_by=[damage_event_id, effect.instance_id])
         lost = _dispatch_extra__fixed_hp_damage(battle, typed_unit, amount, defender.spec.unit_id, "mechanic.reflect",
-                                     caused_by=[reaction], reaction=True)
+                                     caused_by=[reaction], amount_extra=None, distributed=False, reaction=True)
         _dispatch_extra__siphon(battle, defender, lost, reaction)
 
 
@@ -4394,21 +4537,69 @@ def on_attack_received_fast(battle, attacker, defender, damage_event_id, hp_lost
     _dispatch_extra__resolve_reflect(battle, typed_unit, defender, damage_event_id, hp_lost + shield_absorbed)
 
 
-def siphon_fast(battle, actor, hp_lost, cause):
+cdef object _siphon_sources_native(object battle):
+    cdef object formation = battle.formation["ally"]
+    cdef object units = battle.units
+    cdef NativeEffectVector order
+    cdef NativeEffectMap roster
+    cdef FastUnitState unit
+    cdef object uid, value
+    cdef Py_ssize_t i, slot
+    cdef list sources = []
+    if type(formation) is NativeEffectVector and type(units) is NativeEffectMap:
+        order = <NativeEffectVector>formation
+        roster = <NativeEffectMap>units
+        for i in range(order._size):
+            uid = order._at(i)
+            slot = roster._find(uid)
+            if slot < 0:
+                break
+            value = roster._values._at(slot)
+            if type(value) is not FastUnitState:
+                break
+            unit = <FastUnitState>value
+            if unit._core.character_code == _CHAR_LOGAN and "logan.blood_pact" not in unit.spec.disabled_mechanics:
+                sources.append(uid)
+        else:
+            return sources
+    return [uid for uid in formation
+            if _map_at(units, uid).spec.character == "logan"
+            and "logan.blood_pact" not in _map_at(units, uid).spec.disabled_mechanics]
+
+
+cdef object _siphon_percent_native(object tuning, FastUnitState unit, list sources):
+    cdef NativeEffectMap boosts
+    cdef object uid, value, normal, empowered
+    cdef long long total = 0
+    if (type(tuning) is dict and type(unit.blood_pact_boosts) is NativeEffectMap
+            and len(sources) <= 1000000):
+        normal = tuning.get("siphon")
+        empowered = tuning.get("empowered_siphon")
+        if (type(normal) is int and type(empowered) is int
+                and -1000000 <= normal <= 1000000 and -1000000 <= empowered <= 1000000):
+            boosts = <NativeEffectMap>unit.blood_pact_boosts
+            for uid in sources:
+                if boosts._find(uid) >= 0:
+                    total += empowered
+                else:
+                    total += normal
+            return total
+    return sum(tuning["empowered_siphon"] if uid in unit.blood_pact_boosts
+               else tuning["siphon"] for uid in sources)
+
+
+cpdef object siphon_fast(battle, actor, hp_lost, cause):
     cdef FastUnitState typed_unit
     if not isinstance(actor, FastUnitState):
         raise TypeError("Expected FastUnitState")
     typed_unit = <FastUnitState>actor
     if typed_unit.side != "ally" or not typed_unit.alive or hp_lost <= 0:
         return
-    sources = [uid for uid in battle.formation["ally"]
-               if _map_at(battle.units, uid).spec.character == "logan"
-               and "logan.blood_pact" not in _map_at(battle.units, uid).spec.disabled_mechanics]
+    sources = _siphon_sources_native(battle)
     if not sources:
         return
     tuning = engine.CHARACTER_TUNING["logan"]
-    percent = sum(tuning["empowered_siphon"] if uid in typed_unit.blood_pact_boosts
-                  else tuning["siphon"] for uid in sources)
+    percent = _siphon_percent_native(tuning, typed_unit, sources)
     requested = engine.round_ratio(hp_lost * percent, 100)
     before = typed_unit._get_hp()
     applied = min(requested, max(0, typed_unit.base_hp - before))
@@ -4446,7 +4637,7 @@ def empower_blood_pact_fast(battle, actor):
                    effect_instance_id=instance)
 
 
-def fixed_hp_damage_fast(battle, target, amount, source_id, mechanic_id, *, caused_by=None, amount_extra=None, distributed=False, reaction=False):
+cpdef object fixed_hp_damage_fast(battle, target, amount, source_id, mechanic_id, caused_by=None, amount_extra=None, distributed=False, reaction=False):
     cdef FastUnitState typed_unit
     if not isinstance(target, FastUnitState):
         raise TypeError("Expected FastUnitState")
@@ -5558,7 +5749,7 @@ def rune_on_attack_received_fast(battle, attacker, defender, damage_event_id, hp
                 "strength": strength, "requested": amount},
         caused_by=[damage_event_id])
     lost = _dispatch_extra__fixed_hp_damage(battle, typed_unit, amount, defender.spec.unit_id, "rune.thorns.reflect",
-                                 caused_by=[reaction], reaction=True)
+                                 caused_by=[reaction], amount_extra=None, distributed=False, reaction=True)
     _dispatch_extra__siphon(battle, defender, lost, reaction)
 
 
@@ -5987,9 +6178,14 @@ def soul_basic_targets_fast(battle, primary):
     return [primary]
 
 
-def selected_targets_fast(battle, actor, side, target_id):
+cpdef object selected_targets_fast(battle, actor, side, target_id):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
+    native_alive = _native_target_alive(battle, side, target_id)
+    if native_alive is not NotImplemented:
+        if not native_alive:
+            raise ValueError(f"Select a living {side} target")
+        return [target_id]
     if target_id not in _dispatch_living_ids(battle, side):
         raise ValueError(f"Select a living {side} target")
     return [target_id]

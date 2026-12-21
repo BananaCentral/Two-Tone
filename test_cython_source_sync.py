@@ -101,9 +101,22 @@ class RestoreReferenceNames(ast.NodeTransformer):
         return self.generic_visit(node)
 
     def visit_Call(self, node):
+        if isinstance(node.func, ast.Name) and node.func.id == "_dispatch_extra__fixed_hp_damage":
+            node.keywords = [kw for kw in node.keywords
+                             if not (kw.arg == "amount_extra" and isinstance(kw.value, ast.Constant)
+                                     and kw.value.value is None)
+                             and not (kw.arg == "distributed" and isinstance(kw.value, ast.Constant)
+                                      and kw.value.value is False)]
         if isinstance(node.func, ast.Name):
             args = [ast.unparse(arg) for arg in node.args]
             expressions = {
+                "_siphon_sources_native": lambda: (
+                    '[uid for uid in battle.formation["ally"] '
+                    'if battle.units[uid].spec.character == "logan" '
+                    'and "logan.blood_pact" not in battle.units[uid].spec.disabled_mechanics]'),
+                "_siphon_percent_native": lambda: (
+                    f'sum({args[0]}["empowered_siphon"] if uid in {args[1]}.blood_pact_boosts '
+                    f'else {args[0]}["siphon"] for uid in {args[2]})'),
                 "_sum_source_percent": lambda: f'sum(source["percent"] for source in {args[0]})',
                 "_sum_source_damage": lambda: f'sum(value for _, value in {args[0]})',
                 "_any_ricochet": lambda: f'any(target.marks.get("ricochet", 0) > 0 for target in {args[0]})',
@@ -272,6 +285,16 @@ class TypedSourceSyncTests(unittest.TestCase):
                     self.assertIsInstance(fast_path, ast.If)
                     self.assertIsInstance(fast_path.body[-1], ast.Return)
                     body = body[1:]
+                if name == "resolve_reflect_fast":
+                    fast_path = body[0]
+                    self.assertIsInstance(fast_path, ast.If)
+                    self.assertEqual(fast_path.test.func.id, "_resolve_native_reflect")
+                    body = body[1:]
+                if name == "selected_targets_fast":
+                    self.assertIsInstance(body[0], ast.Assign)
+                    self.assertEqual(body[0].targets[0].id, "native_alive")
+                    self.assertIsInstance(body[1], ast.If)
+                    body = body[2:]
                 if name == "apply_echo_fast":
                     # The compact-record path has separate parity coverage.
                     index = next(i for i, stmt in enumerate(body)

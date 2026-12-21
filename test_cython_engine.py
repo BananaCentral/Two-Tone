@@ -39,6 +39,50 @@ print(digest.hexdigest())
 
 
 class CythonParityTests(unittest.TestCase):
+    def test_native_shields_and_reflect_match_reference(self):
+        directory = build_directory()
+        if not (directory / "ready").exists():
+            self.skipTest("Cython build not available")
+        probe = r"""
+import random, sys
+sys.path.insert(0, sys.argv[1])
+import two_tone as t
+from enemy_controller import Phase1Battle, phase1_enemies
+
+def make(native, seed):
+    saved = t._FastUnitState
+    try:
+        if not native:
+            t._FastUnitState = None
+        return Phase1Battle([t.soul_spec()], phase1_enemies(["monkey"]),
+                            seed=seed, compact_events=True, minimal_events=True)
+    finally:
+        t._FastUnitState = saved
+
+rng = random.Random(76)
+for seed in range(80):
+    shields = [rng.randrange(1, 30) for _ in range(rng.randrange(1, 5))]
+    reflects = [rng.randrange(1, 101) for _ in range(rng.randrange(1, 4))]
+    multiplier = rng.randrange(1, 12)
+    battles = [make(native, seed) for native in (False, True)]
+    for b in battles:
+        for amount in shields:
+            b.grant_shield("soul", amount, "soul")
+        for percent in reflects:
+            b.apply_reflect("soul", percent, 2, "soul")
+        b._attack(b.units["monkey_1"], ["soul"], "true", multiplier,
+                  mechanic_id="test.attack", distribution="full")
+    reference, native = battles
+    assert native.events == reference.events, seed
+    for uid in ("soul", "monkey_1"):
+        a, b = native.units[uid], reference.units[uid]
+        assert a.current_hp == b.current_hp, seed
+        assert [s.amount for s in a.shields] == [s.amount for s in b.shields], seed
+    assert native.sequence == reference.sequence, seed
+"""
+        subprocess.run([sys.executable, "-c", probe, str(directory / "lib")],
+                       cwd=ROOT, check=True)
+
     def test_native_stat_modifiers_match_reference(self):
         directory = build_directory()
         if not (directory / "ready").exists():
