@@ -317,7 +317,7 @@ def _run_battle_loop(battle, profile, max_turns, dawn_target_policy):
     return completed_turns
 
 
-def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
+def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns, snapshot=False):
     """Use the native kernel only for the currently verified matchups."""
     if (not _cy_state or not allies or len(allies) > 8 or not kinds
             or len(kinds) > 8 or any(kind not in {"monkey", "goblin", "slime", "tiger", "unicorn", "bear"} for kind in kinds)
@@ -377,8 +377,10 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
         return None
     enemy_kinds = {"monkey": 1, "goblin": 2, "slime": 3, "tiger": 4, "unicorn": 5, "bear": 6}
     rows = []
+    prepared_specs = []
     for original in specs:
         s, _ = _prepare_rune_spec(original, RUNE_TUNING["sharpness"]["critical_chance"])
+        prepared_specs.append(s)
         sharpness = s.sharpness_strength
         critical = _critical_multiplier_for(sharpness, RUNE_TUNING["sharpness"]["critical_damage"])
         attack = s.stats.attack
@@ -437,8 +439,13 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
                          starting_energy=round_ratio(original.ultimate_cost * 40, 100)))
     cycle = round_ratio(sum(s.stats.speed for s in allies), len(allies))
     try:
-        return run_lily_enemy_battle(rows, cycle, seed, max_turns, profile, tuning,
-                                     CHARACTER_TUNING["dawn"], CHARACTER_TUNING["tsunade"], CHARACTER_TUNING["angel"], CHARACTER_TUNING["soul"])
+        result = run_lily_enemy_battle(rows, cycle, seed, max_turns, profile, tuning,
+                                       CHARACTER_TUNING["dawn"], CHARACTER_TUNING["tsunade"],
+                                       CHARACTER_TUNING["angel"], CHARACTER_TUNING["soul"], snapshot)
+        if snapshot and result is not None:
+            from _twotone_native_core import format_plain_snapshot
+            return format_plain_snapshot(result, prepared_specs, cycle, sum(s.character == "dawn" for s in allies))
+        return result
     except (OverflowError, ValueError):
         # Unusual tuning or timeline values can exceed the native bounds.
         return None
@@ -462,6 +469,12 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
     allies, grunt_kinds = tuple(allies), tuple(grunt_kinds)
     profile = TEST_PROFILES[profile_name]
     compact = bool(outcome_only and not include_events)
+    if include_state and not include_events and dawn_target_policy == "highest_attack":
+        native = _try_native_lily_enemies(allies, grunt_kinds, profile, seed, max_turns, snapshot=True)
+        if native is not None:
+            outcome, completed_turns, state = native
+            return {"profile": profile_name, "seed": seed, "outcome": outcome,
+                    "completed_turns": completed_turns, "state": state, "events": None}
     if compact and not include_state and dawn_target_policy != "lowest_energy":
         native = _try_native_lily_enemies(allies, grunt_kinds, profile, seed, max_turns)
         if native is not None:

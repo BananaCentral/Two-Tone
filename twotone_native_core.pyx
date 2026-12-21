@@ -259,6 +259,8 @@ cdef class NativeCombatCore:
             unit.critical_quarters = row.get("critical_quarters", 0)
             unit.critical_n = row.get("critical_n", 3)
             unit.critical_d = row.get("critical_d", 2)
+            unit.field_percent = 0
+            unit.shadow_bonus = 0
             if (not 0 <= unit.hp <= 1000000 or not 0 <= unit.attack <= 1000000
                     or not -1000000 <= unit.physical <= 1000000
                     or not -1000000 <= unit.magical <= 1000000
@@ -1304,6 +1306,30 @@ cdef bint after_native_attack(vector[Unit]* units, vector[int]* kinds, vector[in
     aurora_trigger(units, source, aurora, field)
     return True
 
+cdef struct BattleSnapshot:
+    Ratio elapsed
+    int skill_points
+    bint special_effects
+    int field_remaining
+    int shade_remaining
+
+cdef inline int finish_snapshot(int result, Ratio* elapsed, int sp, BattleSnapshot* snapshot,
+                                vector[int]* glow, vector[int]* luna, int field, int shade,
+                                vector[int]* turns, size_t aurora, size_t shade_id) noexcept nogil:
+    cdef size_t i
+    snapshot.special_effects = False
+    snapshot.field_remaining = field - turns[0][aurora] if field else 0
+    snapshot.shade_remaining = shade - turns[0][shade_id] if shade else 0
+    for i in range(glow.size()):
+        if glow[0][i]:
+            snapshot.special_effects = True
+    for i in range(luna.size()):
+        if luna[0][i]:
+            snapshot.special_effects = True
+    snapshot.elapsed = elapsed[0]
+    snapshot.skill_points = sp
+    return result
+
 cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* stun,
                           vector[int]* bleed, vector[int]* boosts, vector[int64_t]* basic_amp, vector[int64_t]* max_hp,
                           vector[int]* sun, vector[int]* sun_cd, vector[int]* dark,
@@ -1331,7 +1357,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                         int dawn_invest_energy, int dawn_invest_sp, int dawn_count, int64_t cycle, int max_turns, int basic_weight,
                         int skill_weight, int ultimate_weight, int basic_quarters,
                         int skill_quarters, int ult_quarters, int penetration,
-                        int shred_percent, int* completed_out) noexcept nogil:
+                        int shred_percent, int* completed_out, BattleSnapshot* snapshot) noexcept nogil:
     cdef Ratio elapsed
     cdef vector[Ratio] scratch
     cdef vector[size_t] ready, living, targets
@@ -1407,11 +1433,11 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 else:
                     enemy_alive = True
         if not ally_alive:
-            return 2 if enemy_alive else 1
+            return finish_snapshot(2 if enemy_alive else 1, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
         if not enemy_alive:
-            return 1
+            return finish_snapshot(1, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
         if not advance(units, cycle, &elapsed, &scratch):
-            return -3
+            return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
         changed = False
         # Ultimates are checked at every turn boundary, including enemy turns.
         for i in range(units.size()):
@@ -1450,15 +1476,15 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 charges[0][i] = 2
                 if not luna_attack(units, physical_shred, shred, vuln, basic_amp, i, 2, False,
                                    crit, 0, &excluded, damage_ptr):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if not after_native_attack(units, kinds, charges, vuln, i, 0, 2, soul_follow_q,
                                            crit, max_hp, blood_expiry, logan, attack_before,
                                            excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 dark_matter(units, dark, immunity, i)
                 changed = True
                 if enemy_health(units) == 0:
-                    return 1
+                    return finish_snapshot(1, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 continue
             if kinds[0][i] == 12:
                 energy[0][i] -= costs[0][i]
@@ -1467,38 +1493,38 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                         blood_expiry[0][j] = turns[0][j] + 2
                 if not angel_attack(units, shred, vuln, base_magic, amp_turns, pending, basic_amp,
                                     i, 0, 2, 5, crit, 0, False, NULL, damage_ptr):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if not after_native_attack(units, kinds, charges, vuln, i, 0, 2, soul_follow_q,
                                            crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 for j in range(units.size()):
                     if not units[0][j].ally and alive(&units[0][j]):
                         taunt_expiry[0][j] = turns[0][j] + 3
                 dark_matter(units, dark, immunity, i)
                 changed = True
                 if enemy_health(units) == 0:
-                    return 1
+                    return finish_snapshot(1, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 continue
             if kinds[0][i] == 11:
                 energy[0][i] -= costs[0][i]
                 if not dylan_attack(units, marks, crit_stacks, max_hp, physical_shred, vuln,
                                     basic_amp, i, 0, 2, 5, False, 5, 10, 15, crit, 0, &excluded, &executed, damage_ptr):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if not after_native_attack(units, kinds, charges, vuln, i, 0, 2, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 progress_add(&units[0][i], 100)
                 dark_matter(units, dark, immunity, i)
                 changed = True
                 if enemy_health(units) == 0:
-                    return 1
+                    return finish_snapshot(1, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 continue
             if kinds[0][i] == 10:
                 energy[0][i] -= costs[0][i]
                 if not soul_attack(units, vuln, basic_amp, i, 0, 2, soul_ult, False, crit, damage_ptr):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if not after_native_attack(units, kinds, charges, vuln, i, 0, 2, soul_follow_q, crit,
                                            max_hp, blood_expiry, logan, attack_before, 0, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 charges[0][i] = 5
                 dark_matter(units, dark, immunity, i)
                 changed = True
@@ -1508,7 +1534,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                         enemy_alive = True
                         break
                 if not enemy_alive:
-                    return 1
+                    return finish_snapshot(1, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 continue
             if kinds[0][i] == 9:
                 energy[0][i] -= costs[0][i]
@@ -1529,9 +1555,9 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 energy[0][i] -= costs[0][i]
                 if not tsunade_attack(units, physical_shred, attack_boosts, basic_amp, i, 0, 2,
                                       ts_ult, 0, False, crit, 0, NULL, damage_ptr, vuln):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if not after_native_attack(units, kinds, charges, vuln, i, 0, 2, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if shade_proc(mechanic_rng, &shade_ctx, units, ts_boost_chance):
                     if attack_boosts[0][i].size() >= 2:
                         for j in range(attack_boosts[0][i].size()):
@@ -1546,7 +1572,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                         enemy_alive = True
                         break
                 if not enemy_alive:
-                    return 1
+                    return finish_snapshot(1, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 continue
             if kinds[0][i] == 7:
                 target_id = support_target(units, i, target_rng)
@@ -1565,9 +1591,9 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
             energy[0][i] -= costs[0][i]
             if not lily_attack(units, shred, vuln, amp_turns, pending, basic_amp, False, energy, base_magic,
                                i, ult_quarters, penetration, shred_percent, False, crit, 0, NULL, damage_ptr):
-                return -3
+                return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
             if not after_native_attack(units, kinds, charges, vuln, i, 0, 2, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
-                return -3
+                return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
             if alive(&units[0][i]):
                 amp_turns[0][i] = 2
                 for j in range(units.size()):
@@ -1581,7 +1607,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                     enemy_alive = True
                     break
             if not enemy_alive:
-                return 1
+                return finish_snapshot(1, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
         shade_ctx.completed = completed
         ready.clear()
         for i in range(units.size()):
@@ -1613,14 +1639,14 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
             while source < units.size() and kinds[0][source] != 6:
                 source += 1
             if source == units.size():
-                return -3
+                return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
             attacker = units[0][source]
             target = units[0][actor]
             target.vulnerability = sum_percent(&vuln[0][actor])
             hit = resolve_hit(&attacker, &target, rounded(max_hp[0][actor] * 2, 100),
                               TRUE, 0, crit, &shields[0][actor])
             if hit.damage < 0:
-                return -3
+                return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
             units[0][actor].hp = target.hp
             if not alive(&units[0][actor]):
                 completed += 1
@@ -1634,7 +1660,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
             hit = resolve_hit(&attacker, &target, rounded(max_hp[0][actor] * glow_stacks[actor], 100),
                               TRUE, 0, crit, &shields[0][actor])
             if hit.damage < 0:
-                return -3
+                return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
             units[0][actor].hp = target.hp
             units[0][actor].removed = target.removed
             blood_siphon(units, max_hp, blood_expiry, aurora, logan, hit.applied)
@@ -1693,11 +1719,11 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
             else:
                 before_hp = enemy_health(units)
                 if not shade_attack(units, vuln, &shade_ctx, damage_ptr):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if not after_native_attack(units, kinds, charges, vuln, actor, 0, 2, soul_follow_q,
                         crit, max_hp, blood_expiry, logan, attack_before, 0, luna, &luna_expiry,
                         turns, damage_ptr, 0, aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 shade_finish(units, &shade_ctx, enemy_health(units) < before_hp)
             if amp_turns[0][actor]:
                 amp_turns[0][actor] -= 1
@@ -1718,12 +1744,12 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
             else:
                 before_hp = enemy_health(units)
                 if not soul_attack(units, vuln, basic_amp, actor, 0, 2, 2, True, crit, damage_ptr):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if not after_native_attack(units, kinds, charges, vuln, actor, 0, 2, soul_follow_q,
                                            crit, max_hp, blood_expiry, logan, attack_before, 0,
                                            luna, &luna_expiry, turns, damage_ptr, 0, aurora, field_expiry,
                                            &glow_stacks, &glow_duration, &shade_ctx):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 basic_runes(runes, basic_amp, turns, actor, enemy_health(units) < before_hp)
                 if runes[0][actor].thorns_shield and turns[0][actor] >= runes[0][actor].thorns_ready:
                     shields[0][actor].push_back(rounded(max_hp[0][actor] * runes[0][actor].thorns_shield, 400))
@@ -1737,15 +1763,15 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
             charges[0][actor] -= 1
             if not luna_attack(units, physical_shred, shred, vuln, basic_amp, actor, 2, False,
                                crit, 0, &excluded, damage_ptr):
-                return -3
+                return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
             if not after_native_attack(units, kinds, charges, vuln, actor, 0, 2, soul_follow_q,
                                        crit, max_hp, blood_expiry, logan, attack_before,
                                        excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
-                return -3
+                return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
             if enemy_health(units) == 0:
                 completed += 1
                 completed_out[0] = completed
-                return 1
+                return finish_snapshot(1, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
             reset_damage(damage_ptr)
             attack_before = enemy_health(units) if logan != units.size() else 0
             excluded = executed = 0
@@ -1756,11 +1782,11 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 echo = runes[0][actor].aftermath if turns[0][actor] >= runes[0][actor].aftermath_ready else 0
                 if not luna_attack(units, physical_shred, shred, vuln, basic_amp, actor, 4, False,
                                    crit, (0 if damage_ptr != NULL else echo), &excluded, damage_ptr):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if not after_native_attack(units, kinds, charges, vuln, actor, 0, 2, soul_follow_q,
                                            crit, max_hp, blood_expiry, logan, attack_before,
                                            excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 luna_exposed(units, vuln)
                 if echo:
                     runes[0][actor].aftermath_ready = turns[0][actor] + runes[0][actor].aftermath_cd + 1
@@ -1771,11 +1797,11 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 before_hp = enemy_health(units)
                 if not luna_attack(units, physical_shred, shred, vuln, basic_amp, actor, 3, True,
                                    crit, 0, &excluded, damage_ptr):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if not after_native_attack(units, kinds, charges, vuln, actor, 0, 2, soul_follow_q,
                                            crit, max_hp, blood_expiry, logan, attack_before,
                                            excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 basic_runes(runes, basic_amp, turns, actor, enemy_health(units) < before_hp)
                 if runes[0][actor].thorns_shield and turns[0][actor] >= runes[0][actor].thorns_ready:
                     shields[0][actor].push_back(rounded(max_hp[0][actor] * runes[0][actor].thorns_shield, 400))
@@ -1802,14 +1828,14 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
             else:
                 target_id = blast_enemy(units, target_rng)
                 if target_id == units.size():
-                    return 1
+                    return finish_snapshot(1, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 before_hp = enemy_health(units)
                 if not angel_attack(units, shred, vuln, base_magic, amp_turns, pending, basic_amp,
                                     actor, target_id, 1, 2, crit, 0, True, NULL, damage_ptr):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 1,
                                            soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 basic_runes(runes, basic_amp, turns, actor, enemy_health(units) < before_hp)
                 if runes[0][actor].thorns_shield and turns[0][actor] >= runes[0][actor].thorns_ready:
                     shields[0][actor].push_back(rounded(max_hp[0][actor] * runes[0][actor].thorns_shield, 400))
@@ -1825,32 +1851,32 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 sp -= 1
                 target_id = single_enemy(units, target_rng)
                 if target_id == units.size():
-                    return 1
+                    return finish_snapshot(1, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 echo = runes[0][actor].aftermath if turns[0][actor] >= runes[0][actor].aftermath_ready else 0
                 if not dylan_attack(units, marks, crit_stacks, max_hp, physical_shred, vuln,
                                     basic_amp, actor, target_id, 0, 4 if marks[0][target_id] else 8,
                                     False, 5, 10, 15, crit, (0 if damage_ptr != NULL else echo), &excluded, &executed, damage_ptr):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if echo:
                     runes[0][actor].aftermath_ready = turns[0][actor] + runes[0][actor].aftermath_cd + 1
                 if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 0, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 energy[0][actor] += 20
                 skill_runes(units, runes, basic_amp, turns, actor, &sp, 5 + 2 * dawn_count, False)
                 eternal_sun(energy, costs, sun, sun_cd, turns, sun_ready, actor)
             else:
                 target_id = blast_enemy(units, target_rng)
                 if target_id == units.size():
-                    return 1
+                    return finish_snapshot(1, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 before_hp = 0
                 for i in range(units.size()):
                     if not units[0][i].ally:
                         before_hp += units[0][i].hp
                 if not dylan_attack(units, marks, crit_stacks, max_hp, physical_shred, vuln,
                                     basic_amp, actor, target_id, 1, 2, True, 5, 10, 15, crit, 0, &excluded, &executed, damage_ptr):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 1, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 after_hp = 0
                 for i in range(units.size()):
                     if not units[0][i].ally:
@@ -1885,18 +1911,18 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                     eternal_sun(energy, costs, sun, sun_cd, turns, sun_ready, actor)
             target_id = single_enemy(units, target_rng)
             if target_id == units.size():
-                return 1
+                return finish_snapshot(1, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
             before_hp = 0
             for i in range(units.size()):
                 if not units[0][i].ally:
                     before_hp += units[0][i].hp
             if not soul_attack(units, vuln, basic_amp, actor, target_id,
                                2 if roll >= 5 else 1 if roll >= 3 else 0, soul_basic * (1 + roll), True, crit, damage_ptr):
-                return -3
+                return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
             if not after_native_attack(units, kinds, charges, vuln, actor, target_id,
                                        2 if roll >= 5 else 1 if roll >= 3 else 0, soul_follow_q, crit,
                                        max_hp, blood_expiry, logan, attack_before, 0, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
-                return -3
+                return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
             after_hp = 0
             for i in range(units.size()):
                 if not units[0][i].ally:
@@ -1922,15 +1948,15 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 elif category == 2:
                     target_id = single_enemy(units, target_rng)
                 if target_id == units.size():
-                    return 1
+                    return finish_snapshot(1, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 echo = runes[0][actor].aftermath if turns[0][actor] >= runes[0][actor].aftermath_ready else 0
                 if not angel_attack(units, shred, vuln, base_magic, amp_turns, pending, basic_amp,
                                     actor, target_id, 2 if category == 0 else 1 if category == 1 else 0,
                                     angel_aoe if category == 0 else angel_blast if category == 1 else angel_single,
                                     crit, (0 if damage_ptr != NULL else echo), False, &excluded, damage_ptr):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 2 if category == 0 else 1 if category == 1 else 0, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if echo:
                     runes[0][actor].aftermath_ready = turns[0][actor] + runes[0][actor].aftermath_cd + 1
                 tidal_mode[0][actor] = (category + 1) % 3
@@ -1940,13 +1966,13 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
             else:
                 target_id = single_enemy(units, target_rng)
                 if target_id == units.size():
-                    return 1
+                    return finish_snapshot(1, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 before_hp = units[0][target_id].hp
                 if not angel_attack(units, shred, vuln, base_magic, amp_turns, pending, basic_amp,
                                     actor, target_id, 0, angel_basic, crit, 0, True, NULL, damage_ptr):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 0, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 basic_runes(runes, basic_amp, turns, actor, units[0][target_id].hp < before_hp)
                 if alive(&units[0][target_id]):
                     slow_target(units, slows, target_id, actor, angel_slow, angel_slow_turns)
@@ -1967,13 +1993,13 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 sp -= 1
                 target_id = blast_enemy(units, target_rng)
                 if target_id == units.size():
-                    return 1
+                    return finish_snapshot(1, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 echo = runes[0][actor].aftermath if turns[0][actor] >= runes[0][actor].aftermath_ready else 0
                 if not tsunade_attack(units, physical_shred, attack_boosts, basic_amp, actor,
                                       target_id, 1, ts_skill, ts_shred, False, crit, (0 if damage_ptr != NULL else echo), &excluded, damage_ptr, vuln):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 1, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if shade_proc(mechanic_rng, &shade_ctx, units, ts_shred_chance):
                     for i in range(units.size()):
                         if units[0][i].ally or not alive(&units[0][i]) or i + 1 < target_id or i > target_id + 1:
@@ -1999,13 +2025,13 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
             else:
                 target_id = single_enemy(units, target_rng)
                 if target_id == units.size():
-                    return 1
+                    return finish_snapshot(1, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 before_hp = units[0][target_id].hp
                 if not tsunade_attack(units, physical_shred, attack_boosts, basic_amp, actor,
                                       target_id, 0, ts_basic, 0, False, crit, 0, NULL, damage_ptr, vuln):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 0, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 basic_runes(runes, basic_amp, turns, actor, units[0][target_id].hp < before_hp)
                 if alive(&units[0][target_id]) and not stun[0][target_id]:
                     if shade_proc(mechanic_rng, &shade_ctx, units, ts_stun):
@@ -2033,13 +2059,13 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
             else:
                 target_id = single_enemy(units, target_rng)
                 if target_id == units.size():
-                    return 1
+                    return finish_snapshot(1, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 before_hp = units[0][target_id].hp
                 if not dawn_basic(units, shred, vuln, base_magic, amp_turns, pending,
                                   basic_amp, actor, target_id, dawn_basic_q, crit, damage_ptr):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if not after_native_attack(units, kinds, charges, vuln, actor, target_id, 0, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 basic_runes(runes, basic_amp, turns, actor, units[0][target_id].hp < before_hp)
                 if runes[0][actor].thorns_shield and turns[0][actor] >= runes[0][actor].thorns_ready:
                     shields[0][actor].push_back(rounded(max_hp[0][actor] * runes[0][actor].thorns_shield, 400))
@@ -2061,9 +2087,9 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                     echo = runes[0][actor].aftermath
                 if not lily_attack(units, shred, vuln, amp_turns, pending, basic_amp, False, energy, base_magic,
                                    actor, skill_quarters, penetration, shred_percent, True, crit, (0 if damage_ptr != NULL else echo), &excluded, damage_ptr):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if not after_native_attack(units, kinds, charges, vuln, actor, 0, 2, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 if echo:
                     runes[0][actor].aftermath_ready = turns[0][actor] + runes[0][actor].aftermath_cd + 1
                 energy[0][actor] += 20
@@ -2079,13 +2105,13 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                         before_hp += units[0][i].hp
                 if not lily_attack(units, shred, vuln, amp_turns, pending, basic_amp, True, energy, base_magic,
                                    actor, basic_quarters, penetration, shred_percent, False, crit, 0, NULL, damage_ptr):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 after_hp = 0
                 for i in range(units.size()):
                     if not units[0][i].ally:
                         after_hp += units[0][i].hp
                 if not after_native_attack(units, kinds, charges, vuln, actor, 0, 2, soul_follow_q, crit, max_hp, blood_expiry, logan, attack_before - excluded - executed, excluded, luna, &luna_expiry, turns, damage_ptr, (echo if damage_ptr != NULL else 0), aurora, field_expiry, &glow_stacks, &glow_duration, &shade_ctx):
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 basic_runes(runes, basic_amp, turns, actor, after_hp < before_hp)
                 if runes[0][actor].thorns_shield and turns[0][actor] >= runes[0][actor].thorns_ready:
                     shields[0][actor].push_back(rounded(max_hp[0][actor] * runes[0][actor].thorns_shield, 400))
@@ -2103,7 +2129,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 if units[0][i].ally and alive(&units[0][i]):
                     living.push_back(i)
             if living.empty():
-                return 2
+                return finish_snapshot(2, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
             targets.clear()
             if kind == 6 and category > 90:
                 for i in range(living.size()):
@@ -2159,16 +2185,13 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 hit = resolve_hit(&attacker, &target, raw, damage_kind, 25 if kind == 6 else 0,
                                   crit, &shields[0][target_id])
                 if hit.damage < 0:
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 total += hit.applied
                 reflections.push_back(rounded(hit.absorbed * runes[0][target_id].thorns_reflect, 400))
                 units[0][target_id].hp = target.hp
-                if alive(&units[0][target_id]):
-                    energy[0][target_id] += 5
-                    if energy[0][target_id] > costs[0][target_id]:
-                        energy[0][target_id] = costs[0][target_id]
-                else:
-                    units[0][target_id].removed = True
+                energy[0][target_id] = min(costs[0][target_id], energy[0][target_id] + 5)
+                # Allies are downed at zero HP. Only enemies are removed.
+                units[0][target_id].removed = False
             for j in range(targets.size()):
                 if kinds[0][targets[j]] == 8 and alive(&units[0][targets[j]]):
                     progress_add(&units[0][targets[j]], 10)
@@ -2180,7 +2203,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 reflector.critical_quarters = 0
                 hit = resolve_hit(&reflector, &target, reflections[j], TRUE, 0, crit, &shields[0][actor])
                 if hit.damage < 0:
-                    return -3
+                    return finish_snapshot(-3, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
                 units[0][actor].hp = target.hp
                 units[0][actor].removed = target.removed
                 blood_siphon(units, max_hp, blood_expiry, targets[j], logan, hit.applied)
@@ -2241,10 +2264,10 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
             else:
                 enemy_alive = True
     if not enemy_alive:
-        return 1
+        return finish_snapshot(1, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
     if not ally_alive:
-        return 2
-    return 0
+        return finish_snapshot(2, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
+    return finish_snapshot(0, &elapsed, sp, snapshot, &glow_duration, &luna_expiry, field_expiry, shade_ctx.expiry, turns, aurora, shade_ctx.shade)
 
 
 cdef void load_random(RandomState* rng, object seed) except *:
@@ -2256,12 +2279,13 @@ cdef void load_random(RandomState* rng, object seed) except *:
     rng.pos = state[624]
 
 
-def run_lily_enemy_battle(rows, int cycle, seed, int max_turns, profile, tuning, dawn_tuning=None, ts_tuning=None, angel_tuning=None, soul_tuning=None):
+def run_lily_enemy_battle(rows, int cycle, seed, int max_turns, profile, tuning, dawn_tuning=None, ts_tuning=None, angel_tuning=None, soul_tuning=None, bint snapshot=False):
     """Run Lily and Dawn against Phase 1 enemies entirely in native code.
 
     The caller validates the roster, rune and mechanic restrictions.
     """
     cdef NativeCombatCore core
+    cdef BattleSnapshot final_snapshot
     cdef vector[Unit] units
     cdef vector[int64_t] energy, costs, magic
     cdef vector[vector[TimedPercent]] shred, vuln
@@ -2282,6 +2306,7 @@ def run_lily_enemy_battle(rows, int cycle, seed, int max_turns, profile, tuning,
     cdef RandomState critical, enemy_rng, action_rng, tie_rng, target_rng, mechanic_rng
     cdef Unit u
     cdef int64_t cost
+    cdef size_t i
     cdef int result, completed = 0, cycle_native = cycle, limit = max_turns
     cdef int bw = profile["basic"], sw = profile["skill"], uw = profile["ultimate"]
     cdef int bq = tuning["basic_quarters"], sq = tuning["skill_quarters"]
@@ -2427,7 +2452,40 @@ def run_lily_enemy_battle(rows, int cycle, seed, int max_turns, profile, tuning,
         result = run_lily_enemies(&units, &kinds, &stun, &bleed, &boosts, &basic_amp, &max_hp, &sun, &sun_cd, &dark, &turns, &sun_ready, &immunity, &runes, &shields, &physical_shred, &attack_boosts, &slows, &tidal_mode, &hydration, &charges, &marks, &crit_stacks, &crit_expiry, &blood_expiry, &taunt_expiry, &energy, &costs, &magic, &shred, &vuln,
                                &amp, &pending, &critical, &enemy_rng, &action_rng,
                                &tie_rng, &target_rng, &mechanic_rng, tb, ts, tu, t_stun, t_sc, t_sh, t_bc, t_bo, ab, aa, abl, asi, asl, ast, ah, aeh, aet, ad, sb, sf, su, dbq, de, ds, dse, die, dis, dc, cycle_native, limit, bw, sw, uw, bq, sq, uq,
-                               pen, shred_pct, &completed)
+                               pen, shred_pct, &completed, &final_snapshot)
+    if snapshot and result != -3:
+        if final_snapshot.special_effects:
+            return None
+        shade_alive = False
+        for i in range(units.size()):
+            if kinds[i] == 15 and alive(&units[i]):
+                shade_alive = True
+            if ((kinds[i] == 14 and final_snapshot.field_remaining)
+                    or (kinds[i] == 15 and final_snapshot.shade_remaining)) and not alive(&units[i]):
+                return None
+        # Effect instance identifiers belong to the full event engine. Only
+        # export states with no live effects that need those identifiers.
+        for i in range(units.size()):
+            if (boosts[i] or marks[i] or crit_stacks[i]
+                    or blood_expiry[i] or taunt_expiry[i] or shields[i].size()
+                    or physical_shred[i].size() or attack_boosts[i].size() or slows[i].size()
+                    or shred[i].size() or vuln[i].size()):
+                return None
+        return (("ally_victory" if result == 1 else "enemy_victory" if result == 2 else "turn_limit"),
+                completed, final_snapshot.elapsed.n, final_snapshot.elapsed.d,
+                final_snapshot.skill_points, final_snapshot.field_remaining, final_snapshot.shade_remaining,
+                [(units[i].hp, energy[i], units[i].attack, units[i].speed,
+                  units[i].progress.n, units[i].progress.d, bool(units[i].removed),
+                  charges[i], tidal_mode[i], hydration[i],
+                  rounded(units[i].critical_quarters * (125 if shade_alive and units[i].ally else 100), 100),
+                  stun[i], bleed[i], basic_amp[i], bin(pending[i]).count("1") * 25,
+                  {"amplify": runes[i].amplify_ready - turns[i],
+                   "recycle": runes[i].recycle_ready - turns[i],
+                   "unity": runes[i].unity_ready - turns[i],
+                   "aftermath": runes[i].aftermath_ready - turns[i],
+                   "thorns": runes[i].thorns_ready - turns[i],
+                   "eternal_sun": sun_ready[i] - turns[i]})
+                 for i in range(units.size())])
     if result == -3:
         raise OverflowError("native battle range exceeded")
     if result == 1:
@@ -2435,3 +2493,50 @@ def run_lily_enemy_battle(rows, int cycle, seed, int max_turns, profile, tuning,
     if result == 2:
         return "enemy_victory", completed
     return "turn_limit", completed
+
+
+def format_plain_snapshot(raw, specs, int cycle, int dawn_count):
+    """Encode an effect-free native snapshot using the public state schema."""
+    from balance_parameters import RUNE_TUNING
+    outcome, completed, elapsed_n, elapsed_d, sp, field_turns, shade_turns, records = raw
+    cdef size_t i
+    cdef dict units = {}
+    cdef object spec
+    for i in range(len(specs)):
+        spec = specs[i]
+        (hp, energy, attack, speed, progress_n, progress_d, removed, charges, tidal,
+         hydration, critical, stun, bleed, basic_amp, magical_amp, cooldowns) = records[i]
+        rune_sets = {
+            name: {"strength": strength,
+                   "cooldown": min(RUNE_TUNING[name]["cooldown"], max(0, cooldowns.get(name, 0)))}
+            for name, strength in spec.rune_set_strengths
+        }
+        units[spec.unit_id] = {
+            "name": spec.name, "side": spec.side,
+            "hp": hp, "max_hp": spec.stats.hp,
+            "critical_chance": critical // 4 if critical % 4 == 0 else critical / 4,
+            "critical_boost_stacks": 0, "blood_pact_empowered_turns": {},
+            "desolated_prison_turns": shade_turns if spec.character == "shade" else 0, "energy": energy,
+            "ultimate_cost": spec.ultimate_cost, "attack": ((spec.stats.attack * 125 + 50) // 100 if field_turns and spec.side == "ally" else spec.stats.attack), "speed": speed,
+            "attack_boost_percent": 0,
+            "fortified_percent": min(50, spec.starting_fortified_percent),
+            "bleed_stacks": bleed, "action_progress": f"{progress_n}/{progress_d}",
+            "downed": bool(hp == 0 and spec.side == "ally"), "removed": removed,
+            "stunned_turns": stun, "enhance_stacks": 0,
+            "next_basic_amplification_percent": basic_amp,
+            "next_magical_amplification_percent": magical_amp, "rune_sets": rune_sets,
+            "follow_up_charges": charges if spec.character == "soul" else 0, "marks": {}, "mark_stacks": {"exposed": 0},
+            "exposed_mark_durations": [],
+            "physical_defense": spec.stats.physical_defense,
+            "magical_defense": spec.stats.magical_defense,
+            "shred_sources": [], "vulnerability_percent": 0, "vulnerability_sources": [],
+            "meteor_shower_charges": charges if spec.character == "luna" else 0, "shield": 0, "shield_sources": [],
+            "taunts": [], "reflect_sources": [], "cosmic_veil_stacks": charges if spec.character == "aurora" else 0,
+            "radiant_glow": {}, "prismatic_field_turns": field_turns if spec.character == "aurora" else 0, "tidal_wave_mode": tidal + 1,
+            "empowered_hydration_turns": hydration, "slows": [],
+        }
+    return outcome, completed, {
+        "cycle_value": cycle, "elapsed_cycles": f"{elapsed_n}/{elapsed_d}",
+        "skill_points": sp, "maximum_skill_points": 5 + 2 * dawn_count,
+        "active_actor_id": None, "units": units,
+    }

@@ -345,6 +345,49 @@ class NativeCoreTests(unittest.TestCase):
                     allies, kinds, runner.TEST_PROFILES[profile], seed, 10000)
             self.assertEqual(actual, (expected["outcome"], expected["completed_turns"]), seed)
 
+    def test_native_snapshots_match_reference(self):
+        import rating_runner as runner
+        from runes import Rune, equip_runes, STAT_NAMES
+        rng = random.Random(531)
+        factories = (reference.lily_spec, reference.dawn_spec, reference.tsunade_spec,
+                     reference.angel_spec, reference.soul_spec, reference.dylan_spec,
+                     reference.logan_spec, reference.luna_spec, reference.aurora_spec, reference.shade_spec)
+        sets = ("sharpness", "armored_assault", "eternal_sun", "dark_matter",
+                "amplify", "recycle", "unity", "aftermath", "thorns")
+        exported = 0
+        for seed in range(200):
+            allies = [rng.choice(factories)(str(i)) for i in range(rng.randrange(1, 5))]
+            if any(sum(s.character == name for s in allies) > 1 for name in ("logan", "luna", "aurora", "shade")):
+                continue
+            if seed % 2:
+                allies = [equip_runes(s, [Rune(rng.choice(sets), tuple(rng.sample(STAT_NAMES, 3)))
+                                          for _ in range(4)]).unit for s in allies]
+            kinds = rng.choices(("monkey", "goblin", "slime", "tiger", "unicorn", "bear"), k=3)
+            profile = rng.choice(list(runner.TEST_PROFILES))
+            limit = rng.randrange(31)
+            with patch.object(runner, "_cy_state", object()):
+                native = runner._try_native_lily_enemies(
+                    allies, kinds, runner.TEST_PROFILES[profile], seed, limit, snapshot=True)
+            if native is None:
+                continue
+            exported += 1
+            with patch.object(runner, "_try_native_lily_enemies", return_value=None), \
+                    patch.object(reference, "_FastUnitState", None):
+                expected = runner.run_weighted_battle(
+                    allies, kinds, profile, seed=seed, max_turns=limit, include_state=True)
+            self.assertEqual(native, (expected["outcome"], expected["completed_turns"], expected["state"]), seed)
+        self.assertGreater(exported, 20)
+
+    def test_full_event_serializer_matches_reference(self):
+        import rating_runner as runner
+        for seed in range(20):
+            allies = [reference.lily_spec(), reference.dawn_spec(), reference.shade_spec()]
+            args = (allies, ["monkey", "goblin", "slime"], "balanced")
+            with patch.object(reference, "_cy_state", None):
+                expected = runner.run_weighted_battle(*args, seed=seed, include_events=True, include_state=True)
+            actual = runner.run_weighted_battle(*args, seed=seed, include_events=True, include_state=True)
+            self.assertEqual(actual, expected, seed)
+
     def test_unsupported_rosters_use_reference(self):
         import rating_runner as runner
         with patch.object(runner, "_cy_state", object()):

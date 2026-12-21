@@ -711,6 +711,14 @@ class _BattleCore(_NativeBattleFields):
               damage_distribution: str | None = None,
               multiplier_quarters: int | None = None,
               cycle_number: int | None = None) -> str:
+        if _cy_state and not getattr(self, "compact_events", False):
+            return _cy_state.emit_full_event(
+                self, event_type, mechanic_id, actor_id, target_id, tags,
+                amount=amount, state_change=state_change, caused_by=caused_by,
+                duration=duration, effect_instance_id=effect_instance_id,
+                damage_type=damage_type, target_shape=target_shape,
+                damage_distribution=damage_distribution, multiplier_quarters=multiplier_quarters,
+                cycle_number=cycle_number)
         if (self.minimal_events and self.compact_events
                 and event_type not in _COMBAT_EVENT_TYPES):
             return self._omit_event()

@@ -7272,3 +7272,44 @@ def apply_taunt_fast(battle, target_id, percent, turns, source_id, *, refresh=Fa
                           duration={"value": turns, "unit": "target_turns",
                                     "remaining": turns})
     target.taunts.append(_new_effect("TauntState", source_id, percent, turns, instance))
+
+
+def emit_full_event(battle, event_type, mechanic_id, actor_id, target_id, tags, *,
+                    amount=None, state_change=None, caused_by=None, duration=None,
+                    effect_instance_id=None, damage_type=None, target_shape=None,
+                    damage_distribution=None, multiplier_quarters=None, cycle_number=None):
+    """Serialize a complete event with the same IDs and schema as the reference."""
+    import two_tone as reference
+    cdef long long sequence = battle.sequence + 1
+    cdef object ids = reference._EVENT_IDS
+    cdef object event_id
+    battle.sequence = sequence
+    event_id = ids[sequence] if sequence < len(ids) else f"evt_{sequence:05d}"
+    cycle_number = (cycle_number if cycle_number is not None else
+                    battle.elapsed_cycles.numerator // battle.elapsed_cycles.denominator + 1)
+    actor = battle.units.get(actor_id) if actor_id else None
+    rotation = (Fraction(actor.effective_speed, battle.cycle_value)
+                if actor else None)
+    event = {
+        "schema_version": "1.0", "event_id": event_id,
+        "battle_id": "battle_01", "sequence": battle.sequence,
+        "round": cycle_number,
+        "turn_id": f"turn_{battle.turn_counter:05d}" if battle.turn_counter else None,
+        "cycle_id": f"cycle_{cycle_number:05d}",
+        "cycle_number": cycle_number,
+        "elapsed_cycles_exact": str(battle.elapsed_cycles),
+        "event_type": event_type, "mechanic_id": mechanic_id,
+        "actor_id": actor_id, "target_id": target_id,
+        "tags": list(dict.fromkeys(tags)), "amount": amount or {},
+        "state_change": state_change,
+        "caused_by": caused_by or [], "duration": duration,
+        "effect_instance_id": effect_instance_id,
+        "cycle_value": battle.cycle_value,
+        "damage_type": damage_type, "target_shape": target_shape,
+        "damage_distribution": damage_distribution,
+        "multiplier_quarters": multiplier_quarters,
+        "rotation_value": ({"numerator": rotation.numerator,
+                            "denominator": rotation.denominator} if rotation else None),
+    }
+    battle._event_log.append(event)
+    return event_id
