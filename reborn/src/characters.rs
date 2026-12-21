@@ -1,0 +1,695 @@
+//! Initial real-kit workload. Rules follow the current character sheets and balance parameters.
+use super::{emit, rounded, Ability, Battle, Damage, Event, Shape, Strike, UnitSpec, MAX_TEAM};
+
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub enum Character {
+    Generic,
+    Soul,
+    Dawn,
+    Dylan,
+    Luna,
+}
+
+fn strike(damage: Damage, shape: Shape, quarters: u8, distributed: bool) -> Strike {
+    Strike {
+        damage,
+        shape,
+        quarters,
+        distributed,
+    }
+}
+
+impl Character {
+    /// Base combat stats and ordinary action descriptions. Kit-specific effects are
+    /// resolved by the character handlers. Generic has no canonical stats.
+    pub fn spec(self) -> Option<UnitSpec> {
+        let (hp, attack, pd, md, speed, crit, basic, skill, ult, cost, follow) = match self {
+            Self::Generic => return None,
+            Self::Soul => (
+                100,
+                20,
+                4,
+                4,
+                20,
+                40,
+                strike(Damage::True, Shape::Single, 3, false),
+                None,
+                strike(Damage::True, Shape::Aoe, 5, false),
+                100,
+                Some(strike(Damage::True, Shape::Single, 1, true)),
+            ),
+            Self::Dawn => (
+                100,
+                30,
+                2,
+                6,
+                30,
+                0,
+                strike(Damage::Magical, Shape::Single, 4, false),
+                None,
+                strike(Damage::True, Shape::Single, 1, false),
+                80,
+                None,
+            ),
+            Self::Dylan => (
+                50,
+                35,
+                2,
+                2,
+                35,
+                40,
+                strike(Damage::Physical, Shape::Blast, 2, false),
+                Some(strike(Damage::Physical, Shape::Single, 8, false)),
+                strike(Damage::Physical, Shape::Aoe, 5, false),
+                100,
+                None,
+            ),
+            Self::Luna => (
+                75,
+                20,
+                3,
+                3,
+                35,
+                40,
+                strike(Damage::Mixed, Shape::Aoe, 3, true),
+                Some(strike(Damage::Mixed, Shape::Aoe, 4, true)),
+                strike(Damage::Mixed, Shape::Aoe, 2, true),
+                100,
+                None,
+            ),
+        };
+        Some(UnitSpec {
+            hp,
+            attack,
+            physical_defense: pd,
+            magical_defense: md,
+            speed,
+            crit_quarters: crit,
+            basic: Ability::Strike(basic),
+            // Non-damaging character actions are handled by the kit.
+            skill: Ability::Strike(skill.unwrap_or(basic)),
+            ultimate: Ability::Strike(ult),
+            ultimate_cost: cost,
+            follow_up: follow,
+            follow_up_charges: if self == Self::Soul { 5 } else { 0 },
+        })
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+pub(super) struct Timed {
+    remaining: u8,
+    applied_on_turn: u32,
+}
+impl Timed {
+    fn set(&mut self, turns: u8, current: u32) {
+        self.remaining = turns;
+        self.applied_on_turn = current;
+    }
+    fn tick(&mut self, current: u32) {
+        if self.remaining > 0 && self.applied_on_turn < current {
+            self.remaining -= 1;
+        }
+    }
+    fn active(self) -> bool {
+        self.remaining > 0
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+pub(super) struct CharacterState {
+    dylan_mark: Timed,
+    ricochet: Timed,
+    exposed: [Timed; 2],
+    critical: [Timed; 4],
+    amplification: u32,
+    enhance: u32,
+    meteor: u8,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct HitSet {
+    pub targets: [usize; MAX_TEAM],
+    pub lost: [i64; MAX_TEAM],
+    pub critical: [bool; MAX_TEAM],
+    pub len: usize,
+}
+impl Default for HitSet {
+    fn default() -> Self {
+        Self {
+            targets: [0; MAX_TEAM],
+            lost: [0; MAX_TEAM],
+            critical: [false; MAX_TEAM],
+            len: 0,
+        }
+    }
+}
+impl HitSet {
+    pub fn push(&mut self, target: usize, lost: i64, critical: bool) {
+        self.targets[self.len] = target;
+        self.lost[self.len] = lost;
+        self.critical[self.len] = critical;
+        self.len += 1;
+    }
+    pub fn is_empty(self) -> bool {
+        self.len == 0
+    }
+}
+
+impl Battle<'_, '_> {
+    fn effect(&mut self, source: usize, target: usize, effect: &'static str, value: i64) {
+        emit(
+            &mut self.trace,
+            Event::CharacterEffect {
+                source,
+                target,
+                effect,
+                value,
+            },
+        );
+    }
+
+    pub(super) fn vulnerability(&self, target: usize) -> i64 {
+        self.character_state[target]
+            .exposed
+            .iter()
+            .filter(|t| t.active())
+            .count() as i64
+            * 20
+    }
+
+    pub(super) fn critical_chance(&self, actor: usize) -> u16 {
+        let stacks = self.character_state[actor]
+            .critical
+            .iter()
+            .filter(|t| t.active())
+            .count();
+        let base = u32::from(self.prep.units[actor].crit_quarters);
+        ((base * (100 + stacks as u32 * 5) + 50) / 100).min(400) as u16
+    }
+
+    pub(super) fn character_ultimate_available(&self, actor: usize) -> bool {
+        self.prep.characters[actor] != Character::Dawn
+            || self
+                .prep
+                .range(self.prep.side(actor))
+                .any(|i| i != actor && self.units[i].hp > 0)
+    }
+
+    fn energy(&mut self, actor: usize, amount: u32) {
+        self.units[actor].energy = (self.units[actor].energy + amount)
+            .min(u32::from(self.prep.units[actor].ultimate_cost));
+    }
+
+    // The selected ally policy prioritizes skills. Soul spends available SP on
+    // Enhance, with the pending multiplier retained until the ensuing basic.
+    pub(super) fn character_turn(&mut self, actor: usize) {
+        let side = self.prep.side(actor);
+        let character = self.prep.characters[actor];
+        if character == Character::Soul {
+            let n = self.sp[side];
+            self.sp[side] = 0;
+            self.character_state[actor].enhance = n;
+            if n > 0 {
+                self.energy(actor, n * 20);
+                self.effect(actor, actor, "soul.enhance", i64::from(n));
+            }
+        } else if self.sp[side] > 0 {
+            match character {
+                Character::Dawn => {
+                    if let Some(target) = self.random_living(side, Some(actor)) {
+                        self.sp[side] -= 1;
+                        self.character_state[target].amplification = self.character_state[target]
+                            .amplification
+                            .saturating_add(100);
+                        self.effect(actor, target, "dawn.sponsor", 100);
+                        self.energy(actor, 20);
+                        self.sp[side] = (self.sp[side] + 1).min(self.sp_cap[side]);
+                        return;
+                    }
+                }
+                Character::Dylan => {
+                    self.sp[side] -= 1;
+                    if let Some(target) = self.random_living(1 - side, None) {
+                        let quarters = if self.character_state[target].dylan_mark.active() {
+                            4
+                        } else {
+                            8
+                        };
+                        let mut strike = match self.prep.units[actor].skill {
+                            Ability::Strike(s) => s,
+                            _ => strike(Damage::Physical, Shape::Single, 8, false),
+                        };
+                        strike.shape = Shape::Single;
+                        self.character_attack(actor, strike, Some(target), quarters, 0, true);
+                    }
+                    self.energy(actor, 20);
+                    return;
+                }
+                Character::Luna => {
+                    self.sp[side] -= 1;
+                    if let Ability::Strike(s) = self.prep.units[actor].skill {
+                        let hits =
+                            self.character_attack(actor, s, None, u32::from(s.quarters), 0, true);
+                        for &target in &hits.targets[..hits.len] {
+                            if self.units[target].hp <= 0 {
+                                continue;
+                            }
+                            let turn = self.units[target].turns;
+                            let stacks = &mut self.character_state[target].exposed;
+                            if let Some(slot) = stacks.iter_mut().find(|t| !t.active()) {
+                                slot.set(2, turn);
+                            } else {
+                                for stack in stacks {
+                                    stack.set(2, turn);
+                                }
+                            }
+                            self.effect(actor, target, "luna.exposed", 20);
+                        }
+                    }
+                    self.energy(actor, 20);
+                    return;
+                }
+                _ => {}
+            }
+        }
+
+        let Ability::Strike(mut basic) = self.prep.units[actor].basic else {
+            return;
+        };
+        let mut quarters = u32::from(basic.quarters);
+        let amp = if character == Character::Soul {
+            let stacks = self.character_state[actor].enhance;
+            quarters = quarters.saturating_mul(1 + stacks);
+            basic.shape = if stacks < 3 {
+                Shape::Single
+            } else if stacks < 5 {
+                Shape::Blast
+            } else {
+                Shape::Aoe
+            };
+            self.character_state[actor].enhance = 0;
+            let amp = self.character_state[actor].amplification;
+            self.character_state[actor].amplification = 0;
+            amp
+        } else {
+            let amp = self.character_state[actor].amplification;
+            self.character_state[actor].amplification = 0;
+            amp
+        };
+        self.character_attack(actor, basic, None, quarters, amp, true);
+        if character == Character::Dylan {
+            let turn = self.units[actor].turns;
+            let stacks = &mut self.character_state[actor].critical;
+            for stack in stacks.iter_mut().filter(|t| t.active()) {
+                stack.set(2, turn);
+            }
+            if let Some(slot) = stacks.iter_mut().find(|t| !t.active()) {
+                slot.set(2, turn);
+            } else if let Some(slot) = stacks.iter_mut().min_by_key(|t| t.remaining) {
+                slot.set(2, turn);
+            }
+            self.effect(actor, actor, "dylan.critical_boost", 5);
+        }
+        self.energy(actor, if character == Character::Dawn { 20 } else { 10 });
+        self.sp[side] = (self.sp[side] + 1).min(self.sp_cap[side]);
+    }
+
+    pub(super) fn character_ultimate(&mut self, actor: usize) {
+        let side = self.prep.side(actor);
+        match self.prep.characters[actor] {
+            Character::Dawn => {
+                if let Some(target) = self.random_living(side, Some(actor)) {
+                    if self.adjust_progress(target, 400).is_none() {
+                        self.timing_error = true;
+                    }
+                    self.energy(target, 20);
+                    self.sp[side] = (self.sp[side] + 3).min(self.sp_cap[side]);
+                    self.effect(actor, target, "dawn.investment", 20);
+                }
+            }
+            Character::Soul => {
+                if let Ability::Strike(s) = self.prep.units[actor].ultimate {
+                    self.character_attack(actor, s, None, u32::from(s.quarters), 0, true);
+                }
+                self.units[actor].charges = 5;
+                self.effect(actor, actor, "soul.follow_up.refill", 5);
+            }
+            Character::Dylan => {
+                if let Ability::Strike(s) = self.prep.units[actor].ultimate {
+                    self.character_attack(actor, s, None, u32::from(s.quarters), 0, true);
+                }
+                if self.units[actor].hp > 0 && self.adjust_progress(actor, 400).is_none() {
+                    self.timing_error = true;
+                }
+            }
+            Character::Luna => {
+                self.character_state[actor].meteor = 3;
+                self.meteor_launch(actor);
+            }
+            Character::Generic => unreachable!(),
+        }
+    }
+
+    fn meteor_launch(&mut self, actor: usize) {
+        if self.character_state[actor].meteor == 0 {
+            return;
+        }
+        self.character_state[actor].meteor -= 1;
+        self.effect(
+            actor,
+            actor,
+            "luna.meteor_shower.charge",
+            i64::from(self.character_state[actor].meteor),
+        );
+        if let Ability::Strike(s) = self.prep.units[actor].ultimate {
+            self.character_attack(actor, s, None, u32::from(s.quarters), 0, true);
+        }
+    }
+
+    pub(super) fn character_start_turn(&mut self, actor: usize) {
+        if self.prep.characters[actor] == Character::Luna {
+            self.meteor_launch(actor);
+        }
+    }
+
+    pub(super) fn character_start_statuses(&mut self, actor: usize) {
+        let turn = self.units[actor].turns;
+        let state = &mut self.character_state[actor];
+        // Marks tick at the start of the target's turns.
+        for effect in std::iter::once(&mut state.dylan_mark)
+            .chain(std::iter::once(&mut state.ricochet))
+            .chain(state.exposed.iter_mut())
+        {
+            effect.tick(turn);
+        }
+    }
+
+    pub(super) fn character_finish_turn(&mut self, actor: usize) {
+        let turn = self.units[actor].turns;
+        for effect in &mut self.character_state[actor].critical {
+            effect.tick(turn);
+        }
+    }
+
+    fn derived_damage(&mut self, source: usize, target: usize, amount: i64, effect: &'static str) {
+        if self.units[target].hp <= 0 {
+            return;
+        }
+        let damage = rounded(amount * (100 + self.vulnerability(target)), 100);
+        let absorbed = self.units[target].shield.min(damage);
+        self.units[target].shield -= absorbed;
+        let lost = self.units[target].hp.min(damage - absorbed);
+        self.units[target].hp -= lost;
+        emit(
+            &mut self.trace,
+            Event::DerivedDamage {
+                source,
+                target,
+                effect,
+                hp_lost: lost,
+            },
+        );
+    }
+
+    // One source attack resolves as a batch. Reactions use the original hit
+    // targets and actual HP loss, and never recursively trigger one another.
+    pub(super) fn character_attack(
+        &mut self,
+        actor: usize,
+        strike: Strike,
+        primary: Option<usize>,
+        quarters: u32,
+        amp: u32,
+        reactions: bool,
+    ) -> HitSet {
+        let hits = self.strike_hits(actor, strike, primary, quarters, amp);
+        let side = self.prep.side(actor);
+        let character = self.prep.characters[actor];
+        if character == Character::Dylan {
+            for k in 0..hits.len {
+                let target = hits.targets[k];
+                if self.units[target].hp <= 0 {
+                    continue;
+                }
+                if self.character_state[target].dylan_mark.active() {
+                    let threshold = if hits.critical[k] { 15 } else { 10 };
+                    if self.units[target].hp * 100
+                        <= i64::from(self.prep.units[target].hp) * threshold
+                    {
+                        let lost = self.units[target].hp;
+                        self.units[target].hp = 0;
+                        emit(
+                            &mut self.trace,
+                            Event::DerivedDamage {
+                                source: actor,
+                                target,
+                                effect: "dylan.lethality.execute",
+                                hp_lost: lost,
+                            },
+                        );
+                    }
+                } else {
+                    let turn = self.units[target].turns;
+                    self.character_state[target].dylan_mark.set(2, turn);
+                    self.effect(actor, target, "dylan.lethality.mark", 2);
+                }
+            }
+        }
+        if character == Character::Luna {
+            for &target in &hits.targets[..hits.len] {
+                if self.units[target].hp > 0 && !self.character_state[target].ricochet.active() {
+                    let turn = self.units[target].turns;
+                    self.character_state[target].ricochet.set(2, turn);
+                    self.effect(actor, target, "luna.ricochet.mark", 2);
+                }
+            }
+        }
+        if !reactions || hits.is_empty() {
+            return hits;
+        }
+        self.ricochet_reaction(actor, hits);
+        for ally in self.prep.range(side) {
+            if ally == actor || self.units[ally].hp <= 0 || self.units[ally].stunned > 0 {
+                continue;
+            }
+            if self.prep.characters[ally] == Character::Soul && self.units[ally].charges > 0 {
+                let mut targets = [0; MAX_TEAM];
+                let mut count = 0;
+                for &target in &hits.targets[..hits.len] {
+                    if self.units[target].hp > 0 {
+                        targets[count] = target;
+                        count += 1;
+                    }
+                }
+                if count == 0 {
+                    continue;
+                }
+                self.units[ally].charges -= 1;
+                emit(&mut self.trace, Event::FollowUp(ally));
+                let follow = self::strike(
+                    Damage::True,
+                    if count == 1 {
+                        Shape::Single
+                    } else {
+                        Shape::Aoe
+                    },
+                    1,
+                    true,
+                );
+                let follow_hits = self.resolve_targets(ally, follow, &targets[..count], 1, 0);
+                self.ricochet_reaction(ally, follow_hits);
+            }
+        }
+        hits
+    }
+    fn ricochet_reaction(&mut self, actor: usize, hits: HitSet) {
+        let side = self.prep.side(actor);
+        for ally in self.prep.range(side) {
+            if ally == actor
+                || self.prep.characters[ally] != Character::Luna
+                || self.units[ally].hp <= 0
+                || self.units[ally].stunned > 0
+            {
+                continue;
+            }
+            let mut pool = 0;
+            let mut marked_hit = false;
+            for k in 0..hits.len {
+                let target = hits.targets[k];
+                marked_hit |= self.character_state[target].ricochet.active();
+                pool += rounded(hits.lost[k] * 10, 100);
+            }
+            if marked_hit && pool > 0 {
+                for target in self.prep.range(1 - side) {
+                    if self.units[target].hp > 0 && self.character_state[target].ricochet.active() {
+                        self.derived_damage(ally, target, pool, "luna.ricochet");
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{simulate, simulate_parallel, trace_battle, Prepared};
+
+    fn setup(ours: &[Character], theirs: &[Character]) -> Prepared {
+        let allies: Vec<_> = ours.iter().map(|c| c.spec().unwrap()).collect();
+        let enemies: Vec<_> = theirs.iter().map(|c| c.spec().unwrap()).collect();
+        let ids: Vec<_> = ours.iter().chain(theirs).copied().collect();
+        Prepared::new(&allies, &enemies, 500)
+            .unwrap()
+            .with_characters(&ids)
+            .unwrap()
+    }
+
+    #[test]
+    fn dawn_resources_and_sponsor_are_separate_from_soul_enhance() {
+        let prep = setup(&[Character::Soul, Character::Dawn], &[Character::Dylan]);
+        let mut b = Battle::new(&prep, 0, None);
+        assert_eq!(b.sp, [5, 3]);
+        assert_eq!(b.sp_cap, [7, 5]);
+        b.character_turn(1);
+        assert_eq!(b.sp[0], 5);
+        assert_eq!(b.character_state[0].amplification, 100);
+        b.character_turn(0);
+        assert_eq!(b.sp[0], 1);
+        assert_eq!(b.character_state[0].amplification, 0);
+        assert_eq!(b.character_state[0].enhance, 0);
+    }
+
+    #[test]
+    fn exposed_stacks_independently_and_expires_on_target_turns() {
+        let prep = setup(&[Character::Luna], &[Character::Dylan]);
+        let mut b = Battle::new(&prep, 1, None);
+        b.units[1].hp = 1000;
+        b.sp[0] = 5;
+        b.character_turn(0);
+        assert_eq!(b.vulnerability(1), 20);
+        b.units[1].turns = 1;
+        b.character_start_statuses(1);
+        b.character_turn(0);
+        assert_eq!(b.vulnerability(1), 40);
+        b.units[1].turns = 2;
+        b.character_start_statuses(1);
+        assert_eq!(b.vulnerability(1), 20);
+        b.units[1].turns = 3;
+        b.character_start_statuses(1);
+        assert_eq!(b.vulnerability(1), 0);
+    }
+
+    #[test]
+    fn dylan_marks_execute_and_relative_critical_boost() {
+        let prep = setup(&[Character::Dylan], &[Character::Soul]);
+        let mut b = Battle::new(&prep, 2, None);
+        b.units[1].hp = 1000;
+        let attack = strike(Damage::True, Shape::Single, 1, false);
+        b.character_attack(0, attack, Some(1), 1, 0, true);
+        assert!(b.character_state[1].dylan_mark.active());
+        b.units[1].hp = 11;
+        b.character_attack(0, attack, Some(1), 1, 0, true);
+        assert_eq!(b.units[1].hp, 0);
+        b.character_state[0].critical[0].set(2, 0);
+        assert_eq!(b.critical_chance(0), 42);
+        b.character_state[0].critical[1].set(2, 0);
+        assert_eq!(b.critical_chance(0), 44);
+    }
+
+    #[test]
+    fn soul_follow_up_and_luna_ricochet_use_original_targets() {
+        let prep = setup(
+            &[Character::Soul, Character::Luna, Character::Dawn],
+            &[Character::Dylan, Character::Soul],
+        );
+        let mut events = Vec::new();
+        {
+            let mut b = Battle::new(&prep, 3, Some(&mut events));
+            b.units[3].hp = 1000;
+            b.units[4].hp = 1000;
+            b.character_attack(
+                1,
+                strike(Damage::True, Shape::Aoe, 4, false),
+                None,
+                4,
+                0,
+                true,
+            );
+            assert!(b.character_state[3].ricochet.active());
+            assert!(b.character_state[4].ricochet.active());
+            b.character_attack(
+                2,
+                strike(Damage::True, Shape::Aoe, 4, false),
+                None,
+                4,
+                0,
+                true,
+            );
+            assert_eq!(b.units[0].charges, 3);
+        }
+        assert!(events.iter().any(|e| matches!(
+            e,
+            Event::DerivedDamage {
+                effect: "luna.ricochet",
+                ..
+            }
+        )));
+        assert!(events.iter().any(|e| matches!(
+            e,
+            Event::Damage {
+                source: 0,
+                target: 3,
+                ..
+            }
+        )));
+        assert!(events.iter().any(|e| matches!(
+            e,
+            Event::Damage {
+                source: 0,
+                target: 4,
+                ..
+            }
+        )));
+    }
+
+    #[test]
+    fn meteor_launches_once_per_turn_after_activation() {
+        let prep = setup(&[Character::Luna], &[Character::Soul]);
+        let mut b = Battle::new(&prep, 4, None);
+        b.units[1].hp = 1000;
+        b.character_ultimate(0);
+        assert_eq!(b.character_state[0].meteor, 2);
+        b.character_start_turn(0);
+        assert_eq!(b.character_state[0].meteor, 1);
+        b.character_start_turn(0);
+        b.character_start_turn(0);
+        assert_eq!(b.character_state[0].meteor, 0);
+    }
+
+    #[test]
+    fn real_kits_agree_across_trace_and_worker_counts() {
+        let prep = setup(
+            &[
+                Character::Soul,
+                Character::Dawn,
+                Character::Dylan,
+                Character::Luna,
+            ],
+            &[
+                Character::Luna,
+                Character::Dylan,
+                Character::Dawn,
+                Character::Soul,
+            ],
+        );
+        let seeds: Vec<_> = (0..500).collect();
+        let serial = simulate_parallel(&prep, &seeds, 1);
+        assert_eq!(serial, simulate_parallel(&prep, &seeds, 4));
+        for (&seed, expected) in seeds.iter().zip(serial) {
+            assert_eq!(simulate(&prep, seed), expected);
+            assert_eq!(trace_battle(&prep, seed).0, expected);
+        }
+    }
+}

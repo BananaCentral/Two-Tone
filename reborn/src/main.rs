@@ -1,6 +1,7 @@
 use std::time::Instant;
 use twotone_reborn::{
-    simulate_parallel, Ability, Damage, Outcome, Prepared, ResultCache, Shape, Strike, UnitSpec,
+    simulate_parallel, Ability, Character, Damage, Outcome, Prepared, ResultCache, Shape, Strike,
+    UnitSpec,
 };
 
 fn strike(damage: Damage, shape: Shape, quarters: u8, distributed: bool) -> Ability {
@@ -79,11 +80,11 @@ fn main() {
     while i < args.len() {
         let name = &args[i];
         if name == "--help" {
-            println!("reborn-bench [--battles N] [--workers N] [--incremental] [--timing] [--exact-timeline]");
+            println!("reborn-bench [--battles N] [--workers N] [--incremental] [--timing] [--exact-timeline] [--characters]");
             return;
         }
         match name.as_str() {
-            "--incremental" | "--timing" | "--exact-timeline" => {
+            "--incremental" | "--timing" | "--exact-timeline" | "--characters" => {
                 i += 1;
             }
             "--battles" | "--workers" => {
@@ -108,7 +109,24 @@ fn main() {
             }
         }
     }
-    let (mut allies, mut enemies) = fixture();
+    let real = args.iter().any(|a| a == "--characters");
+    if real && args.iter().any(|a| a == "--timing") {
+        eprintln!("--characters and --timing select different fixtures");
+        std::process::exit(2);
+    }
+    let roster = [
+        Character::Soul,
+        Character::Dawn,
+        Character::Dylan,
+        Character::Luna,
+    ];
+    let (mut allies, mut enemies) = if real {
+        let allies: Vec<_> = roster.iter().map(|c| c.spec().unwrap()).collect();
+        let enemies = allies.iter().rev().copied().collect();
+        (allies, enemies)
+    } else {
+        fixture()
+    };
     let timing = args.iter().any(|a| a == "--timing");
     if timing {
         allies[0].skill = Ability::AdvanceAlly(200);
@@ -125,6 +143,10 @@ fn main() {
     }
     let mut prep = Prepared::new(&allies, &enemies, 500).expect("valid fixture");
     let exact = args.iter().any(|a| a == "--exact-timeline");
+    if real {
+        let characters: Vec<_> = roster.iter().chain(roster.iter().rev()).copied().collect();
+        prep = prep.with_characters(&characters).expect("valid roster");
+    }
     if exact {
         prep = prep.with_exact_timeline();
     }
@@ -146,7 +168,8 @@ fn main() {
         .count();
     let turns: u64 = results.iter().map(|r| u64::from(r.turns)).sum();
     println!(
-        "Synthetic cold benchmark | battles={battles} workers={workers} timing_effects={timing} exact_timeline={exact}"
+        "{} cold benchmark | battles={battles} workers={workers} timing_effects={timing} exact_timeline={exact}",
+        if real { "Four-character mirror" } else { "Synthetic" }
     );
     println!(
         "elapsed={elapsed:.4}s battles/s={:.0} wins={wins} limits={limits} errors={errors} turns={turns}",
@@ -164,7 +187,11 @@ fn main() {
         );
         let mut changed = allies.clone();
         changed[0].attack += 1;
-        let edited = Prepared::new(&changed, &enemies, 500).expect("valid edit");
+        let mut edited = Prepared::new(&changed, &enemies, 500).expect("valid edit");
+        if real {
+            let characters: Vec<_> = roster.iter().chain(roster.iter().rev()).copied().collect();
+            edited = edited.with_characters(&characters).expect("valid roster");
+        }
         let start = Instant::now();
         let (_, edit) = cache.evaluate(&edited, &seeds);
         println!(

@@ -198,3 +198,16 @@ build adds compilation time.
 Compare uncached battle execution without including compilation or process startup
 in the timings with `python compare_cython.py --battles 900 --repeats 3`.
 The comparison checks seeded outcomes and completed turn counts.
+
+
+## Rust Reborn
+
+The Rust combat prototype lives in [reborn/](reborn/). The first real-kit slice
+supports Soul, Dawn, Dylan and Luna. See
+[Combat Mechanics Part 2](Documentation/Reborn%20Combat%20Mechanics%20Part%202.md)
+for scope, verification and measurements.
+
+```sh
+cargo test --manifest-path reborn/Cargo.toml --offline
+cargo run --release --manifest-path reborn/Cargo.toml --offline --bin reborn-bench -- --characters --battles 1000000 --workers 4
+```
