@@ -220,6 +220,38 @@ pub(crate) struct Timeline {
     pub(crate) now: Ratio,
 }
 impl Timeline {
+    pub(crate) fn advance_to_ready(&mut self, alive: &[bool; 8]) -> Option<bool> {
+        let mut earliest: Option<Ratio> = None;
+        for (i, clock) in self.clocks[..self.len].iter().enumerate() {
+            if !alive[i] {
+                continue;
+            }
+            if let Some(due) = clock.due {
+                if earliest.is_none() || due.cmp(earliest?)? == Ordering::Less {
+                    earliest = Some(due);
+                }
+            }
+        }
+        let Some(due) = earliest else {
+            return Some(false);
+        };
+        if due.cmp(self.now)? == Ordering::Greater {
+            self.now = due;
+        }
+        Some(true)
+    }
+    pub(crate) fn has_ready(&self, alive: &[bool; 8]) -> Option<bool> {
+        for (i, clock) in self.clocks[..self.len].iter().enumerate() {
+            if alive[i] {
+                if let Some(due) = clock.due {
+                    if due.cmp(self.now)? != Ordering::Greater {
+                        return Some(true);
+                    }
+                }
+            }
+        }
+        Some(false)
+    }
     #[cfg(test)]
     pub(crate) fn progress_at_now(&self, i: usize) -> Option<Ratio> {
         let mut clock = self.clocks[i];

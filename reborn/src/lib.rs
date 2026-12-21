@@ -614,8 +614,15 @@ impl<'a, 't> Battle<'a, 't> {
             .filter(|e| e.target == target)
             .map(|e| i64::from(e.percent_quarters))
             .sum();
-        let factor = (400 + modifier).max(0);
-        let speed = (i64::from(self.prep.units[target].speed).checked_mul(factor)? + 200) / 400;
+        // Tiger's permanent Swift bonus and slows are additive against its
+        // unboosted speed, as in the reference engine.
+        let (base, starting_bonus) = if self.prep.enemies[target] == Some(Enemy::Tiger) {
+            (40, 200)
+        } else {
+            (i64::from(self.prep.units[target].speed), 0)
+        };
+        let factor = (400 + starting_bonus + modifier).max(0);
+        let speed = (base.checked_mul(factor)? + 200) / 400;
         let speed = u32::try_from(speed).ok()?;
         if self.wide_mode {
             self.ensure_wide_timeline();
@@ -1103,7 +1110,54 @@ impl<'a, 't> Battle<'a, 't> {
         }
     }
     fn step(&mut self) -> bool {
-        self.ultimates();
+        if self.prep.rating_profile.is_some() {
+            // The rating runner advances the clock, checks ultimates, then
+            // selects among the units still ready at that instant.
+            loop {
+                let alive = self.units.map(|u| u.hp > 0);
+                let ready = if self.wide_mode {
+                    self.ensure_wide_timeline();
+                    self.wide_timeline
+                        .as_mut()
+                        .unwrap()
+                        .advance_to_ready(&alive)
+                } else {
+                    let Some(()) = self.ensure_timeline() else {
+                        self.timing_error = true;
+                        return false;
+                    };
+                    let Some(ready) = self.timeline.as_mut().unwrap().advance_to_ready(&alive)
+                    else {
+                        self.timing_error = true;
+                        return false;
+                    };
+                    ready
+                };
+                if !ready {
+                    self.stalled = true;
+                    return false;
+                }
+                self.ultimates();
+                if !self.alive(0) || !self.alive(1) || self.timing_error {
+                    return false;
+                }
+                let alive = self.units.map(|u| u.hp > 0);
+                let ready = if self.wide_mode {
+                    self.wide_timeline.as_ref().unwrap().has_ready(&alive)
+                } else {
+                    let Some(ready) = self.timeline.as_ref().unwrap().has_ready(&alive) else {
+                        self.timing_error = true;
+                        return false;
+                    };
+                    ready
+                };
+                if ready {
+                    break;
+                }
+            }
+        } else {
+            self.ultimates();
+        }
         if !self.alive(0) || !self.alive(1) || self.timing_error {
             return false;
         }
@@ -1350,9 +1404,9 @@ impl ResultCache {
 mod tests {
     use super::*;
 
-    struct FixedRollGuard(Option<u64>);
+    pub(crate) struct FixedRollGuard(Option<u64>);
     impl FixedRollGuard {
-        fn new(roll: u64) -> Self {
+        pub(crate) fn new(roll: u64) -> Self {
             Self(PARITY_ROLL.with(|value| value.replace(Some(roll))))
         }
     }

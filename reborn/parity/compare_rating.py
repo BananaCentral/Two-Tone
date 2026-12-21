@@ -22,12 +22,22 @@ def wilson(wins, count):
     return center - radius, center + radius
 
 
-def compare(binary, count):
+LOADOUTS = {
+    "mixed": ("sharpness", "sharpness", "thorns", "thorns"),
+    "stats_only": ("amplify", "recycle", "unity", "thorns"),
+    "sharpness": ("sharpness",) * 4,
+    "thorns": ("thorns",) * 4,
+}
+
+
+def compare(binary, count, loadout="mixed"):
     if count < 2:
         raise ValueError("At least two seeds are required")
     # The first encounter has five enemies and is not supported by Rust yet.
     encounters = ENCOUNTERS[1:]
-    output = subprocess.check_output([str(binary), str(count)], text=True)
+    if loadout not in LOADOUTS:
+        raise ValueError("Unknown loadout")
+    output = subprocess.check_output([str(binary), str(count), loadout], text=True)
     rust = {}
     for line in output.splitlines():
         team, encounter, profile, seed, outcome, turns = line.split()
@@ -35,8 +45,7 @@ def compare(binary, count):
         rust.setdefault(key, {})[int(seed)] = (outcome == "win", int(turns))
     rows = []
     for ti, team in enumerate(TEAMS):
-        equipment = [Rune(s, ("hp", "attack", "speed"))
-                     for s in ("sharpness", "sharpness", "thorns", "thorns")]
+        equipment = [Rune(s, ("hp", "attack", "speed")) for s in LOADOUTS[loadout]]
         allies = tuple(equip_runes(CHARACTER_FACTORIES[name](), equipment).unit for name in team)
         for ei, encounter in enumerate(encounters):
             for profile in policy.TEST_PROFILES:
@@ -60,7 +69,7 @@ def compare(binary, count):
                                                           round(100 * upper, 2)],
                              "rust_mean_turns": round(mean(t for _, t in results.values()), 2),
                              "python_mean_turns": round(mean(t for _, t in py), 2)})
-    return {"scope": "Fixed Sharpness/Thorns loadouts; two four-enemy formations. Different RNGs.",
+    return {"scope": f"Fixed {loadout} loadout; two four-enemy formations. Different RNGs.",
             "interval_method": "Approximate independent-proportion Wilson difference interval",
             "rows": rows}
 
@@ -69,5 +78,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, default=ROOT / "reborn/target/release/examples/rating_probe")
     parser.add_argument("--seeds", type=int, default=100)
+    parser.add_argument("--loadout", choices=LOADOUTS, default="mixed")
     args = parser.parse_args()
-    print(json.dumps(compare(args.binary.resolve(), args.seeds), indent=2))
+    print(json.dumps(compare(args.binary.resolve(), args.seeds, args.loadout), indent=2))

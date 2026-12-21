@@ -155,6 +155,154 @@ mod tests {
     use super::*;
     use crate::{Enemy, Prepared};
 
+    #[test]
+    fn fixed_roll_team_ratings_match_python() {
+        use crate::{Rune, RuneSet, RuneStat};
+        let teams = [
+            [
+                Character::Soul,
+                Character::Dawn,
+                Character::Dylan,
+                Character::Luna,
+            ],
+            [
+                Character::Logan,
+                Character::Lily,
+                Character::Tsunade,
+                Character::Angel,
+            ],
+            [
+                Character::Aurora,
+                Character::Shade,
+                Character::Soul,
+                Character::Luna,
+            ],
+        ];
+        let enemies = [
+            [Enemy::Tiger, Enemy::Unicorn, Enemy::Goblin, Enemy::Slime],
+            [Enemy::Bear, Enemy::Unicorn, Enemy::Goblin, Enemy::Slime],
+        ];
+        let equipment: Vec<Vec<Rune>> = (0..4)
+            .map(|_| {
+                [
+                    RuneSet::Sharpness,
+                    RuneSet::Sharpness,
+                    RuneSet::Thorns,
+                    RuneSet::Thorns,
+                ]
+                .map(|set| Rune {
+                    set,
+                    stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed],
+                })
+                .to_vec()
+            })
+            .chain((0..4).map(|_| Vec::new()))
+            .collect();
+        let mut differences = Vec::new();
+        for line in include_str!("../parity/rating_team_cases.txt")
+            .lines()
+            .skip(1)
+        {
+            let f: Vec<_> = line.split_whitespace().collect();
+            let team = teams[f[0].parse::<usize>().unwrap()];
+            let enemy = enemies[f[1].parse::<usize>().unwrap()];
+            let profile = match f[2] {
+                "basic_focused" => RatingProfile::BasicFocused,
+                "skill_focused" => RatingProfile::SkillFocused,
+                "balanced" => RatingProfile::Balanced,
+                _ => panic!("unknown profile"),
+            };
+            let prep = Prepared::against_enemies(&team.map(|c| c.spec().unwrap()), &enemy, 500)
+                .unwrap()
+                .with_characters(&[
+                    team[0],
+                    team[1],
+                    team[2],
+                    team[3],
+                    Character::Generic,
+                    Character::Generic,
+                    Character::Generic,
+                    Character::Generic,
+                ])
+                .unwrap()
+                .with_runes(&equipment)
+                .unwrap()
+                .with_rating_profile(profile)
+                .unwrap();
+            let _guard = crate::tests::FixedRollGuard::new(f[3].parse().unwrap());
+            let result = crate::simulate(&prep, 0);
+            let outcome = match result.outcome {
+                crate::Outcome::AllyWin => "win",
+                crate::Outcome::EnemyWin => "loss",
+                _ => "limit",
+            };
+            if outcome != f[4] || result.turns != f[5].parse::<u32>().unwrap() {
+                differences.push(format!("{line} -> {outcome} {}", result.turns));
+            }
+        }
+        assert!(
+            differences.is_empty(),
+            "{} differences: {:?}",
+            differences.len(),
+            &differences[..differences.len().min(30)]
+        );
+    }
+
+    #[test]
+    fn fixed_roll_rating_cases_match_python() {
+        let mut differences = Vec::new();
+        for line in include_str!("../parity/rating_cases.txt").lines().skip(1) {
+            let fields: Vec<_> = line.split_whitespace().collect();
+            let character = match fields[0] {
+                "soul" => Character::Soul,
+                "dawn" => Character::Dawn,
+                "dylan" => Character::Dylan,
+                "luna" => Character::Luna,
+                "logan" => Character::Logan,
+                "lily" => Character::Lily,
+                "tsunade" => Character::Tsunade,
+                "angel" => Character::Angel,
+                "aurora" => Character::Aurora,
+                "shade" => Character::Shade,
+                _ => panic!("unknown character"),
+            };
+            let enemy = match fields[1] {
+                "monkey" => Enemy::Monkey,
+                "tiger" => Enemy::Tiger,
+                "bear" => Enemy::Bear,
+                _ => panic!("unknown enemy"),
+            };
+            let profile = match fields[2] {
+                "basic_focused" => RatingProfile::BasicFocused,
+                "skill_focused" => RatingProfile::SkillFocused,
+                "balanced" => RatingProfile::Balanced,
+                _ => panic!("unknown profile"),
+            };
+            let prep = Prepared::against_enemies(&[character.spec().unwrap()], &[enemy], 500)
+                .unwrap()
+                .with_characters(&[character, Character::Generic])
+                .unwrap()
+                .with_rating_profile(profile)
+                .unwrap();
+            let _guard = crate::tests::FixedRollGuard::new(fields[3].parse().unwrap());
+            let result = crate::simulate(&prep, 0);
+            let outcome = match result.outcome {
+                crate::Outcome::AllyWin => "win",
+                crate::Outcome::EnemyWin => "loss",
+                _ => "limit",
+            };
+            if outcome != fields[4] || result.turns != fields[5].parse::<u32>().unwrap() {
+                differences.push(format!("{line} -> {outcome} {}", result.turns));
+            }
+        }
+        assert!(
+            differences.is_empty(),
+            "{} differences: {:?}",
+            differences.len(),
+            &differences[..differences.len().min(30)]
+        );
+    }
+
     fn prepared(profile: RatingProfile) -> Prepared {
         let allies = [Character::Soul, Character::Dawn];
         let specs = allies.map(|c| c.spec().unwrap());

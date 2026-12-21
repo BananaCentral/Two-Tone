@@ -8,6 +8,24 @@ fn main() {
         .nth(1)
         .and_then(|s| s.parse::<u64>().ok())
         .unwrap_or(100);
+    let loadout = std::env::args().nth(2).unwrap_or_else(|| "mixed".into());
+    let sets = match loadout.as_str() {
+        "mixed" => [
+            RuneSet::Sharpness,
+            RuneSet::Sharpness,
+            RuneSet::Thorns,
+            RuneSet::Thorns,
+        ],
+        "stats_only" => [
+            RuneSet::Amplify,
+            RuneSet::Recycle,
+            RuneSet::Unity,
+            RuneSet::Thorns,
+        ],
+        "sharpness" => [RuneSet::Sharpness; 4],
+        "thorns" => [RuneSet::Thorns; 4],
+        _ => panic!("unknown loadout: {loadout}"),
+    };
     let teams = [
         [
             Character::Soul,
@@ -34,13 +52,7 @@ fn main() {
     ];
     let equipment: Vec<Vec<Rune>> = (0..4)
         .map(|_| {
-            [
-                RuneSet::Sharpness,
-                RuneSet::Sharpness,
-                RuneSet::Thorns,
-                RuneSet::Thorns,
-            ]
-            .map(|set| Rune {
+            sets.map(|set| Rune {
                 set,
                 stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed],
             })

@@ -31,6 +31,30 @@ pub(crate) struct WideTimeline {
     pub(crate) now: Rational,
 }
 impl WideTimeline {
+    pub(crate) fn advance_to_ready(&mut self, alive: &[bool; 8]) -> bool {
+        let due = self
+            .clocks
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| alive[*i])
+            .filter_map(|(_, c)| c.due.as_ref())
+            .min()
+            .cloned();
+        if let Some(due) = due {
+            if due > self.now {
+                self.now = due;
+            }
+            true
+        } else {
+            false
+        }
+    }
+    pub(crate) fn has_ready(&self, alive: &[bool; 8]) -> bool {
+        self.clocks
+            .iter()
+            .enumerate()
+            .any(|(i, c)| alive[i] && c.due.as_ref().is_some_and(|d| d <= &self.now))
+    }
     pub(crate) fn from_turns(speeds: &[u16], turns: &[u32; 8], n: u32, d: u16) -> Self {
         let now = Rational::new(n.into(), d.into());
         let clocks = speeds

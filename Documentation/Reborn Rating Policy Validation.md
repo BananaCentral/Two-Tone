@@ -79,6 +79,39 @@ cargo build --release --offline --manifest-path reborn/Cargo.toml --example rati
 python3 reborn/parity/compare_rating.py --seeds 1000
 ```
 
+## Follow-up investigation
+
+The rating scheduler now advances to the next ready instant before checking
+ultimates, then refreshes readiness before selecting an actor. Tiger's permanent
+Swift bonus and slows now combine additively against its unboosted speed.
+Fixed-roll fixtures compare outcomes and turn counts against the Python runner
+for 1,080 solo cases and 216 team cases. These fixtures exercise all ten kits,
+the three profiles and selected roll boundaries. They do not prove equality for
+all possible random sequences.
+
+After these fixes, the following distribution probes used 500 seeds per cell,
+three teams, two four-enemy encounters and three profiles. Values are mean
+Rust-minus-Python win-rate differences across the 18 cells.
+
+| Loadout | Difference |
+|---|---:|
+| Two Sharpness, two Thorns | +1.08 pp |
+| Four distinct sets | +0.78 pp |
+| Four Sharpness | +0.82 pp |
+| Four Thorns | +0.79 pp |
+
+The engines use different random generators. The residual differences remain
+unresolved, and the intervals reported by the probe are approximate per-cell
+intervals without multiple-comparison correction. A solo probe is also available
+to isolate individual kits from team and Rune interactions.
+
+```sh
+python3 reborn/parity/rating_cases.py --check
+cargo build --release --offline --manifest-path reborn/Cargo.toml --examples
+python3 reborn/parity/compare_rating.py --seeds 500 --loadout mixed
+python3 reborn/parity/compare_solo_rating.py --seeds 500
+```
+
 ## Remaining integration
 
 1. Investigate the remaining distribution gaps with targeted combat and policy
