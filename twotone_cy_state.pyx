@@ -328,6 +328,25 @@ cdef class NativeEffectSet:
         return equal if op == 2 else not equal
 
 
+cdef class _DamageAmounts:
+    cdef long long applied, absorbed
+
+    cdef object mapping(self):
+        return {"applied": self.applied, "shield_absorbed": self.absorbed}
+
+
+cdef object _damage_amount(object applied, object absorbed):
+    cdef _DamageAmounts result
+    if (type(applied) is int and type(absorbed) is int
+            and -1152921504606846976 <= applied <= 1152921504606846976
+            and -1152921504606846976 <= absorbed <= 1152921504606846976):
+        result = _DamageAmounts.__new__(_DamageAmounts)
+        result.applied = applied
+        result.absorbed = absorbed
+        return result
+    return {"applied": applied, "shield_absorbed": absorbed}
+
+
 cdef class _CompactEvent:
     """Store compact event fields until a consumer requests a dictionary."""
     cdef object event_id, event_type, mechanic_id, actor_id, target_id
@@ -335,10 +354,12 @@ cdef class _CompactEvent:
 
     cdef object mapping(self):
         if self._mapping is None:
+            amount = ((<_DamageAmounts>self.amount).mapping()
+                      if type(self.amount) is _DamageAmounts else self.amount)
             self._mapping = {"event_id": self.event_id, "event_type": self.event_type,
                              "mechanic_id": self.mechanic_id, "actor_id": self.actor_id,
                              "target_id": self.target_id, "tags": self.tags,
-                             "amount": self.amount, "caused_by": self.caused_by}
+                             "amount": amount, "caused_by": self.caused_by}
         return self._mapping
 
 
@@ -381,6 +402,19 @@ cdef class NativeEventLog:
     def __iter__(self):
         for i in range(len(self._records)):
             yield self[i]
+
+
+cdef object _emit_compact_damage(object battle, object mechanic_id, object actor_id,
+                                 object target_id, object tags, object applied,
+                                 object absorbed, object action_id):
+    cdef object ids, event_id
+    cdef NativeEventLog log = <NativeEventLog>battle._event_log
+    battle.sequence += 1
+    ids = engine._EVENT_IDS
+    event_id = ids[battle.sequence] if battle.sequence < len(ids) else f"evt_{battle.sequence:05d}"
+    log.append_record(event_id, "health.damage", mechanic_id, actor_id, target_id,
+                      tags, _damage_amount(applied, absorbed), [action_id])
+    return event_id
 
 
 cdef class NativeRandom:
@@ -3686,7 +3720,15 @@ def attack_fast(battle, actor, target_ids, damage_type, multiplier_quarters, *, 
                     knockout = "unit.removed"
             else:
                 knockout = None
-        damage_event_id = _emit_native(battle, "health.damage", mechanic_id, typed_unit.unit_id, target.spec.unit_id,
+        damage_event_id = (
+            _emit_compact_damage(
+                battle, mechanic_id, typed_unit.unit_id, target.spec.unit_id,
+                ["domain.health", "effect.damage", f"damage.{damage_type}", "metric.hp_loss",
+                 f"target.{target.spec.side}", *(["effect.critical"] if critical else []), *context_tags],
+                applied, final_damage - remaining_damage, action_id)
+            if (_standard_battle(battle) and battle.minimal_events and battle.compact_events
+                and type(battle._event_log) is NativeEventLog)
+            else _emit_native(battle, "health.damage", mechanic_id, typed_unit.unit_id, target.spec.unit_id,
                    ["domain.health", "effect.damage", f"damage.{damage_type}",
                     "metric.hp_loss", f"target.{target.spec.side}",
                     *(["effect.critical"] if critical else []), *context_tags],
@@ -3722,7 +3764,7 @@ def attack_fast(battle, actor, target_ids, damage_type, multiplier_quarters, *, 
                                   "after": target.current_hp}), caused_by=[action_id],
                    damage_type=damage_type, target_shape=target_shape,
                    damage_distribution=distribution,
-                   multiplier_quarters=multiplier_quarters)
+                   multiplier_quarters=multiplier_quarters))
         source_damage_events.append(damage_event_id)
         if target.reflect_effects or final_damage > remaining_damage:
             reflect_hits.append((target, damage_event_id, applied, final_damage - remaining_damage))

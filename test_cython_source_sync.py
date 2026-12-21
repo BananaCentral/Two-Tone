@@ -35,6 +35,9 @@ class RestoreReferenceNames(ast.NodeTransformer):
 
     def visit_IfExp(self, node):
         if (isinstance(node.body, ast.Call) and isinstance(node.body.func, ast.Name)
+                and node.body.func.id == "_emit_compact_damage"):
+            return self.visit(node.orelse)
+        if (isinstance(node.body, ast.Call) and isinstance(node.body.func, ast.Name)
                 and node.body.func.id == "_resolve_hit_native"):
             return self.generic_visit(ast.IfExp(
                 test=ast.BoolOp(op=ast.And(), values=[
@@ -76,6 +79,10 @@ class RestoreReferenceNames(ast.NodeTransformer):
         return self.generic_visit(node)
 
     def visit_Call(self, node):
+        if isinstance(node.func, ast.Name) and node.func.id == "_damage_amount":
+            return self.generic_visit(ast.Dict(
+                keys=[ast.Constant(value="applied"), ast.Constant(value="shield_absorbed")],
+                values=node.args))
         if (isinstance(node.func, ast.Name) and node.func.id in {"_map_at", "_map_get"}
                 and len(node.args) == 2):
             mapping, key = node.args
