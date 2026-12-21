@@ -30,6 +30,20 @@ class RestoreReferenceNames(ast.NodeTransformer):
         assert node.func.id.endswith("_fast")
 
     def visit_Attribute(self, node):
+        cached = {
+            "base_hp": ("stats", "hp"), "base_attack": ("stats", "attack"),
+            "base_speed": ("stats", "speed"),
+            "physical_defense": ("stats", "physical_defense"),
+            "magical_defense": ("stats", "magical_defense"),
+            "base_critical_chance": ("stats", "critical_chance"),
+            "unit_id": ("unit_id",), "side": ("side",), "character": ("character",),
+        }
+        if (isinstance(node.value, ast.Name) and node.value.id == "typed_unit"
+                and node.attr in cached):
+            value = ast.Attribute(value=node.value, attr="spec", ctx=ast.Load())
+            for attr in cached[node.attr]:
+                value = ast.Attribute(value=value, attr=attr, ctx=ast.Load())
+            return self.visit(value)
         if isinstance(node.value, ast.Name) and node.value.id in {"engine", "rune_module", "enemy_module"}:
             return ast.copy_location(ast.Name(id=node.attr, ctx=node.ctx), node)
         return self.generic_visit(node)

@@ -39,6 +39,36 @@ print(digest.hexdigest())
 
 
 class CythonParityTests(unittest.TestCase):
+    def test_native_spec_cache_tracks_replacements(self):
+        directory = build_directory()
+        if not (directory / "ready").exists():
+            self.skipTest("Cython build not available")
+        probe = r"""
+import sys
+from dataclasses import replace
+sys.path.insert(0, sys.argv[1])
+import two_tone as t
+from _twotone_cy_state import FastUnitState
+spec = t.dylan_spec()
+unit = FastUnitState(spec, spec.stats.hp, 40)
+for stats in (replace(spec.stats, hp=450, attack=93, speed=8,
+                      physical_defense=-15, magical_defense=32),
+              replace(spec.stats, attack=12.5), spec.stats):
+    updated = replace(spec, stats=stats, unit_id="changed")
+    unit.spec = updated
+    assert unit.spec is updated
+    assert (unit.unit_id, unit.side, unit.character) == (
+        updated.unit_id, updated.side, updated.character)
+    assert (unit.base_hp, unit.base_attack, unit.base_speed,
+            unit.physical_defense, unit.magical_defense, unit.base_critical_chance) == (
+        stats.hp, stats.attack, stats.speed, stats.physical_defense,
+        stats.magical_defense, stats.critical_chance)
+    assert unit.effective_attack == stats.attack
+    assert unit.effective_defenses == (stats.physical_defense, stats.magical_defense)
+"""
+        subprocess.run([sys.executable, "-c", probe, str(directory / "lib")],
+                       cwd=ROOT, check=True)
+
     def test_compact_native_loop_does_not_dispatch_battle_methods(self):
         directory = build_directory()
         if not (directory / "ready").exists():
