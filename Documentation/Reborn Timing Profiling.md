@@ -42,3 +42,31 @@ Compare multiple alternating trials on the same machine. The first two commands 
 ## Verification
 
 Debug and release tests and Clippy pass. Tests cover wide arithmetic fallback, exact ratios, timing behavior, and per-seed agreement between fixed and exact scheduling. Full roster and legacy parity remain outstanding.
+
+## Second optimization pass
+
+The scheduler now reduces sums using the common denominator's shared factor, compares cross products directly when they fit, and skips progress synchronization when a scheduled future turn reaches exactly one turn of progress. Checked wide arithmetic remains available when narrow operations cannot be used.
+
+### Results
+
+Five alternating release trials, 20,000 synthetic battles per trial. The baseline is commit `71fc72d`. Timings exclude compilation and preparation.
+
+| Fixture | Workers | Baseline median | Updated median | Speedup |
+|---|---:|---:|---:|---:|
+| Timing effects | 1 | 1.745 s | 0.598 s | 2.92× |
+| Timing effects | 4 | 1.517 s | 0.629 s | 2.41× |
+| Fixed fixture, forced exact timeline | 1 | 1.350 s | 0.556 s | 2.43× |
+
+Host load varied substantially. The medians describe these synthetic runs. No full-roster speedup is established.
+
+For the single-worker timing fixture, baseline trials were 1.745, 2.206, 1.105, 1.175 and 2.742 seconds. Updated trials were 0.726, 0.678, 0.598, 0.474 and 0.366 seconds.
+
+For four workers, baseline trials were 1.269, 0.922, 1.517, 3.051 and 2.316 seconds. Updated trials were 0.372, 0.528, 2.518, 0.984 and 0.629 seconds.
+
+### Correctness
+
+- A local cross-version comparison matched complete traces for 1,600 battles across 16 synthetic configurations.
+- Both benchmark versions produced 9,021 ally wins, 9 limits, zero timing errors and 1,088,362 turns for the timing fixture.
+- Debug and release tests and Clippy pass. Tests include rational arithmetic against a wide reference and multiple turns made ready by an advance.
+
+The next useful measurement is with real character kits. Further tuning of this synthetic fixture has diminishing value until those kits are available.

@@ -44,30 +44,56 @@ impl Ratio {
         Some((i64::try_from(self.n).ok()?, i64::try_from(self.d).ok()?))
     }
     fn add(self, other: Self) -> Option<Self> {
+        if self.n == 0 {
+            return Some(other);
+        }
+        if other.n == 0 {
+            return Some(self);
+        }
         if let (Some((n, d)), Some((m, e))) = (self.small(), other.small()) {
+            // For reduced inputs, any remaining common factor divides gcd(d, e).
             let g = gcd64(d as u64, e as u64) as i64;
             let a = e / g;
             let b = d / g;
-            if let Some((num, den)) = n
+            if let Some(num) = n
                 .checked_mul(a)
                 .and_then(|x| m.checked_mul(b).and_then(|y| x.checked_add(y)))
-                .zip(d.checked_mul(a))
             {
-                return Self::new(i128::from(num), i128::from(den));
+                let reduce = if g == 1 {
+                    1
+                } else {
+                    gcd64(num.unsigned_abs(), g as u64) as i64
+                };
+                if let Some(den) = b.checked_mul(e / reduce) {
+                    return Some(Self {
+                        n: i128::from(num / reduce),
+                        d: i128::from(den),
+                    });
+                }
             }
         }
         let g = gcd(self.d as u128, other.d as u128) as i128;
-        let a = other.d / g;
-        let b = self.d / g;
-        Self::new(
-            self.n
-                .checked_mul(a)?
-                .checked_add(other.n.checked_mul(b)?)?,
-            self.d.checked_mul(a)?,
-        )
+        let num = self
+            .n
+            .checked_mul(other.d / g)?
+            .checked_add(other.n.checked_mul(self.d / g)?)?;
+        let reduce = if g == 1 {
+            1
+        } else {
+            gcd(num.unsigned_abs(), g as u128) as i128
+        };
+        let n = num / reduce;
+        if n == i128::MIN {
+            return None;
+        }
+        Some(Self {
+            n,
+            d: (self.d / g).checked_mul(other.d / reduce)?,
+        })
     }
     fn sub(self, other: Self) -> Option<Self> {
-        self.add(Self::new(other.n.checked_neg()?, other.d)?)
+        let n = other.n.checked_neg()?;
+        self.add(Self { n, d: other.d })
     }
     fn scale(self, n: i128) -> Option<Self> {
         if let (Some((num, den)), Ok(factor)) = (self.small(), i64::try_from(n)) {
@@ -93,11 +119,21 @@ impl Ratio {
         Self::new(self.n / g, self.d.checked_mul(i128::from(n) / g)?)
     }
     fn cmp(self, other: Self) -> Option<Ordering> {
+        if self.d == other.d {
+            return Some(self.n.cmp(&other.n));
+        }
+        let signs = self.n.signum().cmp(&other.n.signum());
+        if signs != Ordering::Equal {
+            return Some(signs);
+        }
+        // Cross products usually fit. Avoid a GCD unless they overflow.
         if let (Some((n, d)), Some((m, e))) = (self.small(), other.small()) {
-            let g = gcd64(d as u64, e as u64) as i64;
-            if let Some((a, b)) = n.checked_mul(e / g).zip(m.checked_mul(d / g)) {
+            if let Some((a, b)) = n.checked_mul(e).zip(m.checked_mul(d)) {
                 return Some(a.cmp(&b));
             }
+        }
+        if let Some((a, b)) = self.n.checked_mul(other.d).zip(other.n.checked_mul(self.d)) {
+            return Some(a.cmp(&b));
         }
         let g = gcd(self.d as u128, other.d as u128) as i128;
         Some(
@@ -126,7 +162,7 @@ struct Clock {
 }
 impl Clock {
     fn update_due(&mut self) -> Option<()> {
-        self.due = if self.progress.cmp(Ratio::ONE)? != Ordering::Less {
+        self.due = if self.progress.n >= self.progress.d {
             Some(self.at)
         } else if self.speed == 0 {
             None
@@ -139,6 +175,9 @@ impl Clock {
         Some(())
     }
     fn sync(&mut self, now: Ratio) -> Option<()> {
+        if now == self.at {
+            return Some(());
+        }
         self.progress = self
             .progress
             .add(now.sub(self.at)?.scale(i128::from(self.speed))?)?;
@@ -197,9 +236,16 @@ impl Timeline {
             return Some(None);
         };
         self.now = due;
-        self.clocks[i].sync(due)?;
-        self.clocks[i].progress = self.clocks[i].progress.sub(Ratio::ONE)?;
-        self.clocks[i].update_due()?;
+        let clock = &mut self.clocks[i];
+        if due == clock.at {
+            // An advance may have made multiple turns ready at the same instant.
+            clock.progress = clock.progress.sub(Ratio::ONE)?;
+        } else {
+            // A future due time is the exact instant progress reaches one.
+            clock.at = due;
+            clock.progress = Ratio::ZERO;
+        }
+        clock.update_due()?;
         Some(Some(i))
     }
     pub(crate) fn change_speed(&mut self, i: usize, speed: u32) -> Option<()> {
@@ -244,6 +290,19 @@ mod tests {
         t.adjust(0, 400).unwrap();
         assert_eq!(t.take_next(&alive()), Some(Some(0)));
     }
+    #[test]
+    fn multiple_advanced_turns_keep_the_remainder() {
+        let mut t = Timeline::from_turns(&[20, 10], &[0; 8], Ratio::ZERO).unwrap();
+        t.adjust(1, 850).unwrap();
+        assert_eq!(t.take_next(&alive()), Some(Some(1)));
+        assert_eq!(t.now, Ratio::ZERO);
+        assert_eq!(t.take_next(&alive()), Some(Some(1)));
+        assert_eq!(t.now, Ratio::ZERO);
+        assert_eq!(t.clocks[1].progress, Ratio::new(1, 8).unwrap());
+        assert_eq!(t.take_next(&alive()), Some(Some(0)));
+        assert_eq!(t.now, Ratio::new(1, 20).unwrap());
+    }
+
     #[test]
     fn narrow_arithmetic_matches_wide_reference() {
         fn reference(n: i128, d: i128) -> Ratio {
