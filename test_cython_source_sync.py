@@ -66,6 +66,18 @@ class RestoreReferenceNames(ast.NodeTransformer):
         return self.generic_visit(node)
 
     def visit_Call(self, node):
+        fields = {
+            "_slow_record": ("source_id", "mechanic_id", "percent", "remaining_turns"),
+            "_bleed_record": ("source_id", "instance_id"),
+            "_pact_record": ("remaining_turns", "applied_turn", "instance_id"),
+            "_glow_record": ("stacks", "remaining_turns", "instance_id"),
+            "_amplification_record": ("source_id", "percent", "instance_id"),
+        }
+        if isinstance(node.func, ast.Name) and node.func.id in fields:
+            keys = fields[node.func.id]
+            assert len(keys) == len(node.args)
+            return self.generic_visit(ast.Dict(
+                keys=[ast.Constant(value=key) for key in keys], values=node.args))
         if (isinstance(node.func, ast.Name) and node.func.id in {"_randint", "_choice"}
                 and node.args):
             replacement = ast.Call(

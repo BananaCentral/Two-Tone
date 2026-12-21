@@ -39,6 +39,37 @@ print(digest.hexdigest())
 
 
 class CythonParityTests(unittest.TestCase):
+    def test_native_effect_fields_preserve_snapshots_and_mutations(self):
+        directory = build_directory()
+        if not (directory / "ready").exists():
+            self.skipTest("Cython build not available")
+        probe = r"""
+import sys
+sys.path.insert(0, sys.argv[1])
+import two_tone as t
+from enemy_controller import Phase1Battle, phase1_enemies
+b = Phase1Battle([t.logan_spec(), t.aurora_spec()], phase1_enemies(["monkey"]),
+                 seed=9, compact_events=True, minimal_events=True)
+target = b.units["monkey_1"]
+b.apply_slow("monkey_1", 25, 2, "aurora", "test.slow")
+b.apply_bleed("monkey_1", "logan")
+b._empower_blood_pact(b.units["logan"])
+b._radiant_glow(b.units["aurora"])
+assert target.slows[0].copy() == {
+    "source_id": "aurora", "mechanic_id": "test.slow",
+    "percent": 25, "remaining_turns": 2}
+assert target.bleed_stacks[0].copy()["source_id"] == "logan"
+assert target.radiant_glow["aurora"].copy()["stacks"] == 1
+assert b.units["aurora"].blood_pact_boosts["logan"].copy()["remaining_turns"] > 0
+assert not isinstance(target.slows[0], dict)
+target.slows[0]["remaining_turns"] = 1.5
+b._end_slow(target)
+assert target.slows[0]["remaining_turns"] == 0.5
+assert b.state()["units"]
+"""
+        subprocess.run([sys.executable, "-c", probe, str(directory / "lib")],
+                       cwd=ROOT, check=True)
+
     def test_compact_event_log_materializes_as_mutable_list(self):
         directory = build_directory()
         if not (directory / "ready").exists():

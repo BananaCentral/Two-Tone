@@ -1309,6 +1309,109 @@ def rune_progress_fast(battle, actor, target, name, percent, sign):
     return event
 
 
+cdef class _EffectFields:
+    """Compact fields with dictionary-compatible access for state snapshots."""
+    cdef public object source_id, mechanic_id, instance_id, percent
+    cdef long long _remaining, _applied, _stacks
+    cdef tuple _keys
+    cdef object _mapping
+
+    def copy(self):
+        if self._mapping is not None:
+            return self._mapping.copy()
+        return {key: self[key] for key in self._keys}
+
+    def __getitem__(self, key):
+        if self._mapping is not None:
+            return self._mapping[key]
+        if key == "remaining_turns" and key in self._keys:
+            return self._remaining
+        if key == "applied_turn" and key in self._keys:
+            return self._applied
+        if key == "stacks" and key in self._keys:
+            return self._stacks
+        if key in self._keys:
+            return getattr(self, key)
+        raise KeyError(key)
+
+    def __setitem__(self, key, value):
+        if self._mapping is not None:
+            self._mapping[key] = value
+        elif key == "remaining_turns" and key in self._keys and _field_integer(value):
+            self._remaining = value
+        else:
+            # Preserve dictionary behavior for uncommon external mutations.
+            self._mapping = self.copy()
+            self._mapping[key] = value
+
+    def __richcmp__(self, other, int op):
+        if op != 2 and op != 3:
+            return NotImplemented
+        if isinstance(other, _EffectFields):
+            other = (<_EffectFields>other).copy()
+        equal = self.copy() == other
+        return equal if op == 2 else not equal
+
+
+cdef inline bint _field_integer(object value):
+    return type(value) is int and -1152921504606846976 <= value <= 1152921504606846976
+
+
+cdef inline void _decrement_effect(object effect) except *:
+    cdef _EffectFields fields
+    if type(effect) is _EffectFields:
+        fields = <_EffectFields>effect
+        if fields._mapping is None and fields._remaining > -1152921504606846976:
+            fields._remaining -= 1
+            return
+    effect["remaining_turns"] -= 1
+
+
+cdef object _slow_record(object source, object mechanic, object percent, object turns):
+    cdef _EffectFields record
+    if not _field_integer(turns):
+        return {"source_id": source, "mechanic_id": mechanic, "percent": percent, "remaining_turns": turns}
+    record = _EffectFields.__new__(_EffectFields)
+    record._keys = ("source_id", "mechanic_id", "percent", "remaining_turns")
+    record.source_id, record.mechanic_id, record.percent = source, mechanic, percent
+    record._remaining = turns
+    return record
+
+
+cdef object _bleed_record(object source, object instance):
+    cdef _EffectFields record = _EffectFields.__new__(_EffectFields)
+    record._keys = ("source_id", "instance_id")
+    record.source_id, record.instance_id = source, instance
+    return record
+
+
+cdef object _pact_record(object turns, object applied, object instance):
+    cdef _EffectFields record
+    if not _field_integer(turns) or not _field_integer(applied):
+        return {"remaining_turns": turns, "applied_turn": applied, "instance_id": instance}
+    record = _EffectFields.__new__(_EffectFields)
+    record._keys = ("remaining_turns", "applied_turn", "instance_id")
+    record._remaining, record._applied, record.instance_id = turns, applied, instance
+    return record
+
+
+cdef object _glow_record(object stacks, object turns, object instance):
+    cdef _EffectFields record
+    if not _field_integer(stacks) or not _field_integer(turns):
+        return {"stacks": stacks, "remaining_turns": turns, "instance_id": instance}
+    record = _EffectFields.__new__(_EffectFields)
+    record._keys = ("stacks", "remaining_turns", "instance_id")
+    record._stacks, record._remaining, record.instance_id = stacks, turns, instance
+    return record
+
+
+cdef object _amplification_record(object source, object percent, object instance):
+    cdef _EffectFields record = _EffectFields.__new__(_EffectFields)
+    record._keys = ("source_id", "percent", "instance_id")
+    record.source_id, record.percent, record.instance_id = source, percent, instance
+    return record
+
+
 cdef class _NativeEffect:
     """Base for native combat effects with dataclass-compatible equality."""
     def record(self):
@@ -2206,7 +2309,7 @@ def tick_blood_pact_fast(battle, value):
     for source, boost in list(unit.blood_pact_boosts.items()):
         if boost["applied_turn"] == battle.turn_counter:
             continue
-        boost["remaining_turns"] -= 1
+        _decrement_effect(boost)
         if not boost["remaining_turns"]:
             del unit.blood_pact_boosts[source]
             _emit_native(battle, "status.expired", "logan.blood_pact.empowered", source,
@@ -2244,7 +2347,7 @@ def end_slow_fast(battle, value):
         return False
     unit = <FastUnitState>value
     for effect in list(unit.slows):
-        effect["remaining_turns"] -= 1
+        _decrement_effect(effect)
         _emit_native(battle, "status.ticked", effect["mechanic_id"], effect["source_id"],
                    unit.spec.unit_id, ["domain.status", "effect.debuff", "effect.slow"],
                    amount={"remaining": effect["remaining_turns"], "unit": "target_turns"})
@@ -2335,7 +2438,7 @@ def tick_radiant_glow_fast(battle, value):
             _dispatch_extra__siphon(battle, source, lost, tick)
         if not target.alive:
             break
-        glow["remaining_turns"] -= 1
+        _decrement_effect(glow)
         if glow["remaining_turns"] == 0:
             del target.radiant_glow[source_id]
             _emit_native(battle, "status.expired", "aurora.radiant_glow", source_id, target.spec.unit_id,
@@ -2846,8 +2949,7 @@ def radiant_glow_fast(battle, actor):
                               duration={"value": tuning["glow_turns"], "unit": "target_turns",
                                         "tick_at": "turn_start", "remaining": tuning["glow_turns"]},
                               caused_by=[action])
-        target.radiant_glow[uid] = {"stacks": stacks, "remaining_turns": tuning["glow_turns"],
-                                    "instance_id": instance}
+        target.radiant_glow[uid] = _glow_record(stacks, tuning["glow_turns"], instance)
     _dispatch_change_energy(battle, typed_unit, 20, "aurora.radiant_glow")
 
 
@@ -2879,8 +2981,7 @@ def transfer_radiant_glow_fast(battle, target):
                               amount={"from": typed_unit.unit_id, "transferred_stacks": transferred,
                                       "stacks": stacks, "remaining_turns": remaining},
                               caused_by=[glow["instance_id"]])
-        recipient.radiant_glow[source_id] = {"stacks": stacks, "remaining_turns": remaining,
-                                               "instance_id": instance}
+        recipient.radiant_glow[source_id] = _glow_record(stacks, remaining, instance)
 
 
 def prismatic_field_fast(battle, actor):
@@ -3536,11 +3637,8 @@ def empower_blood_pact_fast(battle, actor):
         source = typed_unit.unit_id
         existing = ally.blood_pact_boosts.get(source)
         instance = existing["instance_id"] if existing else f"evt_{battle.sequence + 1:05d}"
-        ally.blood_pact_boosts[source] = {
-            "remaining_turns": tuning["siphon_turns"],
-            "applied_turn": battle.turn_counter if battle.active_actor_id == uid else -1,
-            "instance_id": instance,
-        }
+        ally.blood_pact_boosts[source] = _pact_record(
+            tuning["siphon_turns"], battle.turn_counter if battle.active_actor_id == uid else -1, instance)
         _emit_native(battle, "status.refreshed" if existing else "status.applied",
                    "logan.blood_pact.empowered", source, uid,
                    ["domain.status", "effect.buff", "effect.siphon"],
@@ -3680,7 +3778,7 @@ def lily_amplify_fast(battle, actor, cause):
                            amount={"percent": 25, "damage_type": "magical", "uses": 1},
                            caused_by=[cause])
         ally.next_magical_amplification_sources.append(
-            {"source_id": typed_unit.unit_id, "percent": 25, "instance_id": event})
+            _amplification_record(typed_unit.unit_id, 25, event))
 
 
 def apply_stun_fast(battle, target_id, turns, source_id, *, caused_by=None):
@@ -3875,7 +3973,7 @@ def apply_bleed_fast(battle, target_id, source_id, *, maximum_stacks=10):
                           ["domain.status", "effect.dot"],
                           amount={"percent": 2, "stacks": before + 1},
                           state_change={"field": "bleed_stacks", "before": before, "after": before + 1})
-    typed_unit.bleed_stacks.append({"source_id": source_id, "instance_id": instance})
+    typed_unit.bleed_stacks.append(_bleed_record(source_id, instance))
     return True
 
 
@@ -3967,8 +4065,7 @@ def apply_slow_fast(battle, target_id, percent, turns, source_id, mechanic_id, *
         return
     typed_unit.slows = [e for e in typed_unit.slows
                     if (e["source_id"], e["mechanic_id"]) != (source_id, mechanic_id)]
-    typed_unit.slows.append({"source_id": source_id, "mechanic_id": mechanic_id,
-                         "percent": percent, "remaining_turns": turns})
+    typed_unit.slows.append(_slow_record(source_id, mechanic_id, percent, turns))
     _emit_native(battle, "status.applied", mechanic_id, source_id, target_id,
                ["domain.status", "effect.debuff", "effect.slow"],
                amount={"percent": percent}, duration={"value": turns, "unit": "target_turns",
@@ -4178,7 +4275,7 @@ def apply_basic_amplification_fast(battle, target_id, percent, source_id, *, mec
                       "after": typed_unit.next_basic_amplification_percent},
         caused_by=caused_by)
     typed_unit.basic_amplification_sources.append(
-        {"source_id": source_id, "percent": percent, "instance_id": effect_id})
+        _amplification_record(source_id, percent, effect_id))
 
 
 def remove_source_taunts_fast(battle, source):
