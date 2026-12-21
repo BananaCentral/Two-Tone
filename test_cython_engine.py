@@ -39,6 +39,38 @@ print(digest.hexdigest())
 
 
 class CythonParityTests(unittest.TestCase):
+    def test_compact_event_log_materializes_as_mutable_list(self):
+        directory = build_directory()
+        if not (directory / "ready").exists():
+            self.skipTest("Cython build not available")
+        probe = r"""
+import sys
+sys.path.insert(0, sys.argv[1])
+import two_tone as t
+from enemy_controller import Phase1Battle, phase1_enemies
+from rating_runner import TEST_PROFILES
+from _twotone_cy_state import NativeEventLog, run_compact_battle_loop
+b = Phase1Battle([t.dylan_spec()], phase1_enemies(["monkey"]), seed=5,
+                 compact_events=True, minimal_events=True)
+from _twotone_cy_state import NativeRandom
+b.action_rng, b.target_rng, b.tie_rng = (NativeRandom(i) for i in (1, 2, 3))
+run_compact_battle_loop(b, TEST_PROFILES["balanced"], 100, "highest_attack")
+log = b._event_log
+assert isinstance(log, NativeEventLog)
+assert len(log) > 0
+entries = log[:]
+assert any(e["event_type"] == "health.damage" for e in entries)
+events = b.events
+assert type(events) is list and events == entries
+assert b.events is events
+index = next(i for i, e in enumerate(events) if e["event_type"] == "health.damage")
+events[index]["amount"]["test"] = 1
+assert b._event_log[index]["amount"]["test"] == 1
+assert log[index]["amount"]["test"] == 1
+"""
+        subprocess.run([sys.executable, "-c", probe, str(directory / "lib")],
+                       cwd=ROOT, check=True)
+
     def test_native_random_matches_python_stream(self):
         directory = build_directory()
         if not (directory / "ready").exists():

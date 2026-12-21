@@ -566,6 +566,17 @@ class _BattleCore:
     minimal_events = False
     _fast_state = False
 
+    @property
+    def events(self) -> list[dict[str, Any]]:
+        """Expose the usual mutable list, materializing compact records on demand."""
+        if _cy_state and isinstance(self._event_log, _cy_state.NativeEventLog):
+            self._event_log = list(self._event_log)
+        return self._event_log
+
+    @events.setter
+    def events(self, value):
+        self._event_log = value
+
     def __init__(self, allies: Iterable[UnitSpec], enemies: Iterable[UnitSpec]):
         if not hasattr(self, "critical_rng"):
             self.critical_rng = random.Random(0)
@@ -626,7 +637,8 @@ class _BattleCore:
             self.units[uid] for uid in self.formation["ally"]
             if self.units[uid].spec.character == "shade"
             and "shade.shadow_cast" not in self.units[uid].spec.disabled_mechanics)
-        self.events: list[dict[str, Any]] = []
+        self._event_log = (_cy_state.NativeEventLog()
+                           if self._fast_state and _cy_state else [])
         self.sequence = 0
         self.elapsed_cycles = Fraction(0)
         self.active_actor_id: str | None = None
@@ -675,7 +687,7 @@ class _BattleCore:
         self.sequence += 1
         event_id = (_EVENT_IDS[self.sequence] if self.sequence < len(_EVENT_IDS)
                     else f"evt_{self.sequence:05d}")
-        self.events.append(_OMITTED_EVENT)
+        self._event_log.append(_OMITTED_EVENT)
         return event_id
 
     def _emit(self, event_type: str, mechanic_id: str, actor_id: str | None,
@@ -703,7 +715,7 @@ class _BattleCore:
                      "mechanic_id": mechanic_id, "actor_id": actor_id,
                      "target_id": target_id, "tags": tags,
                      "amount": amount or {}, "caused_by": caused_by or []}
-            self.events.append(event)
+            self._event_log.append(event)
             return event_id
         cycle_number = (cycle_number if cycle_number is not None else
                         self.elapsed_cycles.numerator // self.elapsed_cycles.denominator + 1)
@@ -731,7 +743,7 @@ class _BattleCore:
             "rotation_value": ({"numerator": rotation.numerator,
                                 "denominator": rotation.denominator} if rotation else None),
         }
-        self.events.append(event)
+        self._event_log.append(event)
         return event_id
 
     def state(self) -> dict[str, Any]:
@@ -1270,7 +1282,7 @@ class _BattleCore:
         def event_by_id(uid):
             try:
                 index = int(uid.removeprefix("evt_")) - 1
-                event = self.events[index] if 0 <= index < len(self.events) else None
+                event = self._event_log[index] if 0 <= index < len(self._event_log) else None
                 return event if event and event["event_id"] == uid else None
             except (ValueError, TypeError, AttributeError):
                 return None
@@ -1290,7 +1302,7 @@ class _BattleCore:
             raise ValueError("Echo requires damage from a resolved attack")
         action_id = action["event_id"]
         action_index = int(action_id.removeprefix("evt_")) - 1
-        all_hits = {event["event_id"] for event in self.events[action_index + 1:]
+        all_hits = {event["event_id"] for event in self._event_log[action_index + 1:]
                     if event["event_type"] == "health.damage"
                     and event["caused_by"] == [action_id]
                     and event["target_id"] in self.units

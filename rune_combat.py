@@ -129,7 +129,7 @@ class RuneCombatMixin:
         # Resolve the action first, including its normal resource costs and gains.
         if self._fast_state and _cy_state and isinstance(self.units.get(actor_id), _cy_state.FastUnitState):
             return _cy_state.rune_act_fast(self, actor_id, action, target_id)
-        first_event = len(self.events)
+        first_event = len(self._event_log)
         result = super().act(actor_id, action, target_id)
         actor = self.units[actor_id]
         if action not in ETERNAL_SUN_ACTIONS or not actor.spec.rune_set_strengths:
@@ -140,7 +140,7 @@ class RuneCombatMixin:
         eternal_sun = self._rune_ready(actor, "eternal_sun")
         if not amplify and not eternal_sun:
             return result
-        cause = next((e["event_id"] for e in self.events[first_event:]
+        cause = next((e["event_id"] for e in self._event_log[first_event:]
                       if e["event_type"] == "action.resolved"
                       and e["actor_id"] == actor_id), None)
         if amplify:
@@ -192,11 +192,11 @@ class RuneCombatMixin:
         if not actor.spec.rune_set_strengths and not self.amplify_pending.get(actor.spec.unit_id, 0):
             return super()._basic(actor, target_id, caused_by=caused_by)
         stacks = self.amplify_pending.get(actor.spec.unit_id, 0)
-        start = len(self.events)
+        start = len(self._event_log)
         result = super()._basic(actor, target_id, caused_by=caused_by)
         if actor.alive and self._rune_ready(actor, "thorns"):
             from two_tone import round_ratio
-            cause = next((e["event_id"] for e in self.events[start:]
+            cause = next((e["event_id"] for e in self._event_log[start:]
                           if e["event_type"] == "action.resolved"
                           and e["actor_id"] == actor.spec.unit_id
                           and e["mechanic_id"].endswith(".basic_attack")), None)
@@ -210,7 +210,7 @@ class RuneCombatMixin:
                           and e["actor_id"] == actor.spec.unit_id
                           and e["mechanic_id"].endswith(".basic_attack")
                           and e["amount"]["applied"] + e["amount"].get("shield_absorbed", 0) > 0
-                          for e in self.events[start:]):
+                          for e in self._event_log[start:]):
             self.amplify_pending.pop(actor.spec.unit_id, None)
             self._rune_cooldown(actor, "amplify")
         elif stacks and actor.alive:

@@ -12,6 +12,61 @@ cdef object rune_module = None
 cdef object enemy_module = None
 
 
+cdef class _CompactEvent:
+    """Store compact event fields until a consumer requests a dictionary."""
+    cdef object event_id, event_type, mechanic_id, actor_id, target_id
+    cdef object tags, amount, caused_by, _mapping
+
+    cdef object mapping(self):
+        if self._mapping is None:
+            self._mapping = {"event_id": self.event_id, "event_type": self.event_type,
+                             "mechanic_id": self.mechanic_id, "actor_id": self.actor_id,
+                             "target_id": self.target_id, "tags": self.tags,
+                             "amount": self.amount, "caused_by": self.caused_by}
+        return self._mapping
+
+
+cdef class NativeEventLog:
+    """Internal compact log with list-compatible reads and lazy event mappings."""
+    cdef list _records
+
+    def __cinit__(self):
+        self._records = []
+
+    cdef void append_record(self, object event_id, object event_type, object mechanic_id,
+                            object actor_id, object target_id, object tags,
+                            object amount, object caused_by) except *:
+        cdef _CompactEvent record = _CompactEvent.__new__(_CompactEvent)
+        record.event_id = event_id
+        record.event_type = event_type
+        record.mechanic_id = mechanic_id
+        record.actor_id = actor_id
+        record.target_id = target_id
+        record.tags = tags
+        record.amount = amount
+        record.caused_by = caused_by
+        self._records.append(record)
+
+    def append(self, event):
+        self._records.append(event)
+
+    def __len__(self):
+        return len(self._records)
+
+    def __getitem__(self, index):
+        cdef object record
+        if isinstance(index, slice):
+            return [self[i] for i in range(*index.indices(len(self._records)))]
+        record = self._records[index]
+        if isinstance(record, _CompactEvent):
+            return (<_CompactEvent>record).mapping()
+        return record
+
+    def __iter__(self):
+        for i in range(len(self._records)):
+            yield self[i]
+
+
 cdef class NativeRandom:
     """MT19937 stream with the same integer draws and state as random.Random."""
     cdef uint32_t _mt[624]
@@ -182,12 +237,17 @@ cdef inline object _roll_percent(object rng, object chance):
 
 cdef object _omit_native(battle):
     """Reserve a compact event ID without crossing the battle method dispatcher."""
+    cdef object log
     if not _standard_battle(battle):
         return battle._omit_event()
     battle.sequence += 1
     ids = engine._EVENT_IDS
     event_id = ids[battle.sequence] if battle.sequence < len(ids) else f"evt_{battle.sequence:05d}"
-    battle.events.append(engine._OMITTED_EVENT)
+    log = battle._event_log
+    if type(log) is NativeEventLog:
+        (<NativeEventLog>log)._records.append(engine._OMITTED_EVENT)
+    else:
+        log.append(engine._OMITTED_EVENT)
     return event_id
 
 
@@ -200,11 +260,17 @@ def _emit_native(battle, event_type, mechanic_id, actor_id, target_id, tags, **d
     battle.sequence += 1
     ids = engine._EVENT_IDS
     event_id = ids[battle.sequence] if battle.sequence < len(ids) else f"evt_{battle.sequence:05d}"
-    battle.events.append({"event_id": event_id, "event_type": event_type,
-                          "mechanic_id": mechanic_id, "actor_id": actor_id,
-                          "target_id": target_id, "tags": tags,
-                          "amount": details.get("amount") or {},
-                          "caused_by": details.get("caused_by") or []})
+    log = battle._event_log
+    if type(log) is NativeEventLog:
+        (<NativeEventLog>log).append_record(
+            event_id, event_type, mechanic_id, actor_id, target_id, tags,
+            details.get("amount") or {}, details.get("caused_by") or [])
+    else:
+        log.append({"event_id": event_id, "event_type": event_type,
+                    "mechanic_id": mechanic_id, "actor_id": actor_id,
+                    "target_id": target_id, "tags": tags,
+                    "amount": details.get("amount") or {},
+                    "caused_by": details.get("caused_by") or []})
     return event_id
 
 
@@ -3826,7 +3892,7 @@ def apply_echo_fast(battle, source_id, damage_event_ids, percent):
     def event_by_id(uid):
         try:
             index = int(uid.removeprefix("evt_")) - 1
-            event = battle.events[index] if 0 <= index < len(battle.events) else None
+            event = battle._event_log[index] if 0 <= index < len(battle._event_log) else None
             return event if event and event["event_id"] == uid else None
         except (ValueError, TypeError, AttributeError):
             return None
@@ -3846,7 +3912,7 @@ def apply_echo_fast(battle, source_id, damage_event_ids, percent):
         raise ValueError("Echo requires damage from a resolved attack")
     action_id = action["event_id"]
     action_index = int(action_id.removeprefix("evt_")) - 1
-    all_hits = {event["event_id"] for event in battle.events[action_index + 1:]
+    all_hits = {event["event_id"] for event in battle._event_log[action_index + 1:]
                 if event["event_type"] == "health.damage"
                 and event["caused_by"] == [action_id]
                 and event["target_id"] in battle.units
@@ -4477,7 +4543,7 @@ def rune_end_turn_fast(battle):
 def rune_act_fast(battle, actor_id, action, target_id=None):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>battle.units[actor_id]
-    first_event = len(battle.events)
+    first_event = len(battle._event_log)
     # Standard battles inherit the core action dispatcher unchanged.
     if _standard_battle(battle):
         result = act_fast(battle, actor_id, action, target_id)
@@ -4492,7 +4558,7 @@ def rune_act_fast(battle, actor_id, action, target_id=None):
     eternal_sun = _dispatch_extra__rune_ready(battle, typed_unit, "eternal_sun")
     if not amplify and not eternal_sun:
         return result
-    cause = next((e["event_id"] for e in battle.events[first_event:]
+    cause = next((e["event_id"] for e in battle._event_log[first_event:]
                   if e["event_type"] == "action.resolved"
                   and e["actor_id"] == actor_id), None)
     if amplify:
@@ -4526,11 +4592,11 @@ def rune_basic_fast(battle, actor, target_id, *, caused_by=None):
     if not typed_unit.spec.rune_set_strengths and not battle.amplify_pending.get(typed_unit.unit_id, 0):
         return (basic_fast(battle, typed_unit, target_id, caused_by=caused_by) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._basic(typed_unit, target_id, caused_by=caused_by))
     stacks = battle.amplify_pending.get(typed_unit.unit_id, 0)
-    start = len(battle.events)
+    start = len(battle._event_log)
     result = (basic_fast(battle, typed_unit, target_id, caused_by=caused_by) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._basic(typed_unit, target_id, caused_by=caused_by))
     if typed_unit.alive and _dispatch_extra__rune_ready(battle, typed_unit, "thorns"):
         from two_tone import round_ratio
-        cause = next((e["event_id"] for e in battle.events[start:]
+        cause = next((e["event_id"] for e in battle._event_log[start:]
                       if e["event_type"] == "action.resolved"
                       and e["actor_id"] == typed_unit.unit_id
                       and e["mechanic_id"].endswith(".basic_attack")), None)
@@ -4544,7 +4610,7 @@ def rune_basic_fast(battle, actor, target_id, *, caused_by=None):
                       and e["actor_id"] == typed_unit.unit_id
                       and e["mechanic_id"].endswith(".basic_attack")
                       and e["amount"]["applied"] + e["amount"].get("shield_absorbed", 0) > 0
-                      for e in battle.events[start:]):
+                      for e in battle._event_log[start:]):
         battle.amplify_pending.pop(typed_unit.unit_id, None)
         _dispatch_extra__rune_cooldown(battle, typed_unit, "amplify")
     elif stacks and typed_unit.alive:
@@ -4719,7 +4785,7 @@ def enemy_enemy_special_fast(battle, actor, target_id):
     target_id = _dispatch_extra_resolve_taunt(battle, typed_unit.unit_id, target_id, "blast")
     targets = _dispatch_extra__enemy_blast_targets(battle, target_id)
     damage_type = "magical" if kind == "unicorn" else "physical"
-    start = len(battle.events) if kind == "unicorn" else None
+    start = len(battle._event_log) if kind == "unicorn" else None
     action = _dispatch_attack(battle, typed_unit, targets, damage_type, 4,
                           mechanic_id=f"{kind}.special_attack",
                           distribution="full", target_shape="blast")
@@ -4727,7 +4793,7 @@ def enemy_enemy_special_fast(battle, actor, target_id):
         _dispatch_extra_apply_attack_boost(battle, typed_unit.unit_id, 10, typed_unit.unit_id, maximum_stacks=5)
     elif kind == "unicorn":
         # Heal is based on actual HP removed across all targets.
-        damage = sum(e["amount"]["applied"] for e in battle.events[start:]
+        damage = sum(e["amount"]["applied"] for e in battle._event_log[start:]
                      if e["event_type"] == "health.damage" and
                      e["mechanic_id"] == "unicorn.special_attack")
         _dispatch_extra_heal_flat(battle, typed_unit.unit_id, enemy_module.round_value(Fraction(damage * 20, 100)),
@@ -4788,7 +4854,7 @@ def enemy_attack_fast(battle, actor, target_ids, damage_type, multiplier_quarter
         if typed_unit.character == "monkey":
             roll_event = _dispatch_extra__passive_roll(battle, typed_unit, target, "monkey.banana_peel",
                                             action_id, chance=15)
-            roll = battle.events[-1]["amount"]["roll"]
+            roll = battle._event_log[-1]["amount"]["roll"]
             if roll <= 15:
                 if not target.alive:
                     _emit_native(battle,
@@ -4811,7 +4877,7 @@ def enemy_attack_fast(battle, actor, target_ids, damage_type, multiplier_quarter
         elif typed_unit.character == "goblin" and typed_unit.alive:
             roll_event = _dispatch_extra__passive_roll(battle, typed_unit, target, "goblin.pursuit",
                                             action_id, chance=25)
-            roll = battle.events[-1]["amount"]["roll"]
+            roll = battle._event_log[-1]["amount"]["roll"]
             if roll <= 25:
                 before = typed_unit.action_progress
                 _shift_progress_ratio(typed_unit, 1, 2)

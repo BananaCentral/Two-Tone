@@ -161,7 +161,7 @@ class Phase1Battle(Battle):
         target_id = self.resolve_taunt(actor.spec.unit_id, target_id, "blast")
         targets = self._enemy_blast_targets(target_id)
         damage_type = "magical" if kind == "unicorn" else "physical"
-        start = len(self.events) if kind == "unicorn" else None
+        start = len(self._event_log) if kind == "unicorn" else None
         action = self._attack(actor, targets, damage_type, 4,
                               mechanic_id=f"{kind}.special_attack",
                               distribution="full", target_shape="blast")
@@ -169,7 +169,7 @@ class Phase1Battle(Battle):
             self.apply_attack_boost(actor.spec.unit_id, 10, actor.spec.unit_id, maximum_stacks=5)
         elif kind == "unicorn":
             # Heal is based on actual HP removed across all targets.
-            damage = sum(e["amount"]["applied"] for e in self.events[start:]
+            damage = sum(e["amount"]["applied"] for e in self._event_log[start:]
                          if e["event_type"] == "health.damage" and
                          e["mechanic_id"] == "unicorn.special_attack")
             self.heal_flat(actor.spec.unit_id, round_value(Fraction(damage * 20, 100)),
@@ -232,7 +232,7 @@ class Phase1Battle(Battle):
             if actor.spec.character == "monkey":
                 roll_event = self._passive_roll(actor, target, "monkey.banana_peel",
                                                 action_id, chance=15)
-                roll = self.events[-1]["amount"]["roll"]
+                roll = self._event_log[-1]["amount"]["roll"]
                 if roll <= 15:
                     if not target.alive:
                         self._emit(
@@ -255,7 +255,7 @@ class Phase1Battle(Battle):
             elif actor.spec.character == "goblin" and actor.alive:
                 roll_event = self._passive_roll(actor, target, "goblin.pursuit",
                                                 action_id, chance=25)
-                roll = self.events[-1]["amount"]["roll"]
+                roll = self._event_log[-1]["amount"]["roll"]
                 if roll <= 25:
                     before = actor.action_progress
                     actor.action_progress += Fraction(1, 2)
