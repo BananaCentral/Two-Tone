@@ -3,7 +3,7 @@
 from fractions import Fraction
 from functools import lru_cache
 from libc.stdint cimport uint32_t
-from cpython.mem cimport PyMem_Realloc, PyMem_Free
+from cpython.mem cimport PyMem_Malloc, PyMem_Realloc, PyMem_Free
 from cpython.ref cimport PyObject, Py_INCREF, Py_DECREF
 from cpython.dict cimport PyDict_GetItemWithError
 from cpython.long cimport PyLong_AsLongLong
@@ -1875,6 +1875,113 @@ cdef object _advance_units_native(object cycle_value, list moving):
     return _advance_ratio_state(cycle_value, tuple(state))
 
 
+cdef struct NativeTimelineEntry:
+    long long speed, numerator, denominator, next_n, next_d
+    bint moving
+
+
+cdef object _ready_turns_compact(object battle):
+    """Advance a compact battle directly through bounded native ratios."""
+    cdef NativeEffectMap roster
+    cdef FastUnitState unit
+    cdef NativeTimelineEntry* entries = NULL
+    cdef NativeEventLog log
+    cdef object value, speed_value, cycle, old_time, new_time, log_obj, boundaries
+    cdef list ready = []
+    cdef Py_ssize_t i, size, count = 0
+    cdef long long n, d, speed, candidate_n, candidate_d
+    cdef long long best_n = 0, best_d = 1, out_n, out_d
+    cdef bint first = True
+    if (not _standard_battle(battle) or not battle.minimal_events or not battle.compact_events
+            or type(battle.units) is not NativeEffectMap or battle.active_actor_id is not None):
+        return NotImplemented
+    log_obj = battle._event_log
+    if type(log_obj) is not NativeEventLog:
+        return NotImplemented
+    roster = <NativeEffectMap>battle.units
+    size = roster._values._size
+    for i in range(size):
+        value = roster._values._at(i)
+        if type(value) is not FastUnitState:
+            return NotImplemented
+        unit = <FastUnitState>value
+        if not unit._core.progress_native:
+            return NotImplemented
+        if unit.alive and unit._progress_ready():
+            ready.append(roster._keys._at(i))
+    if ready:
+        return ready
+    cycle = battle.cycle_value
+    old_time = battle.elapsed_cycles
+    if type(cycle) is not int or not 0 < cycle <= 1000000 or type(old_time) is not Fraction:
+        return NotImplemented
+    if not size:
+        raise RuntimeError("No active unit has positive Speed")
+    entries = <NativeTimelineEntry*>PyMem_Malloc(size * sizeof(NativeTimelineEntry))
+    if entries == NULL:
+        raise MemoryError()
+    try:
+        for i in range(size):
+            entries[i].moving = False
+            unit = <FastUnitState>roster._values._at(i)
+            if not unit.alive:
+                continue
+            speed_value = unit.effective_speed
+            if type(speed_value) is not int or not 0 < speed_value <= 1000:
+                return NotImplemented
+            speed = speed_value
+            n = unit._core.progress_n
+            d = unit._core.progress_d
+            entries[i].moving = True
+            entries[i].speed = speed
+            entries[i].numerator = n
+            entries[i].denominator = d
+            candidate_n = d - n
+            candidate_d = d * speed
+            if first or candidate_n * best_d < best_n * candidate_d:
+                best_n, best_d = candidate_n, candidate_d
+                first = False
+        if first:
+            raise RuntimeError("No active unit has positive Speed")
+        if best_n <= 0:
+            best_n, best_d = 0, 1
+        else:
+            _reduce_ratio(&best_n, &best_d)
+        # Validate every result before changing any unit.
+        for i in range(size):
+            if not entries[i].moving:
+                continue
+            n = entries[i].numerator
+            d = entries[i].denominator
+            out_n = n * best_d + entries[i].speed * best_n * d
+            out_d = d * best_d
+            _reduce_ratio(&out_n, &out_d)
+            if abs(out_n) > _RATIO_LIMIT or out_d > _RATIO_LIMIT:
+                return NotImplemented
+            entries[i].next_n, entries[i].next_d = out_n, out_d
+        new_time = old_time + Fraction(best_n * cycle, best_d)
+        boundaries = new_time.numerator // new_time.denominator - old_time.numerator // old_time.denominator
+        if boundaries < 0 or boundaries > 100000:
+            return NotImplemented
+        count = 2 * boundaries
+        for i in range(size):
+            if not entries[i].moving:
+                continue
+            unit = <FastUnitState>roster._values._at(i)
+            unit._set_progress_ratio(entries[i].next_n, entries[i].next_d)
+            if unit._progress_ready():
+                ready.append(roster._keys._at(i))
+                count += 1
+        battle.elapsed_cycles = new_time
+        log = <NativeEventLog>log_obj
+        for i in range(count):
+            log._records._append(engine._OMITTED_EVENT)
+        battle.sequence += count
+        return ready
+    finally:
+        PyMem_Free(entries)
+
+
 def ready_turns_fast(battle):
     """Advance the exact timeline using typed unit scans."""
     cdef FastUnitState unit
@@ -1883,6 +1990,9 @@ def ready_turns_fast(battle):
     cdef list ready, moving, newly_ready
     cdef bint native_progress
     cdef object units = battle.units
+    native_ready = _ready_turns_compact(battle)
+    if native_ready is not NotImplemented:
+        return native_ready
     if battle.active_actor_id is not None:
         raise ValueError("End the active turn before requesting a new one")
     while True:
@@ -3356,11 +3466,89 @@ def tick_reflect_fast(battle, value):
     return True
 
 
+cdef bint _tick_compact_turn_buffs(object battle, FastUnitState unit, bint taunts) except -1:
+    cdef NativeEffectVector effects
+    cdef NativeTauntState taunt
+    cdef NativeTimedCriticalBoostState boost
+    cdef NativeEventLog log
+    cdef object item, instance, source, log_obj
+    cdef set seen = set()
+    cdef Py_ssize_t i, count = 0
+    cdef long long remaining
+    if (not _standard_battle(battle) or not battle.minimal_events or not battle.compact_events
+            or type(unit) is not FastUnitState or type(battle.units) is not NativeEffectMap):
+        return False
+    log_obj = battle._event_log
+    if type(log_obj) is not NativeEventLog:
+        return False
+    if taunts:
+        if type(unit.taunts) is not NativeEffectVector:
+            return False
+        effects = <NativeEffectVector>unit.taunts
+    else:
+        if type(unit.timed_critical_boosts) is not NativeEffectVector:
+            return False
+        effects = <NativeEffectVector>unit.timed_critical_boosts
+    for i in range(effects._size):
+        item = effects._at(i)
+        if taunts:
+            if type(item) is not NativeTauntState:
+                return False
+            taunt = <NativeTauntState>item
+            instance = taunt.instance_id
+            remaining = taunt.remaining_turns
+            # Preserve the reference path's missing-source error behavior.
+            if remaining > 1 and _map_get(battle.units, taunt.source_id) is None:
+                return False
+        else:
+            if type(item) is not NativeTimedCriticalBoostState:
+                return False
+            boost = <NativeTimedCriticalBoostState>item
+            instance = boost.instance_id
+            remaining = boost.remaining_turns
+        if type(instance) is not str or instance in seen or remaining <= -1152921504606846976:
+            return False
+        seen.add(instance)
+    i = 0
+    while i < effects._size:
+        if taunts:
+            taunt = <NativeTauntState>effects._at(i)
+            taunt.remaining_turns -= 1
+            if taunt.remaining_turns <= 0:
+                effects._pop(i)
+                count += 1
+                continue
+            source = _map_at(battle.units, taunt.source_id)
+            if source.removed:
+                effects._pop(i)
+                count += 1
+                continue
+        else:
+            boost = <NativeTimedCriticalBoostState>effects._at(i)
+            if boost.applied_turn == battle.turn_counter:
+                i += 1
+                continue
+            boost.remaining_turns -= 1
+            if not boost.remaining_turns:
+                effects._pop(i)
+                count += 1
+                continue
+        i += 1
+    if count:
+        log = <NativeEventLog>log_obj
+        for i in range(count):
+            log._records._append(engine._OMITTED_EVENT)
+        battle.sequence += count
+    return True
+
+
 def tick_taunts_fast(battle, value):
     cdef FastUnitState target
     if not isinstance(value, FastUnitState):
         return False
     target = <FastUnitState>value
+    if _tick_compact_turn_buffs(battle, target, True):
+        return True
     for taunt in list(target.taunts):
         taunt.remaining_turns -= 1
         if taunt.remaining_turns <= 0 or _map_at(battle.units, taunt.source_id).removed:
@@ -3458,6 +3646,8 @@ def tick_critical_boosts_fast(battle, value):
     if not isinstance(value, FastUnitState):
         return False
     unit = <FastUnitState>value
+    if _tick_compact_turn_buffs(battle, unit, False):
+        return True
     for boost in list(unit.timed_critical_boosts):
         if boost.applied_turn == battle.turn_counter:
             continue

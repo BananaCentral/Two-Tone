@@ -39,6 +39,52 @@ print(digest.hexdigest())
 
 
 class CythonParityTests(unittest.TestCase):
+    def test_native_timeline_matches_reference(self):
+        directory = build_directory()
+        if not (directory / "ready").exists():
+            self.skipTest("Cython build not available")
+        probe = r"""
+import random, sys
+from fractions import Fraction
+sys.path.insert(0, sys.argv[1])
+import two_tone as t
+from enemy_controller import Phase1Battle, phase1_enemies
+
+def make(native, seed):
+    saved = t._FastUnitState
+    try:
+        if not native:
+            t._FastUnitState = None
+        return Phase1Battle([t.soul_spec(), t.luna_spec(), t.angel_spec()],
+                            phase1_enemies(["monkey", "tiger", "slime"]),
+                            seed=seed, compact_events=True, minimal_events=True)
+    finally:
+        t._FastUnitState = saved
+
+rng = random.Random(911)
+for seed in range(150):
+    battles = [make(native, seed) for native in (False, True)]
+    progress = [Fraction(rng.randrange(-10, 10), rng.choice([7, 11, 13, 17]))
+                for _ in battles[0].units]
+    elapsed = Fraction(rng.randrange(100), 13)
+    for battle in battles:
+        battle.elapsed_cycles = elapsed
+        for unit, value in zip(battle.units.values(), progress):
+            unit.action_progress = value
+    for _ in range(4):
+        ready = [battle.ready_turns() for battle in battles]
+        assert ready[0] == ready[1], (seed, ready)
+        assert battles[0].elapsed_cycles == battles[1].elapsed_cycles, seed
+        assert battles[0].sequence == battles[1].sequence, seed
+        assert [u.action_progress for u in battles[0].units.values()] == [
+            u.action_progress for u in battles[1].units.values()], seed
+        for battle, ids in zip(battles, ready):
+            for uid in ids:
+                battle.units[uid].action_progress -= 1
+"""
+        subprocess.run([sys.executable, "-c", probe, str(directory / "lib")],
+                       cwd=ROOT, check=True)
+
     def test_native_status_ticks_match_reference(self):
         directory = build_directory()
         if not (directory / "ready").exists():
@@ -71,6 +117,9 @@ for seed in range(100):
                        for i in range(rng.randrange(4))]
     reflects = [("luna", rng.randrange(1, 50), rng.randrange(1, 5), f"r{i}",
                  rng.choice([-1, 0, 1])) for i in range(rng.randrange(4))]
+    taunts = [("luna", 25, rng.randrange(1, 5), f"taunt{i}") for i in range(rng.randrange(4))]
+    critical = [(rng.randrange(1, 5), f"crit{i}", rng.choice([-1, 0, 1]))
+                for i in range(rng.randrange(4))]
     for native, battle in enumerate(battles):
         unit = battle.units["monkey_1"]
         for key, turns in marks:
@@ -81,7 +130,9 @@ for seed in range(100):
             ("exposed_stacks", "ExposedStackState", exposed),
             ("shred_effects", "ShredState", shreds),
             ("vulnerability_effects", "VulnerabilityState", vulnerabilities),
-            ("reflect_effects", "ReflectState", reflects)):
+            ("reflect_effects", "ReflectState", reflects),
+            ("taunts", "TauntState", taunts),
+            ("timed_critical_boosts", "TimedCriticalBoostState", critical)):
             for args in args_list:
                 effect = cy._new_effect(name, *args) if native else getattr(t, name)(*args)
                 getattr(unit, field).append(effect)
@@ -89,10 +140,13 @@ for seed in range(100):
         for battle in battles:
             battle._tick_marks(battle.units["monkey_1"])
             battle._tick_reflect(battle.units["monkey_1"])
+            battle._tick_taunts(battle.units["monkey_1"])
+            battle._tick_critical_boosts(battle.units["monkey_1"])
         a, b = (battle.units["monkey_1"] for battle in battles)
         assert dict(a.marks.items()) == dict(b.marks.items()), seed
         assert a.ricochet_owner_id == b.ricochet_owner_id, seed
-        for field in ("exposed_stacks", "shred_effects", "vulnerability_effects", "reflect_effects"):
+        for field in ("exposed_stacks", "shred_effects", "vulnerability_effects", "reflect_effects",
+                      "taunts", "timed_critical_boosts"):
             assert [x.remaining_turns for x in getattr(a, field)] == [
                 x.remaining_turns for x in getattr(b, field)], seed
         assert battles[0].sequence == battles[1].sequence, seed
