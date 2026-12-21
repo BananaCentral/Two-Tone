@@ -15,7 +15,8 @@ import time
 ROOT = Path(__file__).resolve().parent
 SOURCES = ("two_tone.py", "rune_combat.py", "enemy_controller.py",
            "rating_runner.py", "battle_executor.py", "benchmark_batches.py",
-           "twotone_cy_math.pyx", "twotone_cy_state.pyx", "setup_cython.py")
+           "twotone_cy_math.pyx", "twotone_cy_state.pyx", "twotone_native_core.pyx",
+           "setup_cython.py")
 
 
 def build_configuration():
@@ -96,6 +97,12 @@ def ensure_cython(*, python_only=False):
                     fallback = shutil.which("cc") or shutil.which("gcc")
                     if fallback:
                         env["CC"] = fallback
+            if os.name != "nt" and not env.get("CXX"):
+                compiler = shlex.split(sysconfig.get_config_var("CXX") or "")
+                if compiler and not shutil.which(compiler[0]):
+                    fallback = shutil.which("c++") or shutil.which("g++")
+                    if fallback:
+                        env["CXX"] = fallback
             result = subprocess.run(
                 [sys.executable, "setup_cython.py", "build_ext",
                  "--build-lib", str(lib), "--build-temp",
@@ -108,7 +115,7 @@ def ensure_cython(*, python_only=False):
                 [sys.executable, "-c",
                  "import sys; sys.path[:0]=sys.argv[1:3]; "
                  "import two_tone, rune_combat, enemy_controller, rating_runner, "
-                 "battle_executor, benchmark_batches, _twotone_cy_math, _twotone_cy_state; "
+                 "battle_executor, benchmark_batches, _twotone_cy_math, _twotone_cy_state, _twotone_native_core; "
                  "assert two_tone.__file__.startswith(sys.argv[1])",
                  str(lib), str(ROOT)], cwd=ROOT, capture_output=True, text=True, timeout=60)
             if probe.returncode:

@@ -157,7 +157,7 @@ For nine or more characters, the benchmark can use SciPy's MILP solver to find a
 ## Cython combat engine
 
 The Phase 1 performance commands prefer the compiled Cython combat engine when
-Cython, setuptools and a C compiler are available. Install the build dependencies
+Cython, setuptools and C and C++ compilers are available. Install the build dependencies
 with `python -m pip install Cython setuptools`. The first run builds extensions
 under `build/cython`; subsequent runs reuse the build while source files are
 unchanged. Rebuilds reuse generated C and object files for unchanged modules in
@@ -178,6 +178,13 @@ HP, energy, effect counters and bounded turn-progress arithmetic use C types.
 The engine still uses Python objects for collections, specifications, random
 streams and event records. Unusual values and custom battle classes can use
 reference paths. Gains depend on the workload.
+
+A separate C-only combat loop currently handles outcome-only battles with
+standard Lily allies against Phase 1 enemies, without Runes. It owns combat
+state in C structures and C++ vectors and runs the battle without the GIL.
+Other ally kits, Rune builds, state snapshots and event traces still use the
+existing engine. The native loop is checked against seeded reference battles
+in `test_native_core.py`.
 Compare timings with the same seeds, worker count and cache settings. The first
 build adds compilation time.
 

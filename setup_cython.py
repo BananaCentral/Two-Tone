@@ -18,6 +18,8 @@ MODULES = (
 extensions = [Extension(name, [str(ROOT / f"{name}.py")]) for name in MODULES]
 extensions.append(Extension("_twotone_cy_math", [str(ROOT / "twotone_cy_math.pyx")]))
 extensions.append(Extension("_twotone_cy_state", [str(ROOT / "twotone_cy_state.pyx")]))
+extensions.append(Extension("_twotone_native_core", [str(ROOT / "twotone_native_core.pyx")],
+                            language="c++"))
 
 
 MODULE_KEYS = {}

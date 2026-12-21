@@ -1,0 +1,144 @@
+"""Differential tests for the standalone C-only combat kernel."""
+import importlib
+from fractions import Fraction
+import random
+import sys
+import unittest
+from unittest.mock import patch
+
+from cython_bootstrap import build_directory
+import two_tone as reference
+
+
+class NativeCoreTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        lib = build_directory() / "lib"
+        if not (lib.parent / "ready").exists():
+            raise unittest.SkipTest("compiled core unavailable")
+        sys.path.insert(0, str(lib))
+        try:
+            cls.module = importlib.import_module("_twotone_native_core")
+            cls.core = cls.module.NativeCombatCore
+        finally:
+            sys.path.remove(str(lib))
+
+    def test_hit_matches_reference_arithmetic_and_rng(self):
+        rng = random.Random(412)
+        kinds = ("physical", "magical", "mixed", "true", "mixed_true")
+        for _ in range(500):
+            seed = rng.randrange(100000)
+            attack = rng.randrange(0, 101)
+            physical, magical = rng.randrange(-30, 101), rng.randrange(-30, 101)
+            vulnerability, fortified = rng.randrange(101), rng.randrange(76)
+            chance = rng.randrange(401)
+            ignore = rng.randrange(101)
+            raw = rng.randrange(501)
+            kind = rng.randrange(len(kinds))
+            shields = [rng.randrange(1, 50) for _ in range(3)]
+            core = self.core([
+                dict(hp=1000, attack=attack, physical=0, magical=0, speed=20,
+                     ally=True, critical_quarters=chance),
+                dict(hp=1000, attack=0, physical=physical, magical=magical, speed=20,
+                     ally=False, vulnerability=vulnerability, fortified=fortified,
+                     shields=shields),
+            ], 20, seed)
+            factor = reference.defense_factor_for(attack, physical, magical, kinds[kind], ignore)
+            damage = reference.round_ratio(raw * factor.numerator, factor.denominator)
+            damage = reference.round_ratio(damage * (100 + vulnerability), 100)
+            damage = reference.round_ratio(damage * (100 - min(50, fortified)), 100)
+            critical = damage > 0 and (chance >= 400 or
+                        (chance > 0 and random.Random(seed).randint(1, 400) <= chance))
+            if critical:
+                damage = reference.round_ratio(damage * 3, 2)
+            remaining = damage
+            pools = list(shields)
+            while pools and remaining > 0:
+                absorbed = min(remaining, pools[0])
+                remaining -= absorbed
+                pools[0] -= absorbed
+                if not pools[0]:
+                    pools.pop(0)
+            applied = min(1000, remaining)
+            self.assertEqual(core.hit(0, 1, raw, kind, ignore),
+                             (damage, damage - remaining, applied, critical, applied == 1000))
+            rows, _ = core.snapshot()
+            self.assertEqual(rows[1]["hp"], 1000 - applied)
+            self.assertEqual(rows[1]["shields"], pools)
+
+    def test_exact_timeline_matches_reference(self):
+        rng = random.Random(812)
+        for _ in range(50):
+            speeds = [rng.randrange(1, 101) for _ in range(6)]
+            cycle = rng.randrange(1, 101)
+            core = self.core([dict(hp=100, attack=10, physical=0, magical=0,
+                                   speed=s, ally=i < 3)
+                              for i, s in enumerate(speeds)], cycle, 0)
+            progress = [Fraction(0)] * len(speeds)
+            elapsed = Fraction(0)
+            for _ in range(20):
+                ready = [i for i, p in enumerate(progress) if p >= 1]
+                if not ready:
+                    dt, updated = reference._advance_timeline(cycle, tuple(zip(speeds, progress)))
+                    elapsed += dt
+                    progress = list(updated)
+                    ready = [i for i, p in enumerate(progress) if p >= 1]
+                self.assertEqual(core.advance(), ready)
+                rows, clock = core.snapshot()
+                self.assertEqual(Fraction(*clock), elapsed)
+                self.assertEqual([Fraction(*r["progress"]) for r in rows], progress)
+                chosen = rng.choice(ready)
+                core.spend_turn(chosen)
+                progress[chosen] -= 1
+
+    def test_lily_slime_battles_match_reference(self):
+        import rating_runner as runner
+        # The reference runs with native unit state disabled, even if the
+        # compiled extension happens to be importable in this process.
+        for allies_count, enemies_count in ((1, 1), (1, 5), (2, 3), (4, 5)):
+            allies = [reference.lily_spec(f"lily_{i}") for i in range(allies_count)]
+            kinds = ["slime"] * enemies_count
+            for profile in runner.TEST_PROFILES:
+                for seed in range(20):
+                    with patch.object(runner, "_try_native_lily_enemies", return_value=None), \
+                            patch.object(reference, "_FastUnitState", None):
+                        expected = runner.run_weighted_battle(
+                            allies, kinds, profile, seed=seed, outcome_only=True)
+                    with patch.object(runner, "_cy_state", object()):
+                        result = runner._try_native_lily_enemies(
+                            allies, kinds, runner.TEST_PROFILES[profile], seed, 10000)
+                    self.assertIsNotNone(result)
+                    self.assertEqual(result, (expected["outcome"], expected["completed_turns"]),
+                                     (allies_count, enemies_count, profile, seed))
+
+    def test_lily_mixed_grunts_match_reference(self):
+        import rating_runner as runner
+        for count in (1, 2, 4):
+            allies = [reference.lily_spec(f"lily_{i}") for i in range(count)]
+            for kinds in (["tiger", "unicorn", "bear"], ["bear"] * 4,
+                          ["monkey", "goblin", "slime"], ["goblin"] * 5,
+                          ["monkey"] * 5):
+                for profile in runner.TEST_PROFILES:
+                    for seed in range(12):
+                        with patch.object(runner, "_try_native_lily_enemies", return_value=None), \
+                                patch.object(reference, "_FastUnitState", None):
+                            expected = runner.run_weighted_battle(
+                                allies, kinds, profile, seed=seed, outcome_only=True)
+                        with patch.object(runner, "_cy_state", object()):
+                            result = runner._try_native_lily_enemies(
+                                allies, kinds, runner.TEST_PROFILES[profile], seed, 10000)
+                        self.assertEqual(result, (expected["outcome"], expected["completed_turns"]),
+                                         (count, kinds, profile, seed))
+
+    def test_unsupported_rosters_use_reference(self):
+        import rating_runner as runner
+        with patch.object(runner, "_cy_state", object()):
+            for allies, kinds in (([reference.soul_spec()], ["slime"]),
+                                  ([reference.lily_spec()], ["unknown"]),
+                                  ([reference.lily_spec()], [])):
+                self.assertIsNone(runner._try_native_lily_enemies(
+                    allies, kinds, runner.TEST_PROFILES["balanced"], 1, 100))
+
+
+if __name__ == "__main__":
+    unittest.main()

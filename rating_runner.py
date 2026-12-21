@@ -317,6 +317,48 @@ def _run_battle_loop(battle, profile, max_turns, dawn_target_policy):
     return completed_turns
 
 
+def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
+    """Use the native kernel only for the currently verified matchups."""
+    if (not _cy_state or not allies or len(allies) > 8 or not kinds
+            or len(kinds) > 8 or any(kind not in {"monkey", "goblin", "slime", "tiger", "unicorn", "bear"} for kind in kinds)
+            or type(max_turns) is not int or not 0 <= max_turns <= 10_000_000):
+        return None
+    from two_tone import lily_spec, round_ratio
+    from balance_parameters import CHARACTER_TUNING
+    tuning = CHARACTER_TUNING["lily"]
+    if any(type(value) is not int for value in (
+            profile["basic"], profile["skill"], profile["ultimate"],
+            *(tuning[key] for key in ("basic_quarters", "skill_quarters", "ultimate_quarters",
+                                      "magical_penetration", "shred")))):
+        return None
+    if any(spec.character != "lily" or spec != lily_spec(spec.unit_id) for spec in allies):
+        return None
+    enemies = phase1_enemies(kinds)
+    specs = (*allies, *enemies)
+    if len({spec.unit_id for spec in specs}) != len(specs):
+        return None
+    try:
+        from _twotone_native_core import run_lily_enemy_battle
+    except ImportError:
+        return None
+    enemy_kinds = {"monkey": 1, "goblin": 2, "slime": 3, "tiger": 4, "unicorn": 5, "bear": 6}
+    rows = [
+        dict(kind=enemy_kinds.get(s.character, 0), hp=s.stats.hp, attack=s.stats.attack, physical=s.stats.physical_defense,
+             magical=s.stats.magical_defense,
+             speed=round_ratio(s.stats.speed * (100 + s.starting_speed_boost_percent), 100),
+             fortified=s.starting_fortified_percent,
+             critical_quarters=int(s.stats.critical_chance * 4),
+             ally=s.side == "ally", cost=s.ultimate_cost)
+        for s in specs
+    ]
+    cycle = round_ratio(sum(s.stats.speed for s in allies), len(allies))
+    try:
+        return run_lily_enemy_battle(rows, cycle, seed, max_turns, profile, tuning)
+    except (OverflowError, ValueError):
+        # Unusual tuning or timeline values can exceed the native bounds.
+        return None
+
+
 def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
                         profile_name: str, *, seed: int,
                         max_turns: int = 10000, include_events: bool = False,
@@ -335,6 +377,12 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
     allies, grunt_kinds = tuple(allies), tuple(grunt_kinds)
     profile = TEST_PROFILES[profile_name]
     compact = bool(outcome_only and not include_events)
+    if compact and not include_state:
+        native = _try_native_lily_enemies(allies, grunt_kinds, profile, seed, max_turns)
+        if native is not None:
+            outcome, completed_turns = native
+            return {"profile": profile_name, "seed": seed, "outcome": outcome,
+                    "completed_turns": completed_turns, "state": None, "events": None}
     battle = Phase1Battle(allies, phase1_enemies(grunt_kinds), seed=seed,
                           compact_events=compact, minimal_events=compact)
     # Independent streams keep action-policy draws from shifting enemy and

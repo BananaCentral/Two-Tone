@@ -1,0 +1,707 @@
+# cython: language_level=3, boundscheck=False, wraparound=False, cdivision=True
+# distutils: language=c++
+"""Independent native combat storage and numerical kernel.
+
+Python objects enter and leave at the API boundary. The kernel functions below
+operate on C structs and C++ vectors without the GIL.
+"""
+from libc.stdint cimport int64_t, uint32_t
+from libcpp.vector cimport vector
+from cython.operator cimport dereference as deref
+
+cdef enum Damage:
+    PHYSICAL = 0
+    MAGICAL = 1
+    MIXED = 2
+    TRUE = 3
+    MIXED_TRUE = 4
+
+cdef struct Ratio:
+    int64_t n
+    int64_t d
+
+cdef struct Unit:
+    int64_t hp
+    int64_t attack
+    int64_t physical
+    int64_t magical
+    int64_t speed
+    int64_t vulnerability
+    int64_t fortified
+    int64_t critical_quarters
+    int64_t critical_n
+    int64_t critical_d
+    Ratio progress
+    bint ally
+    bint removed
+
+cdef struct RandomState:
+    uint32_t words[624]
+    int pos
+
+cdef struct Hit:
+    int64_t damage
+    int64_t absorbed
+    int64_t applied
+    bint critical
+    bint knocked_out
+
+cdef inline int64_t gcd(int64_t a, int64_t b) noexcept nogil:
+    cdef int64_t r
+    if a < 0:
+        a = -a
+    while b:
+        r = a % b
+        a = b
+        b = r
+    return a
+
+cdef inline Ratio reduced(int64_t n, int64_t d) noexcept nogil:
+    cdef int64_t g = gcd(n, d)
+    cdef Ratio result
+    result.n = n // g
+    result.d = d // g
+    return result
+
+cdef inline int64_t rounded(int64_t n, int64_t d) noexcept nogil:
+    cdef int64_t q, r
+    if n < 0:
+        return -rounded(-n, d)
+    q = n // d
+    r = n % d
+    return q + (r >= d - r)
+
+cdef inline bint alive(Unit* u) noexcept nogil:
+    return u.hp > 0 and not u.removed
+
+cdef uint32_t random_word(RandomState* rng) noexcept nogil:
+    cdef uint32_t y
+    cdef int i
+    if rng.pos >= 624:
+        for i in range(624):
+            y = (rng.words[i] & <uint32_t>0x80000000) | (rng.words[(i + 1) % 624] & <uint32_t>0x7fffffff)
+            rng.words[i] = rng.words[(i + 397) % 624] ^ (y >> 1) ^ (<uint32_t>0x9908b0df if y & 1 else 0)
+        rng.pos = 0
+    y = rng.words[rng.pos]
+    rng.pos += 1
+    y ^= y >> 11
+    y ^= (y << 7) & <uint32_t>0x9d2c5680
+    y ^= (y << 15) & <uint32_t>0xefc60000
+    return y ^ (y >> 18)
+
+cdef int random_below(RandomState* rng, int bound) noexcept nogil:
+    cdef int bits = 0, n = bound
+    cdef uint32_t value
+    while n:
+        bits += 1
+        n >>= 1
+    while True:
+        value = random_word(rng) >> (32 - bits)
+        if value < bound:
+            return value
+
+# Inputs are bounded at the Python boundary. Products fit signed 64-bit.
+cdef Hit resolve_hit(Unit* attacker, Unit* target, int64_t raw, int kind,
+                     int64_t ignore, RandomState* rng, vector[int64_t]* shields) noexcept nogil:
+    cdef int64_t defense_twice = 0, numerator, denominator, damage, n, absorbed = 0, take
+    cdef size_t i = 0
+    cdef int64_t* pool
+    cdef Hit hit
+    hit.critical = False
+    hit.knocked_out = False
+    hit.damage = -1
+    if kind == TRUE or attacker.attack == 0:
+        damage = raw
+    else:
+        if kind == PHYSICAL:
+            defense_twice = 2 * target.physical
+        elif kind == MAGICAL:
+            defense_twice = 2 * target.magical
+        else:
+            defense_twice = target.physical + target.magical
+        denominator = attacker.attack * 200
+        numerator = denominator - defense_twice * (100 - ignore)
+        if numerator < 0:
+            numerator = 0
+        if kind == MIXED_TRUE:
+            numerator += denominator
+            denominator *= 2
+        damage = rounded(raw * numerator, denominator)
+    n = 100 + target.vulnerability
+    if n < 0 or (n and damage > <int64_t>4000000000000000000 // n):
+        return hit
+    damage = rounded(damage * n, 100)
+    n = 100 - (50 if target.fortified > 50 else target.fortified)
+    if damage > <int64_t>4000000000000000000 // n:
+        return hit
+    damage = rounded(damage * n, 100)
+    if damage > <int64_t>4000000000000000000 // attacker.critical_n:
+        return hit
+    if damage > 0:
+        if attacker.critical_quarters >= 400:
+            hit.critical = True
+        elif attacker.critical_quarters > 0:
+            hit.critical = random_below(rng, 400) + 1 <= attacker.critical_quarters
+        if hit.critical:
+            damage = rounded(damage * attacker.critical_n, attacker.critical_d)
+    hit.damage = damage
+    while i < shields.size() and damage > 0:
+        pool = shields.data()
+        take = pool[0] if pool[0] < damage else damage
+        pool[0] -= take
+        damage -= take
+        absorbed += take
+        if pool[0] == 0:
+            shields.erase(shields.begin())
+        else:
+            break
+    hit.absorbed = absorbed
+    hit.applied = target.hp if target.hp < damage else damage
+    target.hp -= hit.applied
+    hit.knocked_out = target.hp == 0
+    if hit.knocked_out:
+        target.removed = not target.ally
+    return hit
+
+# Progress ratios are bounded before committing a step. The caller can use
+# the arbitrary-precision reference when a custom configuration exceeds it.
+cdef bint advance(vector[Unit]* units, int64_t cycle, Ratio* elapsed,
+                  vector[Ratio]* scratch) noexcept nogil:
+    cdef size_t i
+    cdef Unit* u
+    cdef int64_t n, d, best_n = 0, best_d = 1, out_n, out_d
+    cdef Ratio value, dt, time
+    cdef bint first = True
+    scratch.clear()
+    for i in range(units.size()):
+        u = &deref(units)[i]
+        if not alive(u):
+            continue
+        if u.progress.n >= u.progress.d:
+            return True
+        if u.speed <= 0 or u.speed > 1000 or u.progress.d > 1048576 or u.progress.n < -1048576:
+            return False
+        n = u.progress.d - u.progress.n
+        d = u.progress.d * u.speed
+        if first or n * best_d < best_n * d:
+            best_n, best_d = n, d
+            first = False
+    if first:
+        return False
+    dt = reduced(best_n * cycle, best_d)
+    # Limit cross-products before adding the elapsed clock.
+    if elapsed.d > 1048576 or elapsed.n > 1000000000 or dt.d > 1048576 or dt.n > 1000000000:
+        return False
+    time = reduced(elapsed.n * dt.d + dt.n * elapsed.d, elapsed.d * dt.d)
+    if time.d > 1048576 or time.n > 1000000000:
+        return False
+    for i in range(units.size()):
+        u = &deref(units)[i]
+        if not alive(u):
+            scratch.push_back(u.progress)
+            continue
+        out_n = u.progress.n * best_d + u.speed * best_n * u.progress.d
+        out_d = u.progress.d * best_d
+        value = reduced(out_n, out_d)
+        if value.n > 1048576 or value.n < -1048576 or value.d > 1048576:
+            return False
+        scratch.push_back(value)
+    for i in range(units.size()):
+        deref(units)[i].progress = deref(scratch)[i]
+    elapsed[0] = time
+    return True
+
+cdef class NativeCombatCore:
+    """C-owned combat state. Inputs use integer stats and quarter-point crit chance."""
+    cdef vector[Unit] _units
+    cdef vector[vector[int64_t]] _shields
+    cdef vector[Ratio] _scratch
+    cdef RandomState _critical_rng
+    cdef Ratio _elapsed
+    cdef int64_t _cycle
+
+    def __init__(self, units, int cycle, int seed):
+        import random
+        cdef Unit unit
+        cdef object row, state
+        cdef vector[int64_t] shields
+        cdef int i
+        if cycle < 1 or cycle > 1000000:
+            raise ValueError("cycle outside native range")
+        self._cycle = cycle
+        self._elapsed.n = 0
+        self._elapsed.d = 1
+        state = random.Random(seed).getstate()[1]
+        for i in range(624):
+            self._critical_rng.words[i] = state[i]
+        self._critical_rng.pos = state[624]
+        for row in units:
+            unit.hp = row["hp"]
+            unit.attack = row["attack"]
+            unit.physical = row["physical"]
+            unit.magical = row["magical"]
+            unit.speed = row["speed"]
+            unit.vulnerability = row.get("vulnerability", 0)
+            unit.fortified = row.get("fortified", 0)
+            unit.critical_quarters = row.get("critical_quarters", 0)
+            unit.critical_n = row.get("critical_n", 3)
+            unit.critical_d = row.get("critical_d", 2)
+            if (not 0 <= unit.hp <= 1000000 or not 0 <= unit.attack <= 1000000
+                    or not -1000000 <= unit.physical <= 1000000
+                    or not -1000000 <= unit.magical <= 1000000
+                    or not 1 <= unit.speed <= 1000 or not -10000 <= unit.vulnerability <= 10000
+                    or not -10000 <= unit.fortified <= 10000
+                    or not 0 <= unit.critical_quarters <= 400
+                    or not 1 <= unit.critical_n <= 10000 or not 1 <= unit.critical_d <= 10000):
+                raise ValueError("unit outside native range")
+            unit.progress.n = 0
+            unit.progress.d = 1
+            unit.ally = bool(row["ally"])
+            unit.removed = unit.hp == 0
+            self._units.push_back(unit)
+            shields.clear()
+            for value in row.get("shields", ()):
+                if not 0 < value <= 1000000:
+                    raise ValueError("shield outside native range")
+                shields.push_back(value)
+            self._shields.push_back(shields)
+        if self._units.empty():
+            raise ValueError("at least one unit is required")
+
+    def advance(self):
+        cdef bint ok
+        cdef size_t i
+        cdef list ready = []
+        with nogil:
+            ok = advance(&self._units, self._cycle, &self._elapsed, &self._scratch)
+        if not ok:
+            raise OverflowError("native timeline range exceeded or no living units")
+        for i in range(self._units.size()):
+            if alive(&self._units[i]) and self._units[i].progress.n >= self._units[i].progress.d:
+                ready.append(i)
+        return ready
+
+    def spend_turn(self, size_t index):
+        cdef Ratio p
+        if index >= self._units.size():
+            raise IndexError(index)
+        p = self._units[index].progress
+        if p.n < p.d:
+            raise ValueError("unit is not ready")
+        self._units[index].progress = reduced(p.n - p.d, p.d)
+
+    def hit(self, size_t attacker, size_t target, int64_t raw, int kind,
+            int64_t ignore=0):
+        cdef Hit result
+        if attacker >= self._units.size() or target >= self._units.size():
+            raise IndexError("unit index")
+        if not 0 <= raw <= 1000000 or not 0 <= kind <= 4 or not -10000 <= ignore <= 10000:
+            raise ValueError("hit outside native range")
+        if not alive(&self._units[target]):
+            raise ValueError("target is not alive")
+        with nogil:
+            result = resolve_hit(&self._units[attacker], &self._units[target], raw, kind,
+                                 ignore, &self._critical_rng, &self._shields[target])
+        if result.damage < 0:
+            raise OverflowError("native damage range exceeded")
+        return result.damage, result.absorbed, result.applied, bool(result.critical), bool(result.knocked_out)
+
+    def snapshot(self):
+        cdef size_t i, j
+        cdef list rows = []
+        for i in range(self._units.size()):
+            rows.append({"hp": self._units[i].hp,
+                         "progress": (self._units[i].progress.n, self._units[i].progress.d),
+                         "shields": [self._shields[i][j] for j in range(self._shields[i].size())]})
+        return rows, (self._elapsed.n, self._elapsed.d)
+
+
+cdef struct TimedPercent:
+    int64_t percent
+    int turns
+
+
+cdef void tick_percent(vector[TimedPercent]* effects) noexcept nogil:
+    cdef size_t i = 0
+    while i < effects.size():
+        effects[0][i].turns -= 1
+        if effects[0][i].turns <= 0:
+            effects.erase(effects.begin() + i)
+        else:
+            i += 1
+
+
+cdef int64_t sum_percent(vector[TimedPercent]* effects) noexcept nogil:
+    cdef size_t i
+    cdef int64_t result = 0
+    for i in range(effects.size()):
+        result += effects[0][i].percent
+    return result
+
+
+cdef void add_percent(vector[TimedPercent]* effects, int64_t percent, int turns) noexcept nogil:
+    cdef TimedPercent effect
+    effect.percent = percent
+    effect.turns = turns
+    effects.push_back(effect)
+
+
+cdef bint lily_attack(vector[Unit]* units, vector[vector[TimedPercent]]* shred,
+                      vector[vector[TimedPercent]]* vuln, vector[int]* amp_turns,
+                      vector[uint32_t]* pending, vector[int64_t]* energy,
+                      vector[int64_t]* base_magic, size_t actor, int quarters,
+                      int penetration, int shred_percent, bint apply_shred,
+                      RandomState* crit) noexcept nogil:
+    cdef size_t i, j
+    cdef Unit attacker, target
+    cdef Hit hit
+    cdef vector[int64_t] empty_shields
+    cdef int64_t raw, amp, mask, physical_shred, magical_shred
+    attacker = units[0][actor]
+    amp = 25 if amp_turns[0][actor] else 0
+    for j in range(units.size()):
+        if pending[0][actor] & (<uint32_t>1 << j):
+            amp += 25
+    pending[0][actor] = 0
+    raw = rounded(attacker.attack * quarters, 4)
+    raw = rounded(raw * (100 + amp), 100)
+    for i in range(units.size()):
+        if units[0][i].ally or not alive(&units[0][i]):
+            continue
+        target = units[0][i]
+        magical_shred = sum_percent(&shred[0][i])
+        target.magical = rounded(base_magic[0][i] * (100 - magical_shred), 100)
+        target.magical -= rounded(base_magic[0][i] * penetration, 100)
+        target.vulnerability = sum_percent(&vuln[0][i])
+        hit = resolve_hit(&attacker, &target, raw, MAGICAL, 0, crit, &empty_shields)
+        if hit.damage < 0:
+            return False
+        units[0][i].hp = target.hp
+        units[0][i].removed = target.removed
+        if apply_shred and alive(&units[0][i]):
+            add_percent(&shred[0][i], shred_percent, 2)
+    return True
+
+
+cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* stun,
+                          vector[int]* bleed, vector[int]* boosts, vector[int64_t]* max_hp,
+                          vector[int64_t]* energy,
+                        vector[int64_t]* costs, vector[int64_t]* base_magic,
+                        vector[vector[TimedPercent]]* shred,
+                        vector[vector[TimedPercent]]* vuln,
+                        vector[int]* amp_turns, vector[uint32_t]* pending,
+                        RandomState* crit, RandomState* enemy_rng,
+                        RandomState* action_rng, RandomState* tie_rng,
+                        int64_t cycle, int max_turns, int basic_weight,
+                        int skill_weight, int ultimate_weight, int basic_quarters,
+                        int skill_quarters, int ult_quarters, int penetration,
+                        int shred_percent, int* completed_out) noexcept nogil:
+    cdef Ratio elapsed
+    cdef vector[Ratio] scratch
+    cdef vector[size_t] ready, living, targets
+    cdef vector[int64_t] empty_shields
+    cdef Unit attacker, target
+    cdef Hit hit
+    cdef size_t i, j, actor, target_id
+    cdef int completed = 0, draw, sp = 3, roll, kind, category, quarters, damage_kind, best, score, pos
+    cdef int64_t total, heal
+    cdef size_t source
+    cdef int64_t raw
+    cdef bint ally_alive, enemy_alive, changed
+    elapsed.n = 0
+    elapsed.d = 1
+    while completed < max_turns:
+        ally_alive = enemy_alive = False
+        for i in range(units.size()):
+            if alive(&units[0][i]):
+                if units[0][i].ally:
+                    ally_alive = True
+                else:
+                    enemy_alive = True
+        if not ally_alive:
+            return 2 if enemy_alive else 1
+        if not enemy_alive:
+            return 1
+        if not advance(units, cycle, &elapsed, &scratch):
+            return -3
+        changed = False
+        # Ultimates are checked at every turn boundary, including enemy turns.
+        for i in range(units.size()):
+            if not units[0][i].ally or not alive(&units[0][i]) or stun[0][i] or energy[0][i] < costs[0][i]:
+                continue
+            if random_below(action_rng, 100) + 1 > ultimate_weight:
+                continue
+            energy[0][i] -= costs[0][i]
+            if not lily_attack(units, shred, vuln, amp_turns, pending, energy, base_magic,
+                               i, ult_quarters, penetration, shred_percent, False, crit):
+                return -3
+            if alive(&units[0][i]):
+                amp_turns[0][i] = 2
+                for j in range(units.size()):
+                    if j != i and units[0][j].ally and alive(&units[0][j]):
+                        pending[0][j] |= <uint32_t>1 << i
+            changed = True
+            enemy_alive = False
+            for j in range(units.size()):
+                if not units[0][j].ally and alive(&units[0][j]):
+                    enemy_alive = True
+                    break
+            if not enemy_alive:
+                return 1
+        ready.clear()
+        for i in range(units.size()):
+            if alive(&units[0][i]) and units[0][i].progress.n >= units[0][i].progress.d:
+                ready.push_back(i)
+        if ready.empty():
+            continue
+        actor = ready[0] if ready.size() == 1 else ready[random_below(tie_rng, ready.size())]
+        units[0][actor].progress = reduced(units[0][actor].progress.n - units[0][actor].progress.d,
+                                          units[0][actor].progress.d)
+        tick_percent(&shred[0][actor])
+        tick_percent(&vuln[0][actor])
+        if bleed[0][actor]:
+            bleed[0][actor] -= 1
+            source = 0
+            while source < units.size() and kinds[0][source] != 6:
+                source += 1
+            if source == units.size():
+                return -3
+            attacker = units[0][source]
+            target = units[0][actor]
+            target.vulnerability = sum_percent(&vuln[0][actor])
+            hit = resolve_hit(&attacker, &target, rounded(max_hp[0][actor] * 2, 100),
+                              TRUE, 0, crit, &empty_shields)
+            if hit.damage < 0:
+                return -3
+            units[0][actor].hp = target.hp
+            if not alive(&units[0][actor]):
+                completed += 1
+                completed_out[0] = completed
+                continue
+        if stun[0][actor]:
+            stun[0][actor] -= 1
+            if amp_turns[0][actor]:
+                amp_turns[0][actor] -= 1
+            completed += 1
+            completed_out[0] = completed
+            continue
+        if units[0][actor].ally:
+            draw = random_below(action_rng, basic_weight + (skill_weight if sp > 0 else 0)) + 1
+            if sp > 0 and draw > basic_weight:
+                sp -= 1
+                if not lily_attack(units, shred, vuln, amp_turns, pending, energy, base_magic,
+                                   actor, skill_quarters, penetration, shred_percent, True, crit):
+                    return -3
+                energy[0][actor] += 20
+            else:
+                sp += 1
+                if sp > 5:
+                    sp = 5
+                if not lily_attack(units, shred, vuln, amp_turns, pending, energy, base_magic,
+                                   actor, basic_quarters, penetration, shred_percent, False, crit):
+                    return -3
+                energy[0][actor] += 10
+            if energy[0][actor] > costs[0][actor]:
+                energy[0][actor] = costs[0][actor]
+            if amp_turns[0][actor]:
+                amp_turns[0][actor] -= 1
+        else:
+            kind = kinds[0][actor]
+            category = random_below(enemy_rng, 60 if kind <= 3 else 90 if kind <= 5 else 100) + 1
+            living.clear()
+            for i in range(units.size()):
+                if units[0][i].ally and alive(&units[0][i]):
+                    living.push_back(i)
+            if living.empty():
+                return 2
+            targets.clear()
+            if kind == 6 and category > 90:
+                for i in range(living.size()):
+                    targets.push_back(living[i])
+                quarters, damage_kind = 7, PHYSICAL
+            elif kind >= 4 and (kind != 6 or category > 60):
+                # Blast centers maximize the number of living adjacent targets.
+                ready.clear()
+                best = -1
+                for i in range(living.size()):
+                    pos = living[i]
+                    score = 1
+                    if pos > 0 and units[0][pos - 1].ally and alive(&units[0][pos - 1]):
+                        score += 1
+                    if pos + 1 < units.size() and units[0][pos + 1].ally and alive(&units[0][pos + 1]):
+                        score += 1
+                    if score > best:
+                        ready.clear()
+                        best = score
+                    if score == best:
+                        ready.push_back(pos)
+                target_id = ready[random_below(enemy_rng, ready.size())]
+                for i in range(living.size()):
+                    if living[i] + 1 >= target_id and living[i] <= target_id + 1:
+                        targets.push_back(living[i])
+                quarters = 4 if category > 60 else 3
+                damage_kind = MAGICAL if kind == 5 else PHYSICAL
+            else:
+                target_id = living[random_below(enemy_rng, living.size())]
+                targets.push_back(target_id)
+                quarters = 4
+                damage_kind = MIXED if kind == 1 else PHYSICAL if kind in (2, 6) else MAGICAL
+            attacker = units[0][actor]
+            if boosts[0][actor]:
+                attacker.attack = rounded(attacker.attack * (100 + 10 * boosts[0][actor]), 100)
+            raw = rounded(attacker.attack * quarters, 4)
+            total = 0
+            for j in range(targets.size()):
+                target_id = targets[j]
+                target = units[0][target_id]
+                target.vulnerability = sum_percent(&vuln[0][target_id])
+                hit = resolve_hit(&attacker, &target, raw, damage_kind, 25 if kind == 6 else 0,
+                                  crit, &empty_shields)
+                if hit.damage < 0:
+                    return -3
+                total += hit.applied
+                units[0][target_id].hp = target.hp
+                if alive(&units[0][target_id]):
+                    energy[0][target_id] += 5
+                    if energy[0][target_id] > costs[0][target_id]:
+                        energy[0][target_id] = costs[0][target_id]
+                else:
+                    units[0][target_id].removed = True
+            if kind == 1:
+                roll = random_below(enemy_rng, 100) + 1
+                target_id = targets[0]
+                if roll <= 15 and alive(&units[0][target_id]) and not stun[0][target_id]:
+                    stun[0][target_id] = 1
+            elif kind == 2:
+                roll = random_below(enemy_rng, 100) + 1
+                if roll <= 25:
+                    units[0][actor].progress = reduced(
+                        units[0][actor].progress.n * 2 + units[0][actor].progress.d,
+                        units[0][actor].progress.d * 2)
+            elif kind == 3:
+                target_id = targets[0]
+                if alive(&units[0][target_id]):
+                    add_percent(&vuln[0][target_id], 20, 2)
+            elif kind == 4 and category > 60:
+                if boosts[0][actor] < 5:
+                    boosts[0][actor] += 1
+            elif kind == 5 and category > 60:
+                heal = rounded(total * 20, 100)
+                units[0][actor].hp += heal
+                if units[0][actor].hp > max_hp[0][actor]:
+                    units[0][actor].hp = max_hp[0][actor]
+            elif kind == 6 and 60 < category <= 90:
+                for j in range(targets.size()):
+                    target_id = targets[j]
+                    if alive(&units[0][target_id]) and bleed[0][target_id] < 2:
+                        bleed[0][target_id] += 1
+            elif kind == 6 and category > 90:
+                units[0][actor].hp -= rounded(max_hp[0][actor] * 10, 100)
+                if units[0][actor].hp <= 0:
+                    units[0][actor].hp = 0
+                    units[0][actor].removed = True
+        completed += 1
+        completed_out[0] = completed
+    ally_alive = enemy_alive = False
+    for i in range(units.size()):
+        if alive(&units[0][i]):
+            if units[0][i].ally:
+                ally_alive = True
+            else:
+                enemy_alive = True
+    if not enemy_alive:
+        return 1
+    if not ally_alive:
+        return 2
+    return 0
+
+
+cdef void load_random(RandomState* rng, object seed) except *:
+    import random
+    cdef object state = random.Random(seed).getstate()[1]
+    cdef int i
+    for i in range(624):
+        rng.words[i] = state[i]
+    rng.pos = state[624]
+
+
+def run_lily_enemy_battle(rows, int cycle, seed, int max_turns, profile, tuning):
+    """Run Lily against Phase 1 enemies entirely in native code.
+
+    The caller validates the roster, rune and mechanic restrictions.
+    """
+    cdef NativeCombatCore core
+    cdef vector[Unit] units
+    cdef vector[int64_t] energy, costs, magic
+    cdef vector[vector[TimedPercent]] shred, vuln
+    cdef vector[vector[TimedPercent]] empty_status
+    cdef vector[vector[int64_t]] unused
+    cdef vector[int] amp, kinds, stun, bleed, boosts
+    cdef vector[int64_t] max_hp
+    cdef vector[uint32_t] pending
+    cdef RandomState critical, enemy_rng, action_rng, tie_rng
+    cdef Unit u
+    cdef int64_t cost
+    cdef int result, completed = 0, cycle_native = cycle, limit = max_turns
+    cdef int bw = profile["basic"], sw = profile["skill"], uw = profile["ultimate"]
+    cdef int bq = tuning["basic_quarters"], sq = tuning["skill_quarters"]
+    cdef int uq = tuning["ultimate_quarters"], pen = tuning["magical_penetration"]
+    cdef int shred_pct = tuning["shred"]
+    if len(rows) > 16 or not 0 < cycle <= 1000000 or not 0 <= limit <= 10000000:
+        raise ValueError("battle outside native range")
+    if not 0 < bw <= 1000000 or not 0 < sw <= 1000000 or not 0 <= uw <= 100:
+        raise ValueError("profile outside native range")
+    if not 0 <= bq <= 100 or not 0 <= sq <= 100 or not 0 <= uq <= 100 or not 0 <= pen <= 100 or not 0 < shred_pct <= 100:
+        raise ValueError("tuning outside native range")
+    for row in rows:
+        u.hp = row["hp"]
+        u.attack = row["attack"]
+        u.physical = row["physical"]
+        u.magical = row["magical"]
+        u.speed = row["speed"]
+        u.critical_quarters = row["critical_quarters"]
+        u.critical_n = 3
+        u.critical_d = 2
+        u.ally = bool(row["ally"])
+        u.removed = False
+        u.fortified = row["fortified"]
+        u.vulnerability = 0
+        u.progress.n = 0
+        u.progress.d = 1
+        cost = row["cost"]
+        if (not 0 < u.hp <= 1000000 or not 0 <= u.attack <= 1000000
+                or not -1000000 <= u.physical <= 1000000
+                or not -1000000 <= u.magical <= 1000000 or not 0 < u.speed <= 1000
+                or not 0 <= u.critical_quarters <= 400 or not 0 < cost <= 1000000):
+            raise ValueError("unit outside native range")
+        units.push_back(u)
+        kinds.push_back(row["kind"])
+        stun.push_back(0)
+        bleed.push_back(0)
+        boosts.push_back(0)
+        max_hp.push_back(u.hp)
+        magic.push_back(u.magical)
+        costs.push_back(cost)
+        energy.push_back(rounded(cost * 40, 100) if u.ally else 0)
+        amp.push_back(0)
+        pending.push_back(0)
+        shred.push_back(vector[TimedPercent]())
+        vuln.push_back(vector[TimedPercent]())
+    if units.empty():
+        raise ValueError("empty battle")
+    load_random(&critical, seed + 5000123)
+    load_random(&enemy_rng, seed)
+    load_random(&action_rng, seed + 1000003)
+    load_random(&tie_rng, seed + 3000091)
+    with nogil:
+        result = run_lily_enemies(&units, &kinds, &stun, &bleed, &boosts, &max_hp, &energy, &costs, &magic, &shred, &vuln,
+                               &amp, &pending, &critical, &enemy_rng, &action_rng,
+                               &tie_rng, cycle_native, limit, bw, sw, uw, bq, sq, uq,
+                               pen, shred_pct, &completed)
+    if result == -3:
+        raise OverflowError("native battle range exceeded")
+    if result == 1:
+        return "ally_victory", completed
+    if result == 2:
+        return "enemy_victory", completed
+    return "turn_limit", completed
