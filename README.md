@@ -183,10 +183,13 @@ A C-only combat loop handles outcome-only battles with the full Phase 1 roster
 against Phase 1 enemies, with all Phase 1 Rune sets. It owns combat state in C
 structures and C++ vectors and runs the battle without the GIL. The native
 path supports one each of Logan, Luna, Aurora and Shade per team. State snapshots
-also use the native loop when their active effects can be represented without
-event instance IDs. Full event serialization runs in Cython. Snapshots with
-live effects requiring those IDs, event-producing battles, custom mechanics
-and unsupported configurations still use the reference combat engine.
+without live effects requiring event instance IDs can also use the C-only loop.
+Full event-producing battles use typed Cython action handlers and state
+serialization, retaining effect IDs and the public event schema. Custom
+mechanics and unsupported configurations can still use the reference engine.
+On POSIX, compatibility extensions default to moderate compiler optimization
+to limit build time. The C-only combat kernel retains the compiler default.
+Set `CFLAGS` to override the compatibility optimization setting.
 The native loop is checked against seeded reference battles
 in `test_native_core.py`.
 Compare timings with the same seeds, worker count and cache settings. The first

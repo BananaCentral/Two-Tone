@@ -261,8 +261,8 @@ class TypedSourceSyncTests(unittest.TestCase):
         for method in battle.body:
             if not isinstance(method, ast.FunctionDef) or not method.body:
                 continue
-            if method.name == "_emit":
-                # Full event serialization has its own schema parity test.
+            if method.name in ("_emit", "state"):
+                # Serialization has separate full-schema parity tests.
                 continue
             guard_index = int(ast.get_docstring(method, clean=False) is not None)
             if len(method.body) <= guard_index:

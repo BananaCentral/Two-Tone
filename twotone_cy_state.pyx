@@ -4940,7 +4940,8 @@ cpdef object attack_fast(battle, actor, target_ids, damage_type, multiplier_quar
             target.marks.get("lethality", 0) > 0
         )
         hit = (_resolve_hit_native(battle, typed_unit, <FastUnitState>target, amount, damage_type, action_id)
-               if battle._fast_state and isinstance(target, FastUnitState) else NotImplemented)
+               if battle.minimal_events and battle._fast_state and isinstance(target, FastUnitState)
+               else NotImplemented)
         if hit is not NotImplemented:
             final_damage, critical, remaining_damage, applied, knockout = hit
         else:
@@ -7313,3 +7314,71 @@ def emit_full_event(battle, event_type, mechanic_id, actor_id, target_id, tags, 
     }
     battle._event_log.append(event)
     return event_id
+
+
+def battle_state_fast(battle):
+    """Serialize typed combat state, retaining effect and rune instance IDs."""
+    import two_tone as reference
+    cdef FastUnitState unit
+    cdef dict units = {}
+    cdef object unit_id
+    for unit_id in battle.units:
+        unit = <FastUnitState>battle.units[unit_id]
+        units[unit_id] = {
+            "name": unit.spec.name, "side": unit.spec.side,
+            "hp": unit.current_hp, "max_hp": unit.spec.stats.hp,
+            "critical_chance": battle._critical_chance(unit),
+            "critical_boost_stacks": len(unit.timed_critical_boosts),
+            "blood_pact_empowered_turns": {
+                source: boost["remaining_turns"] for source, boost in unit.blood_pact_boosts.items()},
+            "desolated_prison_turns": unit.desolated_prison_turns,
+            "energy": unit.energy, "ultimate_cost": unit.spec.ultimate_cost,
+            "attack": unit.effective_attack, "speed": unit.effective_speed,
+            "attack_boost_percent": unit.attack_boost_percent,
+            "fortified_percent": min(50, unit.fortified_percent),
+            "bleed_stacks": len(unit.bleed_stacks),
+            "action_progress": f"{unit.action_progress.numerator}/{unit.action_progress.denominator}",
+            "downed": unit.downed, "removed": unit.removed,
+            "stunned_turns": unit.stunned_turns,
+            "enhance_stacks": unit.enhance_stacks,
+            "next_basic_amplification_percent": unit.next_basic_amplification_percent,
+            "next_magical_amplification_percent": sum(
+                s["percent"] for s in unit.next_magical_amplification_sources),
+            "rune_sets": battle.rune_state(unit_id),
+            "follow_up_charges": unit.follow_up_charges,
+            "marks": dict(unit.marks),
+            "mark_stacks": {"exposed": len(unit.exposed_stacks)},
+            "exposed_mark_durations": [
+                stack.remaining_turns for stack in unit.exposed_stacks],
+            "physical_defense": unit.effective_defenses[0],
+            "magical_defense": unit.effective_defenses[1],
+            "shred_sources": [{"kind": e.kind, "percent": e.percent,
+                               "remaining_turns": e.remaining_turns,
+                               "source_id": e.source_id, "instance_id": e.instance_id}
+                              for e in unit.shred_effects],
+            "vulnerability_percent": unit.vulnerability_percent,
+            "vulnerability_sources": [
+                {"percent": effect.percent,
+                 "remaining_turns": effect.remaining_turns,
+                 "effect_instance_id": effect.instance_id}
+                for effect in unit.vulnerability_effects],
+            "meteor_shower_charges": unit.meteor_shower_charges,
+            "shield": sum(shield.amount for shield in unit.shields),
+            "shield_sources": [reference._effect_record(shield) for shield in unit.shields],
+            "taunts": [reference._effect_record(taunt) for taunt in unit.taunts],
+            "reflect_sources": [reference._effect_record(effect) for effect in unit.reflect_effects],
+            "cosmic_veil_stacks": unit.cosmic_veil_stacks,
+            "radiant_glow": {k: v.copy() for k, v in unit.radiant_glow.items()},
+            "prismatic_field_turns": unit.prismatic_field_turns,
+            "tidal_wave_mode": unit.tidal_wave_mode + 1,
+            "empowered_hydration_turns": unit.empowered_hydration_turns,
+            "slows": [effect.copy() for effect in unit.slows],
+        }
+    return {
+        "cycle_value": battle.cycle_value,
+        "elapsed_cycles": f"{battle.elapsed_cycles.numerator}/{battle.elapsed_cycles.denominator}",
+        "skill_points": battle.skill_points,
+        "maximum_skill_points": battle.max_skill_points,
+        "active_actor_id": battle.active_actor_id,
+        "units": units,
+    }

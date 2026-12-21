@@ -388,6 +388,32 @@ class NativeCoreTests(unittest.TestCase):
             actual = runner.run_weighted_battle(*args, seed=seed, include_events=True, include_state=True)
             self.assertEqual(actual, expected, seed)
 
+    def test_full_event_battles_use_typed_state(self):
+        import rating_runner as runner
+        from enemy_controller import Phase1Battle, phase1_enemies
+        from runes import Rune, equip_runes, STAT_NAMES
+        rng = random.Random(912)
+        factories = (reference.lily_spec, reference.dawn_spec, reference.tsunade_spec,
+                     reference.angel_spec, reference.soul_spec, reference.dylan_spec,
+                     reference.logan_spec, reference.luna_spec, reference.aurora_spec,
+                     reference.shade_spec)
+        sets = ("amplify", "recycle", "aftermath", "dark_matter", "eternal_sun",
+                "thorns", "sharpness", "armored_assault", "unity")
+        probe = Phase1Battle([reference.lily_spec()], phase1_enemies(["monkey"]))
+        self.assertIsInstance(probe.units["lily"], reference._FastUnitState)
+        for seed in range(75):
+            team = [equip_runes(f(str(i)), [
+                Rune(rng.choice(sets), tuple(rng.sample(STAT_NAMES, 3))) for _ in range(4)
+            ]).unit for i, f in enumerate(rng.sample(factories, rng.randrange(1, 5)))]
+            enemies = rng.choices(("monkey", "goblin", "slime", "tiger", "unicorn", "bear"), k=3)
+            profile = rng.choice(list(runner.TEST_PROFILES))
+            with patch.object(reference, "_FastUnitState", None), patch.object(reference, "_cy_state", None):
+                expected = runner.run_weighted_battle(team, enemies, profile, seed=seed,
+                                                       max_turns=40, include_events=True, include_state=True)
+            actual = runner.run_weighted_battle(team, enemies, profile, seed=seed,
+                                                max_turns=40, include_events=True, include_state=True)
+            self.assertEqual(actual, expected, seed)
+
     def test_unsupported_rosters_use_reference(self):
         import rating_runner as runner
         with patch.object(runner, "_cy_state", object()):

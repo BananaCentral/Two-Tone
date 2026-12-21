@@ -620,7 +620,7 @@ class _BattleCore(_NativeBattleFields):
             "ally": [spec.unit_id for spec in specs if spec.side == "ally"],
             "enemy": [spec.unit_id for spec in specs if spec.side == "enemy"],
         }
-        state_type = _FastUnitState if self.minimal_events and _FastUnitState else UnitState
+        state_type = _FastUnitState if _cy_state and _FastUnitState else UnitState
         self._fast_state = state_type is _FastUnitState
         for spec in specs:
             energy = (round_ratio(original_ultimate_costs[spec.unit_id] * 40, 100)
@@ -647,7 +647,7 @@ class _BattleCore(_NativeBattleFields):
             if self.units[uid].spec.character == "shade"
             and "shade.shadow_cast" not in self.units[uid].spec.disabled_mechanics)
         self._event_log = (_cy_state.NativeEventLog()
-                           if self._fast_state and _cy_state else [])
+                           if self._fast_state and self.minimal_events and _cy_state else [])
         self.sequence = 0
         self.elapsed_cycles = Fraction(0)
         self.active_actor_id: str | None = None
@@ -764,6 +764,8 @@ class _BattleCore(_NativeBattleFields):
         return event_id
 
     def state(self) -> dict[str, Any]:
+        if self._fast_state and _cy_state:
+            return _cy_state.battle_state_fast(self)
         return {
             "cycle_value": self.cycle_value,
             "elapsed_cycles": f"{self.elapsed_cycles.numerator}/{self.elapsed_cycles.denominator}",

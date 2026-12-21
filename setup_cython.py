@@ -15,9 +15,19 @@ MODULES = (
     "two_tone", "rune_combat", "enemy_controller", "rating_runner",
     "battle_executor", "benchmark_batches",
 )
-extensions = [Extension(name, [str(ROOT / f"{name}.py")]) for name in MODULES]
+def compatibility_compile_args():
+    # The Python-compatible extensions generate very large C files. Keep
+    # compiler time bounded while leaving the native combat kernel optimized.
+    # Explicit compiler flags remain under the caller's control.
+    return ["-O1"] if os.name != "nt" and not os.environ.get("CFLAGS") else []
+
+
+extensions = [Extension(name, [str(ROOT / f"{name}.py")],
+                        extra_compile_args=compatibility_compile_args())
+              for name in MODULES]
 extensions.append(Extension("_twotone_cy_math", [str(ROOT / "twotone_cy_math.pyx")]))
-extensions.append(Extension("_twotone_cy_state", [str(ROOT / "twotone_cy_state.pyx")]))
+extensions.append(Extension("_twotone_cy_state", [str(ROOT / "twotone_cy_state.pyx")],
+                            extra_compile_args=compatibility_compile_args()))
 extensions.append(Extension("_twotone_native_core", [str(ROOT / "twotone_native_core.pyx")],
                             language="c++"))
 
