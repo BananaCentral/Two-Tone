@@ -7,7 +7,7 @@
 
 The dependency-free Rust crate implements seeded, headless battles for teams of one to four units per side. It prepares immutable specs once and stores mutable battle state in a fixed-size array.
 
-The prototype supports fixed-Speed turn ordering, shared Skill Points, energy and ultimates, single/Blast/AoE strikes, full and distributed damage, Physical/Magical/Mixed/True damage, critical hits, team healing and shields, and charge-limited allied follow-ups. Tracing uses the same resolution path as outcome-only simulation.
+The prototype supports turn ordering with Speed changes, Action Advance and Delay, Stun, shared Skill Points, energy and ultimates, single/Blast/AoE strikes, full and distributed damage, Physical/Magical/Mixed/True damage, critical hits, team healing and shields, and charge-limited allied follow-ups. Tracing uses the same resolution path as outcome-only simulation.
 
 The runner executes independent seeds on scoped threads and returns results in seed order. The bounded in-memory result cache compares complete prepared inputs and seeds. Changed inputs invalidate matching entries automatically. When full, the cache clears on a request with missing results. The cache is process-local. Bump the rules or RNG version when their behavior changes. Persistent cache identities will also need an engine version.
 
@@ -26,7 +26,7 @@ The benchmark uses synthetic teams. The incremental demonstration shows a repeat
 
 ## Scope and limitations
 
-This is a first engine slice. It has no complete character or Rune roster, team selection, full rating pipeline, persistent cache, dynamic Speed, Action Advance or Delay, timed statuses, or general reaction queue. The prototype uses formation index to break exact turn ties and a simple policy that spends SP on skills when available. Ultimates are checked in formation order before each turn opportunity. Follow-ups use a simplified charge rule. Initial enemy energy is zero. These choices require alignment with the complete rules before production ratings.
+This is an engine slice. It has no complete character or Rune roster, team selection, full rating pipeline, persistent cache, general timed statuses, or general reaction queue. Turn effects are covered in [Reborn Turn Mechanics Implementation](Reborn%20Turn%20Mechanics%20Implementation.md). The prototype uses formation index to break exact turn ties and a simple policy that spends SP on skills when available. Ultimates are checked in formation order before each turn opportunity. Follow-ups use a simplified charge rule. Initial enemy energy is zero. These choices require alignment with the complete rules before production ratings.
 
 The current trace is a compact debugging record. The full Event and Tag Standard remains to be implemented. A turn limit returns `Limit` and must be handled explicitly by evaluation. The engine has not been validated against the full legacy simulator.
 
@@ -47,4 +47,4 @@ In a separate 10,000-seed demonstration, repeating the configuration reused 10,0
 
 Debug and release tests cover damage examples, input validation, exact fixed-Speed ordering, shield and follow-up behavior, deterministic randomness, trace consistency, parallel consistency and cache invalidation. Clippy passes with warnings denied.
 
-Next, implement the missing timing and status mechanics, port representative real character kits, compare controlled cases with the written standards and legacy engine, then measure an equivalent full rating workload. Add persistent dependency-aware caching only after validating incremental results against cold runs.
+Next, implement the remaining status mechanics, port representative real character kits, compare controlled cases with the written standards and legacy engine, then measure an equivalent full rating workload. Add persistent dependency-aware caching only after validating incremental results against cold runs.

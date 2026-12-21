@@ -165,3 +165,119 @@ fn cache_reuses_only_identical_prepared_inputs() {
     );
     assert_eq!(edited, simulate_parallel(&changed, &seeds, 2));
 }
+
+#[test]
+fn cycle_value_is_fixed_and_boundary_turns_finish_before_cycle_end() {
+    let a = UnitSpec {
+        speed: 20,
+        hp: 10_000,
+        attack: 0,
+        ..unit()
+    };
+    let b = UnitSpec { speed: 10, ..a };
+    let enemy = UnitSpec { speed: 15, ..a };
+    let prep = Prepared::new(&[a, b], &[enemy], 5).unwrap();
+    let (_, events) = trace_battle(&prep, 0);
+    assert_eq!(events[0], Event::BattleStarted { cycle_value: 15 });
+    let boundary_turn = events.iter().position(|e| *e == Event::Turn(2)).unwrap();
+    let cycle_end = events
+        .iter()
+        .position(|e| *e == Event::CycleEnded(1))
+        .unwrap();
+    assert!(boundary_turn < cycle_end);
+}
+
+#[test]
+fn stun_skips_target_turn_and_prevents_ultimate() {
+    let attacker = UnitSpec {
+        speed: 20,
+        skill: Ability::StunEnemy(1),
+        ..unit()
+    };
+    let target = UnitSpec {
+        speed: 10,
+        hp: 10_000,
+        attack: 0,
+        ..unit()
+    };
+    let prep = Prepared::new(&[attacker], &[target], 4).unwrap();
+    let (result, events) = trace_battle(&prep, 3);
+    assert_eq!(result, simulate(&prep, 3));
+    assert!(events.contains(&Event::StunApplied {
+        source: 0,
+        target: 1,
+        turns: 1
+    }));
+    assert!(events.contains(&Event::StunTick {
+        source: 0,
+        target: 1,
+        remaining: 0
+    }));
+    assert!(events.contains(&Event::TurnSkipped(1)));
+}
+
+#[test]
+fn dynamic_turn_effects_agree_across_workers_and_traces() {
+    let a = UnitSpec {
+        hp: 10_000,
+        attack: 1,
+        speed: 20,
+        skill: Ability::SpeedSelf {
+            percent_quarters: 200,
+            turns: 2,
+        },
+        basic: Ability::AdvanceAlly(200),
+        ultimate: Ability::AdvanceSelf(100),
+        ..unit()
+    };
+    let b = UnitSpec {
+        speed: 12,
+        skill: Ability::SlowEnemy {
+            percent_quarters: 200,
+            turns: 2,
+        },
+        basic: Ability::DelayEnemy(100),
+        ..a
+    };
+    let prep = Prepared::new(&[a, b], &[b, a], 100).unwrap();
+    let seeds: Vec<_> = (0..50).collect();
+    let serial = simulate_parallel(&prep, &seeds, 1);
+    assert_eq!(serial, simulate_parallel(&prep, &seeds, 4));
+    for (&seed, expected) in seeds.iter().zip(serial) {
+        let (actual, trace) = trace_battle(&prep, seed);
+        assert_eq!(actual, expected);
+        assert!(trace
+            .iter()
+            .any(|e| matches!(e, Event::SpeedChanged { .. })));
+        assert!(trace
+            .iter()
+            .any(|e| matches!(e, Event::ProgressAdjusted { .. })));
+    }
+}
+
+#[test]
+fn turn_effect_inputs_require_positive_duration() {
+    for ability in [
+        Ability::StunEnemy(0),
+        Ability::AdvanceSelf(0),
+        Ability::DelayEnemy(0),
+        Ability::SpeedSelf {
+            percent_quarters: 100,
+            turns: 0,
+        },
+        Ability::SlowEnemy {
+            percent_quarters: 100,
+            turns: 0,
+        },
+    ] {
+        assert!(Prepared::new(
+            &[UnitSpec {
+                skill: ability,
+                ..unit()
+            }],
+            &[unit()],
+            10
+        )
+        .is_err());
+    }
+}

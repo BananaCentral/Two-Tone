@@ -79,11 +79,11 @@ fn main() {
     while i < args.len() {
         let name = &args[i];
         if name == "--help" {
-            println!("reborn-bench [--battles N] [--workers N] [--incremental]");
+            println!("reborn-bench [--battles N] [--workers N] [--incremental] [--timing]");
             return;
         }
         match name.as_str() {
-            "--incremental" => {
+            "--incremental" | "--timing" => {
                 i += 1;
             }
             "--battles" | "--workers" => {
@@ -108,7 +108,21 @@ fn main() {
             }
         }
     }
-    let (allies, enemies) = fixture();
+    let (mut allies, mut enemies) = fixture();
+    let timing = args.iter().any(|a| a == "--timing");
+    if timing {
+        allies[0].skill = Ability::AdvanceAlly(200);
+        allies[1].skill = Ability::SpeedSelf {
+            percent_quarters: 100,
+            turns: 2,
+        };
+        allies[2].ultimate = Ability::StunEnemy(1);
+        enemies[0].skill = Ability::SlowEnemy {
+            percent_quarters: 100,
+            turns: 2,
+        };
+        enemies[1].ultimate = Ability::DelayEnemy(200);
+    }
     let prep = Prepared::new(&allies, &enemies, 500).expect("valid fixture");
     let seeds: Vec<_> = (0..battles as u64).collect();
     let start = Instant::now();
@@ -122,10 +136,16 @@ fn main() {
         .iter()
         .filter(|r| r.outcome == Outcome::Limit)
         .count();
+    let errors = results
+        .iter()
+        .filter(|r| matches!(r.outcome, Outcome::Stalled | Outcome::TimingError))
+        .count();
     let turns: u64 = results.iter().map(|r| u64::from(r.turns)).sum();
-    println!("Synthetic cold benchmark | battles={battles} workers={workers}");
     println!(
-        "elapsed={elapsed:.4}s battles/s={:.0} wins={wins} limits={limits} turns={turns}",
+        "Synthetic cold benchmark | battles={battles} workers={workers} timing_effects={timing}"
+    );
+    println!(
+        "elapsed={elapsed:.4}s battles/s={:.0} wins={wins} limits={limits} errors={errors} turns={turns}",
         battles as f64 / elapsed
     );
     if args.iter().any(|a| a == "--incremental") {

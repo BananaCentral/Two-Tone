@@ -4,9 +4,12 @@
 use std::collections::HashMap;
 use std::thread;
 
+mod timing;
+use timing::{Ratio, Timeline};
+
 pub const MAX_UNITS: usize = 8;
 pub const MAX_TEAM: usize = 4;
-pub const RULES_VERSION: u32 = 1;
+pub const RULES_VERSION: u32 = 2;
 pub const RNG_VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -34,6 +37,20 @@ pub enum Ability {
     Strike(Strike),
     HealTeam(u16),
     ShieldTeam(u16),
+    /// Quarter-percent points of a turn. 400 means 100% of one turn.
+    AdvanceSelf(u16),
+    AdvanceAlly(u16),
+    DelayEnemy(u16),
+    /// Signed quarter-percent points. 400 means +100% Speed.
+    SpeedSelf {
+        percent_quarters: i16,
+        turns: u8,
+    },
+    SlowEnemy {
+        percent_quarters: u16,
+        turns: u8,
+    },
+    StunEnemy(u8),
 }
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub struct UnitSpec {
@@ -57,6 +74,7 @@ pub struct UnitSpec {
 pub struct Prepared {
     units: Vec<UnitSpec>,
     split: usize,
+    cycle_value: u32,
     turn_limit: u32,
     rules_version: u32,
     rng_version: u32,
@@ -93,14 +111,28 @@ impl Prepared {
                 if matches!(a, Ability::Strike(s) if s.quarters == 0) {
                     return Err("strike multiplier must be positive");
                 }
+                if matches!(
+                    a,
+                    Ability::AdvanceSelf(0)
+                        | Ability::AdvanceAlly(0)
+                        | Ability::DelayEnemy(0)
+                        | Ability::StunEnemy(0)
+                        | Ability::SpeedSelf { turns: 0, .. }
+                        | Ability::SlowEnemy { turns: 0, .. }
+                ) {
+                    return Err("turn effects require positive duration or progress");
+                }
             }
             if matches!(u.follow_up, Some(s) if s.quarters == 0) {
                 return Err("follow-up multiplier must be positive");
             }
         }
+        let speed_sum: u32 = allies.iter().map(|u| u32::from(u.speed)).sum();
+        let cycle_value = (speed_sum + allies.len() as u32 / 2) / allies.len() as u32;
         Ok(Self {
             units: allies.iter().chain(enemies).copied().collect(),
             split: allies.len(),
+            cycle_value,
             turn_limit,
             rules_version: RULES_VERSION,
             rng_version: RNG_VERSION,
@@ -148,12 +180,24 @@ struct Unit {
     energy: u32,
     turns: u32,
     charges: u8,
+    stunned: u8,
+    stun_source: Option<usize>,
+}
+#[derive(Clone, Copy, Debug)]
+struct SpeedEffect {
+    source: usize,
+    target: usize,
+    percent_quarters: i32,
+    remaining: u8,
+    applied_on_turn: u32,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
     AllyWin,
     EnemyWin,
     Limit,
+    Stalled,
+    TimingError,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ResultData {
@@ -162,7 +206,32 @@ pub struct ResultData {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event {
+    BattleStarted {
+        cycle_value: u32,
+    },
+    CycleStarted(u64),
+    CycleEnded(u64),
     Turn(usize),
+    TurnSkipped(usize),
+    TurnEnded(usize),
+    StunTick {
+        source: usize,
+        target: usize,
+        remaining: u8,
+    },
+    StunApplied {
+        source: usize,
+        target: usize,
+        turns: u8,
+    },
+    ProgressAdjusted {
+        target: usize,
+        quarters: i32,
+    },
+    SpeedChanged {
+        target: usize,
+        speed: u32,
+    },
     Ultimate(usize),
     Damage {
         source: usize,
@@ -212,6 +281,13 @@ struct Battle<'a, 't> {
     sp: [u32; 2],
     rng: Random,
     trace: Option<&'t mut Vec<Event>>,
+    cycle_value: u32,
+    cycle: u64,
+    last_actor: Option<usize>,
+    timeline: Option<Timeline>,
+    speed_effects: Vec<SpeedEffect>,
+    timing_error: bool,
+    stalled: bool,
 }
 impl<'a, 't> Battle<'a, 't> {
     fn new(prep: &'a Prepared, seed: u64, trace: Option<&'t mut Vec<Event>>) -> Self {
@@ -228,16 +304,169 @@ impl<'a, 't> Battle<'a, 't> {
                 ..Unit::default()
             };
         }
-        Self {
+        let cycle_value = prep.cycle_value;
+        let mut battle = Self {
             prep,
             units,
             sp: [3, 3],
             rng: Random(seed),
             trace,
-        }
+            cycle_value,
+            cycle: 1,
+            last_actor: None,
+            timeline: None,
+            speed_effects: Vec::new(),
+            timing_error: false,
+            stalled: false,
+        };
+        emit(&mut battle.trace, Event::BattleStarted { cycle_value });
+        emit(&mut battle.trace, Event::CycleStarted(1));
+        battle
     }
+
     fn alive(&self, side: usize) -> bool {
         self.prep.range(side).any(|i| self.units[i].hp > 0)
+    }
+    fn ensure_timeline(&mut self) -> Option<()> {
+        if self.timeline.is_some() {
+            return Some(());
+        }
+        let now = if let Some(i) = self.last_actor {
+            Ratio::new(
+                i128::from(self.units[i].turns),
+                i128::from(self.prep.units[i].speed),
+            )?
+        } else {
+            Ratio::ZERO
+        };
+        let mut speeds = [0u16; MAX_UNITS];
+        let mut turns = [0u32; MAX_UNITS];
+        for i in 0..self.prep.units.len() {
+            speeds[i] = self.prep.units[i].speed;
+            turns[i] = self.units[i].turns;
+        }
+        self.timeline = Some(Timeline::from_turns(
+            &speeds[..self.prep.units.len()],
+            &turns,
+            now,
+        )?);
+        Some(())
+    }
+    fn adjust_progress(&mut self, target: usize, quarters: i32) -> Option<()> {
+        self.ensure_timeline()?;
+        self.timeline.as_mut()?.adjust(target, quarters)?;
+        emit(
+            &mut self.trace,
+            Event::ProgressAdjusted { target, quarters },
+        );
+        Some(())
+    }
+    fn update_speed(&mut self, target: usize) -> Option<()> {
+        self.ensure_timeline()?;
+        let modifier: i64 = self
+            .speed_effects
+            .iter()
+            .filter(|e| e.target == target)
+            .map(|e| i64::from(e.percent_quarters))
+            .sum();
+        let factor = (400 + modifier).max(0);
+        let speed = (i64::from(self.prep.units[target].speed).checked_mul(factor)? + 200) / 400;
+        let speed = u32::try_from(speed).ok()?;
+        self.timeline.as_mut()?.change_speed(target, speed)?;
+        emit(&mut self.trace, Event::SpeedChanged { target, speed });
+        Some(())
+    }
+    fn speed_effect(
+        &mut self,
+        source: usize,
+        target: usize,
+        percent_quarters: i32,
+        turns: u8,
+    ) -> Option<()> {
+        // Reapplying the same source to the same target refreshes its contribution.
+        let effect = SpeedEffect {
+            source,
+            target,
+            percent_quarters,
+            remaining: turns,
+            applied_on_turn: self.units[target].turns,
+        };
+        if let Some(existing) = self
+            .speed_effects
+            .iter_mut()
+            .find(|e| e.source == source && e.target == target)
+        {
+            *existing = effect;
+        } else {
+            self.speed_effects.push(effect);
+        }
+        self.update_speed(target)
+    }
+    fn finish_turn(&mut self, actor: usize) -> Option<()> {
+        let mut expired = false;
+        let turn = self.units[actor].turns;
+        self.speed_effects.retain_mut(|e| {
+            if e.target == actor && e.applied_on_turn < turn {
+                e.remaining -= 1;
+                if e.remaining == 0 {
+                    expired = true;
+                    return false;
+                }
+            }
+            true
+        });
+        if expired {
+            self.update_speed(actor)?;
+        }
+        Some(())
+    }
+    fn random_living(&mut self, side: usize, exclude: Option<usize>) -> Option<usize> {
+        let mut candidates = [0usize; MAX_TEAM];
+        let mut count = 0;
+        for i in self.prep.range(side) {
+            if self.units[i].hp > 0 && Some(i) != exclude {
+                candidates[count] = i;
+                count += 1;
+            }
+        }
+        if count == 0 {
+            None
+        } else {
+            Some(candidates[self.rng.below(count as u64) as usize])
+        }
+    }
+    fn take_turn(&mut self) -> Option<usize> {
+        let actor = if let Some(timeline) = self.timeline.as_mut() {
+            let alive = self.units.map(|u| u.hp > 0);
+            match timeline.take_next(&alive)? {
+                Some(i) => i,
+                None => {
+                    self.stalled = true;
+                    return None;
+                }
+            }
+        } else {
+            self.next_turn()
+        };
+        self.units[actor].turns += 1;
+        self.last_actor = Some(actor);
+        if self.trace.is_some() {
+            let now = if let Some(timeline) = self.timeline.as_ref() {
+                timeline.now
+            } else {
+                Ratio::new(
+                    i128::from(self.units[actor].turns),
+                    i128::from(self.prep.units[actor].speed),
+                )?
+            };
+            let cycle = now.cycle(self.cycle_value)?;
+            while self.cycle < cycle {
+                emit(&mut self.trace, Event::CycleEnded(self.cycle));
+                self.cycle += 1;
+                emit(&mut self.trace, Event::CycleStarted(self.cycle));
+            }
+        }
+        Some(actor)
     }
     fn next_turn(&self) -> usize {
         // With fixed speeds, readiness is (turns taken + 1) / speed.
@@ -337,6 +566,7 @@ impl<'a, 't> Battle<'a, 't> {
                     for ally in self.prep.range(side) {
                         if ally == actor
                             || self.units[ally].hp <= 0
+                            || self.units[ally].stunned > 0
                             || self.units[ally].charges == 0
                         {
                             continue;
@@ -349,6 +579,66 @@ impl<'a, 't> Battle<'a, 't> {
                             emit(&mut self.trace, Event::FollowUp(ally));
                             self.strike(ally, follow);
                         }
+                    }
+                }
+            }
+            Ability::AdvanceSelf(q) => {
+                if self.adjust_progress(actor, i32::from(q)).is_none() {
+                    self.timing_error = true;
+                }
+            }
+            Ability::AdvanceAlly(q) => {
+                if let Some(target) = self.random_living(side, Some(actor)) {
+                    if self.adjust_progress(target, i32::from(q)).is_none() {
+                        self.timing_error = true;
+                    }
+                }
+            }
+            Ability::DelayEnemy(q) => {
+                if let Some(target) = self.random_living(1 - side, None) {
+                    if self.adjust_progress(target, -i32::from(q)).is_none() {
+                        self.timing_error = true;
+                    }
+                }
+            }
+            Ability::SpeedSelf {
+                percent_quarters,
+                turns,
+            } => {
+                if self
+                    .speed_effect(actor, actor, i32::from(percent_quarters), turns)
+                    .is_none()
+                {
+                    self.timing_error = true;
+                }
+            }
+            Ability::SlowEnemy {
+                percent_quarters,
+                turns,
+            } => {
+                if let Some(target) = self.random_living(1 - side, None) {
+                    if self
+                        .speed_effect(actor, target, -i32::from(percent_quarters), turns)
+                        .is_none()
+                    {
+                        self.timing_error = true;
+                    }
+                }
+            }
+            Ability::StunEnemy(turns) => {
+                if let Some(target) = self.random_living(1 - side, None) {
+                    // Stun stacking is unspecified in the legacy standard.
+                    if self.units[target].stunned == 0 {
+                        self.units[target].stunned = turns;
+                        self.units[target].stun_source = Some(actor);
+                        emit(
+                            &mut self.trace,
+                            Event::StunApplied {
+                                source: actor,
+                                target,
+                                turns,
+                            },
+                        );
                     }
                 }
             }
@@ -389,7 +679,14 @@ impl<'a, 't> Battle<'a, 't> {
     }
     fn ultimates(&mut self) {
         for i in 0..self.prep.units.len() {
-            if self.units[i].hp <= 0 || !self.alive(0) || !self.alive(1) {
+            if self.timing_error {
+                break;
+            }
+            if self.units[i].hp <= 0
+                || self.units[i].stunned > 0
+                || !self.alive(0)
+                || !self.alive(1)
+            {
                 continue;
             }
             let spec = self.prep.units[i];
@@ -403,29 +700,60 @@ impl<'a, 't> Battle<'a, 't> {
     }
     fn run(mut self) -> ResultData {
         let mut turns = 0;
-        while self.alive(0) && self.alive(1) && turns < self.prep.turn_limit {
+        while self.alive(0) && self.alive(1) && turns < self.prep.turn_limit && !self.timing_error {
             self.ultimates();
-            if !self.alive(0) || !self.alive(1) {
+            if !self.alive(0) || !self.alive(1) || self.timing_error {
                 break;
             }
-            let actor = self.next_turn();
-            self.units[actor].turns += 1;
+            let Some(actor) = self.take_turn() else {
+                if !self.stalled {
+                    self.timing_error = true;
+                }
+                break;
+            };
             turns += 1;
             emit(&mut self.trace, Event::Turn(actor));
-            let side = self.prep.side(actor);
-            let spec = self.prep.units[actor];
-            let (ability, energy) = if self.sp[side] > 0 {
-                self.sp[side] -= 1;
-                (spec.skill, 20)
+            if self.units[actor].stunned > 0 {
+                self.units[actor].stunned -= 1;
+                let remaining = self.units[actor].stunned;
+                if let Some(source) = self.units[actor].stun_source {
+                    emit(
+                        &mut self.trace,
+                        Event::StunTick {
+                            source,
+                            target: actor,
+                            remaining,
+                        },
+                    );
+                }
+                if remaining == 0 {
+                    self.units[actor].stun_source = None;
+                }
+                emit(&mut self.trace, Event::TurnSkipped(actor));
             } else {
-                self.sp[side] = (self.sp[side] + 1).min(5);
-                (spec.basic, 10)
-            };
-            self.ability(actor, ability, true);
-            self.units[actor].energy =
-                (self.units[actor].energy + energy).min(u32::from(spec.ultimate_cost));
+                let side = self.prep.side(actor);
+                let spec = self.prep.units[actor];
+                let (ability, energy) = if self.sp[side] > 0 {
+                    self.sp[side] -= 1;
+                    (spec.skill, 20)
+                } else {
+                    self.sp[side] = (self.sp[side] + 1).min(5);
+                    (spec.basic, 10)
+                };
+                self.ability(actor, ability, true);
+                self.units[actor].energy =
+                    (self.units[actor].energy + energy).min(u32::from(spec.ultimate_cost));
+            }
+            if self.finish_turn(actor).is_none() {
+                self.timing_error = true;
+            }
+            emit(&mut self.trace, Event::TurnEnded(actor));
         }
-        let outcome = if !self.alive(1) {
+        let outcome = if self.timing_error {
+            Outcome::TimingError
+        } else if self.stalled {
+            Outcome::Stalled
+        } else if !self.alive(1) {
             Outcome::AllyWin
         } else if !self.alive(0) {
             Outcome::EnemyWin
@@ -624,5 +952,80 @@ mod tests {
         let (_, counts) = disabled.evaluate(&prep, &[1, 1]);
         assert_eq!(counts.simulated, 2);
         assert_eq!(disabled.entries, 0);
+    }
+    #[test]
+    fn timed_speed_expires_after_target_turns() {
+        let a = target();
+        let prep = Prepared::new(&[a], &[UnitSpec { speed: 10, ..a }], 20).unwrap();
+        let mut battle = Battle::new(&prep, 0, None);
+        assert_eq!(battle.take_turn(), Some(0));
+        battle.speed_effect(0, 0, 400, 1).unwrap();
+        battle.finish_turn(0).unwrap(); // applied during this turn
+        assert_eq!(battle.take_turn(), Some(0));
+        assert_eq!(
+            battle.timeline.as_ref().unwrap().now,
+            Ratio::new(3, 40).unwrap()
+        );
+        battle.finish_turn(0).unwrap(); // expires after the next target turn
+        assert_eq!(battle.take_turn(), Some(1));
+        assert_eq!(
+            battle.timeline.as_ref().unwrap().now,
+            Ratio::new(1, 10).unwrap()
+        );
+        assert!(battle.speed_effects.is_empty());
+    }
+
+    #[test]
+    fn stunned_units_cannot_ultimate_or_follow_up() {
+        let a = UnitSpec {
+            follow_up: Some(Strike {
+                damage: Damage::True,
+                shape: Shape::Single,
+                quarters: 2,
+                distributed: false,
+            }),
+            follow_up_charges: 2,
+            ..target()
+        };
+        let prep = Prepared::new(&[a, a], &[a], 20).unwrap();
+        let mut events = Vec::new();
+        {
+            let mut battle = Battle::new(&prep, 0, Some(&mut events));
+            battle.units[1].stunned = 1;
+            battle.units[1].energy = 100;
+            battle.ultimates();
+            let strike = Strike {
+                damage: Damage::True,
+                shape: Shape::Single,
+                quarters: 2,
+                distributed: false,
+            };
+            battle.ability(0, Ability::Strike(strike), true);
+            assert_eq!(battle.units[1].energy, 100);
+            assert_eq!(battle.units[1].charges, 2);
+        }
+        assert!(!events.contains(&Event::Ultimate(1)));
+        assert!(!events.contains(&Event::FollowUp(1)));
+    }
+
+    #[test]
+    fn zero_speed_stall_is_reported() {
+        let a = UnitSpec {
+            skill: Ability::SpeedSelf {
+                percent_quarters: -400,
+                turns: 1,
+            },
+            ultimate: Ability::SpeedSelf {
+                percent_quarters: -400,
+                turns: 1,
+            },
+            ..target()
+        };
+        let prep = Prepared::new(&[a], &[a], 20).unwrap();
+        let mut battle = Battle::new(&prep, 0, None);
+        battle.speed_effect(0, 0, -400, 1).unwrap();
+        battle.speed_effect(1, 1, -400, 1).unwrap();
+        assert_eq!(battle.take_turn(), None);
+        assert!(battle.stalled);
     }
 }
