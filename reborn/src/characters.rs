@@ -8,6 +8,12 @@ pub enum Character {
     Dawn,
     Dylan,
     Luna,
+    Logan,
+    Lily,
+    Tsunade,
+    Angel,
+    Aurora,
+    Shade,
 }
 
 fn strike(damage: Damage, shape: Shape, quarters: u8, distributed: bool) -> Strike {
@@ -77,6 +83,84 @@ impl Character {
                 100,
                 None,
             ),
+            Self::Logan => (
+                150,
+                10,
+                5,
+                5,
+                30,
+                0,
+                strike(Damage::Magical, Shape::Blast, 2, false),
+                None,
+                strike(Damage::Magical, Shape::Aoe, 5, false),
+                100,
+                None,
+            ),
+            Self::Lily => (
+                100,
+                15,
+                3,
+                5,
+                25,
+                40,
+                strike(Damage::Magical, Shape::Aoe, 2, false),
+                Some(strike(Damage::Magical, Shape::Aoe, 3, false)),
+                strike(Damage::Magical, Shape::Aoe, 5, false),
+                90,
+                None,
+            ),
+            Self::Tsunade => (
+                150,
+                25,
+                5,
+                3,
+                5,
+                40,
+                strike(Damage::Physical, Shape::Single, 3, false),
+                Some(strike(Damage::Physical, Shape::Blast, 4, false)),
+                strike(Damage::Physical, Shape::Aoe, 5, false),
+                100,
+                None,
+            ),
+            Self::Angel => (
+                125,
+                20,
+                3,
+                3,
+                25,
+                40,
+                strike(Damage::Magical, Shape::Single, 3, false),
+                Some(strike(Damage::Magical, Shape::Aoe, 2, false)),
+                strike(Damage::True, Shape::Single, 1, false),
+                100,
+                None,
+            ),
+            Self::Aurora => (
+                100,
+                20,
+                5,
+                5,
+                30,
+                0,
+                strike(Damage::MixedTrue, Shape::Aoe, 2, false),
+                None,
+                strike(Damage::True, Shape::Single, 1, false),
+                110,
+                None,
+            ),
+            Self::Shade => (
+                125,
+                20,
+                3,
+                3,
+                25,
+                40,
+                strike(Damage::Mixed, Shape::Aoe, 1, false),
+                None,
+                strike(Damage::True, Shape::Single, 1, false),
+                120,
+                None,
+            ),
         };
         Some(UnitSpec {
             hp,
@@ -122,9 +206,10 @@ pub(super) struct CharacterState {
     ricochet: Timed,
     exposed: [Timed; 2],
     critical: [Timed; 4],
-    amplification: u32,
+    pub(super) amplification: u32,
     enhance: u32,
     meteor: u8,
+    pub(super) extra: super::extended::Extra,
 }
 
 #[derive(Clone, Copy)]
@@ -157,7 +242,13 @@ impl HitSet {
 }
 
 impl Battle<'_, '_> {
-    fn effect(&mut self, source: usize, target: usize, effect: &'static str, value: i64) {
+    pub(super) fn effect(
+        &mut self,
+        source: usize,
+        target: usize,
+        effect: &'static str,
+        value: i64,
+    ) {
         emit(
             &mut self.trace,
             Event::CharacterEffect {
@@ -185,7 +276,8 @@ impl Battle<'_, '_> {
             .filter(|t| t.active())
             .count();
         let base = u32::from(self.prep.units[actor].crit_quarters);
-        ((base * (100 + stacks as u32 * 5) + 50) / 100).min(400) as u16
+        let shade = self.shade_bonus(actor);
+        ((base * (100 + stacks as u32 * 5) * (100 + shade) + 5000) / 10000).min(400) as u16
     }
 
     pub(super) fn character_ultimate_available(&self, actor: usize) -> bool {
@@ -196,7 +288,7 @@ impl Battle<'_, '_> {
                 .any(|i| i != actor && self.units[i].hp > 0)
     }
 
-    fn energy(&mut self, actor: usize, amount: u32) {
+    pub(super) fn energy(&mut self, actor: usize, amount: u32) {
         self.units[actor].energy = (self.units[actor].energy + amount)
             .min(u32::from(self.prep.units[actor].ultimate_cost));
     }
@@ -206,6 +298,10 @@ impl Battle<'_, '_> {
     pub(super) fn character_turn(&mut self, actor: usize) {
         let side = self.prep.side(actor);
         let character = self.prep.characters[actor];
+        if character.extended() {
+            self.extended_turn(actor);
+            return;
+        }
         if character == Character::Soul {
             let n = self.sp[side];
             self.sp[side] = 0;
@@ -230,7 +326,10 @@ impl Battle<'_, '_> {
                 }
                 Character::Dylan => {
                     self.sp[side] -= 1;
-                    if let Some(target) = self.random_living(1 - side, None) {
+                    let target = self
+                        .taunt_target(actor)
+                        .or_else(|| self.random_living(1 - side, None));
+                    if let Some(target) = target {
                         let quarters = if self.character_state[target].dylan_mark.active() {
                             4
                         } else {
@@ -347,7 +446,8 @@ impl Battle<'_, '_> {
                 self.character_state[actor].meteor = 3;
                 self.meteor_launch(actor);
             }
-            Character::Generic => unreachable!(),
+            c if c.extended() => self.extended_ultimate(actor),
+            _ => unreachable!(),
         }
     }
 
@@ -390,6 +490,7 @@ impl Battle<'_, '_> {
         for effect in &mut self.character_state[actor].critical {
             effect.tick(turn);
         }
+        self.extended_finish(actor);
     }
 
     fn derived_damage(&mut self, source: usize, target: usize, amount: i64, effect: &'static str) {
@@ -401,6 +502,10 @@ impl Battle<'_, '_> {
         self.units[target].shield -= absorbed;
         let lost = self.units[target].hp.min(damage - absorbed);
         self.units[target].hp -= lost;
+        if self.units[target].hp == 0 {
+            self.extended_death(target);
+        }
+        self.siphon(source, lost);
         emit(
             &mut self.trace,
             Event::DerivedDamage {
@@ -423,6 +528,7 @@ impl Battle<'_, '_> {
         amp: u32,
         reactions: bool,
     ) -> HitSet {
+        let amp = amp + self.magical_amplification(actor, strike.damage);
         let hits = self.strike_hits(actor, strike, primary, quarters, amp);
         let side = self.prep.side(actor);
         let character = self.prep.characters[actor];
@@ -439,6 +545,7 @@ impl Battle<'_, '_> {
                     {
                         let lost = self.units[target].hp;
                         self.units[target].hp = 0;
+                        self.extended_death(target);
                         emit(
                             &mut self.trace,
                             Event::DerivedDamage {
@@ -465,6 +572,7 @@ impl Battle<'_, '_> {
                 }
             }
         }
+        self.extended_after_attack(actor, hits);
         if !reactions || hits.is_empty() {
             return hits;
         }
@@ -498,6 +606,7 @@ impl Battle<'_, '_> {
                     true,
                 );
                 let follow_hits = self.resolve_targets(ally, follow, &targets[..count], 1, 0);
+                self.extended_after_attack(ally, follow_hits);
                 self.ricochet_reaction(ally, follow_hits);
             }
         }

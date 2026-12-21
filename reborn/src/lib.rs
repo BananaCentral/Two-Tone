@@ -5,14 +5,17 @@ use std::collections::HashMap;
 use std::thread;
 
 mod characters;
+mod extended;
 mod timing;
+mod wide_timing;
 pub use characters::Character;
 use characters::{CharacterState, HitSet};
 use timing::{Ratio, Timeline};
+use wide_timing::WideTimeline;
 
 pub const MAX_UNITS: usize = 8;
 pub const MAX_TEAM: usize = 4;
-pub const RULES_VERSION: u32 = 3;
+pub const RULES_VERSION: u32 = 4;
 pub const RNG_VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -20,6 +23,7 @@ pub enum Damage {
     Physical,
     Magical,
     Mixed,
+    MixedTrue,
     True,
 }
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -161,6 +165,12 @@ impl Prepared {
                 Character::Dawn,
                 Character::Dylan,
                 Character::Luna,
+                Character::Logan,
+                Character::Lily,
+                Character::Tsunade,
+                Character::Angel,
+                Character::Aurora,
+                Character::Shade,
             ] {
                 if roster.iter().filter(|&&c| c == character).count() > 1 {
                     return Err("named characters must be unique on each side");
@@ -317,11 +327,18 @@ fn defended(raw: i64, attack: i64, target: UnitSpec, damage: Damage) -> i64 {
     if damage == Damage::True {
         return raw;
     }
+    if damage == Damage::MixedTrue {
+        let defense_twice = i64::from(target.physical_defense) + i64::from(target.magical_defense);
+        return rounded(
+            raw * ((2 * attack - defense_twice).max(0) + 2 * attack),
+            4 * attack,
+        );
+    }
     let defense_twice = match damage {
         Damage::Physical => 2 * i64::from(target.physical_defense),
         Damage::Magical => 2 * i64::from(target.magical_defense),
         Damage::Mixed => i64::from(target.physical_defense) + i64::from(target.magical_defense),
-        Damage::True => unreachable!(),
+        Damage::True | Damage::MixedTrue => unreachable!(),
     };
     rounded(raw * (2 * attack - defense_twice).max(0), 2 * attack)
 }
@@ -336,14 +353,26 @@ struct Battle<'a, 't> {
     cycle: u64,
     last_actor: Option<usize>,
     timeline: Option<Timeline>,
+    wide_timeline: Option<WideTimeline>,
+    wide_mode: bool,
     speed_effects: Vec<SpeedEffect>,
     timing_error: bool,
     stalled: bool,
     character_state: [CharacterState; MAX_UNITS],
     sp_cap: [u32; 2],
+    shreds: Vec<extended::Shred>,
+    opportunity: u32,
 }
 impl<'a, 't> Battle<'a, 't> {
     fn new(prep: &'a Prepared, seed: u64, trace: Option<&'t mut Vec<Event>>) -> Self {
+        Self::new_with_mode(prep, seed, trace, false)
+    }
+    fn new_with_mode(
+        prep: &'a Prepared,
+        seed: u64,
+        trace: Option<&'t mut Vec<Event>>,
+        wide_mode: bool,
+    ) -> Self {
         let mut units = [Unit::default(); MAX_UNITS];
         for (i, spec) in prep.units.iter().enumerate() {
             units[i] = Unit {
@@ -368,11 +397,15 @@ impl<'a, 't> Battle<'a, 't> {
             cycle: 1,
             last_actor: None,
             timeline: None,
+            wide_timeline: None,
+            wide_mode,
             speed_effects: Vec::new(),
             timing_error: false,
             stalled: false,
             character_state: [CharacterState::default(); MAX_UNITS],
             sp_cap: [5, 5],
+            shreds: Vec::new(),
+            opportunity: 0,
         };
         for side in [0, 1] {
             if prep
@@ -383,16 +416,43 @@ impl<'a, 't> Battle<'a, 't> {
                 battle.sp_cap[side] += 2;
             }
         }
-        if prep.force_timeline && battle.ensure_timeline().is_none() {
-            battle.timing_error = true;
+        if prep.force_timeline {
+            if wide_mode {
+                battle.ensure_wide_timeline();
+            } else if battle.ensure_timeline().is_none() {
+                battle.timing_error = true;
+            }
         }
         emit(&mut battle.trace, Event::BattleStarted { cycle_value });
         emit(&mut battle.trace, Event::CycleStarted(1));
+        if prep.has_characters {
+            battle.extended_init();
+        }
         battle
     }
 
     fn alive(&self, side: usize) -> bool {
         self.prep.range(side).any(|i| self.units[i].hp > 0)
+    }
+    fn ensure_wide_timeline(&mut self) {
+        if self.wide_timeline.is_some() {
+            return;
+        }
+        let (n, d) = self
+            .last_actor
+            .map_or((0, 1), |i| (self.units[i].turns, self.prep.units[i].speed));
+        let mut speeds = [0u16; MAX_UNITS];
+        let mut turns = [0u32; MAX_UNITS];
+        for i in 0..self.prep.units.len() {
+            speeds[i] = self.prep.units[i].speed;
+            turns[i] = self.units[i].turns;
+        }
+        self.wide_timeline = Some(WideTimeline::from_turns(
+            &speeds[..self.prep.units.len()],
+            &turns,
+            n,
+            d,
+        ));
     }
     fn ensure_timeline(&mut self) -> Option<()> {
         if self.timeline.is_some() {
@@ -420,6 +480,15 @@ impl<'a, 't> Battle<'a, 't> {
         Some(())
     }
     fn adjust_progress(&mut self, target: usize, quarters: i32) -> Option<()> {
+        if self.wide_mode {
+            self.ensure_wide_timeline();
+            self.wide_timeline.as_mut()?.adjust(target, quarters);
+            emit(
+                &mut self.trace,
+                Event::ProgressAdjusted { target, quarters },
+            );
+            return Some(());
+        }
         self.ensure_timeline()?;
         self.timeline.as_mut()?.adjust(target, quarters)?;
         emit(
@@ -429,7 +498,9 @@ impl<'a, 't> Battle<'a, 't> {
         Some(())
     }
     fn update_speed(&mut self, target: usize) -> Option<()> {
-        self.ensure_timeline()?;
+        if !self.wide_mode {
+            self.ensure_timeline()?;
+        }
         let modifier: i64 = self
             .speed_effects
             .iter()
@@ -439,7 +510,12 @@ impl<'a, 't> Battle<'a, 't> {
         let factor = (400 + modifier).max(0);
         let speed = (i64::from(self.prep.units[target].speed).checked_mul(factor)? + 200) / 400;
         let speed = u32::try_from(speed).ok()?;
-        self.timeline.as_mut()?.change_speed(target, speed)?;
+        if self.wide_mode {
+            self.ensure_wide_timeline();
+            self.wide_timeline.as_mut()?.change_speed(target, speed);
+        } else {
+            self.timeline.as_mut()?.change_speed(target, speed)?;
+        }
         emit(&mut self.trace, Event::SpeedChanged { target, speed });
         Some(())
     }
@@ -503,7 +579,16 @@ impl<'a, 't> Battle<'a, 't> {
         }
     }
     fn take_turn(&mut self) -> Option<usize> {
-        let actor = if let Some(timeline) = self.timeline.as_mut() {
+        let actor = if let Some(timeline) = self.wide_timeline.as_mut() {
+            let alive = self.units.map(|u| u.hp > 0);
+            match timeline.take_next(&alive) {
+                Some(i) => i,
+                None => {
+                    self.stalled = true;
+                    return None;
+                }
+            }
+        } else if let Some(timeline) = self.timeline.as_mut() {
             let alive = self.units.map(|u| u.hp > 0);
             match timeline.take_next(&alive)? {
                 Some(i) => i,
@@ -518,15 +603,19 @@ impl<'a, 't> Battle<'a, 't> {
         self.units[actor].turns += 1;
         self.last_actor = Some(actor);
         if self.trace.is_some() {
-            let now = if let Some(timeline) = self.timeline.as_ref() {
-                timeline.now
+            let cycle = if let Some(timeline) = self.wide_timeline.as_ref() {
+                timeline.cycle(self.cycle_value)?
             } else {
-                Ratio::new(
-                    i128::from(self.units[actor].turns),
-                    i128::from(self.prep.units[actor].speed),
-                )?
+                let now = if let Some(timeline) = self.timeline.as_ref() {
+                    timeline.now
+                } else {
+                    Ratio::new(
+                        i128::from(self.units[actor].turns),
+                        i128::from(self.prep.units[actor].speed),
+                    )?
+                };
+                now.cycle(self.cycle_value)?
             };
-            let cycle = now.cycle(self.cycle_value)?;
             while self.cycle < cycle {
                 emit(&mut self.trace, Event::CycleEnded(self.cycle));
                 self.cycle += 1;
@@ -577,7 +666,13 @@ impl<'a, 't> Battle<'a, 't> {
         if count == 0 {
             return HitSet::default();
         }
+        let taunted = if primary.is_none() && strike.shape != Shape::Aoe {
+            self.taunt_target(actor)
+        } else {
+            None
+        };
         let chosen = primary
+            .or(taunted)
             .filter(|&i| living[..count].contains(&i))
             .unwrap_or_else(|| {
                 if strike.shape == Shape::Aoe {
@@ -618,8 +713,7 @@ impl<'a, 't> Battle<'a, 't> {
         amplification: u32,
     ) -> HitSet {
         let n = targets.len();
-        let spec = self.prep.units[actor];
-        let attack = i64::from(spec.attack);
+        let attack = self.effective_attack(actor);
         let total = rounded(attack * i64::from(quarters), 4);
         let total = rounded(total * (100 + i64::from(amplification)), 100);
         let mut hits = HitSet::default();
@@ -629,7 +723,8 @@ impl<'a, 't> Battle<'a, 't> {
             } else {
                 total
             };
-            let mut damage = defended(raw, attack, self.prep.units[target], strike.damage);
+            let defense = self.effective_defense(actor, target);
+            let mut damage = defended(raw, attack, defense, strike.damage);
             damage = rounded(damage * (100 + self.vulnerability(target)), 100);
             let crit = self.critical_chance(actor);
             let critical = damage > 0 && crit > 0 && self.rng.below(400) < u64::from(crit);
@@ -654,11 +749,17 @@ impl<'a, 't> Battle<'a, 't> {
                     absorbed,
                 },
             );
+            if self.prep.has_characters && self.units[target].hp == 0 {
+                self.extended_death(target);
+            }
             hits.push(target, lost, critical);
         }
         hits
     }
     fn ability(&mut self, actor: usize, ability: Ability, can_react: bool) {
+        self.ability_amplified(actor, ability, can_react, 0);
+    }
+    fn ability_amplified(&mut self, actor: usize, ability: Ability, can_react: bool, amp: u32) {
         let side = self.prep.side(actor);
         match ability {
             Ability::Strike(strike) => {
@@ -669,7 +770,7 @@ impl<'a, 't> Battle<'a, 't> {
                             strike,
                             None,
                             u32::from(strike.quarters),
-                            0,
+                            amp,
                             can_react,
                         )
                         .is_empty()
@@ -822,6 +923,7 @@ impl<'a, 't> Battle<'a, 't> {
     fn run(mut self) -> ResultData {
         let mut turns = 0;
         while self.alive(0) && self.alive(1) && turns < self.prep.turn_limit && !self.timing_error {
+            self.opportunity += 1;
             self.ultimates();
             if !self.alive(0) || !self.alive(1) || self.timing_error {
                 break;
@@ -836,8 +938,11 @@ impl<'a, 't> Battle<'a, 't> {
             emit(&mut self.trace, Event::Turn(actor));
             if self.prep.has_characters {
                 self.character_start_statuses(actor);
+                self.extended_start(actor);
             }
-            if self.units[actor].stunned > 0 {
+            if self.units[actor].hp <= 0 {
+                emit(&mut self.trace, Event::TurnSkipped(actor));
+            } else if self.units[actor].stunned > 0 {
                 self.units[actor].stunned -= 1;
                 let remaining = self.units[actor].stunned;
                 if let Some(source) = self.units[actor].stun_source {
@@ -862,14 +967,16 @@ impl<'a, 't> Battle<'a, 't> {
             } else {
                 let side = self.prep.side(actor);
                 let spec = self.prep.units[actor];
-                let (ability, energy) = if self.sp[side] > 0 {
+                let (ability, energy, amp) = if self.sp[side] > 0 {
                     self.sp[side] -= 1;
-                    (spec.skill, 20)
+                    (spec.skill, 20, 0)
                 } else {
                     self.sp[side] = (self.sp[side] + 1).min(self.sp_cap[side]);
-                    (spec.basic, 10)
+                    let amp = self.character_state[actor].amplification;
+                    self.character_state[actor].amplification = 0;
+                    (spec.basic, 10, amp)
                 };
-                self.ability(actor, ability, true);
+                self.ability_amplified(actor, ability, true, amp);
                 self.units[actor].energy =
                     (self.units[actor].energy + energy).min(u32::from(spec.ultimate_cost));
             }
@@ -897,11 +1004,22 @@ impl<'a, 't> Battle<'a, 't> {
 }
 
 pub fn simulate(prep: &Prepared, seed: u64) -> ResultData {
-    Battle::new(prep, seed, None).run()
+    let result = Battle::new(prep, seed, None).run();
+    if result.outcome == Outcome::TimingError {
+        Battle::new_with_mode(prep, seed, None, true).run()
+    } else {
+        result
+    }
 }
 pub fn trace_battle(prep: &Prepared, seed: u64) -> (ResultData, Vec<Event>) {
     let mut trace = Vec::new();
     let result = Battle::new(prep, seed, Some(&mut trace)).run();
+    let result = if result.outcome == Outcome::TimingError {
+        trace.clear();
+        Battle::new_with_mode(prep, seed, Some(&mut trace), true).run()
+    } else {
+        result
+    };
     (result, trace)
 }
 

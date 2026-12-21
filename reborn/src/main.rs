@@ -80,11 +80,11 @@ fn main() {
     while i < args.len() {
         let name = &args[i];
         if name == "--help" {
-            println!("reborn-bench [--battles N] [--workers N] [--incremental] [--timing] [--exact-timeline] [--characters]");
+            println!("reborn-bench [--battles N] [--workers N] [--incremental] [--timing] [--exact-timeline] [--characters | --roster]");
             return;
         }
         match name.as_str() {
-            "--incremental" | "--timing" | "--exact-timeline" | "--characters" => {
+            "--incremental" | "--timing" | "--exact-timeline" | "--characters" | "--roster" => {
                 i += 1;
             }
             "--battles" | "--workers" => {
@@ -109,21 +109,43 @@ fn main() {
             }
         }
     }
-    let real = args.iter().any(|a| a == "--characters");
-    if real && args.iter().any(|a| a == "--timing") {
-        eprintln!("--characters and --timing select different fixtures");
+    let mirror = args.iter().any(|a| a == "--characters");
+    let roster_mode = args.iter().any(|a| a == "--roster");
+    let real = mirror || roster_mode;
+    if (real && args.iter().any(|a| a == "--timing")) || (mirror && roster_mode) {
+        eprintln!("Select only one of --characters, --roster, and --timing");
         std::process::exit(2);
     }
-    let roster = [
-        Character::Soul,
-        Character::Dawn,
-        Character::Dylan,
-        Character::Luna,
-    ];
+    let (roster, enemy_roster) = if roster_mode {
+        (
+            vec![
+                Character::Logan,
+                Character::Lily,
+                Character::Tsunade,
+                Character::Angel,
+            ],
+            vec![
+                Character::Aurora,
+                Character::Shade,
+                Character::Soul,
+                Character::Luna,
+            ],
+        )
+    } else {
+        let roster = vec![
+            Character::Soul,
+            Character::Dawn,
+            Character::Dylan,
+            Character::Luna,
+        ];
+        let enemies = roster.iter().rev().copied().collect::<Vec<_>>();
+        (roster, enemies)
+    };
     let (mut allies, mut enemies) = if real {
-        let allies: Vec<_> = roster.iter().map(|c| c.spec().unwrap()).collect();
-        let enemies = allies.iter().rev().copied().collect();
-        (allies, enemies)
+        (
+            roster.iter().map(|c| c.spec().unwrap()).collect(),
+            enemy_roster.iter().map(|c| c.spec().unwrap()).collect(),
+        )
     } else {
         fixture()
     };
@@ -144,7 +166,7 @@ fn main() {
     let mut prep = Prepared::new(&allies, &enemies, 500).expect("valid fixture");
     let exact = args.iter().any(|a| a == "--exact-timeline");
     if real {
-        let characters: Vec<_> = roster.iter().chain(roster.iter().rev()).copied().collect();
+        let characters: Vec<_> = roster.iter().chain(enemy_roster.iter()).copied().collect();
         prep = prep.with_characters(&characters).expect("valid roster");
     }
     if exact {
@@ -169,12 +191,23 @@ fn main() {
     let turns: u64 = results.iter().map(|r| u64::from(r.turns)).sum();
     println!(
         "{} cold benchmark | battles={battles} workers={workers} timing_effects={timing} exact_timeline={exact}",
-        if real { "Four-character mirror" } else { "Synthetic" }
+        if roster_mode { "Phase 1 combat slice" } else if real { "Four-character mirror" } else { "Synthetic" }
     );
     println!(
         "elapsed={elapsed:.4}s battles/s={:.0} wins={wins} limits={limits} errors={errors} turns={turns}",
         battles as f64 / elapsed
     );
+    for (seed, result) in seeds
+        .iter()
+        .zip(&results)
+        .filter(|(_, result)| matches!(result.outcome, Outcome::Stalled | Outcome::TimingError))
+        .take(10)
+    {
+        eprintln!(
+            "seed={seed} outcome={:?} turns={}",
+            result.outcome, result.turns
+        );
+    }
     if args.iter().any(|a| a == "--incremental") {
         let mut cache = ResultCache::default();
         let (_, first) = cache.evaluate(&prep, &seeds);
@@ -189,7 +222,7 @@ fn main() {
         changed[0].attack += 1;
         let mut edited = Prepared::new(&changed, &enemies, 500).expect("valid edit");
         if real {
-            let characters: Vec<_> = roster.iter().chain(roster.iter().rev()).copied().collect();
+            let characters: Vec<_> = roster.iter().chain(enemy_roster.iter()).copied().collect();
             edited = edited.with_characters(&characters).expect("valid roster");
         }
         let start = Instant::now();

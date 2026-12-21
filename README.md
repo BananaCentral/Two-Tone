@@ -202,12 +202,18 @@ The comparison checks seeded outcomes and completed turn counts.
 
 ## Rust Reborn
 
-The Rust combat prototype lives in [reborn/](reborn/). The first real-kit slice
-supports Soul, Dawn, Dylan and Luna. See
-[Combat Mechanics Part 2](Documentation/Reborn%20Combat%20Mechanics%20Part%202.md)
-for scope, verification and measurements.
+The Rust combat prototype lives in [reborn/](reborn/). All ten Phase 1
+character kits have handlers. See [Phase 1 Combat Mechanics](Documentation/Reborn%20Phase%201%20Combat%20Mechanics.md)
+for shared effects, validation and limitations. The earlier slice is documented in
+[Combat Mechanics Part 2](Documentation/Reborn%20Combat%20Mechanics%20Part%202.md).
 
 ```sh
 cargo test --manifest-path reborn/Cargo.toml --offline
 cargo run --release --manifest-path reborn/Cargo.toml --offline --bin reborn-bench -- --characters --battles 1000000 --workers 4
+```
+
+Run the broader combat fixture with
+
+```sh
+cargo run --release --manifest-path reborn/Cargo.toml --offline --bin reborn-bench -- --roster --battles 100000 --workers 4
 ```

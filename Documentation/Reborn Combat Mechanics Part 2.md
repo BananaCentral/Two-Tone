@@ -2,6 +2,8 @@
 
 **Status:** First real-kit slice implemented and measured
 
+The subsequent [Phase 1 Combat Mechanics](Reborn%20Phase%201%20Combat%20Mechanics.md) document covers the remaining kits and timing fallback.
+
 ## Scope
 
 The Rust engine now supports Soul, Dawn, Dylan and Luna through `Character::spec()` and `Prepared::with_characters()`. The existing generic ability path remains available. Named kits may appear once per side. Base stats and tuning use the current balance parameters and character sheets where applicable.

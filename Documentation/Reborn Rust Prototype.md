@@ -1,6 +1,9 @@
 # Two-Tone Reborn Rust Prototype
 
-**Status:** Experimental v0.1  
+**Status:** Historical experimental v0.1
+
+See [Phase 1 Combat Mechanics](Reborn%20Phase%201%20Combat%20Mechanics.md) for the current roster, dependencies and verification.
+
 **Location:** `reborn/`
 
 ## What runs
