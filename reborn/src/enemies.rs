@@ -267,17 +267,8 @@ impl Battle<'_, '_> {
                 self.heal(actor, rounded(lost * 20, 100));
             }
             Enemy::Bear if roll >= 90 => {
-                let recoil = rounded(i64::from(spec.hp) * 10, 100).min(self.units[actor].hp);
-                self.units[actor].hp -= recoil;
-                emit(
-                    &mut self.trace,
-                    Event::DerivedDamage {
-                        source: actor,
-                        target: actor,
-                        effect: "bear.recoil",
-                        hp_lost: recoil,
-                    },
-                );
+                let recoil = rounded(i64::from(spec.hp) * 10, 100);
+                self.derived_damage(actor, actor, recoil, "bear.recoil");
             }
             Enemy::Bear if roll >= 60 => {
                 for &target in &hits.targets[..hits.len] {

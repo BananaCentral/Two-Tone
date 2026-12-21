@@ -19,7 +19,7 @@ use wide_timing::WideTimeline;
 
 pub const MAX_UNITS: usize = 8;
 pub const MAX_TEAM: usize = 4;
-pub const RULES_VERSION: u32 = 7;
+pub const RULES_VERSION: u32 = 8;
 pub const RNG_VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -239,6 +239,10 @@ impl Prepared {
 // SplitMix64. All arithmetic is explicitly wrapping. Bounded draws use rejection.
 #[derive(Clone, Copy)]
 struct Random(u64);
+#[cfg(test)]
+thread_local! {
+    static PARITY_ROLL: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
 impl Random {
     fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9e3779b97f4a7c15);
@@ -248,6 +252,10 @@ impl Random {
         z ^ (z >> 31)
     }
     fn below(&mut self, n: u64) -> u64 {
+        #[cfg(test)]
+        if let Some(roll) = PARITY_ROLL.with(std::cell::Cell::get) {
+            return roll % n;
+        }
         let threshold = n.wrapping_neg() % n;
         loop {
             let x = self.next();
@@ -1028,103 +1036,111 @@ impl<'a, 't> Battle<'a, 't> {
             }
         }
     }
-    fn run(mut self) -> ResultData {
-        let mut turns = 0;
-        while self.alive(0) && self.alive(1) && turns < self.prep.turn_limit && !self.timing_error {
-            self.opportunity += 1;
-            self.ultimates();
-            if !self.alive(0) || !self.alive(1) || self.timing_error {
-                break;
+    fn step(&mut self) -> bool {
+        self.ultimates();
+        if !self.alive(0) || !self.alive(1) || self.timing_error {
+            return false;
+        }
+        self.opportunity += 1;
+        let Some(actor) = self.take_turn() else {
+            if !self.stalled {
+                self.timing_error = true;
             }
-            let Some(actor) = self.take_turn() else {
-                if !self.stalled {
-                    self.timing_error = true;
-                }
-                break;
-            };
-            turns += 1;
-            emit(&mut self.trace, Event::Turn(actor));
-            if self.prep.has_characters {
-                self.character_start_statuses(actor);
-                self.extended_start(actor);
+            return false;
+        };
+        emit(&mut self.trace, Event::Turn(actor));
+        if self.prep.has_characters {
+            self.character_start_statuses(actor);
+        }
+        if self.prep.has_enemies {
+            self.enemy_start(actor);
+        }
+        if self.prep.has_characters && self.units[actor].hp > 0 {
+            self.extended_start(actor);
+        }
+        if self.units[actor].hp <= 0 {
+            emit(&mut self.trace, Event::TurnSkipped(actor));
+        } else if self.units[actor].stunned > 0 {
+            self.units[actor].stunned -= 1;
+            let remaining = self.units[actor].stunned;
+            if let Some(source) = self.units[actor].stun_source {
+                emit(
+                    &mut self.trace,
+                    Event::StunTick {
+                        source,
+                        target: actor,
+                        remaining,
+                    },
+                );
             }
-            if self.prep.has_enemies {
-                self.enemy_start(actor);
+            if remaining == 0 {
+                self.units[actor].stun_source = None;
             }
-            if self.units[actor].hp <= 0 {
-                emit(&mut self.trace, Event::TurnSkipped(actor));
-            } else if self.units[actor].stunned > 0 {
-                self.units[actor].stunned -= 1;
-                let remaining = self.units[actor].stunned;
-                if let Some(source) = self.units[actor].stun_source {
-                    emit(
-                        &mut self.trace,
-                        Event::StunTick {
-                            source,
-                            target: actor,
-                            remaining,
-                        },
-                    );
-                }
-                if remaining == 0 {
-                    self.units[actor].stun_source = None;
-                }
-                emit(&mut self.trace, Event::TurnSkipped(actor));
-            } else if let Some(enemy) = self.prep.enemies[actor] {
-                self.enemy_turn(actor, enemy);
-            } else if self.prep.characters[actor] != Character::Generic {
-                self.character_start_turn(actor);
-                if self.units[actor].hp > 0 && self.alive(1 - self.prep.side(actor)) {
-                    self.character_turn(actor);
-                }
+            emit(&mut self.trace, Event::TurnSkipped(actor));
+        } else if let Some(enemy) = self.prep.enemies[actor] {
+            self.enemy_turn(actor, enemy);
+        } else if self.prep.characters[actor] != Character::Generic {
+            self.character_start_turn(actor);
+            if self.units[actor].hp > 0 && self.alive(1 - self.prep.side(actor)) {
+                self.character_turn(actor);
+            }
+        } else {
+            let side = self.prep.side(actor);
+            let spec = self.prep.units[actor];
+            let (ability, energy, amp) = if self.sp[side] > 0 {
+                self.sp[side] -= 1;
+                (spec.skill, 20, 0)
             } else {
-                let side = self.prep.side(actor);
-                let spec = self.prep.units[actor];
-                let (ability, energy, amp) = if self.sp[side] > 0 {
-                    self.sp[side] -= 1;
-                    (spec.skill, 20, 0)
+                self.sp[side] = (self.sp[side] + 1).min(self.sp_cap[side]);
+                let amp = self.character_state[actor].amplification;
+                self.character_state[actor].amplification = 0;
+                (spec.basic, 10, amp)
+            };
+            if self.rune_state.is_some() && energy == 20 {
+                self.rune_skill_begin(actor);
+            }
+            let amp = amp
+                + if energy == 10 && self.rune_state.is_some() {
+                    self.rune_basic_amp(actor)
                 } else {
-                    self.sp[side] = (self.sp[side] + 1).min(self.sp_cap[side]);
-                    let amp = self.character_state[actor].amplification;
-                    self.character_state[actor].amplification = 0;
-                    (spec.basic, 10, amp)
+                    0
                 };
-                if self.rune_state.is_some() && energy == 20 {
-                    self.rune_skill_begin(actor);
-                }
-                let amp = amp
-                    + if energy == 10 && self.rune_state.is_some() {
-                        self.rune_basic_amp(actor)
-                    } else {
-                        0
-                    };
-                if energy == 10 && self.rune_state.is_some() {
-                    if let Ability::Strike(s) = ability {
-                        let hits =
-                            self.character_attack(actor, s, None, u32::from(s.quarters), amp, true);
-                        self.rune_basic_end(actor, hits);
-                    } else {
-                        self.ability_amplified(actor, ability, true, amp);
-                    }
+            if energy == 10 && self.rune_state.is_some() {
+                if let Ability::Strike(s) = ability {
+                    let hits =
+                        self.character_attack(actor, s, None, u32::from(s.quarters), amp, true);
+                    self.rune_basic_end(actor, hits);
                 } else {
                     self.ability_amplified(actor, ability, true, amp);
                 }
-                self.energy(actor, energy);
+            } else {
+                self.ability_amplified(actor, ability, true, amp);
             }
-            if self.rune_state.is_some() {
-                self.rune_skill_end(actor);
-                self.rune_finish(actor);
+            self.energy(actor, energy);
+        }
+        if self.rune_state.is_some() {
+            self.rune_skill_end(actor);
+            self.rune_finish(actor);
+        }
+        if self.prep.has_characters {
+            self.character_finish_turn(actor);
+        }
+        if self.prep.has_enemies {
+            self.enemy_finish(actor);
+        }
+        if self.finish_turn(actor).is_none() {
+            self.timing_error = true;
+        }
+        emit(&mut self.trace, Event::TurnEnded(actor));
+        true
+    }
+    fn run(mut self) -> ResultData {
+        let mut turns = 0;
+        while self.alive(0) && self.alive(1) && turns < self.prep.turn_limit && !self.timing_error {
+            if !self.step() {
+                break;
             }
-            if self.prep.has_characters {
-                self.character_finish_turn(actor);
-            }
-            if self.prep.has_enemies {
-                self.enemy_finish(actor);
-            }
-            if self.finish_turn(actor).is_none() {
-                self.timing_error = true;
-            }
-            emit(&mut self.trace, Event::TurnEnded(actor));
+            turns += 1;
         }
         let outcome = if self.timing_error {
             Outcome::TimingError
@@ -1267,6 +1283,203 @@ impl ResultCache {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct FixedRollGuard(Option<u64>);
+    impl FixedRollGuard {
+        fn new(roll: u64) -> Self {
+            Self(PARITY_ROLL.with(|value| value.replace(Some(roll))))
+        }
+    }
+    impl Drop for FixedRollGuard {
+        fn drop(&mut self) {
+            PARITY_ROLL.with(|value| value.set(self.0));
+        }
+    }
+
+    #[test]
+    fn scripted_battles_match_python_turn_by_turn() {
+        let fixture = include_str!("../parity/battles.txt");
+        let rows: Vec<_> = fixture
+            .lines()
+            .filter(|line| !line.starts_with('#'))
+            .collect();
+        for scenario in ["strikes", "support", "reactions", "tempo"] {
+            for roll in [0_u64, 60, 89, 99, 399] {
+                let _guard = FixedRollGuard::new(roll);
+                let (characters, enemies) = match scenario {
+                    "strikes" => (
+                        vec![Character::Dylan, Character::Lily],
+                        vec![Enemy::Monkey, Enemy::Slime],
+                    ),
+                    "support" => (
+                        vec![Character::Dawn, Character::Logan],
+                        vec![Enemy::Tiger, Enemy::Bear],
+                    ),
+                    "reactions" => (
+                        vec![
+                            Character::Soul,
+                            Character::Luna,
+                            Character::Shade,
+                            Character::Aurora,
+                        ],
+                        vec![Enemy::Bear, Enemy::Unicorn, Enemy::Slime, Enemy::Tiger],
+                    ),
+                    _ => (
+                        vec![
+                            Character::Tsunade,
+                            Character::Angel,
+                            Character::Lily,
+                            Character::Dylan,
+                        ],
+                        vec![Enemy::Goblin, Enemy::Monkey, Enemy::Unicorn, Enemy::Bear],
+                    ),
+                };
+                let allies: Vec<_> = characters
+                    .iter()
+                    .map(|character| {
+                        let mut spec = character.spec().unwrap();
+                        spec.hp *= 6;
+                        spec
+                    })
+                    .collect();
+                let count = allies.len();
+                let mut prep = Prepared::against_enemies(&allies, &enemies, 120).unwrap();
+                for unit in &mut prep.units[count..] {
+                    unit.hp *= 6;
+                }
+                let mut ids = characters.clone();
+                ids.extend(vec![Character::Generic; enemies.len()]);
+                prep = prep.with_characters(&ids).unwrap();
+                if scenario != "strikes" {
+                    let stats = [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed];
+                    let pieces = |set| vec![Rune { set, stats }; 2];
+                    let equipment = match scenario {
+                        "support" => vec![
+                            pieces(RuneSet::DarkMatter),
+                            pieces(RuneSet::Unity),
+                            vec![],
+                            vec![],
+                        ],
+                        "reactions" => vec![
+                            vec![],
+                            [pieces(RuneSet::Aftermath), pieces(RuneSet::Sharpness)].concat(),
+                            [pieces(RuneSet::Thorns), pieces(RuneSet::EternalSun)].concat(),
+                            vec![],
+                            vec![],
+                            vec![],
+                            vec![],
+                            vec![],
+                        ],
+                        _ => vec![
+                            [pieces(RuneSet::Recycle), pieces(RuneSet::Amplify)].concat(),
+                            pieces(RuneSet::EternalSun),
+                            pieces(RuneSet::Aftermath),
+                            vec![],
+                            vec![],
+                            vec![],
+                            vec![],
+                            vec![],
+                        ],
+                    };
+                    prep = prep.with_runes(&equipment).unwrap();
+                }
+                let mut events = Vec::new();
+                let mut battle = Battle::new(&prep, 0, Some(&mut events));
+                let mut steps = 0;
+                for line in rows.iter().filter(|line| {
+                    let mut fields = line.split_whitespace();
+                    fields.next() == Some(scenario)
+                        && fields.next() == Some(roll.to_string().as_str())
+                }) {
+                    let mut sections = line.split(" | ");
+                    let snapshot = sections.next().unwrap();
+                    let progress = sections.next().unwrap();
+                    let expected_hits = sections.next().unwrap();
+                    let fields: Vec<_> = snapshot.split_whitespace().collect();
+                    steps += 1;
+                    let event_start = battle.trace.as_ref().unwrap().len();
+                    assert!(battle.step(), "battle ended before {line}");
+                    let hits = battle.trace.as_ref().unwrap()[event_start..]
+                        .iter()
+                        .filter_map(|event| match event {
+                            Event::Damage {
+                                source,
+                                target,
+                                hp_lost,
+                                absorbed,
+                            } => Some(format!("{source}:{target}:{hp_lost}:{absorbed}")),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    assert_eq!(hits, expected_hits, "damage order: {line}");
+                    assert_eq!(
+                        battle.last_actor,
+                        Some(fields[3].parse().unwrap()),
+                        "{line}"
+                    );
+                    assert_eq!(battle.sp[0], fields[4].parse().unwrap(), "{line}");
+                    let mut actual = Vec::new();
+                    for i in 0..ids.len() {
+                        let unit = battle.units[i];
+                        actual.extend([
+                            unit.hp,
+                            unit.shield,
+                            i64::from(unit.energy),
+                            i64::from(unit.stunned),
+                            battle.vulnerability(i),
+                        ]);
+                    }
+                    let expected: Vec<i64> =
+                        fields[5..].iter().map(|v| v.parse().unwrap()).collect();
+                    assert_eq!(actual, expected, "{line}");
+                    let progress: Vec<_> = progress.split_whitespace().collect();
+                    for (i, expected) in progress.iter().enumerate() {
+                        let value = if battle.units[i].hp <= 0 {
+                            Ratio::ZERO
+                        } else if let Some(timeline) = &battle.timeline {
+                            timeline.progress_at_now(i).unwrap()
+                        } else {
+                            let last = battle.last_actor.unwrap();
+                            let n = i128::from(battle.units[last].turns);
+                            let d = i128::from(prep.units[last].speed);
+                            Ratio::new(
+                                n * i128::from(prep.units[i].speed)
+                                    - i128::from(battle.units[i].turns) * d,
+                                d,
+                            )
+                            .unwrap()
+                        };
+                        assert_eq!(
+                            format!("{}/{}", value.n, value.d),
+                            *expected,
+                            "unit {i}, {line}"
+                        );
+                    }
+                }
+                assert!(steps > 0);
+                if steps < 120 {
+                    assert!(
+                        !battle.step(),
+                        "unexpected extra turn in {scenario} at {roll}"
+                    );
+                }
+                let end = format!("# end {scenario} {roll} ");
+                let expected = fixture
+                    .lines()
+                    .find_map(|line| line.strip_prefix(&end))
+                    .unwrap();
+                let outcome = if !battle.alive(1) {
+                    "ally"
+                } else if !battle.alive(0) {
+                    "enemy"
+                } else {
+                    "limit"
+                };
+                assert_eq!(outcome, expected, "{scenario} {roll}");
+            }
+        }
+    }
 
     fn target() -> UnitSpec {
         let ability = Ability::HealTeam(0);

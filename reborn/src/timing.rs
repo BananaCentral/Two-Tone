@@ -220,6 +220,12 @@ pub(crate) struct Timeline {
     pub(crate) now: Ratio,
 }
 impl Timeline {
+    #[cfg(test)]
+    pub(crate) fn progress_at_now(&self, i: usize) -> Option<Ratio> {
+        let mut clock = self.clocks[i];
+        clock.sync(self.now)?;
+        Some(clock.progress)
+    }
     /// Convert the fixed-speed fast path at the instant of the last turn.
     pub(crate) fn from_turns(speeds: &[u16], turns: &[u32; 8], now: Ratio) -> Option<Self> {
         let empty = Clock {

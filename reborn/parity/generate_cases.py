@@ -13,6 +13,7 @@ os.environ["TWOTONE_DISABLE_NATIVE"] = "1"
 import two_tone as legacy
 import enemy_controller
 from runes import Rune, equip_runes
+from battle_sequences import sequence_cases
 
 HERE = Path(__file__).resolve().parent
 
@@ -277,7 +278,7 @@ def main():
                                ("rotations.txt", rotation_cases()), ("rune_skills.txt", rune_skill_cases()),
                                ("enemies.txt", enemy_cases()), ("rune_rotations.txt", rune_rotation_cases()),
                                ("unity.txt", unity_cases()), ("thorns.txt", thorns_cases()),
-                               ("sharpness.txt", sharpness_cases())):
+                               ("sharpness.txt", sharpness_cases()), ("battles.txt", sequence_cases())):
         path = HERE / filename
         if args.check:
             if not path.exists() or path.read_text() != contents:

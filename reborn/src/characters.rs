@@ -582,9 +582,6 @@ impl Battle<'_, '_> {
     ) -> HitSet {
         let amp = amp + self.magical_amplification(actor, strike.damage);
         let hits = self.strike_hits(actor, strike, primary, quarters, amp);
-        if self.rune_state.is_some() {
-            self.rune_echo(actor, hits);
-        }
         let side = self.prep.side(actor);
         let character = self.prep.characters[actor];
         if character == Character::Dylan {
@@ -629,9 +626,15 @@ impl Battle<'_, '_> {
         }
         self.extended_after_attack(actor, hits);
         if !reactions || hits.is_empty() {
+            if self.rune_state.is_some() {
+                self.rune_echo(actor, hits);
+            }
             return hits;
         }
         self.ricochet_reaction(actor, hits);
+        if self.rune_state.is_some() {
+            self.rune_echo(actor, hits);
+        }
         for ally in self.prep.range(side) {
             if ally == actor || self.units[ally].hp <= 0 || self.units[ally].stunned > 0 {
                 continue;
@@ -663,18 +666,16 @@ impl Battle<'_, '_> {
                 let follow_hits = self.resolve_targets(ally, follow, &targets[..count], 1, 0);
                 self.extended_after_attack(ally, follow_hits);
                 self.ricochet_reaction(ally, follow_hits);
+                self.extended_reactions(ally, follow_hits);
             }
         }
+        self.extended_reactions(actor, hits);
         hits
     }
     fn ricochet_reaction(&mut self, actor: usize, hits: HitSet) {
         let side = self.prep.side(actor);
         for ally in self.prep.range(side) {
-            if ally == actor
-                || self.prep.characters[ally] != Character::Luna
-                || self.units[ally].hp <= 0
-                || self.units[ally].stunned > 0
-            {
+            if ally == actor || self.prep.characters[ally] != Character::Luna {
                 continue;
             }
             let mut pool = 0;

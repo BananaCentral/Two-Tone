@@ -252,24 +252,10 @@ impl Battle<'_, '_> {
         let source = extra.glow_source;
         if glow > 0 && extra.glow_turns > 0 {
             let damage = rounded(i64::from(self.prep.units[actor].hp) * i64::from(glow), 100);
-            let absorbed = self.units[actor].shield.min(damage);
-            self.units[actor].shield -= absorbed;
-            let lost = self.units[actor].hp.min(damage - absorbed);
-            self.units[actor].hp -= lost;
             if let Some(source) = source {
-                emit(
-                    &mut self.trace,
-                    Event::DerivedDamage {
-                        source,
-                        target: actor,
-                        effect: "aurora.radiant_glow",
-                        hp_lost: lost,
-                    },
-                );
-                self.siphon(source, lost);
+                self.derived_damage(source, actor, damage, "aurora.radiant_glow");
             }
             if self.units[actor].hp == 0 {
-                self.extended_death(actor);
                 return;
             }
             self.character_state[actor].extra.glow_turns -= 1;
@@ -349,6 +335,33 @@ impl Battle<'_, '_> {
             return;
         }
         self.siphon(actor, hits.lost[..hits.len].iter().sum());
+    }
+
+    pub(super) fn extended_reactions(&mut self, actor: usize, hits: HitSet) {
+        if !self.prep.has_characters || hits.is_empty() {
+            return;
+        }
+        let side = self.prep.side(actor);
+        for ally in self.prep.range(side) {
+            if ally == actor || self.units[ally].hp <= 0 {
+                continue;
+            }
+            if self.prep.characters[ally] == Character::Shade
+                && self.units[ally].stunned == 0
+                && self.character_state[ally].extra.prison > 0
+            {
+                let extra = &mut self.character_state[ally].extra;
+                if extra.shade_turn != self.opportunity {
+                    extra.shade_turn = self.opportunity;
+                    extra.shade_seen = 0;
+                }
+                let bit = 1u16 << actor;
+                if extra.shade_seen & bit == 0 {
+                    extra.shade_seen |= bit;
+                    self.extended_basic(ally);
+                }
+            }
+        }
         if self.prep.characters[actor] == Character::Tsunade
             && self.adjust_progress(actor, 80).is_none()
         {
@@ -362,7 +375,6 @@ impl Battle<'_, '_> {
                 self.timing_error = true;
             }
         }
-        let side = self.prep.side(actor);
         for ally in self.prep.range(side) {
             if ally == actor || self.units[ally].hp <= 0 {
                 continue;
@@ -372,22 +384,6 @@ impl Battle<'_, '_> {
                 && self.adjust_progress(ally, 100).is_none()
             {
                 self.timing_error = true;
-            }
-            if self.prep.characters[ally] == Character::Shade
-                && self.units[ally].stunned == 0
-                && self.character_state[ally].extra.prison > 0
-            {
-                let extra = &mut self.character_state[ally].extra;
-                if extra.shade_turn != self.opportunity {
-                    extra.shade_turn = self.opportunity;
-                    extra.shade_seen = 0;
-                }
-                let bit = 1u16 << actor;
-                if extra.shade_seen & bit != 0 {
-                    continue;
-                }
-                extra.shade_seen |= bit;
-                self.extended_basic(ally);
             }
         }
     }
@@ -455,8 +451,10 @@ impl Battle<'_, '_> {
         }
         let amount = rounded(i64::from(self.prep.units[actor].hp) * 10, 100);
         for i in self.prep.range(side) {
-            self.heal(i, amount);
-            self.energy(i, 5);
+            if self.units[i].hp > 0 {
+                self.heal(i, amount);
+                self.energy(i, 5);
+            }
         }
         self.energy(actor, 10);
     }
