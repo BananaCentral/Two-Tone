@@ -16,6 +16,23 @@ class RestoreReferenceNames(ast.NodeTransformer):
         names = {"battle": "self", "typed_unit": self.unit_name}
         return ast.copy_location(ast.Name(id=names.get(node.id, node.id), ctx=node.ctx), node)
 
+    def visit_Expr(self, node):
+        call = node.value
+        if (isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
+                and call.func.id == "_shift_progress_ratio"):
+            unit, numerator, denominator = call.args
+            subtract = isinstance(numerator, ast.UnaryOp) and isinstance(numerator.op, ast.USub)
+            if subtract:
+                numerator = numerator.operand
+            value = (numerator if isinstance(denominator, ast.Constant) and denominator.value == 1
+                     else ast.Call(func=ast.Name(id="Fraction", ctx=ast.Load()),
+                                   args=[numerator, denominator], keywords=[]))
+            replacement = ast.AugAssign(
+                target=ast.Attribute(value=unit, attr="action_progress", ctx=ast.Store()),
+                op=ast.Sub() if subtract else ast.Add(), value=value)
+            return self.generic_visit(replacement)
+        return self.generic_visit(node)
+
     def visit_IfExp(self, node):
         if (isinstance(node.test, ast.Call) and isinstance(node.test.func, ast.Name)
                 and node.test.func.id == "_standard_battle"):
@@ -49,6 +66,17 @@ class RestoreReferenceNames(ast.NodeTransformer):
         return self.generic_visit(node)
 
     def visit_Call(self, node):
+        if (isinstance(node.func, ast.Name) and node.func.id in {"_randint", "_choice"}
+                and node.args):
+            replacement = ast.Call(
+                func=ast.Attribute(value=node.args[0], attr=node.func.id.removeprefix("_"),
+                                   ctx=ast.Load()),
+                args=node.args[1:], keywords=node.keywords)
+            return self.generic_visit(replacement)
+        if isinstance(node.func, ast.Name) and node.func.id == "_roll_percent":
+            return self.generic_visit(ast.Call(
+                func=ast.Name(id="roll_percent", ctx=ast.Load()),
+                args=node.args, keywords=node.keywords))
         if (isinstance(node.func, ast.Name) and node.func.id.startswith("_dispatch_extra_")
                 and node.args):
             replacement = ast.Call(

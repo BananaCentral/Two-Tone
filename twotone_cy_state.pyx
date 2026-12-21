@@ -2,11 +2,182 @@
 """Compact Cython state used by outcome-only battles."""
 from fractions import Fraction
 from functools import lru_cache
+from libc.stdint cimport uint32_t
+from operator import index as _index
+import random as _random
 cdef object engine = None
 cdef object _battle_type = None
 cdef object _phase1_type = None
 cdef object rune_module = None
 cdef object enemy_module = None
+
+
+cdef class NativeRandom:
+    """MT19937 stream with the same integer draws and state as random.Random."""
+    cdef uint32_t _mt[624]
+    cdef int _pos
+    cdef object _gauss_next
+
+    def __init__(self, seed=None):
+        self.seed(seed)
+
+    cdef void _load(self, object state) except *:
+        cdef int i
+        words = state[1]
+        for i in range(624):
+            self._mt[i] = words[i]
+        self._pos = words[624]
+        self._gauss_next = state[2]
+
+    def seed(self, seed=None):
+        cdef int i, j, count, key_len
+        cdef uint32_t key_word
+        cdef object value, keys
+        if type(seed) is not int:
+            self._load(_random.Random(seed).getstate())
+            return
+        value = abs(seed)
+        keys = []
+        while value:
+            keys.append(value & 0xffffffff)
+            value >>= 32
+        if not keys:
+            keys.append(0)
+        key_len = len(keys)
+        self._mt[0] = 19650218
+        for i in range(1, 624):
+            self._mt[i] = 1812433253U * (self._mt[i-1] ^ (self._mt[i-1] >> 30)) + <uint32_t>i
+        i = 1
+        j = 0
+        for count in range(max(624, key_len)):
+            key_word = keys[j]
+            self._mt[i] = (self._mt[i] ^ ((self._mt[i-1] ^ (self._mt[i-1] >> 30))
+                                         * 1664525U)) + key_word + <uint32_t>j
+            i += 1
+            j += 1
+            if i >= 624:
+                self._mt[0] = self._mt[623]
+                i = 1
+            if j >= key_len:
+                j = 0
+        for count in range(623):
+            self._mt[i] = (self._mt[i] ^ ((self._mt[i-1] ^ (self._mt[i-1] >> 30))
+                                         * 1566083941U)) - <uint32_t>i
+            i += 1
+            if i >= 624:
+                self._mt[0] = self._mt[623]
+                i = 1
+        self._mt[0] = 0x80000000U
+        self._pos = 624
+        self._gauss_next = None
+
+    cdef inline uint32_t _word(self) noexcept:
+        cdef uint32_t y
+        cdef int i
+        if self._pos >= 624:
+            for i in range(624):
+                y = (self._mt[i] & 0x80000000U) | (self._mt[(i + 1) % 624] & 0x7fffffffU)
+                self._mt[i] = self._mt[(i + 397) % 624] ^ (y >> 1) ^ (0x9908b0dfU if y & 1 else 0)
+            self._pos = 0
+        y = self._mt[self._pos]
+        self._pos += 1
+        y ^= y >> 11
+        y ^= (y << 7) & 0x9d2c5680U
+        y ^= (y << 15) & 0xefc60000U
+        return y ^ (y >> 18)
+
+    cdef inline uint32_t _below(self, uint32_t n) noexcept:
+        cdef uint32_t v, t = n
+        cdef int bits = 0
+        while t:
+            bits += 1
+            t >>= 1
+        while True:
+            v = self._word() >> (32 - bits)
+            if v < n:
+                return v
+
+    def random(self):
+        cdef uint32_t a = self._word() >> 5
+        cdef uint32_t b = self._word() >> 6
+        return (a * 67108864.0 + b) / 9007199254740992.0
+
+    def getrandbits(self, k):
+        cdef Py_ssize_t bits = _index(k), shift = 0
+        cdef uint32_t word
+        cdef object result = 0
+        if bits < 0:
+            raise ValueError("number of bits must be non-negative")
+        while bits:
+            word = self._word()
+            if bits < 32:
+                word >>= 32 - bits
+            result |= int(word) << shift
+            bits -= min(bits, 32)
+            shift += 32
+        return result
+
+    def randrange(self, start, stop=None, step=1):
+        start = _index(start)
+        if stop is None:
+            start, stop = 0, start
+        else:
+            stop = _index(stop)
+        step = _index(step)
+        if step == 0:
+            raise ValueError("zero step for randrange()")
+        width = stop - start
+        n = (width + step - 1) // step if step > 0 else (width + step + 1) // step
+        if n <= 0:
+            raise ValueError("empty range for randrange()")
+        if n <= 0xffffffff:
+            return start + step * self._below(n)
+        bits = n.bit_length()
+        value = self.getrandbits(bits)
+        while value >= n:
+            value = self.getrandbits(bits)
+        return start + step * value
+
+    def randint(self, a, b):
+        return self.randrange(a, _index(b) + 1)
+
+    def choice(self, seq):
+        n = len(seq)
+        if not n:
+            raise IndexError("Cannot choose from an empty sequence")
+        return seq[self._below(n)] if n <= 0xffffffff else seq[self.randrange(n)]
+
+    def getstate(self):
+        return (3, tuple(self._mt[i] for i in range(624)) + (self._pos,), self._gauss_next)
+
+    def setstate(self, state):
+        reference = _random.Random()
+        reference.setstate(state)
+        self._load(reference.getstate())
+
+
+cdef inline object _randint(object rng, int low, int high):
+    if type(rng) is NativeRandom and high >= low and <long long>high - low < 0xffffffff:
+        return <long long>low + (<NativeRandom>rng)._below(<uint32_t>(<long long>high - low + 1))
+    return rng.randint(low, high)
+
+
+cdef inline object _choice(object rng, object seq):
+    cdef Py_ssize_t n
+    if type(rng) is NativeRandom:
+        n = len(seq)
+        if 0 < n <= 0xffffffff:
+            return seq[(<NativeRandom>rng)._below(<uint32_t>n)]
+    return rng.choice(seq)
+
+
+cdef inline object _roll_percent(object rng, object chance):
+    chance = engine.round_percent(chance)
+    if type(chance) is int:
+        roll = _randint(rng, 1, 100)
+    else:
+        roll = _randint(rng, 1, 400) / 4
+    return roll, roll <= chance
 
 
 cdef object _omit_native(battle):
@@ -773,6 +944,21 @@ cdef inline void _reduce_ratio(long long* n, long long* d) noexcept:
     cdef long long common = _ratio_gcd(n[0], d[0])
     n[0] //= common
     d[0] //= common
+
+
+cdef void _shift_progress_ratio(FastUnitState unit, object numerator, int denominator) except *:
+    """Shift bounded turn progress in C, retaining arbitrary-precision fallback."""
+    cdef long long n, d, delta
+    if (unit._progress_native and type(numerator) is int
+            and -1048576 <= numerator <= 1048576 and 0 < denominator <= 1048576):
+        delta = numerator
+        n = unit._progress_n * denominator + delta * unit._progress_d
+        d = unit._progress_d * denominator
+        _reduce_ratio(&n, &d)
+        if -_RATIO_LIMIT <= n <= _RATIO_LIMIT and d <= _RATIO_LIMIT:
+            unit._set_progress_ratio(n, d)
+            return
+    unit.action_progress += Fraction(numerator, denominator)
 
 
 @lru_cache(maxsize=32768)
@@ -1659,7 +1845,7 @@ cdef object _critical_damage_typed(object battle, FastUnitState actor, object am
             source.alive for source in battle._shadow_cast_sources)
         if bonus:
             chance = engine._scaled_percent(chance, 100 + bonus)
-    critical = chance >= 100 or (chance > 0 and battle.critical_rng.randint(1, 400) <= round(chance * 4))
+    critical = chance >= 100 or (chance > 0 and _randint(battle.critical_rng, 1, 400) <= round(chance * 4))
     if not critical:
         return amount, False
     strength = actor.spec.sharpness_strength
@@ -2314,7 +2500,7 @@ def shade_basic_fast(battle, actor, caused_by=None):
                           mechanic_id="shade.basic_attack", distribution="full",
                           target_shape="aoe", caused_by=caused_by)
     chance = _dispatch_extra__proc_chance(battle, typed_unit, tuning["delay_chance"])
-    roll, success = engine.roll_percent(battle.mechanic_rng, chance)
+    roll, success = _roll_percent(battle.mechanic_rng, chance)
     event = _emit_native(battle, "chance.rolled", "shade.shadow_cast.delay", typed_unit.unit_id, None,
                        ["domain.random"], amount={"chance_percent": chance, "roll": roll,
                        "success": success}, caused_by=[action])
@@ -2324,7 +2510,7 @@ def shade_basic_fast(battle, actor, caused_by=None):
             if not target.alive:
                 continue
             before = target.action_progress
-            target.action_progress -= Fraction(tuning["delay"], 100)
+            _shift_progress_ratio(target, -tuning["delay"], 100)
             _emit_native(battle, "turn.progress_changed", "shade.basic_attack.delay", typed_unit.unit_id, uid,
                        ["domain.turn_order", "effect.action_delay"],
                        amount={"action_delay_percent": tuning["delay"]},
@@ -2669,7 +2855,7 @@ def aurora_advance_fast(battle, actor, cause, reason):
         return
     percent = engine.CHARACTER_TUNING["aurora"]["advance"]
     before = typed_unit.action_progress
-    typed_unit.action_progress += Fraction(percent, 100)
+    _shift_progress_ratio(typed_unit, percent, 100)
     uid = typed_unit.unit_id
     _emit_native(battle, "turn.progress_changed", "aurora.prismatic_field", uid, uid,
                ["domain.turn_order", "effect.action_advance", "target.self"],
@@ -2801,7 +2987,7 @@ def ultimate_fast(battle, actor, target_id):
                                        "target_energy": engine.CHARACTER_TUNING["dawn"]["investment_energy"] if energy else 0})
         if advance:
             before = target.action_progress
-            target.action_progress += 1
+            _shift_progress_ratio(target, 1, 1)
             _emit_native(battle, "turn.progress_changed", "dawn.investment_ultimate", typed_unit.unit_id,
                        target_id, ["domain.turn_order", "effect.action_advance", "target.ally"],
                        amount={"action_advance_percent": 100},
@@ -2828,7 +3014,7 @@ def ultimate_fast(battle, actor, target_id):
                                  mechanic_id="dylan.ambush", distribution="full",
                                  target_shape="aoe")
         before = typed_unit.action_progress
-        typed_unit.action_progress += 1
+        _shift_progress_ratio(typed_unit, 1, 1)
         _emit_native(battle, "turn.progress_changed", "dylan.ambush", typed_unit.unit_id,
                    typed_unit.unit_id,
                    ["domain.turn_order", "effect.action_advance", "target.self"],
@@ -3353,7 +3539,7 @@ def momentum_fast(battle, unit, count, cause, reason, *, percent=20):
         return
     before = typed_unit.action_progress
     advance = percent * count
-    typed_unit.action_progress += Fraction(advance, 100)
+    _shift_progress_ratio(typed_unit, advance, 100)
     _emit_native(battle, "turn.progress_changed", "tsunade.momentum", typed_unit.unit_id,
                typed_unit.unit_id, ["domain.turn_order", "effect.action_advance", "target.self"],
                amount={"action_advance_percent": advance, "entity_count": count, "reason": reason},
@@ -3868,7 +4054,7 @@ def tsunade_roll_fast(battle, actor, mechanic, chance, target_id=None):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     chance = _dispatch_extra__proc_chance(battle, typed_unit, chance)
-    roll, success = engine.roll_percent(battle.mechanic_rng, chance)
+    roll, success = _roll_percent(battle.mechanic_rng, chance)
     event = _emit_native(battle, "chance.rolled", mechanic, typed_unit.unit_id, target_id,
                        ["domain.random"], amount={"chance_percent": chance,
                        "roll": roll, "success": success})
@@ -4013,7 +4199,7 @@ def start_turn_fast(battle, unit_id):
     if typed_unit.alive:
         _dispatch_extra__tick_radiant_glow(battle, typed_unit)
     if not typed_unit.alive:
-        typed_unit.action_progress -= 1
+        _shift_progress_ratio(typed_unit, -1, 1)
         _emit_native(battle, "turn.ended", "status.bleed", unit_id, unit_id,
                    ["domain.turn_order", "trigger.turn_start"],
                    amount={"skipped": 1, "reason": "defeated_by_dot"})
@@ -4034,7 +4220,7 @@ def start_turn_fast(battle, unit_id):
     if typed_unit.stunned_turns:
         before = typed_unit.stunned_turns
         typed_unit.stunned_turns -= 1
-        typed_unit.action_progress -= 1
+        _shift_progress_ratio(typed_unit, -1, 1)
         _emit_native(battle, "status.ticked", "status.stun", unit_id, unit_id,
                    ["domain.status", "effect.debuff", "effect.control", "trigger.turn_start"],
                    amount={"remaining": typed_unit.stunned_turns, "unit": "target_turns"},
@@ -4082,7 +4268,7 @@ def end_turn_fast(battle):
     unit_id = battle.active_actor_id
     typed_unit = battle.units[unit_id]
     before = typed_unit.action_progress
-    typed_unit.action_progress -= 1
+    _shift_progress_ratio(typed_unit, -1, 1)
     _dispatch_extra__end_blood_effects(battle, typed_unit)
     _dispatch_extra__end_slow(battle, typed_unit)
     battle.active_actor_id = None
@@ -4628,7 +4814,7 @@ def enemy_attack_fast(battle, actor, target_ids, damage_type, multiplier_quarter
             roll = battle.events[-1]["amount"]["roll"]
             if roll <= 25:
                 before = typed_unit.action_progress
-                typed_unit.action_progress += Fraction(1, 2)
+                _shift_progress_ratio(typed_unit, 1, 2)
                 _emit_native(battle,
                     "turn.progress_changed", "goblin.pursuit",
                     typed_unit.unit_id, typed_unit.unit_id,
@@ -4659,7 +4845,7 @@ def enemy_attack_fast(battle, actor, target_ids, damage_type, multiplier_quarter
 def enemy_passive_roll_fast(battle, actor, target, mechanic_id, caused_by, *, chance):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
-    roll = battle.rng.randint(1, 100)
+    roll = _randint(battle.rng, 1, 100)
     return _emit_native(battle,
         "chance.rolled", mechanic_id, typed_unit.unit_id, target.spec.unit_id,
         ["trigger.passive", "domain.random"],
@@ -4699,7 +4885,7 @@ def enemy_turn_fast(battle, unit_id):
     if not _dispatch_start_turn(battle, unit_id):
         return False
     categories, total = enemy_module._ENEMY_CATEGORIES[kind]
-    draw = battle.rng.randint(1, total)
+    draw = _randint(battle.rng, 1, total)
     boundary = 0
     selected = "basic"
     for action, weight in categories:
@@ -4728,7 +4914,7 @@ def enemy_turn_fast(battle, unit_id):
         candidates = list(centers)
     else:
         candidates = living
-    target_id = battle.rng.choice(candidates)
+    target_id = _choice(battle.rng, candidates)
     if battle.minimal_events and battle.compact_events:
         # Reserve the same event ID without building a discarded payload.
         _omit_native(battle)
@@ -4763,7 +4949,7 @@ def critical_damage_fast(battle, source_id, amount):
     if typed_unit is None or amount <= 0:
         return amount, False
     chance = _dispatch_extra__critical_chance(battle, typed_unit)
-    critical = chance >= 100 or (chance > 0 and battle.critical_rng.randint(1, 400) <= round(chance * 4))
+    critical = chance >= 100 or (chance > 0 and _randint(battle.critical_rng, 1, 400) <= round(chance * 4))
     if not critical:
         return amount, False
     multiplier = _dispatch_extra__critical_multiplier(battle, source_id)
@@ -4859,12 +5045,12 @@ cdef object _policy_single_target(object battle):
     cdef int draw
     if not living:
         raise ValueError("There is no living enemy to target")
-    draw = battle.target_rng.randint(1, 100)
+    draw = _randint(battle.target_rng, 1, 100)
     if draw <= 80:
         tied = _policy_hp_ties(battle, living, draw <= 50)
     else:
         tied = living
-    chosen = battle.target_rng.choice(tied)
+    chosen = _choice(battle.target_rng, tied)
     # target.selected is omitted in compact battles, but its ID is reserved.
     _omit_native(battle)
     return chosen
@@ -4876,7 +5062,7 @@ cdef object _policy_blast_target(object battle):
     if not living:
         raise ValueError("There is no living enemy to target")
     _, centers = engine.blast_target_options(tuple(battle.formation["enemy"]), tuple(living))
-    chosen = battle.target_rng.choice(list(centers))
+    chosen = _choice(battle.target_rng, list(centers))
     _omit_native(battle)
     return chosen
 
@@ -4898,7 +5084,7 @@ cdef object _policy_highest_attack(object battle, object actor_id):
             tied = [uid]
         elif attack == highest:
             tied.append(uid)
-    chosen = battle.target_rng.choice(tied)
+    chosen = _choice(battle.target_rng, tied)
     _omit_native(battle)
     return chosen
 
@@ -4915,7 +5101,7 @@ cdef bint _policy_ultimate(object battle, object uid, object profile, object daw
     if action == "investment_ultimate" and not any(
             other != uid for other in _dispatch_living_ids(battle, actor.side)):
         return False
-    roll = battle.action_rng.randint(1, 100)
+    roll = _randint(battle.action_rng, 1, 100)
     _omit_native(battle)
     if roll > profile["ultimate"]:
         return False
@@ -4952,7 +5138,7 @@ cdef object _policy_action(object battle, object uid, object profile):
         return _weighted_action(battle, uid, profile)
     basic_weight = profile["basic"]
     skill_weight = profile["skill"] if can_skill else 0
-    draw = battle.action_rng.randint(1, basic_weight + skill_weight)
+    draw = _randint(battle.action_rng, 1, basic_weight + skill_weight)
     _omit_native(battle)
     return "basic" if draw <= basic_weight else "skill"
 
@@ -4966,7 +5152,7 @@ cdef int _policy_enhances(object battle, FastUnitState actor) except -1:
     if not eligible:
         raise ValueError("Soul needs at least one Skill Point to select Skill")
     total = sum(eligible.values())
-    draw = battle.action_rng.randint(1, total)
+    draw = _randint(battle.action_rng, 1, total)
     selected = next(iter(eligible))
     for count, weight in eligible.items():
         boundary += weight
@@ -5069,7 +5255,7 @@ def run_compact_battle_loop(battle, profile, max_turns, dawn_target_policy):
         if len(ready) == 1:
             uid = ready[0]
         else:
-            uid = battle.tie_rng.choice(ready)
+            uid = _choice(battle.tie_rng, ready)
             _omit_native(battle)
         actor = <FastUnitState>battle.units[uid]
         if actor.side == "enemy":

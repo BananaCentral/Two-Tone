@@ -110,9 +110,10 @@ class Phase1Battle(Battle):
         self.compact_events = compact_events
         self.minimal_events = minimal_events and compact_events
         self.seed = seed
-        self.rng = random.Random(seed)
-        self.mechanic_rng = random.Random(seed + 4_000_099)
-        self.critical_rng = random.Random(seed + 5_000_123)
+        stream = _cy_state.NativeRandom if self.minimal_events and _cy_state else random.Random
+        self.rng = stream(seed)
+        self.mechanic_rng = stream(seed + 4_000_099)
+        self.critical_rng = stream(seed + 5_000_123)
         super().__init__(allies, enemies)
         self._emit("random.seeded", "system.random", None, None,
                    ["domain.random"],

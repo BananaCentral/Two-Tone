@@ -7,7 +7,7 @@ import random
 from typing import Any, Iterable
 
 from enemy_controller import Phase1Battle, phase1_enemies, run_enemy_turn
-from two_tone import UnitSpec, blast_target_options
+from two_tone import UnitSpec, _cy_state, blast_target_options
 
 
 TEST_PROFILES = {
@@ -339,9 +339,10 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
                           compact_events=compact, minimal_events=compact)
     # Independent streams keep action-policy draws from shifting enemy and
     # target draws. The same seed set can be paired across the three profiles.
-    battle.action_rng = random.Random(seed + 1_000_003)
-    battle.target_rng = random.Random(seed + 2_000_033)
-    battle.tie_rng = random.Random(seed + 3_000_091)
+    stream = _cy_state.NativeRandom if compact and _cy_state else random.Random
+    battle.action_rng = stream(seed + 1_000_003)
+    battle.target_rng = stream(seed + 2_000_033)
+    battle.tie_rng = stream(seed + 3_000_091)
     # The compiled engine uses a C-typed turn counter. The reference loop
     # remains available for Python-only runs and unusually large limits.
     try:

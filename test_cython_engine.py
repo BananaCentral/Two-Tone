@@ -39,6 +39,35 @@ print(digest.hexdigest())
 
 
 class CythonParityTests(unittest.TestCase):
+    def test_native_random_matches_python_stream(self):
+        directory = build_directory()
+        if not (directory / "ready").exists():
+            self.skipTest("Cython build not available")
+        probe = r"""
+import random, sys
+sys.path.insert(0, sys.argv[1])
+from _twotone_cy_state import NativeRandom
+for seed in (0, 1, -1, 2**64 + 17, -(2**200 + 3), "seed", b"seed"):
+    native, reference = NativeRandom(seed), random.Random(seed)
+    assert native.getstate() == reference.getstate(), seed
+    for i in range(3000):
+        assert native.randint(-100, 400) == reference.randint(-100, 400), (seed, i)
+        assert native.choice(range(7)) == reference.choice(range(7)), (seed, i)
+        if i % 31 == 0:
+            assert native.random() == reference.random()
+            for bits in (0, 1, 31, 32, 33, 100):
+                assert native.getrandbits(bits) == reference.getrandbits(bits)
+            for args in ((10,), (2, 20, 3), (20, 2, -3), (0, 2**70)):
+                assert native.randrange(*args) == reference.randrange(*args)
+    assert native.getstate() == reference.getstate(), seed
+    saved = reference.getstate()
+    native.random()
+    native.setstate(saved)
+    assert native.random() == reference.random()
+"""
+        subprocess.run([sys.executable, "-c", probe, str(directory / "lib")],
+                       cwd=ROOT, check=True)
+
     def test_native_spec_cache_tracks_replacements(self):
         directory = build_directory()
         if not (directory / "ready").exists():
