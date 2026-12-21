@@ -688,6 +688,143 @@ cdef bint angel_attack(vector[Unit]* units, vector[vector[TimedPercent]]* shred,
     return True
 
 
+cdef bint soul_follow(vector[Unit]* units, vector[int]* kinds, vector[int]* charges,
+                       vector[vector[TimedPercent]]* vuln, size_t source, size_t center,
+                       int shape, int quarters, RandomState* crit) noexcept nogil:
+    cdef size_t i, soul = units.size(), count = 0, index = 0
+    cdef Unit attacker, target
+    cdef vector[int64_t] empty
+    cdef int64_t raw, share
+    cdef Hit hit
+    if kinds[0][source] == 10:
+        return True
+    for i in range(units.size()):
+        if kinds[0][i] == 10 and alive(&units[0][i]):
+            soul = i
+            break
+    if soul == units.size() or not charges[0][soul]:
+        return True
+    for i in range(units.size()):
+        if units[0][i].ally or not alive(&units[0][i]):
+            continue
+        if shape == 0 and i != center or shape == 1 and (i+1 < center or i > center+1):
+            continue
+        count += 1
+    if not count:
+        return True
+    charges[0][soul] -= 1
+    attacker = units[0][soul]
+    raw = rounded(attacker.attack * quarters, 4)
+    for i in range(units.size()):
+        if units[0][i].ally or not alive(&units[0][i]):
+            continue
+        if shape == 0 and i != center or shape == 1 and (i+1 < center or i > center+1):
+            continue
+        share = raw // count + (1 if index < raw % count else 0)
+        target = units[0][i]
+        target.vulnerability = sum_percent(&vuln[0][i])
+        hit = resolve_hit(&attacker, &target, share, TRUE, 0, crit, &empty)
+        if hit.damage < 0:
+            return False
+        units[0][i].hp = target.hp
+        units[0][i].removed = target.removed
+        index += 1
+    return True
+
+cdef bint dylan_attack(vector[Unit]* units, vector[int]* marks, vector[int]* crit_stacks,
+                       vector[int64_t]* max_hp,
+                       vector[vector[PhysicalShred]]* physical_shred,
+                       vector[vector[TimedPercent]]* vuln, vector[int64_t]* basic_amp,
+                       size_t actor, size_t center, int shape, int quarters, bint basic,
+                       int crit_boost, int execute, int crit_execute, RandomState* crit,
+                       int echo=0) noexcept nogil:
+    cdef Unit attacker = units[0][actor], target
+    cdef vector[int64_t] empty
+    cdef Hit hit
+    cdef size_t i, j
+    cdef int defense = 0, amp = 0
+    cdef int64_t raw, effective, total = 0, pool, share
+    cdef size_t count = 0, index = 0
+    effective = rounded(attacker.target_attack, 1)
+    attacker.attack = rounded(attacker.armor_offset + effective * attacker.armor_n, attacker.armor_d)
+    attacker.critical_quarters = rounded(attacker.critical_quarters * (100 + crit_boost * crit_stacks[0][actor]), 100)
+    if basic:
+        amp = basic_amp[0][actor]
+        basic_amp[0][actor] = 0
+    raw = rounded(rounded(attacker.attack * quarters, 4) * (100 + amp), 100)
+    for i in range(units.size()):
+        if units[0][i].ally or not alive(&units[0][i]):
+            continue
+        if shape == 0 and i != center or shape == 1 and (i+1 < center or i > center+1):
+            continue
+        target = units[0][i]
+        defense = 0
+        for j in range(physical_shred[0][i].size()):
+            defense += physical_shred[0][i][j].percent
+        target.physical = rounded(target.physical * (100 - defense), 100)
+        target.vulnerability = sum_percent(&vuln[0][i])
+        hit = resolve_hit(&attacker, &target, raw, PHYSICAL, 0, crit, &empty)
+        if hit.damage < 0:
+            return False
+        total += hit.applied
+        units[0][i].hp = target.hp
+        units[0][i].removed = target.removed
+        if alive(&units[0][i]):
+            if marks[0][i]:
+                if target.hp * 100 <= max_hp[0][i] * (crit_execute if hit.critical else execute):
+                    units[0][i].hp = 0
+                    units[0][i].removed = True
+            else:
+                marks[0][i] = 2
+    if echo and total:
+        pool = rounded(total * echo, 400)
+        for i in range(units.size()):
+            if not units[0][i].ally and alive(&units[0][i]):
+                count += 1
+        if count:
+            attacker.critical_quarters = 0
+            for i in range(units.size()):
+                if units[0][i].ally or not alive(&units[0][i]):
+                    continue
+                target = units[0][i]
+                target.vulnerability = sum_percent(&vuln[0][i])
+                share = pool // count + (1 if index < pool % count else 0)
+                hit = resolve_hit(&attacker, &target, share, TRUE, 0, crit, &empty)
+                if hit.damage < 0:
+                    return False
+                units[0][i].hp = target.hp
+                units[0][i].removed = target.removed
+                index += 1
+    return True
+
+
+cdef bint soul_attack(vector[Unit]* units, vector[vector[TimedPercent]]* vuln,
+                       vector[int64_t]* basic_amp, size_t actor, size_t center,
+                       int shape, int quarters, bint basic, RandomState* crit) noexcept nogil:
+    cdef Unit attacker = units[0][actor], target
+    cdef vector[int64_t] empty
+    cdef Hit hit
+    cdef size_t i
+    cdef int64_t raw, amp = 0
+    if basic:
+        amp = basic_amp[0][actor]
+        basic_amp[0][actor] = 0
+    raw = rounded(rounded(attacker.attack * quarters, 4) * (100 + amp), 100)
+    for i in range(units.size()):
+        if units[0][i].ally or not alive(&units[0][i]):
+            continue
+        if shape == 0 and i != center or shape == 1 and (i+1 < center or i > center+1):
+            continue
+        target = units[0][i]
+        target.vulnerability = sum_percent(&vuln[0][i])
+        hit = resolve_hit(&attacker, &target, raw, TRUE, 0, crit, &empty)
+        if hit.damage < 0:
+            return False
+        units[0][i].hp = target.hp
+        units[0][i].removed = target.removed
+    return True
+
+
 cdef struct SkillRunes:
     int amplify
     int amplify_cd
@@ -773,7 +910,9 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                           vector[SkillRunes]* runes, vector[vector[int64_t]]* shields,
                           vector[vector[PhysicalShred]]* physical_shred,
                           vector[vector[TimedPercent]]* attack_boosts, vector[vector[Slow]]* slows,
-                          vector[int]* tidal_mode, vector[int]* hydration, vector[int64_t]* energy,
+                          vector[int]* tidal_mode, vector[int]* hydration, vector[int]* charges,
+                          vector[int]* marks, vector[int]* crit_stacks, vector[int]* crit_expiry,
+                          vector[int64_t]* energy,
                         vector[int64_t]* costs, vector[int64_t]* base_magic,
                         vector[vector[TimedPercent]]* shred,
                         vector[vector[TimedPercent]]* vuln,
@@ -785,6 +924,7 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                         int angel_basic, int angel_aoe, int angel_blast, int angel_single,
                         int angel_slow, int angel_slow_turns, int angel_heal, int angel_emp_heal,
                         int angel_emp_turns, int angel_drain,
+                        int soul_basic, int soul_follow_q, int soul_ult,
                         int dawn_basic_q, int dawn_energy, int dawn_sponsor, int dawn_sponsor_energy,
                         int dawn_invest_energy, int dawn_invest_sp, int dawn_count, int64_t cycle, int max_turns, int basic_weight,
                         int skill_weight, int ultimate_weight, int basic_quarters,
@@ -834,6 +974,32 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                     continue
             if random_below(action_rng, 100) + 1 > ultimate_weight:
                 continue
+            if kinds[0][i] == 11:
+                energy[0][i] -= costs[0][i]
+                if not dylan_attack(units, marks, crit_stacks, max_hp, physical_shred, vuln,
+                                    basic_amp, i, 0, 2, 5, False, 5, 10, 15, crit):
+                    return -3
+                if not soul_follow(units, kinds, charges, vuln, i, 0, 2, soul_follow_q, crit):
+                    return -3
+                progress_add(&units[0][i], 100)
+                dark_matter(units, dark, immunity, i)
+                changed = True
+                continue
+            if kinds[0][i] == 10:
+                energy[0][i] -= costs[0][i]
+                if not soul_attack(units, vuln, basic_amp, i, 0, 2, soul_ult, False, crit):
+                    return -3
+                charges[0][i] = 5
+                dark_matter(units, dark, immunity, i)
+                changed = True
+                enemy_alive = False
+                for j in range(units.size()):
+                    if not units[0][j].ally and alive(&units[0][j]):
+                        enemy_alive = True
+                        break
+                if not enemy_alive:
+                    return 1
+                continue
             if kinds[0][i] == 9:
                 energy[0][i] -= costs[0][i]
                 heal = rounded(units[0][i].hp * angel_drain, 100)
@@ -853,6 +1019,8 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 energy[0][i] -= costs[0][i]
                 if not tsunade_attack(units, physical_shred, attack_boosts, basic_amp, i, 0, 2,
                                       ts_ult, 0, False, crit):
+                    return -3
+                if not soul_follow(units, kinds, charges, vuln, i, 0, 2, soul_follow_q, crit):
                     return -3
                 if random_below(mechanic_rng, 100) + 1 <= ts_boost_chance:
                     if attack_boosts[0][i].size() >= 2:
@@ -888,6 +1056,8 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
             if not lily_attack(units, shred, vuln, amp_turns, pending, basic_amp, False, energy, base_magic,
                                i, ult_quarters, penetration, shred_percent, False, crit):
                 return -3
+            if not soul_follow(units, kinds, charges, vuln, i, 0, 2, soul_follow_q, crit):
+                return -3
             if alive(&units[0][i]):
                 amp_turns[0][i] = 2
                 for j in range(units.size()):
@@ -912,6 +1082,8 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
         units[0][actor].progress = reduced(units[0][actor].progress.n - units[0][actor].progress.d,
                                           units[0][actor].progress.d)
         turns[0][actor] += 1
+        if marks[0][actor]:
+            marks[0][actor] -= 1
         immunity[0][actor] = 0
         j = 0
         while j < physical_shred[0][actor].size():
@@ -949,6 +1121,8 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
             if hydration[0][actor]:
                 hydration[0][actor] -= 1
         if stun[0][actor]:
+            if crit_expiry[0][actor] and turns[0][actor] >= crit_expiry[0][actor]:
+                crit_stacks[0][actor] = crit_expiry[0][actor] = 0
             end_slow(&units[0][actor], &slows[0][actor])
             tick_percent(&attack_boosts[0][actor])
             stun[0][actor] -= 1
@@ -957,7 +1131,95 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
             completed += 1
             completed_out[0] = completed
             continue
-        if units[0][actor].ally and kinds[0][actor] == 9:
+        if units[0][actor].ally and kinds[0][actor] == 11:
+            draw = random_below(action_rng, basic_weight + (skill_weight if sp > 0 else 0)) + 1
+            if sp > 0 and draw > basic_weight:
+                sp -= 1
+                target_id = single_enemy(units, target_rng)
+                if target_id == units.size():
+                    return 1
+                echo = runes[0][actor].aftermath if turns[0][actor] >= runes[0][actor].aftermath_ready else 0
+                if not dylan_attack(units, marks, crit_stacks, max_hp, physical_shred, vuln,
+                                    basic_amp, actor, target_id, 0, 4 if marks[0][target_id] else 8,
+                                    False, 5, 10, 15, crit, echo):
+                    return -3
+                if echo:
+                    runes[0][actor].aftermath_ready = turns[0][actor] + runes[0][actor].aftermath_cd + 1
+                if not soul_follow(units, kinds, charges, vuln, actor, target_id, 0, soul_follow_q, crit):
+                    return -3
+                energy[0][actor] += 20
+                skill_runes(units, runes, basic_amp, turns, actor, &sp, 5 + 2 * dawn_count, False)
+                eternal_sun(energy, costs, sun, sun_cd, turns, sun_ready, actor)
+            else:
+                target_id = blast_enemy(units, target_rng)
+                if target_id == units.size():
+                    return 1
+                before_hp = 0
+                for i in range(units.size()):
+                    if not units[0][i].ally:
+                        before_hp += units[0][i].hp
+                if not dylan_attack(units, marks, crit_stacks, max_hp, physical_shred, vuln,
+                                    basic_amp, actor, target_id, 1, 2, True, 5, 10, 15, crit):
+                    return -3
+                if not soul_follow(units, kinds, charges, vuln, actor, target_id, 1, soul_follow_q, crit):
+                    return -3
+                after_hp = 0
+                for i in range(units.size()):
+                    if not units[0][i].ally:
+                        after_hp += units[0][i].hp
+                basic_runes(runes, basic_amp, turns, actor, after_hp < before_hp)
+                crit_stacks[0][actor] = min(4, crit_stacks[0][actor] + 1)
+                crit_expiry[0][actor] = turns[0][actor] + 2
+                if runes[0][actor].thorns_shield and turns[0][actor] >= runes[0][actor].thorns_ready:
+                    shields[0][actor].push_back(rounded(max_hp[0][actor] * runes[0][actor].thorns_shield, 400))
+                    runes[0][actor].thorns_ready = turns[0][actor] + runes[0][actor].thorns_cd + 1
+                energy[0][actor] += 10
+                sp = min(5 + 2 * dawn_count, sp + 1)
+            energy[0][actor] = min(costs[0][actor], energy[0][actor])
+            if amp_turns[0][actor]:
+                amp_turns[0][actor] -= 1
+        elif units[0][actor].ally and kinds[0][actor] == 10:
+            draw = random_below(action_rng, basic_weight + (skill_weight if sp > 0 else 0)) + 1
+            roll = 0
+            if sp > 0 and draw > basic_weight:
+                j = 0
+                if sp >= 1: j += 40
+                if sp >= 3: j += 30
+                if sp >= 5: j += 20
+                draw = random_below(action_rng, j) + 1
+                roll = 1 if draw <= 40 else 3 if draw <= 70 else 5
+                for j in range(roll):
+                    sp -= 1
+                    energy[0][actor] += 20
+                    if energy[0][actor] > costs[0][actor]:
+                        energy[0][actor] = costs[0][actor]
+                    skill_runes(units, runes, basic_amp, turns, actor, &sp, 5 + 2 * dawn_count, False)
+                    eternal_sun(energy, costs, sun, sun_cd, turns, sun_ready, actor)
+            target_id = single_enemy(units, target_rng)
+            if target_id == units.size():
+                return 1
+            before_hp = 0
+            for i in range(units.size()):
+                if not units[0][i].ally:
+                    before_hp += units[0][i].hp
+            if not soul_attack(units, vuln, basic_amp, actor, target_id,
+                               2 if roll >= 5 else 1 if roll >= 3 else 0, soul_basic * (1 + roll), True, crit):
+                return -3
+            after_hp = 0
+            for i in range(units.size()):
+                if not units[0][i].ally:
+                    after_hp += units[0][i].hp
+            basic_runes(runes, basic_amp, turns, actor, after_hp < before_hp)
+            if runes[0][actor].thorns_shield and turns[0][actor] >= runes[0][actor].thorns_ready:
+                shields[0][actor].push_back(rounded(max_hp[0][actor] * runes[0][actor].thorns_shield, 400))
+                runes[0][actor].thorns_ready = turns[0][actor] + runes[0][actor].thorns_cd + 1
+            energy[0][actor] += 10
+            if energy[0][actor] > costs[0][actor]:
+                energy[0][actor] = costs[0][actor]
+            sp += 1
+            if sp > 5 + 2 * dawn_count:
+                sp = 5 + 2 * dawn_count
+        elif units[0][actor].ally and kinds[0][actor] == 9:
             draw = random_below(action_rng, basic_weight + (skill_weight if sp > 0 else 0)) + 1
             if sp > 0 and draw > basic_weight:
                 sp -= 1
@@ -975,6 +1237,8 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                                     angel_aoe if category == 0 else angel_blast if category == 1 else angel_single,
                                     crit, echo):
                     return -3
+                if not soul_follow(units, kinds, charges, vuln, actor, target_id, 2 if category == 0 else 1 if category == 1 else 0, soul_follow_q, crit):
+                    return -3
                 if echo:
                     runes[0][actor].aftermath_ready = turns[0][actor] + runes[0][actor].aftermath_cd + 1
                 tidal_mode[0][actor] = (category + 1) % 3
@@ -988,6 +1252,8 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 before_hp = units[0][target_id].hp
                 if not angel_attack(units, shred, vuln, base_magic, amp_turns, pending, basic_amp,
                                     actor, target_id, 0, angel_basic, crit, 0, True):
+                    return -3
+                if not soul_follow(units, kinds, charges, vuln, actor, target_id, 0, soul_follow_q, crit):
                     return -3
                 basic_runes(runes, basic_amp, turns, actor, units[0][target_id].hp < before_hp)
                 if alive(&units[0][target_id]):
@@ -1015,6 +1281,8 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 if not tsunade_attack(units, physical_shred, attack_boosts, basic_amp, actor,
                                       target_id, 1, ts_skill, ts_shred, roll <= ts_shred_chance, crit, echo):
                     return -3
+                if not soul_follow(units, kinds, charges, vuln, actor, target_id, 1, soul_follow_q, crit):
+                    return -3
                 if echo:
                     runes[0][actor].aftermath_ready = turns[0][actor] + runes[0][actor].aftermath_cd + 1
                 energy[0][actor] += 20
@@ -1027,6 +1295,8 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 before_hp = units[0][target_id].hp
                 if not tsunade_attack(units, physical_shred, attack_boosts, basic_amp, actor,
                                       target_id, 0, ts_basic, 0, False, crit):
+                    return -3
+                if not soul_follow(units, kinds, charges, vuln, actor, target_id, 0, soul_follow_q, crit):
                     return -3
                 basic_runes(runes, basic_amp, turns, actor, units[0][target_id].hp < before_hp)
                 if alive(&units[0][target_id]) and not stun[0][target_id]:
@@ -1060,6 +1330,8 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 if not dawn_basic(units, shred, vuln, base_magic, amp_turns, pending,
                                   basic_amp, actor, target_id, dawn_basic_q, crit):
                     return -3
+                if not soul_follow(units, kinds, charges, vuln, actor, target_id, 0, soul_follow_q, crit):
+                    return -3
                 basic_runes(runes, basic_amp, turns, actor, units[0][target_id].hp < before_hp)
                 if runes[0][actor].thorns_shield and turns[0][actor] >= runes[0][actor].thorns_ready:
                     shields[0][actor].push_back(rounded(max_hp[0][actor] * runes[0][actor].thorns_shield, 400))
@@ -1082,6 +1354,8 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 if not lily_attack(units, shred, vuln, amp_turns, pending, basic_amp, False, energy, base_magic,
                                    actor, skill_quarters, penetration, shred_percent, True, crit, echo):
                     return -3
+                if not soul_follow(units, kinds, charges, vuln, actor, 0, 2, soul_follow_q, crit):
+                    return -3
                 if echo:
                     runes[0][actor].aftermath_ready = turns[0][actor] + runes[0][actor].aftermath_cd + 1
                 energy[0][actor] += 20
@@ -1102,6 +1376,8 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                 for i in range(units.size()):
                     if not units[0][i].ally:
                         after_hp += units[0][i].hp
+                if not soul_follow(units, kinds, charges, vuln, actor, 0, 2, soul_follow_q, crit):
+                    return -3
                 basic_runes(runes, basic_amp, turns, actor, after_hp < before_hp)
                 if runes[0][actor].thorns_shield and turns[0][actor] >= runes[0][actor].thorns_ready:
                     shields[0][actor].push_back(rounded(max_hp[0][actor] * runes[0][actor].thorns_shield, 400))
@@ -1223,6 +1499,8 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
                     units[0][actor].hp = 0
                     units[0][actor].removed = True
         end_slow(&units[0][actor], &slows[0][actor])
+        if crit_expiry[0][actor] and turns[0][actor] >= crit_expiry[0][actor]:
+            crit_stacks[0][actor] = crit_expiry[0][actor] = 0
         completed += 1
         completed_out[0] = completed
     ally_alive = enemy_alive = False
@@ -1248,7 +1526,7 @@ cdef void load_random(RandomState* rng, object seed) except *:
     rng.pos = state[624]
 
 
-def run_lily_enemy_battle(rows, int cycle, seed, int max_turns, profile, tuning, dawn_tuning=None, ts_tuning=None, angel_tuning=None):
+def run_lily_enemy_battle(rows, int cycle, seed, int max_turns, profile, tuning, dawn_tuning=None, ts_tuning=None, angel_tuning=None, soul_tuning=None):
     """Run Lily and Dawn against Phase 1 enemies entirely in native code.
 
     The caller validates the roster, rune and mechanic restrictions.
@@ -1263,7 +1541,8 @@ def run_lily_enemy_battle(rows, int cycle, seed, int max_turns, profile, tuning,
     cdef vector[int64_t] max_hp, basic_amp
     cdef vector[SkillRunes] runes
     cdef vector[vector[Slow]] slows
-    cdef vector[int] tidal_mode, hydration
+    cdef vector[int] tidal_mode, hydration, charges
+    cdef vector[int] marks, crit_stacks, crit_expiry
     cdef vector[vector[PhysicalShred]] physical_shred
     cdef vector[vector[TimedPercent]] attack_boosts
     cdef vector[vector[int64_t]] shields
@@ -1277,6 +1556,11 @@ def run_lily_enemy_battle(rows, int cycle, seed, int max_turns, profile, tuning,
     cdef int bq = tuning["basic_quarters"], sq = tuning["skill_quarters"]
     cdef int uq = tuning["ultimate_quarters"], pen = tuning["magical_penetration"]
     cdef int shred_pct = tuning["shred"]
+    if soul_tuning is None:
+        soul_tuning = dict(basic_quarters=3, follow_up_quarters=1, ultimate_quarters=5)
+    cdef int sb = soul_tuning["basic_quarters"], sf = soul_tuning["follow_up_quarters"], su = soul_tuning["ultimate_quarters"]
+    if not all(0 <= v <= 100 for v in (sb, sf, su)):
+        raise ValueError("Soul tuning outside native range")
     if angel_tuning is None:
         angel_tuning = dict(basic_quarters=3, tidal_aoe_quarters=2, tidal_blast_quarters=5,
                             tidal_single_quarters=8, slow=25, slow_turns=2, hydration=5,
@@ -1368,6 +1652,13 @@ def run_lily_enemy_battle(rows, int cycle, seed, int max_turns, profile, tuning,
         slows.push_back(vector[Slow]())
         tidal_mode.push_back(0)
         hydration.push_back(0)
+        marks.push_back(0)
+        crit_stacks.push_back(0)
+        crit_expiry.push_back(0)
+        if row["kind"] == 10:
+            charges.push_back(5)
+        else:
+            charges.push_back(0)
         physical_shred.push_back(vector[PhysicalShred]())
         attack_boosts.push_back(vector[TimedPercent]())
         sun.push_back(row.get("sun_energy", 0))
@@ -1396,9 +1687,9 @@ def run_lily_enemy_battle(rows, int cycle, seed, int max_turns, profile, tuning,
     load_random(&target_rng, seed + 2000033)
     load_random(&mechanic_rng, seed + 4000099)
     with nogil:
-        result = run_lily_enemies(&units, &kinds, &stun, &bleed, &boosts, &basic_amp, &max_hp, &sun, &sun_cd, &dark, &turns, &sun_ready, &immunity, &runes, &shields, &physical_shred, &attack_boosts, &slows, &tidal_mode, &hydration, &energy, &costs, &magic, &shred, &vuln,
+        result = run_lily_enemies(&units, &kinds, &stun, &bleed, &boosts, &basic_amp, &max_hp, &sun, &sun_cd, &dark, &turns, &sun_ready, &immunity, &runes, &shields, &physical_shred, &attack_boosts, &slows, &tidal_mode, &hydration, &charges, &marks, &crit_stacks, &crit_expiry, &energy, &costs, &magic, &shred, &vuln,
                                &amp, &pending, &critical, &enemy_rng, &action_rng,
-                               &tie_rng, &target_rng, &mechanic_rng, tb, ts, tu, t_stun, t_sc, t_sh, t_bc, t_bo, ab, aa, abl, asi, asl, ast, ah, aeh, aet, ad, dbq, de, ds, dse, die, dis, dc, cycle_native, limit, bw, sw, uw, bq, sq, uq,
+                               &tie_rng, &target_rng, &mechanic_rng, tb, ts, tu, t_stun, t_sc, t_sh, t_bc, t_bo, ab, aa, abl, asi, asl, ast, ah, aeh, aet, ad, sb, sf, su, dbq, de, ds, dse, die, dis, dc, cycle_native, limit, bw, sw, uw, bq, sq, uq,
                                pen, shred_pct, &completed)
     if result == -3:
         raise OverflowError("native battle range exceeded")
