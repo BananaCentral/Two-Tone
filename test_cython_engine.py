@@ -39,6 +39,44 @@ print(digest.hexdigest())
 
 
 class CythonParityTests(unittest.TestCase):
+    def test_native_stat_modifiers_match_reference(self):
+        directory = build_directory()
+        if not (directory / "ready").exists():
+            self.skipTest("Cython build not available")
+        probe = r"""
+import random, sys
+sys.path.insert(0, sys.argv[1])
+import two_tone as t
+from enemy_controller import Phase1Battle, phase1_enemies
+from _twotone_cy_state import NativeShredState, NativeVulnerabilityState, NativeTimedAttackBoostState
+b = Phase1Battle([t.soul_spec()], phase1_enemies(["monkey"]), seed=1,
+                 compact_events=True, minimal_events=True)
+u = b.units["soul"]
+rng = random.Random(981)
+for _ in range(300):
+    u.attack_boost_percent = rng.randrange(-200, 300)
+    u.timed_attack_boosts.clear()
+    u.shred_effects.clear()
+    u.vulnerability_effects.clear()
+    for i in range(rng.randrange(5)):
+        u.timed_attack_boosts.append(NativeTimedAttackBoostState(rng.randrange(-50, 100), 2, str(i), "soul", 0))
+        u.shred_effects.append(NativeShredState(rng.choice(["both", "physical", "magical"]),
+                                                rng.randrange(-50, 100), 2, str(i), "soul"))
+        u.vulnerability_effects.append(NativeVulnerabilityState(rng.randrange(-50, 100), 2, str(i), "soul"))
+    boost = u.attack_boost_percent + sum(x.percent for x in u.timed_attack_boosts) + sum(u.field_attack_bonuses.values())
+    assert u.effective_attack == t.round_ratio(u.base_attack * (100 + boost), 100)
+    physical = sum(x.percent for x in u.shred_effects if x.kind in ("both", "physical"))
+    magical = sum(x.percent for x in u.shred_effects if x.kind in ("both", "magical"))
+    assert u.effective_defenses == (t.shredded_defense(u.physical_defense, physical),
+                                    t.shredded_defense(u.magical_defense, magical))
+    assert u.vulnerability_percent == sum(x.percent for x in u.vulnerability_effects)
+u.attack_boost_percent = 0.5
+boost = 0.5 + sum(x.percent for x in u.timed_attack_boosts)
+assert u.effective_attack == t.round_ratio(u.base_attack * (100 + boost), 100)
+"""
+        subprocess.run([sys.executable, "-c", probe, str(directory / "lib")],
+                       cwd=ROOT, check=True)
+
     def test_native_collection_buffers_match_order_and_release_references(self):
         directory = build_directory()
         if not (directory / "ready").exists():

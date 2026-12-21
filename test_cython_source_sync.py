@@ -79,6 +79,14 @@ class RestoreReferenceNames(ast.NodeTransformer):
         return self.generic_visit(node)
 
     def visit_Call(self, node):
+        if (isinstance(node.func, ast.Name) and node.func.id == "_shadow_bonus_native"
+                and len(node.args) == 1 and isinstance(node.args[0], ast.Name)
+                and node.args[0].id == "battle"):
+            # The native helper counts living shadow sources without a generator.
+            return ast.parse(
+                'CHARACTER_TUNING["shade"]["proc_boost"] * sum('
+                'source.alive for source in self._shadow_cast_sources)',
+                mode="eval").body
         if isinstance(node.func, ast.Name) and node.func.id == "_damage_amount":
             return self.generic_visit(ast.Dict(
                 keys=[ast.Constant(value="applied"), ast.Constant(value="shield_absorbed")],

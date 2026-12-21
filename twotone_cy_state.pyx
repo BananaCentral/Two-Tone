@@ -14,6 +14,13 @@ cdef object rune_module = None
 cdef object enemy_module = None
 
 
+cdef inline long long _round_signed_ratio(long long n, long long d) noexcept:
+    # Inputs are bounded before entering native arithmetic.
+    if n < 0:
+        return -((-n + d // 2) // d)
+    return (n + d // 2) // d
+
+
 cdef class NativeEffectVector:
     """An ordered native buffer of effect references."""
     cdef PyObject** _data
@@ -2210,8 +2217,35 @@ cdef class FastUnitState:
 
     @property
     def effective_attack(self) -> int:
+        cdef long long boost_native = 0
+        cdef Py_ssize_t i
+        cdef object item
+        cdef NativeEffectVector effects
         if not self.attack_boost_percent and not self.timed_attack_boosts and not self.field_attack_bonuses:
             return self.base_attack
+        # Keep the common additive boost calculation in C. Fall back for
+        # externally supplied effects or values outside the bounded range.
+        if (self._native_stats and type(self.attack_boost_percent) is int
+                and -10000 <= self.attack_boost_percent <= 10000
+                and isinstance(self.timed_attack_boosts, NativeEffectVector)
+                and isinstance(self.field_attack_bonuses, NativeEffectMap)):
+            boost_native = self.attack_boost_percent
+            effects = <NativeEffectVector>self.timed_attack_boosts
+            for i in range(effects._size):
+                item = effects._at(i)
+                if not isinstance(item, NativeTimedAttackBoostState):
+                    break
+                if not -10000 <= (<NativeTimedAttackBoostState>item).percent <= 10000:
+                    break
+                boost_native += (<NativeTimedAttackBoostState>item).percent
+            else:
+                for item in self.field_attack_bonuses.values():
+                    if type(item) is not int or not -10000 <= item <= 10000:
+                        break
+                    boost_native += item
+                else:
+                    if -1000000 <= boost_native <= 1000000:
+                        return _round_signed_ratio(self._attack_n * (100 + boost_native), 100)
         boost = (self.attack_boost_percent + sum(b.percent for b in self.timed_attack_boosts)
                  + sum(self.field_attack_bonuses.values()))
         return engine.round_ratio(self.base_attack * (100 + boost), 100)
@@ -2225,12 +2259,35 @@ cdef class FastUnitState:
 
     @property
     def effective_defenses(self) -> tuple[int, int]:
+        cdef NativeEffectVector effects
+        cdef NativeShredState shred
+        cdef Py_ssize_t i
+        cdef long long physical = 0, magical = 0
+        cdef object item
         if not self.shred_effects:
             return self.physical_defense, self.magical_defense
-        physical = sum(e.percent for e in self.shred_effects if e.kind in ("both", "physical"))
-        magical = sum(e.percent for e in self.shred_effects if e.kind in ("both", "magical"))
-        return (engine.shredded_defense(self.physical_defense, physical),
-                engine.shredded_defense(self.magical_defense, magical))
+        if self._native_stats and isinstance(self.shred_effects, NativeEffectVector):
+            effects = <NativeEffectVector>self.shred_effects
+            for i in range(effects._size):
+                item = effects._at(i)
+                if not isinstance(item, NativeShredState):
+                    break
+                shred = <NativeShredState>item
+                if not -10000 <= shred.percent <= 10000:
+                    break
+                if shred.kind in ("both", "physical"):
+                    physical += shred.percent
+                if shred.kind in ("both", "magical"):
+                    magical += shred.percent
+                if abs(physical) > 1000000 or abs(magical) > 1000000:
+                    break
+            else:
+                return (_round_signed_ratio(self._physical_n * (100 - physical), 100),
+                        _round_signed_ratio(self._magical_n * (100 - magical), 100))
+        physical_obj = sum(e.percent for e in self.shred_effects if e.kind in ("both", "physical"))
+        magical_obj = sum(e.percent for e in self.shred_effects if e.kind in ("both", "magical"))
+        return (engine.shredded_defense(self.physical_defense, physical_obj),
+                engine.shredded_defense(self.magical_defense, magical_obj))
 
     @property
     def damage_attack(self) -> int:
@@ -2249,8 +2306,22 @@ cdef class FastUnitState:
 
     @property
     def vulnerability_percent(self) -> int:
+        cdef NativeEffectVector effects
+        cdef Py_ssize_t i
+        cdef long long total = 0
+        cdef object item
         if not self.vulnerability_effects:
             return 0
+        if isinstance(self.vulnerability_effects, NativeEffectVector):
+            effects = <NativeEffectVector>self.vulnerability_effects
+            for i in range(effects._size):
+                item = effects._at(i)
+                if (not isinstance(item, NativeVulnerabilityState)
+                        or not -10000 <= (<NativeVulnerabilityState>item).percent <= 10000):
+                    break
+                total += (<NativeVulnerabilityState>item).percent
+            else:
+                return total
         return sum(effect.percent for effect in self.vulnerability_effects)
 
     @property
@@ -2374,16 +2445,33 @@ cdef object _defense_damage(FastUnitState actor, FastUnitState target,
     return _round_positive_ratio(raw * numerator, denominator)
 
 
+cdef object _shadow_bonus_native(object battle):
+    cdef object sources = battle._shadow_cast_sources
+    cdef object source
+    cdef Py_ssize_t i, count = 0
+    if type(sources) is tuple:
+        for i in range(len(sources)):
+            source = sources[i]
+            if not isinstance(source, FastUnitState):
+                break
+            if not (<FastUnitState>source).downed and not (<FastUnitState>source).removed:
+                count += 1
+        else:
+            return engine.CHARACTER_TUNING["shade"]["proc_boost"] * count
+    return engine.CHARACTER_TUNING["shade"]["proc_boost"] * sum(
+        source.alive for source in sources)
+
+
 cdef object _critical_damage_typed(object battle, FastUnitState actor, object amount):
     """Resolve a hit's critical roll without re-entering each combat hook."""
-    cdef object chance, bonus, source, strength, multiplier
+    cdef object chance, bonus, source, strength, multiplier, damage_bonus
+    cdef long long numerator
     cdef bint critical
     if amount <= 0:
         return amount, False
     chance = actor.effective_critical_chance
-    if actor.spec.side == "ally" and battle._shadow_cast_sources:
-        bonus = engine.CHARACTER_TUNING["shade"]["proc_boost"] * sum(
-            source.alive for source in battle._shadow_cast_sources)
+    if actor.side == "ally" and battle._shadow_cast_sources:
+        bonus = _shadow_bonus_native(battle)
         if bonus:
             chance = engine._scaled_percent(chance, 100 + bonus)
     critical = chance >= 100 or (chance > 0 and _randint(battle.critical_rng, 1, 400) <= round(chance * 4))
@@ -2391,9 +2479,19 @@ cdef object _critical_damage_typed(object battle, FastUnitState actor, object am
         return amount, False
     strength = actor.spec.sharpness_strength
     if strength not in (50, 100) or "rune.sharpness" in actor.spec.disabled_mechanics:
+        if type(amount) is int and 0 < amount <= 100000000:
+            return _round_signed_ratio((<long long>amount) * 3, 2), True
         multiplier = engine._critical_multiplier_for(0, 0)
     else:
-        multiplier = engine._critical_multiplier_for(strength, engine.RUNE_TUNING["sharpness"]["critical_damage"])
+        damage_bonus = engine.RUNE_TUNING["sharpness"]["critical_damage"]
+        # The multiplier is 3 * (10000 + bonus * strength) / 20000.
+        # Read tuning on each hit so live balance changes remain visible.
+        if (type(amount) is int and 0 < amount <= 100000000
+                and type(strength) is int and type(damage_bonus) is int
+                and -100 <= damage_bonus <= 10000):
+            numerator = 3 * (10000 + (<long long>damage_bonus) * strength)
+            return _round_signed_ratio((<long long>amount) * numerator, 20000), True
+        multiplier = engine._critical_multiplier_for(strength, damage_bonus)
     return engine.round_ratio(amount * multiplier.numerator, multiplier.denominator), True
 
 
@@ -5508,8 +5606,7 @@ def shadow_cast_bonus_fast(battle, actor):
     typed_unit = <FastUnitState>actor
     if typed_unit.side != "ally" or not battle._shadow_cast_sources:
         return 0
-    return engine.CHARACTER_TUNING["shade"]["proc_boost"] * sum(
-        source.alive for source in battle._shadow_cast_sources)
+    return _shadow_bonus_native(battle)
 
 
 def critical_chance_fast(battle, actor):
