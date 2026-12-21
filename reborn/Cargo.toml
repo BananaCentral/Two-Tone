@@ -1,0 +1,16 @@
+[package]
+name = "two-tone-reborn"
+version = "0.1.0"
+edition = "2021"
+description = "Two-Tone lightweight battle simulation prototype"
+
+[lib]
+name = "twotone_reborn"
+path = "src/lib.rs"
+
+[[bin]]
+name = "reborn-bench"
+path = "src/main.rs"
+
+[profile.release]
+overflow-checks = true
