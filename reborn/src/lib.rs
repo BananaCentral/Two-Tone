@@ -765,6 +765,9 @@ impl<'a, 't> Battle<'a, 't> {
         };
         let total = rounded(attack * i64::from(quarters), 4);
         let total = rounded(total * (100 + i64::from(amplification)), 100);
+        // Critical modifiers are constant across the attack unless reflection
+        // kills the attacker, which can remove a living Shade's bonus.
+        let mut crit = self.critical_chance(actor);
         let mut hits = HitSet::default();
         for (position, &target) in targets[..n].iter().enumerate() {
             let raw = if strike.distributed && n > 1 {
@@ -772,13 +775,20 @@ impl<'a, 't> Battle<'a, 't> {
             } else {
                 total
             };
-            let defense = self.effective_defense(actor, target);
-            let mut damage = defended(raw, attack, defense, strike.damage);
+            let mut damage = if strike.damage == Damage::True {
+                if attack == 0 {
+                    0
+                } else {
+                    raw
+                }
+            } else {
+                let defense = self.effective_defense(actor, target);
+                defended(raw, attack, defense, strike.damage)
+            };
             damage = rounded(damage * (100 + self.vulnerability(target)), 100);
             if self.enemy_state.is_some() {
                 damage = rounded(damage * (100 - self.enemy_fortified(target)), 100);
             }
-            let crit = self.critical_chance(actor);
             let critical = damage > 0 && crit > 0 && self.rng.below(400) < u64::from(crit);
             if critical {
                 damage = if self.rune_state.is_some() {
@@ -812,6 +822,9 @@ impl<'a, 't> Battle<'a, 't> {
             hits.landed |= lost + absorbed > 0;
             if self.rune_state.is_some() {
                 self.rune_reflect(actor, target, absorbed);
+                if self.units[actor].hp <= 0 {
+                    crit = self.critical_chance(actor);
+                }
             }
         }
         hits
@@ -1285,6 +1298,50 @@ mod tests {
     fn random_stream_is_versioned() {
         let mut rng = Random(0);
         assert_eq!(rng.next(), 0xe220a8397b1dcdaf);
+    }
+
+    #[test]
+    fn reflected_attacker_death_refreshes_critical_chance_between_targets() {
+        let shade = Character::Shade.spec().unwrap();
+        let target = target();
+        let prep = Prepared::new(&[shade], &[target, target], 20)
+            .unwrap()
+            .with_characters(&[Character::Shade, Character::Generic, Character::Generic])
+            .unwrap()
+            .with_runes(&[
+                vec![],
+                vec![
+                    Rune {
+                        set: RuneSet::Thorns,
+                        stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed],
+                    };
+                    4
+                ],
+                vec![],
+            ])
+            .unwrap();
+        // Find a second roll that succeeds only with Shade's living bonus.
+        let seed = (0..10_000)
+            .find(|&seed| {
+                let mut rng = Random(seed);
+                rng.below(400);
+                (40..50).contains(&rng.below(400))
+            })
+            .unwrap();
+        let mut battle = Battle::new(&prep, seed, None);
+        battle.units[0].hp = 1;
+        battle.units[1].shield = 20;
+        assert_eq!(battle.critical_chance(0), 50);
+        let strike = Strike {
+            damage: Damage::True,
+            shape: Shape::Aoe,
+            quarters: 4,
+            distributed: false,
+        };
+        let hits = battle.resolve_targets(0, strike, &[1, 2], 4, 0);
+        assert_eq!(battle.units[0].hp, 0);
+        assert_eq!(battle.critical_chance(0), 40);
+        assert!(!hits.critical[1]);
     }
 
     #[test]

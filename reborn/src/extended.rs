@@ -85,7 +85,9 @@ impl Battle<'_, '_> {
 
     pub(super) fn effective_defense(&self, actor: usize, target: usize) -> super::UnitSpec {
         let mut spec = self.prep.units[target];
-        if !self.prep.has_characters {
+        if !self.prep.has_characters
+            || (self.shreds.is_empty() && self.prep.characters[actor] != Character::Lily)
+        {
             return spec;
         }
         let mut physical = 0;
