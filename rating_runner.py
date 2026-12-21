@@ -324,7 +324,7 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
             or type(max_turns) is not int or not 0 <= max_turns <= 10_000_000):
         return None
     from dataclasses import replace
-    from two_tone import (lily_spec, dawn_spec, tsunade_spec, angel_spec, soul_spec, dylan_spec, round_ratio, _prepare_rune_spec,
+    from two_tone import (lily_spec, dawn_spec, tsunade_spec, angel_spec, soul_spec, dylan_spec, logan_spec, round_ratio, _prepare_rune_spec,
                           _critical_multiplier_for)
     from balance_parameters import CHARACTER_TUNING, RUNE_TUNING
     from rune_combat import _scaled_rune_value
@@ -338,8 +338,12 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
             critical_max_stacks=4, first_strike_marked_quarters=4, first_strike_unmarked_quarters=8,
             ultimate_quarters=5, execute_threshold=10, critical_execute_threshold=15):
         return None
+    if (CHARACTER_TUNING["logan"] != dict(basic_quarters=2, ultimate_quarters=5, siphon=15,
+            empowered_siphon=20, siphon_turns=2, taunt=25, taunt_turns=3)
+            or sum(s.character == "logan" for s in allies) > 1):
+        return None
     factories = {"lily": lily_spec, "dawn": dawn_spec, "tsunade": tsunade_spec, "angel": angel_spec,
-                 "soul": soul_spec, "dylan": dylan_spec}
+                 "soul": soul_spec, "dylan": dylan_spec, "logan": logan_spec}
     for spec in allies:
         if spec.character not in factories:
             return None
@@ -407,7 +411,7 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
         if RUNE_TUNING["amplify"]["max_stacks"] != 3:
             return None
         rows.append(dict(**extra, sun_energy=sun_energy, sun_cooldown=RUNE_TUNING["eternal_sun"]["cooldown"],
-                         dark_delay=int(delay), kind=7 if s.character == "dawn" else 8 if s.character == "tsunade" else 9 if s.character == "angel" else 10 if s.character == "soul" else 11 if s.character == "dylan" else enemy_kinds.get(s.character, 0),
+                         dark_delay=int(delay), kind=7 if s.character == "dawn" else 8 if s.character == "tsunade" else 9 if s.character == "angel" else 10 if s.character == "soul" else 11 if s.character == "dylan" else 12 if s.character == "logan" else enemy_kinds.get(s.character, 0),
                          hp=s.stats.hp, attack=attack, target_attack=s.stats.attack,
                          armor_n=armor_n, armor_d=armor_d, armor_offset=armor_offset, physical=s.stats.physical_defense,
                          magical=s.stats.magical_defense,
