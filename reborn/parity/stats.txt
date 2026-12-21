@@ -1,0 +1,17 @@
+# name hp attack physical magical speed crit_quarters ultimate_cost
+soul 100 20 4 4 20 40 100
+dawn 100 30 2 6 30 0 80
+dylan 50 35 2 2 35 40 100
+luna 75 20 3 3 35 40 100
+logan 150 10 5 5 30 0 100
+lily 100 15 3 5 25 40 90
+tsunade 150 25 5 3 5 40 100
+angel 125 20 3 3 25 40 100
+aurora 100 20 5 5 30 0 110
+shade 125 20 3 3 25 40 120
+monkey 100 20 4 4 20 40 100
+goblin 100 30 4 2 20 40 100
+slime 100 20 2 8 10 40 100
+tiger 200 60 6 6 60 40 100
+unicorn 150 30 6 10 60 40 100
+bear 450 75 9 9 45 40 100

@@ -142,7 +142,7 @@ impl Character {
                 5,
                 30,
                 0,
-                strike(Damage::MixedTrue, Shape::Aoe, 2, false),
+                strike(Damage::True, Shape::Aoe, 2, false),
                 None,
                 strike(Damage::True, Shape::Single, 1, false),
                 110,
@@ -315,8 +315,8 @@ impl Battle<'_, '_> {
             return;
         }
         if character == Character::Soul {
-            let n = self.sp[side];
-            self.sp[side] = 0;
+            let n = self.sp[side].min(5);
+            self.sp[side] -= n;
             self.character_state[actor].enhance = n;
             if n > 0 {
                 if self.rune_state.is_some() {

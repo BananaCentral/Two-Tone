@@ -173,13 +173,16 @@ impl Battle<'_, '_> {
             50 => 3,
             _ => return attack,
         };
-        let unit = self.prep.units[actor];
+        let unit = self.shredded_defenses(actor);
         // The equipped Attack stat contributes five budget points per stat point.
-        rounded(
+        let numerator =
             (i64::from(unit.physical_defense) + i64::from(unit.magical_defense)) * halves * 5
-                + attack * 2,
-            10,
-        )
+                + attack * 2;
+        if numerator < 0 {
+            -rounded(-numerator, 10)
+        } else {
+            rounded(numerator, 10)
+        }
     }
     pub(super) fn rune_crit_chance(&self, actor: usize, chance: u16) -> u16 {
         let bonus = self.prep.runes[actor].value(RuneSet::Sharpness, 50);

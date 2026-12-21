@@ -83,11 +83,9 @@ impl Battle<'_, '_> {
         )
     }
 
-    pub(super) fn effective_defense(&self, actor: usize, target: usize) -> super::UnitSpec {
+    pub(super) fn shredded_defenses(&self, target: usize) -> super::UnitSpec {
         let mut spec = self.prep.units[target];
-        if !self.prep.has_characters
-            || (self.shreds.is_empty() && self.prep.characters[actor] != Character::Lily)
-        {
+        if self.shreds.is_empty() {
             return spec;
         }
         let mut physical = 0;
@@ -101,8 +99,8 @@ impl Battle<'_, '_> {
                 }
             }
         }
-        // Reductions and personal penetration are independently rounded from base defense.
-        fn reduction(base: i32, percent: i32) -> i32 {
+        // Round the remaining Defense after combining Shred sources.
+        fn scale(base: i32, percent: i32) -> i32 {
             let n = i64::from(base) * i64::from(percent);
             (if n < 0 {
                 -rounded(-n, 100)
@@ -110,11 +108,21 @@ impl Battle<'_, '_> {
                 rounded(n, 100)
             }) as i32
         }
-        spec.physical_defense -= reduction(spec.physical_defense, physical);
-        let original = spec.magical_defense;
-        spec.magical_defense -= reduction(original, magical);
+        spec.physical_defense = scale(spec.physical_defense, 100 - physical);
+        spec.magical_defense = scale(spec.magical_defense, 100 - magical);
+        spec
+    }
+
+    pub(super) fn effective_defense(&self, actor: usize, target: usize) -> super::UnitSpec {
+        let mut spec = self.shredded_defenses(target);
         if self.prep.characters[actor] == Character::Lily {
-            spec.magical_defense -= reduction(original, 25);
+            let n = i64::from(self.prep.units[target].magical_defense) * 25;
+            let reduction = if n < 0 {
+                -rounded(-n, 100)
+            } else {
+                rounded(n, 100)
+            };
+            spec.magical_defense -= reduction as i32;
         }
         spec
     }
@@ -384,7 +392,7 @@ impl Battle<'_, '_> {
         }
     }
 
-    fn extended_basic(&mut self, actor: usize) {
+    pub(super) fn extended_basic(&mut self, actor: usize) {
         let side = self.prep.side(actor);
         if let Ability::Strike(s) = self.prep.units[actor].basic {
             let amp = self.character_state[actor].amplification
@@ -437,6 +445,22 @@ impl Battle<'_, '_> {
         self.energy(actor, 10);
     }
 
+    pub(super) fn shade_eclipse(&mut self, actor: usize) {
+        let side = self.prep.side(actor);
+        if self.character_state[actor].extra.prison == 0 {
+            self.sp[side] -= 1;
+        }
+        if self.rune_state.is_some() {
+            self.rune_skill_begin(actor);
+        }
+        let amount = rounded(i64::from(self.prep.units[actor].hp) * 10, 100);
+        for i in self.prep.range(side) {
+            self.heal(i, amount);
+            self.energy(i, 5);
+        }
+        self.energy(actor, 10);
+    }
+
     pub(super) fn extended_turn(&mut self, actor: usize) {
         let side = self.prep.side(actor);
         let character = self.prep.characters[actor];
@@ -462,7 +486,6 @@ impl Battle<'_, '_> {
                             );
                         }
                     }
-                    self.energy(actor, 20);
                     return;
                 }
             }
@@ -539,16 +562,8 @@ impl Battle<'_, '_> {
                         && (self.units[i].hp < i64::from(self.prep.units[i].hp)
                             || self.units[i].energy < u32::from(self.prep.units[i].ultimate_cost))
                 });
-                if useful || extra.prison > 0 {
-                    if self.rune_state.is_some() {
-                        self.rune_skill_begin(actor);
-                    }
-                    let amount = rounded(i64::from(self.prep.units[actor].hp) * 10, 100);
-                    for i in self.prep.range(side) {
-                        self.heal(i, amount);
-                        self.energy(i, 5);
-                    }
-                    self.energy(actor, 10);
+                if extra.prison > 0 || (useful && self.sp[side] > 0) {
+                    self.shade_eclipse(actor);
                     return;
                 }
             }
@@ -670,6 +685,50 @@ mod tests {
         assert_eq!(b.units[0].hp, 120);
         b.units[0].hp = 0;
         assert_eq!(b.taunt_target(2), None);
+    }
+
+    #[test]
+    fn shred_and_penetration_match_python_reference() {
+        for line in include_str!("../parity/defenses.txt")
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+        {
+            let fields: Vec<i32> = line
+                .split_whitespace()
+                .map(|v| v.parse().unwrap())
+                .collect();
+            let actor = if fields[4] == 1 {
+                Character::Lily
+            } else {
+                Character::Dawn
+            };
+            let target = super::super::UnitSpec {
+                physical_defense: fields[0],
+                magical_defense: fields[1],
+                ..Character::Soul.spec().unwrap()
+            };
+            let prep = Prepared::new(&[actor.spec().unwrap()], &[target], 10)
+                .unwrap()
+                .with_characters(&[actor, Character::Generic])
+                .unwrap();
+            let mut battle = Battle::new(&prep, 0, None);
+            for (percent, magical) in [(fields[2], false), (fields[3], true)] {
+                for _ in 0..percent / 25 {
+                    battle.shreds.push(Shred {
+                        target: 1,
+                        source: 0,
+                        magical,
+                        remaining: 2,
+                    });
+                }
+            }
+            let actual = battle.effective_defense(0, 1);
+            assert_eq!(
+                (actual.physical_defense, actual.magical_defense),
+                (fields[5], fields[6]),
+                "{line}"
+            );
+        }
     }
 
     #[test]
@@ -808,7 +867,7 @@ mod tests {
     }
 
     #[test]
-    fn wide_timing_recovers_the_overflow_seed() {
+    fn wide_timing_agrees_on_former_overflow_seed() {
         let prep = setup(
             &[
                 Character::Logan,
@@ -825,12 +884,13 @@ mod tests {
         );
         let seed = 24786;
         let narrow = Battle::new(&prep, seed, None).run();
-        assert_eq!(narrow.outcome, Outcome::TimingError);
+        assert_ne!(narrow.outcome, Outcome::TimingError);
         let wide = Battle::new_with_mode(&prep, seed, None, true).run();
         assert!(!matches!(
             wide.outcome,
             Outcome::TimingError | Outcome::Stalled
         ));
+        assert_eq!(narrow, wide);
         assert_eq!(simulate(&prep, seed), wide);
         assert_eq!(trace_battle(&prep, seed).0, wide);
     }

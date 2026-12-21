@@ -1,0 +1,11 @@
+# name actor_hp ally_hp target_hp actor_energy ally_energy sp
+soul 100 50 975 0 40 3
+dawn 100 50 1000 0 60 6
+dylan 50 50 961 0 40 3
+luna 75 50 992 0 40 3
+logan 150 50 995 0 40 3
+lily 100 50 986 0 40 3
+tsunade 150 50 974 0 40 3
+angel 94 81 1000 0 40 3
+aurora 100 50 1000 0 40 3
+shade 125 50 1000 0 40 3

@@ -1,0 +1,3 @@
+# name actor_energy ally_amplification target_hp sp
+soul 100 0 910 3
+dawn 52 100 1000 7

@@ -19,7 +19,7 @@ use wide_timing::WideTimeline;
 
 pub const MAX_UNITS: usize = 8;
 pub const MAX_TEAM: usize = 4;
-pub const RULES_VERSION: u32 = 5;
+pub const RULES_VERSION: u32 = 6;
 pub const RNG_VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -358,7 +358,7 @@ fn rounded(n: i64, d: i64) -> i64 {
 
 fn defended(raw: i64, attack: i64, target: UnitSpec, damage: Damage) -> i64 {
     if attack == 0 {
-        return 0;
+        return raw;
     }
     if damage == Damage::True {
         return raw;
@@ -377,6 +377,29 @@ fn defended(raw: i64, attack: i64, target: UnitSpec, damage: Damage) -> i64 {
         Damage::True | Damage::MixedTrue => unreachable!(),
     };
     rounded(raw * (2 * attack - defense_twice).max(0), 2 * attack)
+}
+
+// Penetration from Sharp Claws scales Defense as a rational value. Keep
+// that fraction until damage is rounded, as in the reference engine.
+fn defended_ignoring(raw: i64, attack: i64, target: UnitSpec, damage: Damage, ignore: i64) -> i64 {
+    if ignore == 0 || attack == 0 || damage == Damage::True {
+        return defended(raw, attack, target, damage);
+    }
+    let twice = match damage {
+        Damage::Physical => 2 * i64::from(target.physical_defense),
+        Damage::Magical => 2 * i64::from(target.magical_defense),
+        Damage::Mixed | Damage::MixedTrue => {
+            i64::from(target.physical_defense) + i64::from(target.magical_defense)
+        }
+        Damage::True => unreachable!(),
+    };
+    let denominator = 200 * attack;
+    let remaining = (denominator - twice * (100 - ignore)).max(0);
+    if damage == Damage::MixedTrue {
+        rounded(raw * (remaining + denominator), 2 * denominator)
+    } else {
+        rounded(raw * remaining, denominator)
+    }
 }
 
 struct Battle<'a, 't> {
@@ -765,9 +788,9 @@ impl<'a, 't> Battle<'a, 't> {
         };
         let total = rounded(attack * i64::from(quarters), 4);
         let total = rounded(total * (100 + i64::from(amplification)), 100);
-        // Critical modifiers are constant across the attack unless reflection
-        // kills the attacker, which can remove a living Shade's bonus.
-        let mut crit = self.critical_chance(actor);
+        // Reflection resolves after all direct hits in the reference engine.
+        let crit = self.critical_chance(actor);
+        let mut absorbed_by_target = [0; MAX_TEAM];
         let mut hits = HitSet::default();
         for (position, &target) in targets[..n].iter().enumerate() {
             let raw = if strike.distributed && n > 1 {
@@ -783,7 +806,11 @@ impl<'a, 't> Battle<'a, 't> {
                 }
             } else {
                 let defense = self.effective_defense(actor, target);
-                defended(raw, attack, defense, strike.damage)
+                if self.prep.enemies[actor] == Some(Enemy::Bear) {
+                    defended_ignoring(raw, attack, defense, strike.damage, 25)
+                } else {
+                    defended(raw, attack, defense, strike.damage)
+                }
             };
             damage = rounded(damage * (100 + self.vulnerability(target)), 100);
             if self.enemy_state.is_some() {
@@ -820,11 +847,11 @@ impl<'a, 't> Battle<'a, 't> {
             }
             hits.push(target, lost, critical);
             hits.landed |= lost + absorbed > 0;
-            if self.rune_state.is_some() {
+            absorbed_by_target[position] = absorbed;
+        }
+        if self.rune_state.is_some() {
+            for (&target, &absorbed) in targets.iter().zip(&absorbed_by_target) {
                 self.rune_reflect(actor, target, absorbed);
-                if self.units[actor].hp <= 0 {
-                    crit = self.critical_chance(actor);
-                }
             }
         }
         hits
@@ -1301,7 +1328,290 @@ mod tests {
     }
 
     #[test]
-    fn reflected_attacker_death_refreshes_critical_chance_between_targets() {
+    fn damage_matches_python_reference_cases() {
+        for line in include_str!("../parity/damage.txt")
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+        {
+            let fields: Vec<_> = line.split_whitespace().collect();
+            let number = |i: usize| fields[i].parse::<i64>().unwrap();
+            let damage = match fields[4] {
+                "physical" => Damage::Physical,
+                "magical" => Damage::Magical,
+                "mixed" => Damage::Mixed,
+                "mixed_true" => Damage::MixedTrue,
+                "true" => Damage::True,
+                _ => panic!("unknown damage type"),
+            };
+            let spec = UnitSpec {
+                physical_defense: number(2) as i32,
+                magical_defense: number(3) as i32,
+                ..target()
+            };
+            assert_eq!(
+                defended_ignoring(number(0), number(1), spec, damage, number(5)),
+                number(6),
+                "{line}"
+            );
+        }
+    }
+
+    #[test]
+    fn character_and_enemy_stats_match_python_reference() {
+        let characters = [
+            Character::Soul,
+            Character::Dawn,
+            Character::Dylan,
+            Character::Luna,
+            Character::Logan,
+            Character::Lily,
+            Character::Tsunade,
+            Character::Angel,
+            Character::Aurora,
+            Character::Shade,
+        ];
+        let enemies = [
+            Enemy::Monkey,
+            Enemy::Goblin,
+            Enemy::Slime,
+            Enemy::Tiger,
+            Enemy::Unicorn,
+            Enemy::Bear,
+        ];
+        let specs = characters
+            .into_iter()
+            .map(|c| (format!("{c:?}").to_lowercase(), c.spec().unwrap()))
+            .chain(
+                enemies
+                    .into_iter()
+                    .map(|e| (format!("{e:?}").to_lowercase(), e.spec())),
+            );
+        let rows: Vec<_> = include_str!("../parity/stats.txt")
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+            .collect();
+        assert_eq!(rows.len(), 16);
+        for ((name, spec), line) in specs.zip(rows) {
+            let fields: Vec<_> = line.split_whitespace().collect();
+            assert_eq!(name, fields[0]);
+            let expected: Vec<i64> = fields[1..].iter().map(|v| v.parse().unwrap()).collect();
+            let actual = [
+                i64::from(spec.hp),
+                i64::from(spec.attack),
+                i64::from(spec.physical_defense),
+                i64::from(spec.magical_defense),
+                i64::from(spec.speed),
+                i64::from(spec.crit_quarters),
+                i64::from(spec.ultimate_cost),
+            ];
+            assert_eq!(actual.as_slice(), expected, "{name}");
+        }
+    }
+
+    #[test]
+    fn basic_attacks_match_python_reference() {
+        let characters = [
+            Character::Soul,
+            Character::Dawn,
+            Character::Dylan,
+            Character::Luna,
+            Character::Logan,
+            Character::Lily,
+            Character::Tsunade,
+            Character::Angel,
+            Character::Aurora,
+            Character::Shade,
+        ];
+        let rows: Vec<_> = include_str!("../parity/basics.txt")
+            .lines()
+            .filter(|line| !line.starts_with('#'))
+            .collect();
+        assert_eq!(rows.len(), characters.len());
+        for (character, line) in characters.into_iter().zip(rows) {
+            let fields: Vec<_> = line.split_whitespace().collect();
+            assert_eq!(format!("{character:?}").to_lowercase(), fields[0]);
+            let mut actor = character.spec().unwrap();
+            actor.crit_quarters = 0;
+            let target = UnitSpec {
+                hp: 1000,
+                magical_defense: 6,
+                ..target()
+            };
+            let prep = Prepared::new(&[actor], &[target], 500)
+                .unwrap()
+                .with_characters(&[character, Character::Generic])
+                .unwrap();
+            let mut battle = Battle::new(&prep, 0, None);
+            battle.sp[0] = 0;
+            if character.extended() {
+                battle.extended_basic(0);
+            } else {
+                battle.character_turn(0);
+            }
+            let actual = [
+                battle.units[0].hp,
+                battle.units[1].hp,
+                battle.units[0].shield,
+                battle.units[1].shield,
+                i64::from(battle.units[0].energy),
+                i64::from(battle.sp[0]),
+            ];
+            let expected: Vec<i64> = fields[1..].iter().map(|v| v.parse().unwrap()).collect();
+            assert_eq!(actual.as_slice(), expected, "{line}");
+        }
+    }
+
+    #[test]
+    fn skills_match_python_reference() {
+        let characters = [
+            Character::Dylan,
+            Character::Luna,
+            Character::Logan,
+            Character::Lily,
+            Character::Tsunade,
+            Character::Angel,
+            Character::Aurora,
+            Character::Shade,
+        ];
+        let rows: Vec<_> = include_str!("../parity/skills.txt")
+            .lines()
+            .filter(|line| !line.starts_with('#'))
+            .collect();
+        assert_eq!(rows.len(), characters.len());
+        for (character, line) in characters.into_iter().zip(rows) {
+            let fields: Vec<_> = line.split_whitespace().collect();
+            assert_eq!(format!("{character:?}").to_lowercase(), fields[0]);
+            let mut actor = character.spec().unwrap();
+            actor.crit_quarters = 0;
+            let target = UnitSpec {
+                hp: 1000,
+                magical_defense: 6,
+                ..target()
+            };
+            let prep = Prepared::new(&[actor], &[target], 500)
+                .unwrap()
+                .with_characters(&[character, Character::Generic])
+                .unwrap();
+            let mut battle = Battle::new(&prep, 0, None);
+            battle.sp[0] = 3;
+            if character == Character::Shade {
+                battle.shade_eclipse(0);
+            } else {
+                battle.character_turn(0);
+            }
+            let actual = [
+                battle.units[0].hp,
+                battle.units[1].hp,
+                battle.units[0].shield,
+                battle.units[1].shield,
+                i64::from(battle.units[0].energy),
+                i64::from(battle.sp[0]),
+            ];
+            let expected: Vec<i64> = fields[1..].iter().map(|v| v.parse().unwrap()).collect();
+            assert_eq!(actual.as_slice(), expected, "{line}");
+        }
+    }
+
+    #[test]
+    fn soul_and_dawn_rotations_match_python_reference() {
+        let rows: Vec<_> = include_str!("../parity/rotations.txt")
+            .lines()
+            .filter(|line| !line.starts_with('#'))
+            .collect();
+        assert_eq!(rows.len(), 2);
+        for (character, line) in [Character::Soul, Character::Dawn].into_iter().zip(rows) {
+            let fields: Vec<_> = line.split_whitespace().collect();
+            assert_eq!(format!("{character:?}").to_lowercase(), fields[0]);
+            let mut actor = character.spec().unwrap();
+            actor.crit_quarters = 0;
+            let friend = UnitSpec {
+                hp: 100,
+                magical_defense: 6,
+                ..target()
+            };
+            let enemy = UnitSpec {
+                hp: 1000,
+                magical_defense: 6,
+                ..target()
+            };
+            let prep = Prepared::new(&[actor, friend], &[enemy], 500)
+                .unwrap()
+                .with_characters(&[character, Character::Generic, Character::Generic])
+                .unwrap();
+            let mut battle = Battle::new(&prep, 0, None);
+            battle.sp_cap[0] = 7;
+            battle.sp[0] = 7;
+            battle.character_turn(0);
+            let actual = [
+                i64::from(battle.units[0].energy),
+                i64::from(battle.character_state[1].amplification),
+                battle.units[2].hp,
+                i64::from(battle.sp[0]),
+            ];
+            let expected: Vec<i64> = fields[1..].iter().map(|v| v.parse().unwrap()).collect();
+            assert_eq!(actual.as_slice(), expected, "{line}");
+        }
+    }
+
+    #[test]
+    fn ultimates_match_python_reference() {
+        let characters = [
+            Character::Soul,
+            Character::Dawn,
+            Character::Dylan,
+            Character::Luna,
+            Character::Logan,
+            Character::Lily,
+            Character::Tsunade,
+            Character::Angel,
+            Character::Aurora,
+            Character::Shade,
+        ];
+        let rows: Vec<_> = include_str!("../parity/ultimates.txt")
+            .lines()
+            .filter(|line| !line.starts_with('#'))
+            .collect();
+        assert_eq!(rows.len(), characters.len());
+        for (character, line) in characters.into_iter().zip(rows) {
+            let fields: Vec<_> = line.split_whitespace().collect();
+            assert_eq!(format!("{character:?}").to_lowercase(), fields[0]);
+            let mut actor = character.spec().unwrap();
+            actor.crit_quarters = 0;
+            let friend = UnitSpec {
+                hp: 100,
+                magical_defense: 6,
+                ..target()
+            };
+            let enemy = UnitSpec {
+                hp: 1000,
+                magical_defense: 6,
+                ..target()
+            };
+            let prep = Prepared::new(&[actor, friend], &[enemy], 500)
+                .unwrap()
+                .with_characters(&[character, Character::Generic, Character::Generic])
+                .unwrap();
+            let mut battle = Battle::new(&prep, 0, None);
+            battle.sp[0] = 3;
+            battle.units[0].energy = u32::from(actor.ultimate_cost);
+            battle.units[1].hp = 50;
+            battle.units[0].energy -= u32::from(actor.ultimate_cost);
+            battle.character_ultimate(0);
+            let actual = [
+                battle.units[0].hp,
+                battle.units[1].hp,
+                battle.units[2].hp,
+                i64::from(battle.units[0].energy),
+                i64::from(battle.units[1].energy),
+                i64::from(battle.sp[0]),
+            ];
+            let expected: Vec<i64> = fields[1..].iter().map(|v| v.parse().unwrap()).collect();
+            assert_eq!(actual.as_slice(), expected, "{line}");
+        }
+    }
+
+    #[test]
+    fn reflection_resolves_after_all_direct_hits() {
         let shade = Character::Shade.spec().unwrap();
         let target = target();
         let prep = Prepared::new(&[shade], &[target, target], 20)
@@ -1341,7 +1651,7 @@ mod tests {
         let hits = battle.resolve_targets(0, strike, &[1, 2], 4, 0);
         assert_eq!(battle.units[0].hp, 0);
         assert_eq!(battle.critical_chance(0), 40);
-        assert!(!hits.critical[1]);
+        assert!(hits.critical[1]);
     }
 
     #[test]

@@ -328,6 +328,12 @@ impl Timeline {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn narrow_timeline_reports_arithmetic_overflow() {
+        let now = Ratio::new(i128::MAX, 1).unwrap();
+        assert!(Timeline::from_turns(&[2], &[0; 8], now).is_none());
+    }
     fn alive() -> [bool; 8] {
         [true; 8]
     }

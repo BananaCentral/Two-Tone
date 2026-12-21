@@ -1,0 +1,9 @@
+# name actor_hp target_hp actor_shield target_shield energy sp
+dylan 50 938 0 0 60 2
+luna 75 985 0 0 60 2
+logan 120 1000 30 0 40 2
+lily 100 992 0 0 56 2
+tsunade 150 979 0 0 60 2
+angel 125 993 0 0 60 2
+aurora 100 1000 0 0 64 3
+shade 125 1000 0 0 63 2
