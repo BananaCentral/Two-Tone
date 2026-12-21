@@ -324,7 +324,7 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
             or type(max_turns) is not int or not 0 <= max_turns <= 10_000_000):
         return None
     from dataclasses import replace
-    from two_tone import (lily_spec, dawn_spec, tsunade_spec, angel_spec, soul_spec, dylan_spec, logan_spec, luna_spec, round_ratio, _prepare_rune_spec,
+    from two_tone import (lily_spec, dawn_spec, tsunade_spec, angel_spec, soul_spec, dylan_spec, logan_spec, luna_spec, aurora_spec, round_ratio, _prepare_rune_spec,
                           _critical_multiplier_for)
     from balance_parameters import CHARACTER_TUNING, RUNE_TUNING
     from rune_combat import _scaled_rune_value
@@ -346,8 +346,13 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
             exposed_vulnerability=20, meteor_quarters=2)
             or sum(s.character == "luna" for s in allies) > 1):
         return None
+    if (CHARACTER_TUNING["aurora"] != dict(basic_quarters=2, veil_stacks=3, glow_percent=1,
+            glow_max=10, glow_turns=2, field_attack=25, field_turns=3, advance=25, ultimate_cost=110)
+            or sum(s.character == "aurora" for s in allies) > 1):
+        return None
     factories = {"lily": lily_spec, "dawn": dawn_spec, "tsunade": tsunade_spec, "angel": angel_spec,
-                 "soul": soul_spec, "dylan": dylan_spec, "logan": logan_spec, "luna": luna_spec}
+                 "soul": soul_spec, "dylan": dylan_spec, "logan": logan_spec, "luna": luna_spec,
+                 "aurora": aurora_spec}
     for spec in allies:
         if spec.character not in factories:
             return None
@@ -415,7 +420,7 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
         if RUNE_TUNING["amplify"]["max_stacks"] != 3:
             return None
         rows.append(dict(**extra, sun_energy=sun_energy, sun_cooldown=RUNE_TUNING["eternal_sun"]["cooldown"],
-                         dark_delay=int(delay), kind=7 if s.character == "dawn" else 8 if s.character == "tsunade" else 9 if s.character == "angel" else 10 if s.character == "soul" else 11 if s.character == "dylan" else 12 if s.character == "logan" else 13 if s.character == "luna" else enemy_kinds.get(s.character, 0),
+                         dark_delay=int(delay), kind=7 if s.character == "dawn" else 8 if s.character == "tsunade" else 9 if s.character == "angel" else 10 if s.character == "soul" else 11 if s.character == "dylan" else 12 if s.character == "logan" else 13 if s.character == "luna" else 14 if s.character == "aurora" else enemy_kinds.get(s.character, 0),
                          hp=s.stats.hp, attack=attack, target_attack=s.stats.attack,
                          armor_n=armor_n, armor_d=armor_d, armor_offset=armor_offset, physical=s.stats.physical_defense,
                          magical=s.stats.magical_defense,
