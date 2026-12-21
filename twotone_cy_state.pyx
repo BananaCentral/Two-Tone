@@ -351,14 +351,22 @@ cdef class _CompactEvent:
     """Store compact event fields until a consumer requests a dictionary."""
     cdef object event_id, event_type, mechanic_id, actor_id, target_id
     cdef object tags, amount, caused_by, _mapping
+    cdef object damage_type, target_side, target_shape, distribution
+    cdef bint damage_tags, critical
 
     cdef object mapping(self):
         if self._mapping is None:
             amount = ((<_DamageAmounts>self.amount).mapping()
                       if type(self.amount) is _DamageAmounts else self.amount)
+            tags = self.tags
+            if self.damage_tags:
+                tags = ["domain.health", "effect.damage", f"damage.{self.damage_type}",
+                        "metric.hp_loss", f"target.{self.target_side}",
+                        *(["effect.critical"] if self.critical else []),
+                        f"target.{self.target_shape}", f"distribution.{self.distribution}"]
             self._mapping = {"event_id": self.event_id, "event_type": self.event_type,
                              "mechanic_id": self.mechanic_id, "actor_id": self.actor_id,
-                             "target_id": self.target_id, "tags": self.tags,
+                             "target_id": self.target_id, "tags": tags,
                              "amount": amount, "caused_by": self.caused_by}
         return self._mapping
 
@@ -405,15 +413,29 @@ cdef class NativeEventLog:
 
 
 cdef object _emit_compact_damage(object battle, object mechanic_id, object actor_id,
-                                 object target_id, object tags, object applied,
-                                 object absorbed, object action_id):
+                                 object target_id, object damage_type, object side,
+                                 bint critical, object shape, object distribution,
+                                 object applied, object absorbed, object action_id):
     cdef object ids, event_id
     cdef NativeEventLog log = <NativeEventLog>battle._event_log
+    cdef _CompactEvent record = _CompactEvent.__new__(_CompactEvent)
     battle.sequence += 1
     ids = engine._EVENT_IDS
     event_id = ids[battle.sequence] if battle.sequence < len(ids) else f"evt_{battle.sequence:05d}"
-    log.append_record(event_id, "health.damage", mechanic_id, actor_id, target_id,
-                      tags, _damage_amount(applied, absorbed), [action_id])
+    record.event_id = event_id
+    record.event_type = "health.damage"
+    record.mechanic_id = mechanic_id
+    record.actor_id = actor_id
+    record.target_id = target_id
+    record.damage_tags = True
+    record.damage_type = damage_type
+    record.target_side = side
+    record.critical = critical
+    record.target_shape = shape
+    record.distribution = distribution
+    record.amount = _damage_amount(applied, absorbed)
+    record.caused_by = [action_id]
+    log._records._append(record)
     return event_id
 
 
@@ -3723,8 +3745,7 @@ def attack_fast(battle, actor, target_ids, damage_type, multiplier_quarters, *, 
         damage_event_id = (
             _emit_compact_damage(
                 battle, mechanic_id, typed_unit.unit_id, target.spec.unit_id,
-                ["domain.health", "effect.damage", f"damage.{damage_type}", "metric.hp_loss",
-                 f"target.{target.spec.side}", *(["effect.critical"] if critical else []), *context_tags],
+                damage_type, target.spec.side, critical, target_shape, distribution,
                 applied, final_damage - remaining_damage, action_id)
             if (_standard_battle(battle) and battle.minimal_events and battle.compact_events
                 and type(battle._event_log) is NativeEventLog)
@@ -5583,12 +5604,42 @@ cdef object _policy_single_target(object battle):
 
 
 cdef object _policy_blast_target(object battle):
-    cdef list living = _dispatch_living_ids(battle, "enemy")
+    cdef object formation = battle.formation["enemy"]
+    cdef object units = battle.units
+    cdef NativeEffectVector order
+    cdef NativeEffectMap roster
+    cdef FastUnitState unit
+    cdef Py_ssize_t i, size
+    cdef int score, best = -1
+    cdef list tied = []
+    cdef list living
     cdef object centers, chosen
-    if not living:
+    if type(formation) is NativeEffectVector and type(units) is NativeEffectMap:
+        order = <NativeEffectVector>formation
+        roster = <NativeEffectMap>units
+        size = order._size
+        for i in range(size):
+            unit = <FastUnitState>_map_at(roster, order._at(i))
+            if not unit.alive:
+                continue
+            score = 1
+            if i > 0 and (<FastUnitState>_map_at(roster, order._at(i - 1))).alive:
+                score += 1
+            if i + 1 < size and (<FastUnitState>_map_at(roster, order._at(i + 1))).alive:
+                score += 1
+            if score > best:
+                best = score
+                tied = [order._at(i)]
+            elif score == best:
+                tied.append(order._at(i))
+    else:
+        living = _dispatch_living_ids(battle, "enemy")
+        if living:
+            _, centers = engine.blast_target_options(tuple(formation), tuple(living))
+            tied = list(centers)
+    if not tied:
         raise ValueError("There is no living enemy to target")
-    _, centers = engine.blast_target_options(tuple(battle.formation["enemy"]), tuple(living))
-    chosen = _choice(battle.target_rng, list(centers))
+    chosen = _choice(battle.target_rng, tied)
     _omit_native(battle)
     return chosen
 
