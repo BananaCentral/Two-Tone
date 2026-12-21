@@ -170,11 +170,14 @@ python phase1_balance_benchmark.py --no-cache --workers 4 --python-only
 ```
 
 The first command uses Cython when available. The second selects the Python
-reference. Build failures are reported and fall back to Python. The compiled
-modules cover combat, Rune hooks, enemy behavior and the rating turn loop. The
-turn counter, bounded arithmetic, and outcome-only state counters use C types.
-Outcome-only battles use Cython state and typed living-unit and victory loops.
-Many effect operations still use Python objects, so gains depend on the workload.
+reference. Build failures are reported and fall back to Python. Standard
+outcome-only battles route combat, Rune hooks, enemy behavior and turn decisions
+directly through Cython handlers. A parity test disables battle methods during
+the native loop to detect accidental dispatch through the reference engine.
+HP, energy, effect counters and bounded turn-progress arithmetic use C types.
+The engine still uses Python objects for collections, specifications, random
+streams and event records. Unusual values and custom battle classes can use
+reference paths. Gains depend on the workload.
 Compare timings with the same seeds, worker count and cache settings. The first
 build adds compilation time.
 

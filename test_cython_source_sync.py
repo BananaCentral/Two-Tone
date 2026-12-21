@@ -16,12 +16,52 @@ class RestoreReferenceNames(ast.NodeTransformer):
         names = {"battle": "self", "typed_unit": self.unit_name}
         return ast.copy_location(ast.Name(id=names.get(node.id, node.id), ctx=node.ctx), node)
 
+    def visit_IfExp(self, node):
+        if (isinstance(node.test, ast.Call) and isinstance(node.test.func, ast.Name)
+                and node.test.func.id == "_standard_battle"):
+            # The native branch dispatches directly to the same base handler.
+            self.assert_native_dispatch(node.body)
+            return self.visit(node.orelse)
+        return self.generic_visit(node)
+
+    @staticmethod
+    def assert_native_dispatch(node):
+        assert isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+        assert node.func.id.endswith("_fast")
+
     def visit_Attribute(self, node):
         if isinstance(node.value, ast.Name) and node.value.id in {"engine", "rune_module", "enemy_module"}:
             return ast.copy_location(ast.Name(id=node.attr, ctx=node.ctx), node)
         return self.generic_visit(node)
 
     def visit_Call(self, node):
+        if (isinstance(node.func, ast.Name) and node.func.id.startswith("_dispatch_extra_")
+                and node.args):
+            replacement = ast.Call(
+                func=ast.Attribute(value=node.args[0],
+                                   attr=node.func.id.removeprefix("_dispatch_extra_"),
+                                   ctx=ast.Load()),
+                args=node.args[1:], keywords=node.keywords)
+            return self.generic_visit(replacement)
+        dispatch = {
+            "_dispatch_attack": "_attack", "_dispatch_basic": "_basic",
+            "_dispatch_change_energy": "_change_energy", "_dispatch_change_sp": "_change_sp",
+            "_dispatch_living_ids": "_living_ids", "_dispatch_start_turn": "start_turn",
+            "_dispatch_end_turn": "end_turn", "_dispatch_act": "act",
+            "_dispatch_ultimate": "_ultimate",
+        }
+        if (isinstance(node.func, ast.Name) and node.func.id in dispatch and node.args):
+            replacement = ast.Call(
+                func=ast.Attribute(value=node.args[0], attr=dispatch[node.func.id], ctx=ast.Load()),
+                args=node.args[1:], keywords=node.keywords)
+            return self.generic_visit(replacement)
+        if (isinstance(node.func, ast.Name) and node.func.id in {"_emit_native", "_omit_native"}
+                and node.args):
+            method = "_emit" if node.func.id == "_emit_native" else "_omit_event"
+            replacement = ast.Call(
+                func=ast.Attribute(value=node.args[0], attr=method, ctx=ast.Load()),
+                args=node.args[1:], keywords=node.keywords)
+            return self.generic_visit(replacement)
         if (isinstance(node.func, ast.Name) and node.func.id == "_new_effect"
                 and node.args and isinstance(node.args[0], ast.Constant)):
             replacement = ast.Call(

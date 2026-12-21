@@ -3,8 +3,756 @@
 from fractions import Fraction
 from functools import lru_cache
 cdef object engine = None
+cdef object _battle_type = None
+cdef object _phase1_type = None
 cdef object rune_module = None
 cdef object enemy_module = None
+
+
+cdef object _omit_native(battle):
+    """Reserve a compact event ID without crossing the battle method dispatcher."""
+    if not _standard_battle(battle):
+        return battle._omit_event()
+    battle.sequence += 1
+    ids = engine._EVENT_IDS
+    event_id = ids[battle.sequence] if battle.sequence < len(ids) else f"evt_{battle.sequence:05d}"
+    battle.events.append(engine._OMITTED_EVENT)
+    return event_id
+
+
+def _emit_native(battle, event_type, mechanic_id, actor_id, target_id, tags, **details):
+    """Preserve combat events and IDs in the native compact event path."""
+    if not (_standard_battle(battle) and battle.minimal_events and battle.compact_events):
+        return battle._emit(event_type, mechanic_id, actor_id, target_id, tags, **details)
+    if event_type not in engine._COMBAT_EVENT_TYPES:
+        return _omit_native(battle)
+    battle.sequence += 1
+    ids = engine._EVENT_IDS
+    event_id = ids[battle.sequence] if battle.sequence < len(ids) else f"evt_{battle.sequence:05d}"
+    battle.events.append({"event_id": event_id, "event_type": event_type,
+                          "mechanic_id": mechanic_id, "actor_id": actor_id,
+                          "target_id": target_id, "tags": tags,
+                          "amount": details.get("amount") or {},
+                          "caused_by": details.get("caused_by") or []})
+    return event_id
+
+
+
+cdef inline bint _dispatch_enabled(object battle):
+    return _standard_battle(battle) and battle._fast_state
+
+
+def _dispatch_attack(battle, actor, target_ids, damage_type, multiplier_quarters, **kwargs):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        if type(battle) is enemy_module.Phase1Battle:
+            return enemy_attack_fast(battle, actor, target_ids, damage_type, multiplier_quarters, **kwargs)
+        return rune_attack_fast(battle, actor, target_ids, damage_type, multiplier_quarters, **kwargs)
+    return battle._attack(actor, target_ids, damage_type, multiplier_quarters, **kwargs)
+
+
+def _dispatch_basic(battle, actor, target_id, caused_by=None):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        if type(battle) is enemy_module.Phase1Battle:
+            return enemy_basic_fast(battle, actor, target_id, caused_by=caused_by)
+        return rune_basic_fast(battle, actor, target_id, caused_by=caused_by)
+    return battle._basic(actor, target_id, caused_by=caused_by)
+
+
+def _dispatch_change_energy(battle, unit, delta, mechanic_id, actor_id=None, caused_by=None):
+    if _dispatch_enabled(battle) and isinstance(unit, FastUnitState):
+        if type(battle) is enemy_module.Phase1Battle:
+            return enemy_change_energy_fast(battle, unit, delta, mechanic_id, actor_id, caused_by)
+        return change_energy_fast(battle, unit, delta, mechanic_id, actor_id, caused_by)
+    return battle._change_energy(unit, delta, mechanic_id, actor_id, caused_by=caused_by)
+
+
+cdef object _dispatch_change_sp(battle, delta, mechanic_id, actor_id):
+    if _dispatch_enabled(battle):
+        result = change_sp_fast(battle, delta, mechanic_id, actor_id)
+        if result is not NotImplemented:
+            return result
+    return battle._change_sp(delta, mechanic_id, actor_id)
+
+
+cdef object _dispatch_living_ids(battle, side):
+    if _dispatch_enabled(battle):
+        result = living_ids_fast(battle.units, battle.formation[side])
+        if result is not NotImplemented:
+            return result
+    return battle._living_ids(side)
+
+
+cdef object _dispatch_start_turn(battle, unit_id):
+    if _dispatch_enabled(battle) and isinstance(battle.units.get(unit_id), FastUnitState):
+        return rune_start_turn_fast(battle, unit_id)
+    return battle.start_turn(unit_id)
+
+
+cdef object _dispatch_end_turn(battle):
+    if _dispatch_enabled(battle) and isinstance(battle.units.get(battle.active_actor_id), FastUnitState):
+        return rune_end_turn_fast(battle)
+    return battle.end_turn()
+
+
+def _dispatch_act(battle, actor_id, action, target_id=None):
+    if _dispatch_enabled(battle) and isinstance(battle.units.get(actor_id), FastUnitState):
+        return rune_act_fast(battle, actor_id, action, target_id)
+    return battle.act(actor_id, action, target_id)
+
+
+cdef object _dispatch_ultimate(battle, actor, target_id):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        return rune_ultimate_fast(battle, actor, target_id)
+    return battle._ultimate(actor, target_id)
+
+
+cdef object _dispatch_extra__rune_strength(battle, actor, name):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = rune_rune_strength_fast(battle, actor, name)
+        if result is not NotImplemented:
+            return result
+    return battle._rune_strength(actor, name)
+
+
+cdef object _dispatch_extra__rune_value(battle, actor, name, field):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = rune_rune_value_fast(battle, actor, name, field)
+        if result is not NotImplemented:
+            return result
+    return battle._rune_value(actor, name, field)
+
+
+cdef object _dispatch_extra__rune_ready(battle, actor, name):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = rune_ready_fast(battle, actor, name)
+        if result is not NotImplemented:
+            return result
+    return battle._rune_ready(actor, name)
+
+
+def _dispatch_extra__rune_cooldown(battle, actor, name, caused_by=None):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = rune_rune_cooldown_fast(battle, actor, name, caused_by)
+        if result is not NotImplemented:
+            return result
+    return battle._rune_cooldown(actor, name, caused_by)
+
+
+cdef object _dispatch_extra__rune_recycle(battle, actor):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = rune_rune_recycle_fast(battle, actor)
+        if result is not NotImplemented:
+            return result
+    return battle._rune_recycle(actor)
+
+
+cdef object _dispatch_extra__rune_progress(battle, actor, target, name, percent, sign):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState) and isinstance(target, FastUnitState):
+        result = rune_progress_fast(battle, actor, target, name, percent, sign)
+        if result is not NotImplemented:
+            return result
+    return battle._rune_progress(actor, target, name, percent, sign)
+
+
+cdef object _dispatch_extra__on_attack_received(battle, attacker, defender, damage_event_id, hp_lost, shield_absorbed):
+    if _dispatch_enabled(battle) and isinstance(attacker, FastUnitState):
+        result = rune_on_attack_received_fast(battle, attacker, defender, damage_event_id, hp_lost, shield_absorbed)
+        if result is not NotImplemented:
+            return result
+    return battle._on_attack_received(attacker, defender, damage_event_id, hp_lost, shield_absorbed)
+
+
+cdef object _dispatch_extra__siphon(battle, actor, hp_lost, cause):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = siphon_fast(battle, actor, hp_lost, cause)
+        if result is not NotImplemented:
+            return result
+    return battle._siphon(actor, hp_lost, cause)
+
+
+def _dispatch_extra__fixed_hp_damage(battle, target, amount, source_id, mechanic_id, caused_by=None, amount_extra=None, distributed=False, reaction=False):
+    if _dispatch_enabled(battle) and isinstance(target, FastUnitState):
+        result = fixed_hp_damage_fast(battle, target, amount, source_id, mechanic_id, caused_by=caused_by, amount_extra=amount_extra, distributed=distributed, reaction=reaction)
+        if result is not NotImplemented:
+            return result
+    return battle._fixed_hp_damage(target, amount, source_id, mechanic_id, caused_by=caused_by, amount_extra=amount_extra, distributed=distributed, reaction=reaction)
+
+
+def _dispatch_extra_heal_flat(battle, target_id, amount, source_id, mechanic_id, caused_by=None):
+    if _dispatch_enabled(battle) and isinstance(battle.units.get(target_id), FastUnitState):
+        result = heal_flat_fast(battle, target_id, amount, source_id, mechanic_id, caused_by=caused_by)
+        if result is not NotImplemented:
+            return result
+    return battle.heal_flat(target_id, amount, source_id, mechanic_id, caused_by=caused_by)
+
+
+cdef object _dispatch_extra__consume_basic_buff(battle, actor):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = consume_basic_buff_fast(battle, actor)
+        if result is not NotImplemented:
+            return result
+    return battle._consume_basic_buff(actor)
+
+
+cdef object _dispatch_extra__selected_targets(battle, actor, side, target_id):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = selected_targets_fast(battle, actor, side, target_id)
+        if result is not NotImplemented:
+            return result
+    return battle._selected_targets(actor, side, target_id)
+
+
+def _dispatch_extra__tsunade_roll(battle, actor, mechanic, chance, target_id=None):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = tsunade_roll_fast(battle, actor, mechanic, chance, target_id)
+        if result is not NotImplemented:
+            return result
+    return battle._tsunade_roll(actor, mechanic, chance, target_id)
+
+
+cdef object _dispatch_extra__proc_chance(battle, actor, chance):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = proc_chance_fast(battle, actor, chance)
+        if result is not NotImplemented:
+            return result
+    return battle._proc_chance(actor, chance)
+
+
+cdef object _dispatch_extra__critical_multiplier(battle, source_id):
+    if _dispatch_enabled(battle) and isinstance(battle.units.get(source_id), FastUnitState):
+        result = critical_multiplier_fast(battle, source_id)
+        if result is not NotImplemented:
+            return result
+    return battle._critical_multiplier(source_id)
+
+
+cdef object _dispatch_extra__critical_damage(battle, source_id, amount):
+    if _dispatch_enabled(battle) and isinstance(battle.units.get(source_id), FastUnitState):
+        result = critical_damage_fast(battle, source_id, amount)
+        if result is not NotImplemented:
+            return result
+    return battle._critical_damage(source_id, amount)
+
+
+cdef object _dispatch_extra__can_blood_shield(battle, actor):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = can_blood_shield_fast(battle, actor)
+        if result is not NotImplemented:
+            return result
+    return battle._can_blood_shield(actor)
+
+
+cdef object _dispatch_extra__remove_source_taunts(battle, source):
+    if _dispatch_enabled(battle) and isinstance(source, FastUnitState):
+        result = remove_source_taunts_fast(battle, source)
+        if result is not NotImplemented:
+            return result
+    return battle._remove_source_taunts(source)
+
+
+cdef object _dispatch_extra__shadow_cast_bonus(battle, actor):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = shadow_cast_bonus_fast(battle, actor)
+        if result is not NotImplemented:
+            return result
+    return battle._shadow_cast_bonus(actor)
+
+
+def _dispatch_extra_grant_shield(battle, target_id, amount, source_id, caused_by=None, mechanic_id='logan.blood_shield'):
+    if _dispatch_enabled(battle) and isinstance(battle.units.get(target_id), FastUnitState):
+        result = grant_shield_fast(battle, target_id, amount, source_id, caused_by=caused_by, mechanic_id=mechanic_id)
+        if result is not NotImplemented:
+            return result
+    return battle.grant_shield(target_id, amount, source_id, caused_by=caused_by, mechanic_id=mechanic_id)
+
+
+def _dispatch_extra_apply_vulnerability(battle, target_id, percent, turns, source_id, caused_by=None, mechanic_id='status.vulnerability'):
+    if _dispatch_enabled(battle) and isinstance(battle.units.get(target_id), FastUnitState):
+        result = apply_vulnerability_fast(battle, target_id, percent, turns, source_id, caused_by=caused_by, mechanic_id=mechanic_id)
+        if result is not NotImplemented:
+            return result
+    return battle.apply_vulnerability(target_id, percent, turns, source_id, caused_by=caused_by, mechanic_id=mechanic_id)
+
+
+def _dispatch_extra_apply_shred(battle, target_id, percent, turns, source_id, kind='both', mechanic_id='status.shred', caused_by=None, stack_group=None):
+    if _dispatch_enabled(battle) and isinstance(battle.units.get(target_id), FastUnitState):
+        result = apply_shred_fast(battle, target_id, percent, turns, source_id, kind=kind, mechanic_id=mechanic_id, caused_by=caused_by, stack_group=stack_group)
+        if result is not NotImplemented:
+            return result
+    return battle.apply_shred(target_id, percent, turns, source_id, kind=kind, mechanic_id=mechanic_id, caused_by=caused_by, stack_group=stack_group)
+
+
+def _dispatch_extra_resolve_taunt(battle, actor_id, normal_target, shape='single'):
+    if _dispatch_enabled(battle) and isinstance(battle.units.get(actor_id), FastUnitState):
+        result = resolve_taunt_fast(battle, actor_id, normal_target, shape)
+        if result is not NotImplemented:
+            return result
+    return battle.resolve_taunt(actor_id, normal_target, shape)
+
+
+
+def _dispatch_extra_apply_basic_amplification(battle, target_id, percent, source_id, *, mechanic_id='effect.amplification', caused_by=None):
+    if _dispatch_enabled(battle) and isinstance(battle.units.get(target_id), FastUnitState):
+        result = apply_basic_amplification_fast(battle, target_id, percent, source_id, mechanic_id=mechanic_id, caused_by=caused_by)
+        if result is not NotImplemented:
+            return result
+    return battle.apply_basic_amplification(target_id, percent, source_id, mechanic_id=mechanic_id, caused_by=caused_by)
+
+
+def _dispatch_extra__momentum(battle, unit, count, cause, reason, *, percent=20):
+    if _dispatch_enabled(battle) and isinstance(unit, FastUnitState):
+        result = momentum_fast(battle, unit, count, cause, reason, percent=percent)
+        if result is not NotImplemented:
+            return result
+    return battle._momentum(unit, count, cause, reason, percent=percent)
+
+
+cdef object _dispatch_extra__launch_meteor_shower_attack(battle, actor, caused_by):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = launch_meteor_shower_attack_fast(battle, actor, caused_by)
+        if result is not NotImplemented:
+            return result
+    return battle._launch_meteor_shower_attack(actor, caused_by)
+
+
+cdef object _dispatch_extra__aurora_advance(battle, actor, cause, reason):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = aurora_advance_fast(battle, actor, cause, reason)
+        if result is not NotImplemented:
+            return result
+    return battle._aurora_advance(actor, cause, reason)
+
+
+cdef object _dispatch_extra__absorb_shields(battle, target, damage, caused_by):
+    if _dispatch_enabled(battle) and isinstance(target, FastUnitState):
+        result = absorb_shields_fast(battle, target, damage, caused_by)
+        if result is not NotImplemented:
+            return result
+    return battle._absorb_shields(target, damage, caused_by)
+
+
+cdef object _dispatch_extra__tsunade_boost(battle, actor, cause):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = tsunade_boost_fast(battle, actor, cause)
+        if result is not NotImplemented:
+            return result
+    return battle._tsunade_boost(actor, cause)
+
+
+cdef object _dispatch_extra__trigger_soul_follow_up(battle, target_ids, caused_by):
+    if _dispatch_enabled(battle):
+        result = soul_follow_up_fast(battle, target_ids, caused_by)
+        if result is not NotImplemented:
+            return result
+    return battle._trigger_soul_follow_up(target_ids, caused_by)
+
+
+cdef object _dispatch_extra__trigger_shade_desolated_prison(battle, actor, cause):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = trigger_shade_desolated_prison_fast(battle, actor, cause)
+        if result is not NotImplemented:
+            return result
+    return battle._trigger_shade_desolated_prison(actor, cause)
+
+
+cdef object _dispatch_extra__trigger_prismatic_field(battle, attacker, cause):
+    if _dispatch_enabled(battle) and isinstance(attacker, FastUnitState):
+        result = trigger_prismatic_field_fast(battle, attacker, cause)
+        if result is not NotImplemented:
+            return result
+    return battle._trigger_prismatic_field(attacker, cause)
+
+
+cdef object _dispatch_extra__transfer_radiant_glow(battle, target):
+    if _dispatch_enabled(battle) and isinstance(target, FastUnitState):
+        result = transfer_radiant_glow_fast(battle, target)
+        if result is not NotImplemented:
+            return result
+    return battle._transfer_radiant_glow(target)
+
+
+cdef object _dispatch_extra__tidal_wave(battle, actor, target_id):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = rune_tidal_wave_fast(battle, actor, target_id)
+        if result is not NotImplemented:
+            return result
+    return battle._tidal_wave(actor, target_id)
+
+
+cdef object _dispatch_extra__sponsor(battle, actor, target_id):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = rune_sponsor_fast(battle, actor, target_id)
+        if result is not NotImplemented:
+            return result
+    return battle._sponsor(actor, target_id)
+
+
+cdef object _dispatch_extra__soul_basic_targets(battle, primary):
+    if _dispatch_enabled(battle):
+        result = soul_basic_targets_fast(battle, primary)
+        if result is not NotImplemented:
+            return result
+    return battle._soul_basic_targets(primary)
+
+
+cdef object _dispatch_extra__shade_eclipse(battle, actor):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = shade_eclipse_fast(battle, actor)
+        if result is not NotImplemented:
+            return result
+    return battle._shade_eclipse(actor)
+
+
+def _dispatch_extra__shade_basic(battle, actor, caused_by=None):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = shade_basic_fast(battle, actor, caused_by)
+        if result is not NotImplemented:
+            return result
+    return battle._shade_basic(actor, caused_by)
+
+
+cdef object _dispatch_extra__set_max_hp(battle, target, new_max, source_id, percent):
+    if _dispatch_enabled(battle) and isinstance(target, FastUnitState):
+        result = set_max_hp_fast(battle, target, new_max, source_id, percent)
+        if result is not NotImplemented:
+            return result
+    return battle._set_max_hp(target, new_max, source_id, percent)
+
+
+cdef object _dispatch_extra__resolve_ricochet(battle, actor, source_damage, damage_type, caused_by, damage_events):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = resolve_ricochet_fast(battle, actor, source_damage, damage_type, caused_by, damage_events)
+        if result is not NotImplemented:
+            return result
+    return battle._resolve_ricochet(actor, source_damage, damage_type, caused_by, damage_events)
+
+
+cdef object _dispatch_extra__resolve_reflect(battle, attacker, defender, damage_event_id, absorbed):
+    if _dispatch_enabled(battle) and isinstance(attacker, FastUnitState) and isinstance(defender, FastUnitState):
+        result = resolve_reflect_fast(battle, attacker, defender, damage_event_id, absorbed)
+        if result is not NotImplemented:
+            return result
+    return battle._resolve_reflect(attacker, defender, damage_event_id, absorbed)
+
+
+cdef object _dispatch_extra__resolve_owned_ricochet(battle, actor, source_damage, damage_type, caused_by, damage_events):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = resolve_owned_ricochet_fast(battle, actor, source_damage, damage_type, caused_by, damage_events)
+        if result is not NotImplemented:
+            return result
+    return battle._resolve_owned_ricochet(actor, source_damage, damage_type, caused_by, damage_events)
+
+
+cdef object _dispatch_extra__radiant_glow(battle, actor):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = rune_radiant_glow_fast(battle, actor)
+        if result is not NotImplemented:
+            return result
+    return battle._radiant_glow(actor)
+
+
+cdef object _dispatch_extra__prismatic_field(battle, actor):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = prismatic_field_fast(battle, actor)
+        if result is not NotImplemented:
+            return result
+    return battle._prismatic_field(actor)
+
+
+cdef object _dispatch_extra__monsoon_spring(battle, actor):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = monsoon_spring_fast(battle, actor)
+        if result is not NotImplemented:
+            return result
+    return battle._monsoon_spring(actor)
+
+
+cdef object _dispatch_extra__lily_amplify(battle, actor, cause):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = lily_amplify_fast(battle, actor, cause)
+        if result is not NotImplemented:
+            return result
+    return battle._lily_amplify(actor, cause)
+
+
+cdef object _dispatch_extra__enhance(battle, actor):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = rune_enhance_fast(battle, actor)
+        if result is not NotImplemented:
+            return result
+    return battle._enhance(actor)
+
+
+cdef object _dispatch_extra__empower_blood_pact(battle, actor):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = empower_blood_pact_fast(battle, actor)
+        if result is not NotImplemented:
+            return result
+    return battle._empower_blood_pact(actor)
+
+
+cdef object _dispatch_extra__dylan_critical_boost(battle, actor):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = dylan_critical_boost_fast(battle, actor)
+        if result is not NotImplemented:
+            return result
+    return battle._dylan_critical_boost(actor)
+
+
+cdef object _dispatch_extra__critical_chance(battle, actor):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = critical_chance_fast(battle, actor)
+        if result is not NotImplemented:
+            return result
+    return battle._critical_chance(actor)
+
+
+cdef object _dispatch_extra__apply_ricochet_mark(battle, actor, target, caused_by):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState) and isinstance(target, FastUnitState):
+        result = apply_ricochet_mark_fast(battle, actor, target, caused_by)
+        if result is not NotImplemented:
+            return result
+    return battle._apply_ricochet_mark(actor, target, caused_by)
+
+
+def _dispatch_extra_apply_taunt(battle, target_id, percent, turns, source_id, *, refresh=False, caused_by=None):
+    if _dispatch_enabled(battle) and isinstance(battle.units.get(target_id), FastUnitState):
+        result = apply_taunt_fast(battle, target_id, percent, turns, source_id, refresh=refresh, caused_by=caused_by)
+        if result is not NotImplemented:
+            return result
+    return battle.apply_taunt(target_id, percent, turns, source_id, refresh=refresh, caused_by=caused_by)
+
+
+def _dispatch_extra_apply_stun(battle, target_id, turns, source_id, *, caused_by=None):
+    if _dispatch_enabled(battle) and isinstance(battle.units.get(target_id), FastUnitState):
+        result = apply_stun_fast(battle, target_id, turns, source_id, caused_by=caused_by)
+        if result is not NotImplemented:
+            return result
+    return battle.apply_stun(target_id, turns, source_id, caused_by=caused_by)
+
+
+def _dispatch_extra_apply_slow(battle, target_id, percent, turns, source_id, mechanic_id, *, caused_by=None):
+    if _dispatch_enabled(battle) and isinstance(battle.units.get(target_id), FastUnitState):
+        result = apply_slow_fast(battle, target_id, percent, turns, source_id, mechanic_id, caused_by=caused_by)
+        if result is not NotImplemented:
+            return result
+    return battle.apply_slow(target_id, percent, turns, source_id, mechanic_id, caused_by=caused_by)
+
+
+def _dispatch_extra_apply_recoil(battle, target_id, percent, source_id, *, caused_by=None):
+    if _dispatch_enabled(battle) and isinstance(battle.units.get(target_id), FastUnitState):
+        result = apply_recoil_fast(battle, target_id, percent, source_id, caused_by=caused_by)
+        if result is not NotImplemented:
+            return result
+    return battle.apply_recoil(target_id, percent, source_id, caused_by=caused_by)
+
+
+cdef object _dispatch_extra_apply_echo(battle, source_id, damage_event_ids, percent):
+    if _dispatch_enabled(battle):
+        result = apply_echo_fast(battle, source_id, damage_event_ids, percent)
+        if result is not NotImplemented:
+            return result
+    return battle.apply_echo(source_id, damage_event_ids, percent)
+
+
+def _dispatch_extra_apply_bleed(battle, target_id, source_id, *, maximum_stacks=10):
+    if _dispatch_enabled(battle) and isinstance(battle.units.get(target_id), FastUnitState):
+        result = apply_bleed_fast(battle, target_id, source_id, maximum_stacks=maximum_stacks)
+        if result is not NotImplemented:
+            return result
+    return battle.apply_bleed(target_id, source_id, maximum_stacks=maximum_stacks)
+
+
+def _dispatch_extra_apply_attack_boost(battle, target_id, percent, source_id, *, maximum_stacks=5):
+    if _dispatch_enabled(battle) and isinstance(battle.units.get(target_id), FastUnitState):
+        result = apply_attack_boost_fast(battle, target_id, percent, source_id, maximum_stacks=maximum_stacks)
+        if result is not NotImplemented:
+            return result
+    return battle.apply_attack_boost(target_id, percent, source_id, maximum_stacks=maximum_stacks)
+
+
+cdef object _dispatch_extra__first_strike(battle, actor, target_id):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = rune_first_strike_fast(battle, actor, target_id)
+        if result is not NotImplemented:
+            return result
+    return battle._first_strike(actor, target_id)
+
+
+cdef object _dispatch_extra__luna_exposed(battle, actor):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = rune_luna_exposed_fast(battle, actor)
+        if result is not NotImplemented:
+            return result
+    return battle._luna_exposed(actor)
+
+
+cdef object _dispatch_extra__arcane_acid(battle, actor):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = rune_arcane_acid_fast(battle, actor)
+        if result is not NotImplemented:
+            return result
+    return battle._arcane_acid(actor)
+
+
+cdef object _dispatch_extra__body_slam(battle, actor, target_id):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = rune_body_slam_fast(battle, actor, target_id)
+        if result is not NotImplemented:
+            return result
+    return battle._body_slam(actor, target_id)
+
+
+cdef object _dispatch_extra__blood_shield(battle, actor):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        result = rune_blood_shield_fast(battle, actor)
+        if result is not NotImplemented:
+            return result
+    return battle._blood_shield(actor)
+
+
+
+
+cdef object _dispatch_extra_ready_turns(object battle):
+    if _dispatch_enabled(battle):
+        result = ready_turns_fast(battle)
+        if result is not NotImplemented:
+            return result
+    return battle.ready_turns()
+
+
+cdef object _dispatch_extra__opposing_side(object battle, object actor):
+    if _dispatch_enabled(battle) and isinstance(actor, FastUnitState):
+        return "enemy" if (<FastUnitState>actor).spec.side == "ally" else "ally"
+    return battle._opposing_side(actor)
+
+
+cdef object _native_blast_targets(object battle, object primary, object side, object error):
+    cdef list living = _dispatch_living_ids(battle, side)
+    cdef list order = battle.formation[side]
+    cdef Py_ssize_t index
+    if primary not in living:
+        raise ValueError(error)
+    index = order.index(primary)
+    return [uid for uid in order[max(0, index - 1):index + 2] if uid in living]
+
+
+cdef object _dispatch_extra__blast_targets(object battle, object primary):
+    if _dispatch_enabled(battle):
+        return _native_blast_targets(battle, primary, "enemy",
+                                     "Blast attack requires a living primary enemy target")
+    return battle._blast_targets(primary)
+
+
+cdef object _dispatch_extra__enemy_blast_targets(object battle, object primary):
+    if _dispatch_enabled(battle):
+        return _native_blast_targets(battle, primary, "ally",
+                                     "Enemy Blast requires a living ally target")
+    return battle._enemy_blast_targets(primary)
+
+
+def _dispatch_extra__passive_roll(battle, actor, target, mechanic_id, caused_by, *, chance):
+    if (_dispatch_enabled(battle) and type(battle) is enemy_module.Phase1Battle
+            and isinstance(actor, FastUnitState) and isinstance(target, FastUnitState)):
+        return enemy_passive_roll_fast(battle, actor, target, mechanic_id, caused_by, chance=chance)
+    return battle._passive_roll(actor, target, mechanic_id, caused_by, chance=chance)
+
+
+cdef object _dispatch_extra__fraction_text(object battle, object value):
+    if _dispatch_enabled(battle):
+        return f"{value.numerator}/{value.denominator}"
+    return battle._fraction_text(value)
+
+
+cdef object _dispatch_extra__expire_dark_matter_immunity(object battle, object unit_id):
+    if _dispatch_enabled(battle):
+        applied = battle.dark_matter_immunity.get(unit_id)
+        if applied is not None and battle.rune_turns[unit_id] > applied:
+            del battle.dark_matter_immunity[unit_id]
+            _emit_native(battle, "status.expired", "rune.dark_matter.immunity", unit_id, unit_id,
+                         ["domain.status", "trigger.turn_end"], amount={"reason": "duration_elapsed"})
+        return None
+    return battle._expire_dark_matter_immunity(unit_id)
+
+
+cdef object _dispatch_extra__tick_marks(object battle, object target):
+    if _dispatch_enabled(battle) and tick_statuses_fast(battle, target):
+        return None
+    return battle._tick_marks(target)
+
+
+cdef object _dispatch_extra__end_slow(object battle, object unit):
+    if _dispatch_enabled(battle) and end_slow_fast(battle, unit):
+        return None
+    return battle._end_slow(unit)
+
+
+cdef object _dispatch_extra__end_blood_effects(object battle, object unit):
+    if _dispatch_enabled(battle) and end_blood_effects_fast(battle, unit):
+        return None
+    return battle._end_blood_effects(unit)
+
+
+cdef object _dispatch_extra__apply_defense(object battle, object attacker, object target,
+                                           object raw_damage, object damage_type):
+    if (_dispatch_enabled(battle) and isinstance(attacker, FastUnitState)
+            and isinstance(target, FastUnitState)):
+        attack = (<FastUnitState>attacker).damage_attack
+        if damage_type == "true" or attack == 0:
+            return raw_damage, Fraction(1)
+        physical, magical = (<FastUnitState>target).effective_defenses
+        physical_pen, magical_pen = attacker.spec.penetration()
+        if physical_pen or magical_pen:
+            physical, magical = engine.penetrated_defenses(
+                target.spec.stats.physical_defense, target.spec.stats.magical_defense,
+                physical, magical, physical_pen, magical_pen)
+        factor = engine.defense_factor_for(attack, physical, magical, damage_type,
+                                           attacker.spec.defense_ignore_percent)
+        return engine.round_ratio(raw_damage * factor.numerator, factor.denominator), factor
+    return battle._apply_defense(attacker, target, raw_damage, damage_type)
+
+
+cdef object _dispatch_extra_enemy_special(object battle, object actor, object target_id):
+    if (_dispatch_enabled(battle) and type(battle) is enemy_module.Phase1Battle
+            and isinstance(actor, FastUnitState)):
+        return enemy_enemy_special_fast(battle, actor, target_id)
+    return battle.enemy_special(actor, target_id)
+
+
+cdef object _dispatch_extra_enemy_ultimate(object battle, object actor):
+    if (_dispatch_enabled(battle) and type(battle) is enemy_module.Phase1Battle
+            and isinstance(actor, FastUnitState)):
+        return enemy_enemy_ultimate_fast(battle, actor)
+    return battle.enemy_ultimate(actor)
+
+
+
+cdef object _dispatch_extra__tick_radiant_glow(object battle, object target):
+    if _dispatch_enabled(battle) and tick_radiant_glow_fast(battle, target):
+        return None
+    return battle._tick_radiant_glow(target)
+
+
+cdef object _dispatch_extra__tick_bleed(object battle, object target):
+    if _dispatch_enabled(battle) and tick_bleed_fast(battle, target):
+        return None
+    return battle._tick_bleed(target)
+
+
+def _dispatch_extra__resolve_lethality(battle, actor, target, was_marked, caused_by, *, critical=False):
+    if (_dispatch_enabled(battle)
+            and resolve_lethality_fast(battle, actor, target, was_marked, caused_by, critical)):
+        return None
+    return battle._resolve_lethality(actor, target, was_marked, caused_by, critical=critical)
+
+
+cdef object _dispatch_extra__apply_passive_stun(object battle, object actor, object target,
+                                               object caused_by):
+    if (_dispatch_enabled(battle) and type(battle) is enemy_module.Phase1Battle
+            and isinstance(actor, FastUnitState) and isinstance(target, FastUnitState)):
+        return enemy_apply_passive_stun_fast(battle, actor, target, caused_by)
+    return battle._apply_passive_stun(actor, target, caused_by)
+
 
 # Bound stored ratios so intermediate cross-products fit signed 64-bit C integers.
 cdef long long _RATIO_LIMIT = 1048576
@@ -90,9 +838,9 @@ def change_sp_fast(battle, delta, mechanic_id, actor_id):
         after = maximum
     battle.skill_points = after
     if battle.minimal_events and battle.compact_events:
-        battle._omit_event()
+        _omit_native(battle)
         return None
-    battle._emit("resource.changed", mechanic_id, actor_id, None,
+    _emit_native(battle, "resource.changed", mechanic_id, actor_id, None,
                  ["domain.resource"],
                  amount={"resource": "skill_points", "requested_delta": delta,
                          "applied_delta": after - before},
@@ -120,12 +868,12 @@ def soul_follow_up_fast(battle, target_ids, caused_by):
         return None
     before = soul.follow_up_charges
     soul.follow_up_charges -= 1
-    battle._emit("resource.changed", "soul.follow_up", soul.spec.unit_id,
+    _emit_native(battle, "resource.changed", "soul.follow_up", soul.spec.unit_id,
                  soul.spec.unit_id, ["domain.resource", "trigger.reaction"],
                  amount={"resource": "follow_up_charges", "spent": 1},
                  state_change={"field": "follow_up_charges", "before": before,
                                "after": soul.follow_up_charges}, caused_by=[caused_by])
-    battle._attack(soul, targets, "true", engine.CHARACTER_TUNING["soul"]["follow_up_quarters"],
+    _dispatch_attack(battle, soul, targets, "true", engine.CHARACTER_TUNING["soul"]["follow_up_quarters"],
                    mechanic_id="soul.follow_up", distribution="full" if len(targets) == 1 else "distributed",
                    target_shape="single" if len(targets) == 1 else "aoe", trigger_follow_up=False,
                    caused_by=[caused_by])
@@ -227,9 +975,9 @@ def ready_turns_fast(battle):
                 unit.action_progress = progress_value
         for uid, progress_value in newly_ready:
             if battle.minimal_events and battle.compact_events:
-                battle._omit_event()
+                _omit_native(battle)
                 continue
-            battle._emit("turn.ready", "system.turn", uid, uid,
+            _emit_native(battle, "turn.ready", "system.turn", uid, uid,
                          ["domain.turn_order", "trigger.action"],
                          amount=(None if battle.minimal_events else
                                  {"action_progress": f"{progress_value.numerator}/{progress_value.denominator}"}))
@@ -238,13 +986,13 @@ def ready_turns_fast(battle):
         for boundary in range(first_boundary, last_boundary + 1):
             battle.elapsed_cycles = Fraction(boundary)
             if battle.minimal_events and battle.compact_events:
-                battle._omit_event()
-                battle._omit_event()
+                _omit_native(battle)
+                _omit_native(battle)
                 continue
-            battle._emit("cycle.ended", "system.cycle", None, None,
+            _emit_native(battle, "cycle.ended", "system.cycle", None, None,
                          ["domain.turn_order", "trigger.cycle_end"],
                          amount={"cycle_number": boundary}, cycle_number=boundary)
-            battle._emit("cycle.started", "system.cycle", None, None,
+            _emit_native(battle, "cycle.started", "system.cycle", None, None,
                          ["domain.turn_order", "trigger.cycle_start"],
                          amount={"cycle_number": boundary + 1}, cycle_number=boundary + 1)
         battle.elapsed_cycles = new_time
@@ -296,7 +1044,7 @@ def rune_progress_fast(battle, actor, target, name, percent, sign):
     before = unit.action_progress
     unit.action_progress += sign * Fraction(str(percent)) / 100
     uid = unit.spec.unit_id
-    event = battle._emit("turn.progress_changed", f"rune.{name}", source.spec.unit_id, uid,
+    event = _emit_native(battle, "turn.progress_changed", f"rune.{name}", source.spec.unit_id, uid,
                          ["domain.turn_order",
                           "effect.action_advance" if sign > 0 else "effect.action_delay",
                           "trigger.reaction", f"target.{unit.spec.side}"],
@@ -304,7 +1052,7 @@ def rune_progress_fast(battle, actor, target, name, percent, sign):
                          state_change={"field": "action_progress", "before": str(before),
                                        "after": str(unit.action_progress)})
     if before < 1 <= unit.action_progress:
-        battle._emit("turn.ready", f"rune.{name}", uid, uid,
+        _emit_native(battle, "turn.ready", f"rune.{name}", uid, uid,
                      ["domain.turn_order", "trigger.reaction"], caused_by=[event])
     return event
 
@@ -854,8 +1602,14 @@ cdef object _critical_damage_typed(object battle, FastUnitState actor, object am
     return engine.round_ratio(amount * multiplier.numerator, multiplier.denominator), True
 
 
-cdef bint _standard_battle(object battle):
-    return type(battle) is engine.Battle or type(battle) is enemy_module.Phase1Battle
+cdef inline bint _standard_battle(object battle):
+    global _battle_type, _phase1_type
+    if _battle_type is None:
+        if engine is None or enemy_module is None:
+            return False
+        _battle_type = engine.Battle
+        _phase1_type = enemy_module.Phase1Battle
+    return type(battle) is _battle_type or type(battle) is _phase1_type
 
 
 cdef object _absorb_shields_fast(object battle, FastUnitState target,
@@ -872,7 +1626,7 @@ cdef object _absorb_shields_fast(object battle, FastUnitState target,
         before = shield.amount
         shield.amount -= absorbed
         remaining -= absorbed
-        battle._emit("shield.absorbed", "status.shield", shield.source_id,
+        _emit_native(battle, "shield.absorbed", "status.shield", shield.source_id,
                      target.spec.unit_id, ["domain.health", "effect.shield"],
                      amount={"absorbed": absorbed, "unit": "HP"},
                      state_change={"field": "shield_pool", "before": before,
@@ -901,7 +1655,7 @@ def tick_statuses_fast(battle, target):
         after = remaining - 1
         instance_id = unit.mark_instance_ids.get(mark_id)
         unit.marks[mark_id] = after
-        battle._emit("status.ticked", f"status.{mark_id}", unit.spec.unit_id,
+        _emit_native(battle, "status.ticked", f"status.{mark_id}", unit.spec.unit_id,
                      unit.spec.unit_id, ["domain.status", "effect.mark", "trigger.turn_start"],
                      amount={"remaining": after, "unit": "target_turns"},
                      state_change={"field": f"marks.{mark_id}", "before": remaining, "after": after},
@@ -913,7 +1667,7 @@ def tick_statuses_fast(battle, target):
             unit.mark_instance_ids.pop(mark_id, None)
             if mark_id == "ricochet":
                 unit.ricochet_owner_id = None
-            battle._emit("status.expired", f"status.{mark_id}", unit.spec.unit_id,
+            _emit_native(battle, "status.expired", f"status.{mark_id}", unit.spec.unit_id,
                          unit.spec.unit_id, ["domain.status", "effect.mark"],
                          amount={"reason": "duration_elapsed"},
                          duration={"value": remaining, "unit": "target_turns",
@@ -922,7 +1676,7 @@ def tick_statuses_fast(battle, target):
     for stack in list(unit.exposed_stacks):
         before = stack.remaining_turns
         stack.remaining_turns -= 1
-        battle._emit("status.ticked", "luna.exposed", unit.spec.unit_id,
+        _emit_native(battle, "status.ticked", "luna.exposed", unit.spec.unit_id,
                    unit.spec.unit_id,
                    ["domain.status", "effect.mark", "trigger.turn_start"],
                    amount={"mark": "exposed", "remaining": stack.remaining_turns,
@@ -932,7 +1686,7 @@ def tick_statuses_fast(battle, target):
                    effect_instance_id=stack.mark_instance_id)
         if stack.remaining_turns <= 0:
             unit.exposed_stacks.remove(stack)
-            battle._emit("status.expired", "luna.exposed", unit.spec.unit_id,
+            _emit_native(battle, "status.expired", "luna.exposed", unit.spec.unit_id,
                        unit.spec.unit_id, ["domain.status", "effect.mark"],
                        amount={"mark": "exposed", "reason": "duration_elapsed"},
                        duration={"value": before, "unit": "target_turns",
@@ -946,7 +1700,7 @@ def tick_statuses_fast(battle, target):
             tags.append("effect.physical_shred")
         if effect.kind in {"both", "magical"}:
             tags.append("effect.magical_shred")
-        battle._emit("status.ticked", "status.shred", unit.spec.unit_id,
+        _emit_native(battle, "status.ticked", "status.shred", unit.spec.unit_id,
                    unit.spec.unit_id, [*tags, "trigger.turn_start"],
                    amount={"shred_kind": effect.kind, "shred_percent": effect.percent,
                            "remaining": effect.remaining_turns},
@@ -956,7 +1710,7 @@ def tick_statuses_fast(battle, target):
         if effect.remaining_turns <= 0:
             defenses_before = unit.effective_defenses
             unit.shred_effects.remove(effect)
-            battle._emit("status.expired", "status.shred", unit.spec.unit_id,
+            _emit_native(battle, "status.expired", "status.shred", unit.spec.unit_id,
                        unit.spec.unit_id, tags,
                        amount={"shred_kind": effect.kind, "shred_percent": effect.percent,
                                "reason": "duration_elapsed"},
@@ -969,7 +1723,7 @@ def tick_statuses_fast(battle, target):
         before_vulnerability = unit.vulnerability_percent
         before = effect.remaining_turns
         effect.remaining_turns -= 1
-        battle._emit("status.ticked", "status.vulnerability", unit.spec.unit_id,
+        _emit_native(battle, "status.ticked", "status.vulnerability", unit.spec.unit_id,
                    unit.spec.unit_id,
                    ["domain.status", "effect.debuff", "trigger.turn_start"],
                    amount={"vulnerability_percent": effect.percent,
@@ -980,7 +1734,7 @@ def tick_statuses_fast(battle, target):
                    effect_instance_id=effect.instance_id)
         if effect.remaining_turns <= 0:
             unit.vulnerability_effects.remove(effect)
-            battle._emit("status.expired", "status.vulnerability", unit.spec.unit_id,
+            _emit_native(battle, "status.expired", "status.vulnerability", unit.spec.unit_id,
                        unit.spec.unit_id, ["domain.status", "effect.debuff"],
                        amount={"vulnerability_percent": effect.percent,
                                "reason": "duration_elapsed"},
@@ -1010,7 +1764,7 @@ def resolve_lethality_fast(battle, actor, target, was_marked, caused_by, critica
             before = victim._get_hp()
             victim.current_hp = 0
             victim.removed = True
-            battle._emit("unit.removed", "dylan.lethality", source.spec.unit_id,
+            _emit_native(battle, "unit.removed", "dylan.lethality", source.spec.unit_id,
                          victim.spec.unit_id,
                          ["domain.health", "effect.mark", "effect.execute",
                           "effect.knockout", "metric.units_knocked_out"],
@@ -1018,9 +1772,9 @@ def resolve_lethality_fast(battle, actor, target, was_marked, caused_by, critica
                                  "critical": critical},
                          state_change={"field": "current_hp", "before": before, "after": 0},
                          caused_by=[caused_by])
-            battle._remove_source_taunts(victim)
+            _dispatch_extra__remove_source_taunts(battle, victim)
         return True
-    instance_id = battle._emit(
+    instance_id = _emit_native(battle,
         "status.applied", "dylan.lethality", source.spec.unit_id, victim.spec.unit_id,
         ["domain.status", "effect.mark", "target.enemy"],
         amount={"mark": "lethality", "duration": 2, "unit": "target_turns"},
@@ -1049,7 +1803,7 @@ def resolve_hit_fast(battle, attacker, defender, amount, damage_type, action_id)
     target = <FastUnitState>defender
     after_defense = _defense_damage(actor, target, amount, damage_type)
     if after_defense is NotImplemented:
-        after_defense, defense_factor = battle._apply_defense(actor, target, amount, damage_type)
+        after_defense, defense_factor = _dispatch_extra__apply_defense(battle, actor, target, amount, damage_type)
     vulnerability = target.vulnerability_percent
     fortified = min(50, target.fortified_percent)
     adjusted = (engine._native_adjust_damage(after_defense, vulnerability, fortified)
@@ -1062,7 +1816,7 @@ def resolve_hit_fast(battle, attacker, defender, amount, damage_type, action_id)
     if _standard_battle(battle):
         final_damage, critical = _critical_damage_typed(battle, actor, before_critical)
     else:
-        final_damage, critical = battle._critical_damage(actor.spec.unit_id, before_critical)
+        final_damage, critical = _dispatch_extra__critical_damage(battle, actor.spec.unit_id, before_critical)
     remaining_damage = _absorb_shields_fast(battle, target, final_damage, action_id)
     if (target._hp_is_native and type(remaining_damage) is int
             and 0 <= remaining_damage <= 1152921504606846976):
@@ -1094,13 +1848,13 @@ def tick_reflect_fast(battle, value):
         if effect.applied_turn == battle.turn_counter:
             continue
         effect.remaining_turns -= 1
-        battle._emit("status.ticked", "status.reflect", effect.source_id,
+        _emit_native(battle, "status.ticked", "status.reflect", effect.source_id,
                    target.spec.unit_id, ["domain.status", "effect.buff", "effect.reflect"],
                    amount={"remaining": effect.remaining_turns},
                    effect_instance_id=effect.instance_id)
         if effect.remaining_turns <= 0:
             target.reflect_effects.remove(effect)
-            battle._emit("status.expired", "status.reflect", effect.source_id,
+            _emit_native(battle, "status.expired", "status.reflect", effect.source_id,
                        target.spec.unit_id, ["domain.status", "effect.buff", "effect.reflect"],
                        amount={"reason": "duration_elapsed"},
                        effect_instance_id=effect.instance_id)
@@ -1116,7 +1870,7 @@ def tick_taunts_fast(battle, value):
         taunt.remaining_turns -= 1
         if taunt.remaining_turns <= 0 or battle.units[taunt.source_id].removed:
             target.taunts.remove(taunt)
-            battle._emit("status.expired", "status.taunt", taunt.source_id,
+            _emit_native(battle, "status.expired", "status.taunt", taunt.source_id,
                        target.spec.unit_id, ["domain.status", "effect.debuff", "effect.taunt"],
                        amount={"reason": "duration_elapsed" if taunt.remaining_turns <= 0
                                else "source_unavailable"},
@@ -1135,7 +1889,7 @@ def tick_blood_pact_fast(battle, value):
         boost["remaining_turns"] -= 1
         if not boost["remaining_turns"]:
             del unit.blood_pact_boosts[source]
-            battle._emit("status.expired", "logan.blood_pact.empowered", source,
+            _emit_native(battle, "status.expired", "logan.blood_pact.empowered", source,
                        unit.spec.unit_id, ["domain.status", "effect.buff", "effect.siphon"],
                        amount={"reason": "duration_elapsed", "percent": engine.CHARACTER_TUNING["logan"]["siphon"]},
                        effect_instance_id=boost["instance_id"])
@@ -1151,16 +1905,16 @@ def tick_bleed_fast(battle, value):
         return True
     before = len(target.bleed_stacks)
     stack = target.bleed_stacks.pop(0)
-    tick = battle._emit("status.ticked", "status.bleed", target.spec.unit_id, target.spec.unit_id,
+    tick = _emit_native(battle, "status.ticked", "status.bleed", target.spec.unit_id, target.spec.unit_id,
                       ["domain.status", "effect.dot", "trigger.turn_start"],
                       amount={"remaining": before - 1, "percent": 2},
                       state_change={"field": "bleed_stacks", "before": before, "after": before - 1},
                       caused_by=[stack["instance_id"]])
     amount = engine.round_ratio(target.spec.stats.hp * 2, 100)
-    lost = battle._fixed_hp_damage(target, amount, stack["source_id"], "status.bleed", caused_by=[tick])
+    lost = _dispatch_extra__fixed_hp_damage(battle, target, amount, stack["source_id"], "status.bleed", caused_by=[tick])
     source = battle.units.get(stack["source_id"])
     if source is not None:
-        battle._siphon(source, lost, tick)
+        _dispatch_extra__siphon(battle, source, lost, tick)
     return True
 
 
@@ -1171,12 +1925,12 @@ def end_slow_fast(battle, value):
     unit = <FastUnitState>value
     for effect in list(unit.slows):
         effect["remaining_turns"] -= 1
-        battle._emit("status.ticked", effect["mechanic_id"], effect["source_id"],
+        _emit_native(battle, "status.ticked", effect["mechanic_id"], effect["source_id"],
                    unit.spec.unit_id, ["domain.status", "effect.debuff", "effect.slow"],
                    amount={"remaining": effect["remaining_turns"], "unit": "target_turns"})
         if effect["remaining_turns"] == 0:
             unit.slows.remove(effect)
-            battle._emit("status.expired", effect["mechanic_id"], effect["source_id"],
+            _emit_native(battle, "status.expired", effect["mechanic_id"], effect["source_id"],
                        unit.spec.unit_id, ["domain.status", "effect.debuff", "effect.slow"],
                        amount={"reason": "duration_elapsed"})
     return True
@@ -1194,7 +1948,7 @@ def tick_timed_attack_boosts_fast(battle, value):
         if boost.remaining_turns == 0:
             before = unit.effective_attack
             unit.timed_attack_boosts.remove(boost)
-            battle._emit("status.expired", "tsunade.thrash.attack_boost", boost.source_id,
+            _emit_native(battle, "status.expired", "tsunade.thrash.attack_boost", boost.source_id,
                        unit.spec.unit_id, ["domain.status", "effect.attack_boost"],
                        amount={"reason": "duration_elapsed"},
                        state_change={"field": "effective_attack", "before": before,
@@ -1215,7 +1969,7 @@ def tick_critical_boosts_fast(battle, value):
         boost.remaining_turns -= 1
         if not boost.remaining_turns:
             unit.timed_critical_boosts.remove(boost)
-            battle._emit("status.expired", "dylan.basic_attack.critical_boost",
+            _emit_native(battle, "status.expired", "dylan.basic_attack.critical_boost",
                        unit.spec.unit_id, unit.spec.unit_id,
                        ["domain.status", "effect.buff", "stat.critical_chance"],
                        amount={"reason": "duration_elapsed"}, effect_instance_id=boost.instance_id)
@@ -1232,7 +1986,7 @@ def tick_lily_amplification_fast(battle, value):
         return True
     unit.magical_amplification_turns -= 1
     if not unit.magical_amplification_turns:
-        battle._emit("status.expired", "lily.primordial_energy.amplification",
+        _emit_native(battle, "status.expired", "lily.primordial_energy.amplification",
                    unit.spec.unit_id, unit.spec.unit_id,
                    ["domain.status", "effect.buff", "effect.amplification"],
                    amount={"reason": "duration_elapsed"},
@@ -1250,21 +2004,21 @@ def tick_radiant_glow_fast(battle, value):
     for source_id, glow in list(target.radiant_glow.items()):
         if not target.alive:
             break
-        tick = battle._emit("status.ticked", "aurora.radiant_glow", source_id, target.spec.unit_id,
+        tick = _emit_native(battle, "status.ticked", "aurora.radiant_glow", source_id, target.spec.unit_id,
                           ["domain.status", "effect.dot", "trigger.turn_start"],
                           amount={"stacks": glow["stacks"], "percent_per_stack": tuning["glow_percent"]},
                           caused_by=[glow["instance_id"]])
         amount = engine.round_ratio(target.spec.stats.hp * tuning["glow_percent"] * glow["stacks"], 100)
-        lost = battle._fixed_hp_damage(target, amount, source_id, "aurora.radiant_glow", caused_by=[tick])
+        lost = _dispatch_extra__fixed_hp_damage(battle, target, amount, source_id, "aurora.radiant_glow", caused_by=[tick])
         source = battle.units.get(source_id)
         if source is not None:
-            battle._siphon(source, lost, tick)
+            _dispatch_extra__siphon(battle, source, lost, tick)
         if not target.alive:
             break
         glow["remaining_turns"] -= 1
         if glow["remaining_turns"] == 0:
             del target.radiant_glow[source_id]
-            battle._emit("status.expired", "aurora.radiant_glow", source_id, target.spec.unit_id,
+            _emit_native(battle, "status.expired", "aurora.radiant_glow", source_id, target.spec.unit_id,
                        ["domain.status", "effect.dot"], amount={"reason": "duration_elapsed"},
                        caused_by=[tick], effect_instance_id=glow["instance_id"])
     return True
@@ -1283,7 +2037,7 @@ def tick_prismatic_field_fast(battle, value):
     uid = actor.spec.unit_id
     for ally_id in battle.formation[actor.spec.side]:
         battle.units[ally_id].field_attack_bonuses.pop(uid, None)
-    battle._emit("status.expired", "aurora.prismatic_field", uid, uid,
+    _emit_native(battle, "status.expired", "aurora.prismatic_field", uid, uid,
                ["domain.status", "effect.buff", "effect.attack_boost"],
                amount={"reason": "duration_elapsed"})
     return True
@@ -1298,7 +2052,7 @@ def end_blood_effects_fast(battle, value):
     if unit.desolated_prison_turns and unit.desolated_prison_applied_turn != battle.turn_counter:
         unit.desolated_prison_turns -= 1
         if not unit.desolated_prison_turns:
-            battle._emit("status.expired", "shade.desolated_prison", unit.spec.unit_id, unit.spec.unit_id,
+            _emit_native(battle, "status.expired", "shade.desolated_prison", unit.spec.unit_id, unit.spec.unit_id,
                          ["domain.status", "effect.buff"], amount={"reason": "duration_elapsed"})
     if unit.blood_pact_boosts:
         tick_blood_pact_fast(battle, unit)
@@ -1323,106 +2077,106 @@ def basic_fast(battle, actor, target_id, *, caused_by=None):
         raise TypeError("Expected FastUnitState")
     typed_unit = <FastUnitState>actor
     if typed_unit.spec.character == "shade":
-        battle._shade_basic(typed_unit, caused_by=caused_by)
+        _dispatch_extra__shade_basic(battle, typed_unit, caused_by=caused_by)
     elif typed_unit.spec.character == "soul":
         n = typed_unit.enhance_stacks
-        targets = battle._soul_basic_targets(target_id)
+        targets = _dispatch_extra__soul_basic_targets(battle, target_id)
         quarters = engine.CHARACTER_TUNING["soul"]["basic_quarters"] * (1 + n)
-        battle._attack(typed_unit, targets, "true", quarters,
+        _dispatch_attack(battle, typed_unit, targets, "true", quarters,
                      mechanic_id="soul.basic_attack", distribution="full",
                      target_shape="single" if n < 3 else "blast" if n < 5 else "aoe")
-        battle._consume_basic_buff(typed_unit)
+        _dispatch_extra__consume_basic_buff(battle, typed_unit)
         if n:
-            battle._emit("resource.changed", "soul.basic_attack", typed_unit.spec.unit_id,
+            _emit_native(battle, "resource.changed", "soul.basic_attack", typed_unit.spec.unit_id,
                        typed_unit.spec.unit_id, ["domain.resource", "effect.buff"],
                        amount={"resource": "enhance_stacks", "spent": n},
                        state_change={"field": "enhance_stacks", "before": n, "after": 0})
         typed_unit.enhance_stacks = 0
         typed_unit.next_basic_amplification_percent = 0
-        battle._change_energy(typed_unit, 10, "soul.basic_attack")
-        battle._change_sp(1, "soul.basic_attack", typed_unit.spec.unit_id)
+        _dispatch_change_energy(battle, typed_unit, 10, "soul.basic_attack")
+        _dispatch_change_sp(battle, 1, "soul.basic_attack", typed_unit.spec.unit_id)
     elif typed_unit.spec.character == "aurora":
-        battle._attack(typed_unit, battle._living_ids("enemy"), "true", engine.CHARACTER_TUNING["aurora"]["basic_quarters"],
+        _dispatch_attack(battle, typed_unit, _dispatch_living_ids(battle, "enemy"), "true", engine.CHARACTER_TUNING["aurora"]["basic_quarters"],
                      mechanic_id="aurora.basic_attack", distribution="full", target_shape="aoe")
-        battle._consume_basic_buff(typed_unit)
-        battle._change_energy(typed_unit, 10, "aurora.basic_attack")
-        battle._change_sp(1, "aurora.basic_attack", typed_unit.spec.unit_id)
+        _dispatch_extra__consume_basic_buff(battle, typed_unit)
+        _dispatch_change_energy(battle, typed_unit, 10, "aurora.basic_attack")
+        _dispatch_change_sp(battle, 1, "aurora.basic_attack", typed_unit.spec.unit_id)
     elif typed_unit.spec.character == "angel":
-        targets = battle._selected_targets(typed_unit, "enemy", target_id)
-        action = battle._attack(typed_unit, targets, "magical", engine.CHARACTER_TUNING["angel"]["basic_quarters"],
+        targets = _dispatch_extra__selected_targets(battle, typed_unit, "enemy", target_id)
+        action = _dispatch_attack(battle, typed_unit, targets, "magical", engine.CHARACTER_TUNING["angel"]["basic_quarters"],
                               mechanic_id="angel.basic_attack", distribution="full", target_shape="single")
-        battle._consume_basic_buff(typed_unit)
+        _dispatch_extra__consume_basic_buff(battle, typed_unit)
         if battle.units[targets[0]].alive:
-            battle.apply_slow(targets[0], engine.CHARACTER_TUNING["angel"]["slow"],
+            _dispatch_extra_apply_slow(battle, targets[0], engine.CHARACTER_TUNING["angel"]["slow"],
                             engine.CHARACTER_TUNING["angel"]["slow_turns"], typed_unit.spec.unit_id,
                             "angel.basic_attack.slow", caused_by=[action])
-        battle._change_energy(typed_unit, 10, "angel.basic_attack")
-        battle._change_sp(1, "angel.basic_attack", typed_unit.spec.unit_id)
+        _dispatch_change_energy(battle, typed_unit, 10, "angel.basic_attack")
+        _dispatch_change_sp(battle, 1, "angel.basic_attack", typed_unit.spec.unit_id)
     elif typed_unit.spec.character == "dawn":
-        target_ids = battle._selected_targets(typed_unit, "enemy", target_id)
+        target_ids = _dispatch_extra__selected_targets(battle, typed_unit, "enemy", target_id)
         multiplier = engine.CHARACTER_TUNING["dawn"]["basic_quarters"]
-        battle._attack(typed_unit, target_ids, "magical", multiplier,
+        _dispatch_attack(battle, typed_unit, target_ids, "magical", multiplier,
                      mechanic_id="dawn.basic_attack", distribution="full",
                      target_shape="single")
-        battle._consume_basic_buff(typed_unit)
-        battle._change_energy(typed_unit, engine.CHARACTER_TUNING["dawn"]["basic_energy"], "dawn.basic_attack")
-        battle._change_sp(1, "dawn.basic_attack", typed_unit.spec.unit_id)
+        _dispatch_extra__consume_basic_buff(battle, typed_unit)
+        _dispatch_change_energy(battle, typed_unit, engine.CHARACTER_TUNING["dawn"]["basic_energy"], "dawn.basic_attack")
+        _dispatch_change_sp(battle, 1, "dawn.basic_attack", typed_unit.spec.unit_id)
     elif typed_unit.spec.character == "dylan":
-        targets = battle._blast_targets(target_id)
+        targets = _dispatch_extra__blast_targets(battle, target_id)
         multiplier = engine.CHARACTER_TUNING["dylan"]["basic_quarters"]
-        battle._attack(typed_unit, targets, "physical", multiplier,
+        _dispatch_attack(battle, typed_unit, targets, "physical", multiplier,
                      mechanic_id="dylan.basic_attack", distribution="full",
                      target_shape="blast")
-        battle._consume_basic_buff(typed_unit)
-        battle._dylan_critical_boost(typed_unit)
-        battle._change_energy(typed_unit, 10, "dylan.basic_attack")
-        battle._change_sp(1, "dylan.basic_attack", typed_unit.spec.unit_id)
+        _dispatch_extra__consume_basic_buff(battle, typed_unit)
+        _dispatch_extra__dylan_critical_boost(battle, typed_unit)
+        _dispatch_change_energy(battle, typed_unit, 10, "dylan.basic_attack")
+        _dispatch_change_sp(battle, 1, "dylan.basic_attack", typed_unit.spec.unit_id)
     elif typed_unit.spec.character == "lily":
-        battle._attack(typed_unit, battle._living_ids("enemy"), "magical", engine.CHARACTER_TUNING["lily"]["basic_quarters"],
+        _dispatch_attack(battle, typed_unit, _dispatch_living_ids(battle, "enemy"), "magical", engine.CHARACTER_TUNING["lily"]["basic_quarters"],
                      mechanic_id="lily.basic_attack", distribution="full", target_shape="aoe")
-        battle._consume_basic_buff(typed_unit)
-        battle._change_energy(typed_unit, 10, "lily.basic_attack")
-        battle._change_sp(1, "lily.basic_attack", typed_unit.spec.unit_id)
+        _dispatch_extra__consume_basic_buff(battle, typed_unit)
+        _dispatch_change_energy(battle, typed_unit, 10, "lily.basic_attack")
+        _dispatch_change_sp(battle, 1, "lily.basic_attack", typed_unit.spec.unit_id)
     elif typed_unit.spec.character == "tsunade":
-        targets = battle._selected_targets(typed_unit, "enemy", target_id)
-        battle._attack(typed_unit, targets, "physical", engine.CHARACTER_TUNING["tsunade"]["basic_quarters"], mechanic_id="tsunade.basic_attack",
+        targets = _dispatch_extra__selected_targets(battle, typed_unit, "enemy", target_id)
+        _dispatch_attack(battle, typed_unit, targets, "physical", engine.CHARACTER_TUNING["tsunade"]["basic_quarters"], mechanic_id="tsunade.basic_attack",
                      distribution="full", target_shape="single")
-        battle._consume_basic_buff(typed_unit)
+        _dispatch_extra__consume_basic_buff(battle, typed_unit)
         target = battle.units[targets[0]]
         if target.alive and not target.stunned_turns:
-            success, event = battle._tsunade_roll(typed_unit, "tsunade.basic_attack.stun", engine.CHARACTER_TUNING["tsunade"]["stun_chance"], targets[0])
+            success, event = _dispatch_extra__tsunade_roll(battle, typed_unit, "tsunade.basic_attack.stun", engine.CHARACTER_TUNING["tsunade"]["stun_chance"], targets[0])
             if success:
-                battle.apply_stun(targets[0], 1, typed_unit.spec.unit_id, caused_by=[event])
-        battle._change_energy(typed_unit, 10, "tsunade.basic_attack")
-        battle._change_sp(1, "tsunade.basic_attack", typed_unit.spec.unit_id)
+                _dispatch_extra_apply_stun(battle, targets[0], 1, typed_unit.spec.unit_id, caused_by=[event])
+        _dispatch_change_energy(battle, typed_unit, 10, "tsunade.basic_attack")
+        _dispatch_change_sp(battle, 1, "tsunade.basic_attack", typed_unit.spec.unit_id)
     elif typed_unit.spec.character == "logan":
-        targets = battle._blast_targets(target_id)
-        battle._attack(typed_unit, targets, "magical", engine.CHARACTER_TUNING["logan"]["basic_quarters"],
+        targets = _dispatch_extra__blast_targets(battle, target_id)
+        _dispatch_attack(battle, typed_unit, targets, "magical", engine.CHARACTER_TUNING["logan"]["basic_quarters"],
                      mechanic_id="logan.basic_attack", distribution="full",
                      target_shape="blast")
-        battle._consume_basic_buff(typed_unit)
-        battle._change_energy(typed_unit, 10, "logan.basic_attack")
-        battle._change_sp(1, "logan.basic_attack", typed_unit.spec.unit_id)
+        _dispatch_extra__consume_basic_buff(battle, typed_unit)
+        _dispatch_change_energy(battle, typed_unit, 10, "logan.basic_attack")
+        _dispatch_change_sp(battle, 1, "logan.basic_attack", typed_unit.spec.unit_id)
     elif typed_unit.spec.character == "luna":
-        targets = battle._living_ids("enemy")
+        targets = _dispatch_living_ids(battle, "enemy")
         multiplier = engine.CHARACTER_TUNING["luna"]["basic_quarters"]
-        battle._attack(typed_unit, targets, "mixed", multiplier,
+        _dispatch_attack(battle, typed_unit, targets, "mixed", multiplier,
                      mechanic_id="luna.basic_attack", distribution="distributed",
                      target_shape="aoe")
-        battle._consume_basic_buff(typed_unit)
-        battle._change_energy(typed_unit, 10, "luna.basic_attack")
-        battle._change_sp(1, "luna.basic_attack", typed_unit.spec.unit_id)
+        _dispatch_extra__consume_basic_buff(battle, typed_unit)
+        _dispatch_change_energy(battle, typed_unit, 10, "luna.basic_attack")
+        _dispatch_change_sp(battle, 1, "luna.basic_attack", typed_unit.spec.unit_id)
     else:
-        target_ids = battle._selected_targets(typed_unit, battle._opposing_side(typed_unit), target_id)
+        target_ids = _dispatch_extra__selected_targets(battle, typed_unit, _dispatch_extra__opposing_side(battle, typed_unit), target_id)
         multiplier = typed_unit.spec.basic_multiplier_quarters
-        battle._attack(typed_unit, target_ids, typed_unit.spec.basic_damage_type,
+        _dispatch_attack(battle, typed_unit, target_ids, typed_unit.spec.basic_damage_type,
                      multiplier,
                      mechanic_id=f"{typed_unit.spec.character}.basic_attack",
                      distribution="full", target_shape="single")
-        battle._consume_basic_buff(typed_unit)
-        battle._change_energy(typed_unit, 10, f"{typed_unit.spec.character}.basic_attack")
+        _dispatch_extra__consume_basic_buff(battle, typed_unit)
+        _dispatch_change_energy(battle, typed_unit, 10, f"{typed_unit.spec.character}.basic_attack")
         if typed_unit.spec.side == "ally":
-            battle._change_sp(1, f"{typed_unit.spec.character}.basic_attack", typed_unit.spec.unit_id)
+            _dispatch_change_sp(battle, 1, f"{typed_unit.spec.character}.basic_attack", typed_unit.spec.unit_id)
 
 
 def arcane_acid_fast(battle, actor):
@@ -1432,17 +2186,17 @@ def arcane_acid_fast(battle, actor):
     typed_unit = <FastUnitState>actor
     if battle.skill_points < 1:
         raise ValueError("Not enough Skill Points")
-    targets = battle._living_ids("enemy")
+    targets = _dispatch_living_ids(battle, "enemy")
     if not targets:
         raise ValueError("Arcane Acid requires a living enemy")
-    battle._change_sp(-1, "lily.arcane_acid", typed_unit.spec.unit_id)
-    action = battle._attack(typed_unit, targets, "magical", engine.CHARACTER_TUNING["lily"]["skill_quarters"], mechanic_id="lily.arcane_acid",
+    _dispatch_change_sp(battle, -1, "lily.arcane_acid", typed_unit.spec.unit_id)
+    action = _dispatch_attack(battle, typed_unit, targets, "magical", engine.CHARACTER_TUNING["lily"]["skill_quarters"], mechanic_id="lily.arcane_acid",
                           distribution="full", target_shape="aoe")
     for uid in targets:
         if battle.units[uid].alive:
-            battle.apply_shred(uid, engine.CHARACTER_TUNING["lily"]["shred"], 2, typed_unit.spec.unit_id, kind="magical",
+            _dispatch_extra_apply_shred(battle, uid, engine.CHARACTER_TUNING["lily"]["shred"], 2, typed_unit.spec.unit_id, kind="magical",
                              mechanic_id="lily.arcane_acid.shred", caused_by=[action])
-    battle._change_energy(typed_unit, 20, "lily.arcane_acid")
+    _dispatch_change_energy(battle, typed_unit, 20, "lily.arcane_acid")
 
 
 def body_slam_fast(battle, actor, target_id):
@@ -1452,11 +2206,11 @@ def body_slam_fast(battle, actor, target_id):
     typed_unit = <FastUnitState>actor
     if battle.skill_points < 1:
         raise ValueError("Not enough Skill Points")
-    targets = battle._blast_targets(target_id)
-    battle._change_sp(-1, "tsunade.body_slam", typed_unit.spec.unit_id)
-    attack = battle._attack(typed_unit, targets, "physical", engine.CHARACTER_TUNING["tsunade"]["skill_quarters"], mechanic_id="tsunade.body_slam",
+    targets = _dispatch_extra__blast_targets(battle, target_id)
+    _dispatch_change_sp(battle, -1, "tsunade.body_slam", typed_unit.spec.unit_id)
+    attack = _dispatch_attack(battle, typed_unit, targets, "physical", engine.CHARACTER_TUNING["tsunade"]["skill_quarters"], mechanic_id="tsunade.body_slam",
                           distribution="full", target_shape="blast")
-    success, event = battle._tsunade_roll(typed_unit, "tsunade.body_slam.shred", engine.CHARACTER_TUNING["tsunade"]["shred_chance"])
+    success, event = _dispatch_extra__tsunade_roll(battle, typed_unit, "tsunade.body_slam.shred", engine.CHARACTER_TUNING["tsunade"]["shred_chance"])
     if success:
         for uid in targets:
             target = battle.units[uid]
@@ -1466,17 +2220,17 @@ def body_slam_fast(battle, actor, target_id):
                 for stack in stacks:
                     before = stack.remaining_turns
                     stack.remaining_turns = 2
-                    battle._emit("status.refreshed", "tsunade.body_slam.shred", typed_unit.spec.unit_id, uid,
+                    _emit_native(battle, "status.refreshed", "tsunade.body_slam.shred", typed_unit.spec.unit_id, uid,
                                ["domain.status", "effect.debuff", "effect.shred", "effect.physical_shred"],
                                amount={"shred_kind": "physical", "shred_percent": engine.CHARACTER_TUNING["tsunade"]["shred"], "maximum_stacks": 2},
                                state_change={"field": "shred_duration", "before": before, "after": 2},
                                duration={"value": 2, "unit": "target_turns", "tick_at": "turn_start", "remaining": 2},
                                caused_by=[attack, event], effect_instance_id=stack.instance_id)
             elif target.alive:
-                battle.apply_shred(uid, engine.CHARACTER_TUNING["tsunade"]["shred"], 2, typed_unit.spec.unit_id, kind="physical",
+                _dispatch_extra_apply_shred(battle, uid, engine.CHARACTER_TUNING["tsunade"]["shred"], 2, typed_unit.spec.unit_id, kind="physical",
                                  mechanic_id="tsunade.body_slam.shred", caused_by=[attack, event],
                                  stack_group="tsunade.body_slam.shred")
-    battle._change_energy(typed_unit, 20, "tsunade.body_slam")
+    _dispatch_change_energy(battle, typed_unit, 20, "tsunade.body_slam")
 
 
 def shade_basic_fast(battle, actor, caused_by=None):
@@ -1484,16 +2238,16 @@ def shade_basic_fast(battle, actor, caused_by=None):
     if not isinstance(actor, FastUnitState):
         raise TypeError("Expected FastUnitState")
     typed_unit = <FastUnitState>actor
-    targets = battle._living_ids("enemy")
+    targets = _dispatch_living_ids(battle, "enemy")
     if not targets:
         return
     tuning = engine.CHARACTER_TUNING["shade"]
-    action = battle._attack(typed_unit, targets, "mixed", tuning["basic_quarters"],
+    action = _dispatch_attack(battle, typed_unit, targets, "mixed", tuning["basic_quarters"],
                           mechanic_id="shade.basic_attack", distribution="full",
                           target_shape="aoe", caused_by=caused_by)
-    chance = battle._proc_chance(typed_unit, tuning["delay_chance"])
+    chance = _dispatch_extra__proc_chance(battle, typed_unit, tuning["delay_chance"])
     roll, success = engine.roll_percent(battle.mechanic_rng, chance)
-    event = battle._emit("chance.rolled", "shade.shadow_cast.delay", typed_unit.spec.unit_id, None,
+    event = _emit_native(battle, "chance.rolled", "shade.shadow_cast.delay", typed_unit.spec.unit_id, None,
                        ["domain.random"], amount={"chance_percent": chance, "roll": roll,
                        "success": success}, caused_by=[action])
     if success:
@@ -1503,14 +2257,14 @@ def shade_basic_fast(battle, actor, caused_by=None):
                 continue
             before = target.action_progress
             target.action_progress -= Fraction(tuning["delay"], 100)
-            battle._emit("turn.progress_changed", "shade.basic_attack.delay", typed_unit.spec.unit_id, uid,
+            _emit_native(battle, "turn.progress_changed", "shade.basic_attack.delay", typed_unit.spec.unit_id, uid,
                        ["domain.turn_order", "effect.action_delay"],
                        amount={"action_delay_percent": tuning["delay"]},
                        state_change={"field": "action_progress", "before": str(before),
                                      "after": str(target.action_progress)}, caused_by=[event])
-    battle._consume_basic_buff(typed_unit)
-    battle._change_energy(typed_unit, 10, "shade.basic_attack")
-    battle._change_sp(1, "shade.basic_attack", typed_unit.spec.unit_id)
+    _dispatch_extra__consume_basic_buff(battle, typed_unit)
+    _dispatch_change_energy(battle, typed_unit, 10, "shade.basic_attack")
+    _dispatch_change_sp(battle, 1, "shade.basic_attack", typed_unit.spec.unit_id)
 
 
 def shade_eclipse_fast(battle, actor):
@@ -1522,16 +2276,16 @@ def shade_eclipse_fast(battle, actor):
     if battle.skill_points < cost:
         raise ValueError("Eclipse requires one Skill Point outside Desolated Prison")
     tuning = engine.CHARACTER_TUNING["shade"]
-    action = battle._emit("action.resolved", "shade.eclipse", typed_unit.spec.unit_id, None,
+    action = _emit_native(battle, "action.resolved", "shade.eclipse", typed_unit.spec.unit_id, None,
                         ["trigger.action", "effect.heal"], amount={"outcome": "applied"})
     if cost:
-        battle._change_sp(-cost, "shade.eclipse", typed_unit.spec.unit_id)
+        _dispatch_change_sp(battle, -cost, "shade.eclipse", typed_unit.spec.unit_id)
     healing = engine.round_ratio(typed_unit.spec.stats.hp * tuning["heal"], 100)
-    for uid in battle._living_ids("ally"):
-        battle.heal_flat(uid, healing, typed_unit.spec.unit_id, "shade.eclipse", caused_by=[action])
-        battle._change_energy(battle.units[uid], tuning["party_energy"], "shade.eclipse",
+    for uid in _dispatch_living_ids(battle, "ally"):
+        _dispatch_extra_heal_flat(battle, uid, healing, typed_unit.spec.unit_id, "shade.eclipse", caused_by=[action])
+        _dispatch_change_energy(battle, battle.units[uid], tuning["party_energy"], "shade.eclipse",
                             typed_unit.spec.unit_id, caused_by=[action])
-    battle._change_energy(typed_unit, tuning["skill_energy"], "shade.eclipse", caused_by=[action])
+    _dispatch_change_energy(battle, typed_unit, tuning["skill_energy"], "shade.eclipse", caused_by=[action])
 
 
 def trigger_shade_desolated_prison_fast(battle, actor, cause):
@@ -1552,7 +2306,7 @@ def trigger_shade_desolated_prison_fast(battle, actor, cause):
         if typed_unit.spec.unit_id in shade.desolated_prison_sources:
             continue
         shade.desolated_prison_sources.add(typed_unit.spec.unit_id)
-        battle._basic(shade, None, caused_by=[cause])
+        _dispatch_basic(battle, shade, None, caused_by=[cause])
 
 
 def first_strike_fast(battle, actor, target_id):
@@ -1562,15 +2316,15 @@ def first_strike_fast(battle, actor, target_id):
     typed_unit = <FastUnitState>actor
     if battle.skill_points < 1:
         raise ValueError("Not enough Skill Points")
-    if target_id not in battle._living_ids("enemy"):
+    if target_id not in _dispatch_living_ids(battle, "enemy"):
         raise ValueError("First Strike requires a living enemy target")
     target = battle.units[target_id]
     multiplier_quarters = engine.CHARACTER_TUNING["dylan"]["first_strike_marked_quarters" if target.marks.get("lethality", 0) else "first_strike_unmarked_quarters"]
-    battle._change_sp(-1, "dylan.first_strike", typed_unit.spec.unit_id)
-    battle._attack(typed_unit, [target_id], "physical", multiplier_quarters,
+    _dispatch_change_sp(battle, -1, "dylan.first_strike", typed_unit.spec.unit_id)
+    _dispatch_attack(battle, typed_unit, [target_id], "physical", multiplier_quarters,
                  mechanic_id="dylan.first_strike", distribution="full",
                  target_shape="single")
-    battle._change_energy(typed_unit, 20, "dylan.first_strike")
+    _dispatch_change_energy(battle, typed_unit, 20, "dylan.first_strike")
 
 
 def luna_exposed_fast(battle, actor):
@@ -1580,11 +2334,11 @@ def luna_exposed_fast(battle, actor):
     typed_unit = <FastUnitState>actor
     if battle.skill_points < 1:
         raise ValueError("Not enough Skill Points")
-    targets = battle._living_ids("enemy")
+    targets = _dispatch_living_ids(battle, "enemy")
     if not targets:
         raise ValueError("Exposed requires at least one living enemy")
-    battle._change_sp(-1, "luna.exposed", typed_unit.spec.unit_id)
-    action_id = battle._attack(typed_unit, targets, "mixed", engine.CHARACTER_TUNING["luna"]["skill_quarters"],
+    _dispatch_change_sp(battle, -1, "luna.exposed", typed_unit.spec.unit_id)
+    action_id = _dispatch_attack(battle, typed_unit, targets, "mixed", engine.CHARACTER_TUNING["luna"]["skill_quarters"],
                              mechanic_id="luna.exposed", distribution="distributed",
                              target_shape="aoe")
     for target_id in targets:
@@ -1594,7 +2348,7 @@ def luna_exposed_fast(battle, actor):
         if len(target.exposed_stacks) < engine.LUNA_EXPOSED_MAX_STACKS:
             before_stacks = len(target.exposed_stacks)
             mark_instance_id = f"evt_{battle.sequence + 1:05d}"
-            mark_instance_id = battle._emit(
+            mark_instance_id = _emit_native(battle,
                 "status.applied", "luna.exposed", typed_unit.spec.unit_id, target_id,
                 ["domain.status", "effect.mark", "target.enemy"],
                 amount={"mark": "exposed", "stack": before_stacks + 1,
@@ -1606,7 +2360,7 @@ def luna_exposed_fast(battle, actor):
                 duration={"value": engine.LUNA_EXPOSED_DURATION, "unit": "target_turns",
                           "tick_at": "turn_start", "remaining": engine.LUNA_EXPOSED_DURATION},
                 effect_instance_id=mark_instance_id)
-            vulnerability_instance_id = battle.apply_vulnerability(
+            vulnerability_instance_id = _dispatch_extra_apply_vulnerability(battle,
                 target_id, engine.LUNA_EXPOSED_VULNERABILITY_PERCENT, engine.LUNA_EXPOSED_DURATION, typed_unit.spec.unit_id,
                 caused_by=[mark_instance_id], mechanic_id="luna.exposed_vulnerability")
             target.exposed_stacks.append(_new_effect("ExposedStackState",
@@ -1621,7 +2375,7 @@ def luna_exposed_fast(battle, actor):
                 before_vulnerability_duration = vulnerability_effect.remaining_turns
                 stack.remaining_turns = engine.LUNA_EXPOSED_DURATION
                 vulnerability_effect.remaining_turns = engine.LUNA_EXPOSED_DURATION
-                battle._emit("status.refreshed", "luna.exposed", typed_unit.spec.unit_id,
+                _emit_native(battle, "status.refreshed", "luna.exposed", typed_unit.spec.unit_id,
                            target_id, ["domain.status", "effect.mark"],
                            amount={"mark": "exposed", "remaining": engine.LUNA_EXPOSED_DURATION,
                                    "unit": "target_turns"},
@@ -1631,7 +2385,7 @@ def luna_exposed_fast(battle, actor):
                            duration={"value": engine.LUNA_EXPOSED_DURATION, "unit": "target_turns",
                                      "tick_at": "turn_start", "remaining": engine.LUNA_EXPOSED_DURATION},
                            effect_instance_id=stack.mark_instance_id)
-                battle._emit("status.refreshed", "status.vulnerability",
+                _emit_native(battle, "status.refreshed", "status.vulnerability",
                            typed_unit.spec.unit_id, target_id,
                            ["domain.status", "effect.debuff"],
                            amount={"vulnerability_percent": vulnerability_effect.percent,
@@ -1644,7 +2398,7 @@ def luna_exposed_fast(battle, actor):
                            duration={"value": engine.LUNA_EXPOSED_DURATION, "unit": "target_turns",
                                      "tick_at": "turn_start", "remaining": engine.LUNA_EXPOSED_DURATION},
                            effect_instance_id=stack.vulnerability_instance_id)
-    battle._change_energy(typed_unit, 20, "luna.exposed")
+    _dispatch_change_energy(battle, typed_unit, 20, "luna.exposed")
 
 
 def consume_basic_buff_fast(battle, actor):
@@ -1657,7 +2411,7 @@ def consume_basic_buff_fast(battle, actor):
         sources = list(typed_unit.basic_amplification_sources)
         typed_unit.next_basic_amplification_percent = 0
         typed_unit.basic_amplification_sources.clear()
-        battle._emit("status.removed", "system.basic_amplification", typed_unit.spec.unit_id,
+        _emit_native(battle, "status.removed", "system.basic_amplification", typed_unit.spec.unit_id,
                    typed_unit.spec.unit_id, ["domain.status", "effect.buff", "effect.amplification"],
                    amount={"reason": "next_basic_attack_used"},
                    state_change={"field": "next_basic_amplification_percent", "before": before,
@@ -1674,17 +2428,17 @@ def enhance_fast(battle, actor):
         raise ValueError("Soul can have at most five Enhance stacks")
     if battle.skill_points < 1:
         raise ValueError("Not enough Skill Points")
-    action_id = battle._emit("action.resolved", "soul.enhance", typed_unit.spec.unit_id,
+    action_id = _emit_native(battle, "action.resolved", "soul.enhance", typed_unit.spec.unit_id,
                             typed_unit.spec.unit_id, ["domain.resource", "effect.buff", "trigger.action"],
                             amount={"outcome": "applied"})
-    battle._change_sp(-1, "soul.enhance", typed_unit.spec.unit_id)
+    _dispatch_change_sp(battle, -1, "soul.enhance", typed_unit.spec.unit_id)
     typed_unit.enhance_stacks += 1
-    battle._emit("resource.changed", "soul.enhance", typed_unit.spec.unit_id,
+    _emit_native(battle, "resource.changed", "soul.enhance", typed_unit.spec.unit_id,
                typed_unit.spec.unit_id, ["domain.resource", "effect.buff"],
                amount={"resource": "enhance_stacks", "gained": 1},
                state_change={"enhance_stacks": typed_unit.enhance_stacks},
                caused_by=[action_id])
-    battle._change_energy(typed_unit, 20, "soul.enhance", caused_by=[action_id])
+    _dispatch_change_energy(battle, typed_unit, 20, "soul.enhance", caused_by=[action_id])
 
 
 def sponsor_fast(battle, actor, target_id):
@@ -1697,14 +2451,14 @@ def sponsor_fast(battle, actor, target_id):
     target = battle.units[target_id]
     if target.spec.side != typed_unit.spec.side or not target.alive or target is typed_unit:
         raise ValueError("Sponsor must target another living ally")
-    battle._change_sp(-1, "dawn.sponsor", typed_unit.spec.unit_id)
-    action_id = battle._emit("action.resolved", "dawn.sponsor", typed_unit.spec.unit_id,
+    _dispatch_change_sp(battle, -1, "dawn.sponsor", typed_unit.spec.unit_id)
+    action_id = _emit_native(battle, "action.resolved", "dawn.sponsor", typed_unit.spec.unit_id,
                            target_id, ["domain.status", "effect.buff", "trigger.action"],
                            amount={"outcome": "applied"})
-    battle.apply_basic_amplification(target_id, engine.CHARACTER_TUNING["dawn"]["sponsor"], typed_unit.spec.unit_id,
+    _dispatch_extra_apply_basic_amplification(battle, target_id, engine.CHARACTER_TUNING["dawn"]["sponsor"], typed_unit.spec.unit_id,
                                    mechanic_id="dawn.sponsor", caused_by=[action_id])
-    battle._change_energy(typed_unit, engine.CHARACTER_TUNING["dawn"]["sponsor_energy"], "dawn.sponsor")
-    battle._change_sp(1, "dawn.sponsor", typed_unit.spec.unit_id)
+    _dispatch_change_energy(battle, typed_unit, engine.CHARACTER_TUNING["dawn"]["sponsor_energy"], "dawn.sponsor")
+    _dispatch_change_sp(battle, 1, "dawn.sponsor", typed_unit.spec.unit_id)
 
 
 def tidal_wave_fast(battle, actor, target_id):
@@ -1717,21 +2471,21 @@ def tidal_wave_fast(battle, actor, target_id):
     tuning = engine.CHARACTER_TUNING["angel"]
     mode = typed_unit.tidal_wave_mode
     if mode == 0:
-        targets, shape, multiplier = battle._living_ids("enemy"), "aoe", tuning["tidal_aoe_quarters"]
+        targets, shape, multiplier = _dispatch_living_ids(battle, "enemy"), "aoe", tuning["tidal_aoe_quarters"]
     elif mode == 1:
-        targets, shape, multiplier = battle._blast_targets(target_id), "blast", tuning["tidal_blast_quarters"]
+        targets, shape, multiplier = _dispatch_extra__blast_targets(battle, target_id), "blast", tuning["tidal_blast_quarters"]
     else:
-        targets, shape, multiplier = battle._selected_targets(typed_unit, "enemy", target_id), "single", tuning["tidal_single_quarters"]
+        targets, shape, multiplier = _dispatch_extra__selected_targets(battle, typed_unit, "enemy", target_id), "single", tuning["tidal_single_quarters"]
     if not targets:
         raise ValueError("Tidal Wave requires a living enemy")
-    battle._change_sp(-1, "angel.tidal_wave", typed_unit.spec.unit_id)
-    battle._attack(typed_unit, targets, "magical", multiplier, mechanic_id="angel.tidal_wave",
+    _dispatch_change_sp(battle, -1, "angel.tidal_wave", typed_unit.spec.unit_id)
+    _dispatch_attack(battle, typed_unit, targets, "magical", multiplier, mechanic_id="angel.tidal_wave",
                  distribution="full", target_shape=shape)
     typed_unit.tidal_wave_mode = (mode + 1) % 3
-    battle._emit("status.changed", "angel.tidal_wave.mode", typed_unit.spec.unit_id, typed_unit.spec.unit_id,
+    _emit_native(battle, "status.changed", "angel.tidal_wave.mode", typed_unit.spec.unit_id, typed_unit.spec.unit_id,
                ["domain.status"], state_change={"field": "tidal_wave_mode",
                                                "before": mode + 1, "after": typed_unit.tidal_wave_mode + 1})
-    battle._change_energy(typed_unit, 20, "angel.tidal_wave")
+    _dispatch_change_energy(battle, typed_unit, 20, "angel.tidal_wave")
 
 
 def radiant_glow_fast(battle, actor):
@@ -1739,7 +2493,7 @@ def radiant_glow_fast(battle, actor):
     if not isinstance(actor, FastUnitState):
         raise TypeError("Expected FastUnitState")
     typed_unit = <FastUnitState>actor
-    targets = battle._living_ids("enemy")
+    targets = _dispatch_living_ids(battle, "enemy")
     if not targets:
         raise ValueError("Radiant Glow requires a living enemy")
     tuning = engine.CHARACTER_TUNING["aurora"]
@@ -1747,16 +2501,16 @@ def radiant_glow_fast(battle, actor):
     if typed_unit.cosmic_veil_stacks:
         before = typed_unit.cosmic_veil_stacks
         typed_unit.cosmic_veil_stacks -= 1
-        battle._emit("resource.changed", "aurora.cosmic_veil", uid, uid,
+        _emit_native(battle, "resource.changed", "aurora.cosmic_veil", uid, uid,
                    ["domain.resource", "action.skill"],
                    amount={"resource": "cosmic_veil_stacks", "spent": 1},
                    state_change={"field": "cosmic_veil_stacks", "before": before,
                                  "after": typed_unit.cosmic_veil_stacks})
     elif battle.skill_points >= 1:
-        battle._change_sp(-1, "aurora.radiant_glow", uid)
+        _dispatch_change_sp(battle, -1, "aurora.radiant_glow", uid)
     else:
         raise ValueError("Radiant Glow requires a Skill Point or Cosmic Veil")
-    action = battle._emit("action.resolved", "aurora.radiant_glow", uid, None,
+    action = _emit_native(battle, "action.resolved", "aurora.radiant_glow", uid, None,
                         ["trigger.action", "action.skill", "effect.dot", "target.aoe"],
                         amount={"outcome": "applied"})
     for target_id in targets:
@@ -1764,7 +2518,7 @@ def radiant_glow_fast(battle, actor):
         previous = target.radiant_glow.get(uid)
         before = previous["stacks"] if previous else 0
         stacks = min(tuning["glow_max"], before + 1)
-        instance = battle._emit("status.refreshed" if previous else "status.applied",
+        instance = _emit_native(battle, "status.refreshed" if previous else "status.applied",
                               "aurora.radiant_glow", uid, target_id,
                               ["domain.status", "effect.dot", "target.enemy"],
                               amount={"stacks": stacks, "percent_per_stack": tuning["glow_percent"]},
@@ -1774,7 +2528,7 @@ def radiant_glow_fast(battle, actor):
                               caused_by=[action])
         target.radiant_glow[uid] = {"stacks": stacks, "remaining_turns": tuning["glow_turns"],
                                     "instance_id": instance}
-    battle._change_energy(typed_unit, 20, "aurora.radiant_glow")
+    _dispatch_change_energy(battle, typed_unit, 20, "aurora.radiant_glow")
 
 
 def transfer_radiant_glow_fast(battle, target):
@@ -1800,7 +2554,7 @@ def transfer_radiant_glow_fast(battle, target):
         stacks = min(engine.CHARACTER_TUNING["aurora"]["glow_max"],
                      transferred + (existing["stacks"] if existing else 0))
         remaining = max(glow["remaining_turns"], existing["remaining_turns"] if existing else 0)
-        instance = battle._emit("status.transferred", "aurora.radiant_glow", source_id, next_id,
+        instance = _emit_native(battle, "status.transferred", "aurora.radiant_glow", source_id, next_id,
                               ["domain.status", "effect.dot", "trigger.reaction"],
                               amount={"from": typed_unit.spec.unit_id, "transferred_stacks": transferred,
                                       "stacks": stacks, "remaining_turns": remaining},
@@ -1816,10 +2570,10 @@ def prismatic_field_fast(battle, actor):
     typed_unit = <FastUnitState>actor
     tuning = engine.CHARACTER_TUNING["aurora"]
     uid = typed_unit.spec.unit_id
-    battle._change_energy(typed_unit, -typed_unit.spec.ultimate_cost, "aurora.prismatic_field")
+    _dispatch_change_energy(battle, typed_unit, -typed_unit.spec.ultimate_cost, "aurora.prismatic_field")
     before = typed_unit.cosmic_veil_stacks
     typed_unit.cosmic_veil_stacks = tuning["veil_stacks"]
-    battle._emit("resource.changed", "aurora.cosmic_veil", uid, uid, ["domain.resource"],
+    _emit_native(battle, "resource.changed", "aurora.cosmic_veil", uid, uid, ["domain.resource"],
                amount={"resource": "cosmic_veil_stacks"},
                state_change={"field": "cosmic_veil_stacks", "before": before,
                              "after": typed_unit.cosmic_veil_stacks})
@@ -1827,15 +2581,15 @@ def prismatic_field_fast(battle, actor):
     typed_unit.prismatic_field_applied_turn = battle.turn_counter if battle.active_actor_id == uid else -1
     for ally_id in battle.formation[typed_unit.spec.side]:
         battle.units[ally_id].field_attack_bonuses[uid] = tuning["field_attack"]
-    action = battle._emit("action.resolved", "aurora.prismatic_field", uid, None,
+    action = _emit_native(battle, "action.resolved", "aurora.prismatic_field", uid, None,
                         ["trigger.action", "action.ultimate"], amount={"outcome": "applied"})
-    event = battle._emit("status.applied", "aurora.prismatic_field", uid, uid,
+    event = _emit_native(battle, "status.applied", "aurora.prismatic_field", uid, uid,
                        ["domain.status", "action.ultimate", "effect.buff", "effect.attack_boost", "target.team"],
                        amount={"attack_percent": tuning["field_attack"]},
                        duration={"value": tuning["field_turns"], "unit": "source_turns",
                                  "tick_at": "turn_end", "remaining": tuning["field_turns"]},
                        caused_by=[action])
-    battle._aurora_advance(typed_unit, event, "ultimate")
+    _dispatch_extra__aurora_advance(battle, typed_unit, event, "ultimate")
 
 
 def aurora_advance_fast(battle, actor, cause, reason):
@@ -1849,13 +2603,13 @@ def aurora_advance_fast(battle, actor, cause, reason):
     before = typed_unit.action_progress
     typed_unit.action_progress += Fraction(percent, 100)
     uid = typed_unit.spec.unit_id
-    battle._emit("turn.progress_changed", "aurora.prismatic_field", uid, uid,
+    _emit_native(battle, "turn.progress_changed", "aurora.prismatic_field", uid, uid,
                ["domain.turn_order", "effect.action_advance", "target.self"],
                amount={"action_advance_percent": percent, "reason": reason},
                state_change={"field": "action_progress", "before": str(before),
                              "after": str(typed_unit.action_progress)}, caused_by=[cause])
     if before < 1 <= typed_unit.action_progress:
-        battle._emit("turn.ready", "aurora.prismatic_field", uid, uid,
+        _emit_native(battle, "turn.ready", "aurora.prismatic_field", uid, uid,
                    ["domain.turn_order", "trigger.action_advance"],
                    amount={"action_progress": str(typed_unit.action_progress)}, caused_by=[cause])
 
@@ -1870,7 +2624,7 @@ def trigger_prismatic_field_fast(battle, attacker, cause):
     for uid in battle.formation[typed_unit.spec.side]:
         source = battle.units[uid]
         if uid != typed_unit.spec.unit_id and source.alive and source.prismatic_field_turns:
-            battle._aurora_advance(source, cause, "ally_attack")
+            _dispatch_extra__aurora_advance(battle, source, cause, "ally_attack")
 
 
 def monsoon_spring_fast(battle, actor):
@@ -1878,21 +2632,21 @@ def monsoon_spring_fast(battle, actor):
     if not isinstance(actor, FastUnitState):
         raise TypeError("Expected FastUnitState")
     typed_unit = <FastUnitState>actor
-    targets = [uid for uid in battle._living_ids("ally") if uid != typed_unit.spec.unit_id]
+    targets = [uid for uid in _dispatch_living_ids(battle, "ally") if uid != typed_unit.spec.unit_id]
     tuning = engine.CHARACTER_TUNING["angel"]
-    battle._change_energy(typed_unit, -typed_unit.spec.ultimate_cost, "angel.monsoon_spring")
+    _dispatch_change_energy(battle, typed_unit, -typed_unit.spec.ultimate_cost, "angel.monsoon_spring")
     before = typed_unit._get_hp()
     drained = min(max(0, before - 1), engine.round_ratio(before * tuning["drain"], 100))
     typed_unit.current_hp -= drained
-    event = battle._emit("health.drain", "angel.monsoon_spring", typed_unit.spec.unit_id, typed_unit.spec.unit_id,
+    event = _emit_native(battle, "health.drain", "angel.monsoon_spring", typed_unit.spec.unit_id, typed_unit.spec.unit_id,
                        ["domain.health", "effect.drain", "effect.toll"],
                        amount={"applied": drained, "unit": "HP"},
                        state_change={"field": "current_hp", "before": before, "after": typed_unit._get_hp()})
     for uid in targets:
-        battle.heal_flat(uid, drained, typed_unit.spec.unit_id, "angel.monsoon_spring", caused_by=[event])
+        _dispatch_extra_heal_flat(battle, uid, drained, typed_unit.spec.unit_id, "angel.monsoon_spring", caused_by=[event])
     previous = typed_unit.empowered_hydration_turns
     typed_unit.empowered_hydration_turns = tuning["hydration_turns"]
-    battle._emit("status.applied", "angel.hydration.empowered", typed_unit.spec.unit_id, typed_unit.spec.unit_id,
+    _emit_native(battle, "status.applied", "angel.hydration.empowered", typed_unit.spec.unit_id, typed_unit.spec.unit_id,
                ["domain.status", "effect.buff", "effect.heal"],
                amount={"percent": tuning["empowered_hydration"], "remaining": typed_unit.empowered_hydration_turns},
                state_change={"field": "empowered_hydration_turns", "before": previous,
@@ -1904,24 +2658,24 @@ def blood_shield_fast(battle, actor):
     if not isinstance(actor, FastUnitState):
         raise TypeError("Expected FastUnitState")
     typed_unit = <FastUnitState>actor
-    if battle.skill_points < 1 or not battle._can_blood_shield(typed_unit):
+    if battle.skill_points < 1 or not _dispatch_extra__can_blood_shield(battle, typed_unit):
         raise ValueError("Blood Shield requires 1 SP and enough HP to survive Drain")
     cost = engine.round_ratio(typed_unit.spec.stats.hp, 5)
-    activation = battle._emit("action.resolved", "logan.blood_shield", typed_unit.spec.unit_id,
+    activation = _emit_native(battle, "action.resolved", "logan.blood_shield", typed_unit.spec.unit_id,
                             None, ["trigger.action", "target.allies", "effect.shield"],
                             amount={"outcome": "activated", "hp_cost": cost})
-    battle._change_sp(-1, "logan.blood_shield", typed_unit.spec.unit_id)
+    _dispatch_change_sp(battle, -1, "logan.blood_shield", typed_unit.spec.unit_id)
     before = typed_unit._get_hp()
     typed_unit.current_hp -= cost
-    drain = battle._emit("health.drain", "logan.blood_shield", typed_unit.spec.unit_id,
+    drain = _emit_native(battle, "health.drain", "logan.blood_shield", typed_unit.spec.unit_id,
                        typed_unit.spec.unit_id, ["domain.health", "effect.toll", "effect.drain"],
                        amount={"percent": 20, "maximum_hp": typed_unit.spec.stats.hp,
                                "paid": cost, "unit": "HP"},
                        state_change={"field": "current_hp", "before": before,
                                      "after": typed_unit._get_hp()}, caused_by=[activation])
     if "logan.blood_shield.protection" not in typed_unit.spec.disabled_mechanics:
-        for uid in battle._living_ids("ally"):
-            battle.grant_shield(uid, cost, typed_unit.spec.unit_id, caused_by=[drain])
+        for uid in _dispatch_living_ids(battle, "ally"):
+            _dispatch_extra_grant_shield(battle, uid, cost, typed_unit.spec.unit_id, caused_by=[drain])
 
 
 def ultimate_fast(battle, actor, target_id):
@@ -1934,25 +2688,25 @@ def ultimate_fast(battle, actor, target_id):
     if typed_unit._get_energy() < typed_unit.spec.ultimate_cost:
         raise ValueError("Not enough Ultimate energy")
     if typed_unit.spec.character == "shade":
-        battle._change_energy(typed_unit, -typed_unit.spec.ultimate_cost, "shade.desolated_prison")
+        _dispatch_change_energy(battle, typed_unit, -typed_unit.spec.ultimate_cost, "shade.desolated_prison")
         typed_unit.desolated_prison_turns = engine.CHARACTER_TUNING["shade"]["desolated_prison_turns"]
         typed_unit.desolated_prison_applied_turn = battle.turn_counter if battle.active_actor_id == typed_unit.spec.unit_id else -1
-        battle._emit("status.applied", "shade.desolated_prison", typed_unit.spec.unit_id, typed_unit.spec.unit_id,
+        _emit_native(battle, "status.applied", "shade.desolated_prison", typed_unit.spec.unit_id, typed_unit.spec.unit_id,
                    ["domain.status", "effect.buff", "action.ultimate"],
                    amount={"turns": typed_unit.desolated_prison_turns},
                    duration={"value": typed_unit.desolated_prison_turns, "unit": "target_turns",
                              "tick_at": "turn_end", "remaining": typed_unit.desolated_prison_turns})
     elif typed_unit.spec.character == "soul" and typed_unit._get_energy() >= typed_unit.spec.ultimate_cost:
-        targets = battle._living_ids("enemy")
+        targets = _dispatch_living_ids(battle, "enemy")
         if not targets:
             raise ValueError("Lethal Slash requires at least one living enemy")
-        battle._change_energy(typed_unit, -typed_unit.spec.ultimate_cost, "soul.lethal_slash")
-        action_id = battle._attack(typed_unit, targets, "true", engine.CHARACTER_TUNING["soul"]["ultimate_quarters"],
+        _dispatch_change_energy(battle, typed_unit, -typed_unit.spec.ultimate_cost, "soul.lethal_slash")
+        action_id = _dispatch_attack(battle, typed_unit, targets, "true", engine.CHARACTER_TUNING["soul"]["ultimate_quarters"],
                      mechanic_id="soul.lethal_slash", distribution="full",
                      trigger_follow_up=False, target_shape="aoe")
         before = typed_unit.follow_up_charges
         typed_unit.follow_up_charges = 5
-        battle._emit("resource.changed", "soul.lethal_slash", typed_unit.spec.unit_id,
+        _emit_native(battle, "resource.changed", "soul.lethal_slash", typed_unit.spec.unit_id,
                    typed_unit.spec.unit_id, ["domain.resource", "trigger.reaction"],
                    amount={"resource": "follow_up_charges", "set_to": 5},
                    state_change={"field": "follow_up_charges", "before": before, "after": 5},
@@ -1961,9 +2715,9 @@ def ultimate_fast(battle, actor, target_id):
         if (target_id is None or target_id == typed_unit.spec.unit_id or target_id not in battle.units
                 or battle.units[target_id].spec.side != typed_unit.spec.side or not battle.units[target_id].alive):
             raise ValueError("Investment requires another living ally target")
-        battle._change_energy(typed_unit, -typed_unit.spec.ultimate_cost, "dawn.investment_ultimate")
+        _dispatch_change_energy(battle, typed_unit, -typed_unit.spec.ultimate_cost, "dawn.investment_ultimate")
         if "dawn.investment_ultimate" in typed_unit.spec.disabled_mechanics:
-            battle._emit("action.resolved", "dawn.investment_ultimate",
+            _emit_native(battle, "action.resolved", "dawn.investment_ultimate",
                        typed_unit.spec.unit_id, target_id, ["trigger.action"],
                        amount={"outcome": "benchmark_suppressed"})
             return
@@ -1971,7 +2725,7 @@ def ultimate_fast(battle, actor, target_id):
         restore = "dawn.investment_ultimate.sp" not in typed_unit.spec.disabled_mechanics
         energy = advance and "dawn.investment_ultimate.energy" not in typed_unit.spec.disabled_mechanics
         target = battle.units[target_id]
-        action_id = battle._emit("action.resolved", "dawn.investment_ultimate",
+        action_id = _emit_native(battle, "action.resolved", "dawn.investment_ultimate",
                                typed_unit.spec.unit_id, target_id,
                                ["trigger.action", "effect.action_advance", "effect.buff"],
                                amount={"outcome": "applied", "action_advance_percent": 100 if advance else 0,
@@ -1980,7 +2734,7 @@ def ultimate_fast(battle, actor, target_id):
         if advance:
             before = target.action_progress
             target.action_progress += 1
-            battle._emit("turn.progress_changed", "dawn.investment_ultimate", typed_unit.spec.unit_id,
+            _emit_native(battle, "turn.progress_changed", "dawn.investment_ultimate", typed_unit.spec.unit_id,
                        target_id, ["domain.turn_order", "effect.action_advance", "target.ally"],
                        amount={"action_advance_percent": 100},
                        state_change={"field": "action_progress",
@@ -1988,26 +2742,26 @@ def ultimate_fast(battle, actor, target_id):
                                      "after": f"{target.action_progress.numerator}/{target.action_progress.denominator}"},
                        caused_by=[action_id])
             if before < 1 <= target.action_progress:
-                battle._emit("turn.ready", "dawn.investment_ultimate", target_id,
+                _emit_native(battle, "turn.ready", "dawn.investment_ultimate", target_id,
                            target_id, ["domain.turn_order", "trigger.action_advance"],
                            amount={"action_progress": f"{target.action_progress.numerator}/{target.action_progress.denominator}"},
                            caused_by=[action_id])
         if energy:
-            battle._change_energy(target, engine.CHARACTER_TUNING["dawn"]["investment_energy"], "dawn.investment_ultimate.energy",
+            _dispatch_change_energy(battle, target, engine.CHARACTER_TUNING["dawn"]["investment_energy"], "dawn.investment_ultimate.energy",
                                 typed_unit.spec.unit_id, caused_by=[action_id])
         if restore:
-            battle._change_sp(engine.CHARACTER_TUNING["dawn"]["investment_sp"], "dawn.investment_ultimate", typed_unit.spec.unit_id)
+            _dispatch_change_sp(battle, engine.CHARACTER_TUNING["dawn"]["investment_sp"], "dawn.investment_ultimate", typed_unit.spec.unit_id)
     elif typed_unit.spec.character == "dylan":
-        targets = battle._living_ids("enemy")
+        targets = _dispatch_living_ids(battle, "enemy")
         if not targets:
             raise ValueError("Ambush requires at least one living enemy")
-        battle._change_energy(typed_unit, -typed_unit.spec.ultimate_cost, "dylan.ambush")
-        action_id = battle._attack(typed_unit, targets, "physical", engine.CHARACTER_TUNING["dylan"]["ultimate_quarters"],
+        _dispatch_change_energy(battle, typed_unit, -typed_unit.spec.ultimate_cost, "dylan.ambush")
+        action_id = _dispatch_attack(battle, typed_unit, targets, "physical", engine.CHARACTER_TUNING["dylan"]["ultimate_quarters"],
                                  mechanic_id="dylan.ambush", distribution="full",
                                  target_shape="aoe")
         before = typed_unit.action_progress
         typed_unit.action_progress += 1
-        battle._emit("turn.progress_changed", "dylan.ambush", typed_unit.spec.unit_id,
+        _emit_native(battle, "turn.progress_changed", "dylan.ambush", typed_unit.spec.unit_id,
                    typed_unit.spec.unit_id,
                    ["domain.turn_order", "effect.action_advance", "target.self"],
                    amount={"action_advance_percent": 100},
@@ -2016,55 +2770,55 @@ def ultimate_fast(battle, actor, target_id):
                                  "after": f"{typed_unit.action_progress.numerator}/{typed_unit.action_progress.denominator}"},
                    caused_by=[action_id])
         if before < 1 <= typed_unit.action_progress:
-            battle._emit("turn.ready", "dylan.ambush", typed_unit.spec.unit_id,
+            _emit_native(battle, "turn.ready", "dylan.ambush", typed_unit.spec.unit_id,
                        typed_unit.spec.unit_id,
                        ["domain.turn_order", "trigger.action_advance"],
                        amount={"action_progress": f"{typed_unit.action_progress.numerator}/{typed_unit.action_progress.denominator}"},
                        caused_by=[action_id])
     elif typed_unit.spec.character == "aurora":
-        battle._prismatic_field(typed_unit)
+        _dispatch_extra__prismatic_field(battle, typed_unit)
     elif typed_unit.spec.character == "angel":
-        battle._monsoon_spring(typed_unit)
+        _dispatch_extra__monsoon_spring(battle, typed_unit)
     elif typed_unit.spec.character == "lily":
-        targets = battle._living_ids("enemy")
+        targets = _dispatch_living_ids(battle, "enemy")
         if not targets:
             raise ValueError("Primordial Energy requires a living enemy")
-        battle._change_energy(typed_unit, -typed_unit.spec.ultimate_cost, "lily.primordial_energy")
-        action = battle._attack(typed_unit, targets, "magical", engine.CHARACTER_TUNING["lily"]["ultimate_quarters"], mechanic_id="lily.primordial_energy",
+        _dispatch_change_energy(battle, typed_unit, -typed_unit.spec.ultimate_cost, "lily.primordial_energy")
+        action = _dispatch_attack(battle, typed_unit, targets, "magical", engine.CHARACTER_TUNING["lily"]["ultimate_quarters"], mechanic_id="lily.primordial_energy",
                               distribution="full", target_shape="aoe")
-        battle._lily_amplify(typed_unit, action)
+        _dispatch_extra__lily_amplify(battle, typed_unit, action)
     elif typed_unit.spec.character == "tsunade":
-        targets = battle._living_ids("enemy")
+        targets = _dispatch_living_ids(battle, "enemy")
         if not targets:
             raise ValueError("Thrash requires at least one living enemy")
-        battle._change_energy(typed_unit, -typed_unit.spec.ultimate_cost, "tsunade.thrash")
-        attack = battle._attack(typed_unit, targets, "physical", engine.CHARACTER_TUNING["tsunade"]["ultimate_quarters"], mechanic_id="tsunade.thrash",
+        _dispatch_change_energy(battle, typed_unit, -typed_unit.spec.ultimate_cost, "tsunade.thrash")
+        attack = _dispatch_attack(battle, typed_unit, targets, "physical", engine.CHARACTER_TUNING["tsunade"]["ultimate_quarters"], mechanic_id="tsunade.thrash",
                               distribution="full", target_shape="aoe")
-        success, event = battle._tsunade_roll(typed_unit, "tsunade.thrash.attack_boost", engine.CHARACTER_TUNING["tsunade"]["boost_chance"],
+        success, event = _dispatch_extra__tsunade_roll(battle, typed_unit, "tsunade.thrash.attack_boost", engine.CHARACTER_TUNING["tsunade"]["boost_chance"],
                                              typed_unit.spec.unit_id)
         if success and typed_unit.alive:
-            battle._tsunade_boost(typed_unit, event)
+            _dispatch_extra__tsunade_boost(battle, typed_unit, event)
     elif typed_unit.spec.character == "logan":
-        targets = battle._living_ids("enemy")
+        targets = _dispatch_living_ids(battle, "enemy")
         if not targets:
             raise ValueError("Blood Thirst requires at least one living enemy")
-        battle._change_energy(typed_unit, -typed_unit.spec.ultimate_cost, "logan.blood_thirst")
-        battle._empower_blood_pact(typed_unit)
-        action = battle._attack(typed_unit, targets, "magical", engine.CHARACTER_TUNING["logan"]["ultimate_quarters"],
+        _dispatch_change_energy(battle, typed_unit, -typed_unit.spec.ultimate_cost, "logan.blood_thirst")
+        _dispatch_extra__empower_blood_pact(battle, typed_unit)
+        action = _dispatch_attack(battle, typed_unit, targets, "magical", engine.CHARACTER_TUNING["logan"]["ultimate_quarters"],
                               mechanic_id="logan.blood_thirst", distribution="full",
                               target_shape="aoe")
         if typed_unit.alive:
             if "logan.blood_thirst.taunt" not in typed_unit.spec.disabled_mechanics:
-                for uid in battle._living_ids("enemy"):
-                    battle.apply_taunt(uid, engine.CHARACTER_TUNING["logan"]["taunt"], engine.CHARACTER_TUNING["logan"]["taunt_turns"], typed_unit.spec.unit_id, refresh=True,
+                for uid in _dispatch_living_ids(battle, "enemy"):
+                    _dispatch_extra_apply_taunt(battle, uid, engine.CHARACTER_TUNING["logan"]["taunt"], engine.CHARACTER_TUNING["logan"]["taunt_turns"], typed_unit.spec.unit_id, refresh=True,
                                      caused_by=[action])
     elif typed_unit.spec.character == "luna":
-        if not battle._living_ids("enemy"):
+        if not _dispatch_living_ids(battle, "enemy"):
             raise ValueError("Meteor Shower requires at least one living enemy")
-        battle._change_energy(typed_unit, -typed_unit.spec.ultimate_cost, "luna.meteor_shower")
+        _dispatch_change_energy(battle, typed_unit, -typed_unit.spec.ultimate_cost, "luna.meteor_shower")
         before = typed_unit.meteor_shower_charges
         typed_unit.meteor_shower_charges = 3
-        activation_id = battle._emit(
+        activation_id = _emit_native(battle,
             "action.resolved", "luna.meteor_shower", typed_unit.spec.unit_id,
             typed_unit.spec.unit_id,
             ["domain.resource", "effect.buff", "trigger.action"],
@@ -2073,7 +2827,7 @@ def ultimate_fast(battle, actor, target_id):
             state_change={"field": "meteor_shower_charges", "before": before,
                           "after": typed_unit.meteor_shower_charges})
         typed_unit.meteor_shower_instance_id = activation_id
-        battle._launch_meteor_shower_attack(typed_unit, caused_by=[activation_id])
+        _dispatch_extra__launch_meteor_shower_attack(battle, typed_unit, caused_by=[activation_id])
     else:
         raise ValueError("This unit has no implemented Ultimate")
 
@@ -2085,19 +2839,19 @@ def launch_meteor_shower_attack_fast(battle, actor, caused_by):
     typed_unit = <FastUnitState>actor
     if typed_unit.meteor_shower_charges <= 0 or not typed_unit.alive:
         return
-    targets = battle._living_ids("enemy")
+    targets = _dispatch_living_ids(battle, "enemy")
     if not targets:
         return
     before = typed_unit.meteor_shower_charges
     typed_unit.meteor_shower_charges -= 1
-    charge_event = battle._emit(
+    charge_event = _emit_native(battle,
         "resource.changed", "luna.meteor_shower", typed_unit.spec.unit_id,
         typed_unit.spec.unit_id, ["domain.resource", "trigger.reaction"],
         amount={"resource": "meteor_shower_charges", "spent": 1},
         state_change={"field": "meteor_shower_charges", "before": before,
                       "after": typed_unit.meteor_shower_charges},
         caused_by=caused_by)
-    battle._attack(typed_unit, targets, "mixed", engine.CHARACTER_TUNING["luna"]["meteor_quarters"],
+    _dispatch_attack(battle, typed_unit, targets, "mixed", engine.CHARACTER_TUNING["luna"]["meteor_quarters"],
                  mechanic_id="luna.meteor_shower", distribution="distributed",
                  target_shape="aoe", caused_by=[*caused_by, charge_event])
     if typed_unit.meteor_shower_charges == 0:
@@ -2140,7 +2894,7 @@ def attack_fast(battle, actor, target_ids, damage_type, multiplier_quarters, *, 
         typed_unit.spec.side == "ally" and
         any(target.marks.get("ricochet", 0) > 0 for target in targets)
     )
-    action_id = battle._emit("action.resolved", mechanic_id, typed_unit.spec.unit_id, None,
+    action_id = _emit_native(battle, "action.resolved", mechanic_id, typed_unit.spec.unit_id, None,
                            ["trigger.action", f"damage.{damage_type}", *context_tags],
                            amount=(None if battle.minimal_events else
                                    {"outcome": "hit", "target_ids": target_ids,
@@ -2166,7 +2920,7 @@ def attack_fast(battle, actor, target_ids, damage_type, multiplier_quarters, *, 
         if hit is not NotImplemented:
             final_damage, critical, remaining_damage, applied, knockout = hit
         else:
-            after_defense, defense_factor = battle._apply_defense(
+            after_defense, defense_factor = _dispatch_extra__apply_defense(battle,
                 typed_unit, target, amount, damage_type)
             vulnerability_percent = target.vulnerability_percent
             fortified = min(50, target.fortified_percent)
@@ -2177,8 +2931,8 @@ def attack_fast(battle, actor, target_ids, damage_type, multiplier_quarters, *, 
                 before_critical = engine.round_ratio(after_vulnerability * (100 - fortified), 100)
             else:
                 after_vulnerability, before_critical = adjusted
-            final_damage, critical = battle._critical_damage(typed_unit.spec.unit_id, before_critical)
-            remaining_damage = battle._absorb_shields(target, final_damage, action_id)
+            final_damage, critical = _dispatch_extra__critical_damage(battle, typed_unit.spec.unit_id, before_critical)
+            remaining_damage = _dispatch_extra__absorb_shields(battle, target, final_damage, action_id)
             applied = min(target.current_hp, remaining_damage)
             before = target.current_hp
             target.current_hp -= applied
@@ -2191,14 +2945,14 @@ def attack_fast(battle, actor, target_ids, damage_type, multiplier_quarters, *, 
                     knockout = "unit.removed"
             else:
                 knockout = None
-        damage_event_id = battle._emit("health.damage", mechanic_id, typed_unit.spec.unit_id, target.spec.unit_id,
+        damage_event_id = _emit_native(battle, "health.damage", mechanic_id, typed_unit.spec.unit_id, target.spec.unit_id,
                    ["domain.health", "effect.damage", f"damage.{damage_type}",
                     "metric.hp_loss", f"target.{target.spec.side}",
                     *(["effect.critical"] if critical else []), *context_tags],
                    amount=({"applied": applied, "shield_absorbed": final_damage - remaining_damage}
                            if battle.minimal_events else
                           {"calculated": amount, "critical": critical,
-                           "critical_multiplier": str(float(battle._critical_multiplier(typed_unit.spec.unit_id))) if critical else "1.0",
+                           "critical_multiplier": str(float(_dispatch_extra__critical_multiplier(battle, typed_unit.spec.unit_id))) if critical else "1.0",
                            "damage_increase_percent": damage_increase_percent,
                            "amplification_percent": amplification,
                            "damage_before_amplification": increased,
@@ -2232,50 +2986,50 @@ def attack_fast(battle, actor, target_ids, damage_type, multiplier_quarters, *, 
         if target.reflect_effects or final_damage > remaining_damage:
             reflect_hits.append((target, damage_event_id, applied, final_damage - remaining_damage))
         if knockout:
-            battle._emit(knockout, mechanic_id, typed_unit.spec.unit_id, target.spec.unit_id,
+            _emit_native(battle, knockout, mechanic_id, typed_unit.spec.unit_id, target.spec.unit_id,
                        ["domain.health", "effect.knockout"], caused_by=[action_id])
-            battle._remove_source_taunts(target)
+            _dispatch_extra__remove_source_taunts(battle, target)
         if typed_unit.spec.character == "dylan" and target.spec.side == "enemy":
-            battle._resolve_lethality(typed_unit, target, had_lethality_mark, action_id,
+            _dispatch_extra__resolve_lethality(battle, typed_unit, target, had_lethality_mark, action_id,
                                     critical=critical)
         affected.append(target.spec.unit_id)
         source_damage_applied.append((target.spec.unit_id, applied))
         if target.spec.side == "ally":
-            battle._change_energy(target, 5, "trigger.hit", typed_unit.spec.unit_id)
+            _dispatch_change_energy(battle, target, 5, "trigger.hit", typed_unit.spec.unit_id)
     for defender, hit_id, hp_lost, shield_absorbed in reflect_hits:
-        battle._on_attack_received(typed_unit, defender, hit_id, hp_lost, shield_absorbed)
-    battle._siphon(typed_unit, sum(value for _, value in source_damage_applied), action_id)
+        _dispatch_extra__on_attack_received(battle, typed_unit, defender, hit_id, hp_lost, shield_absorbed)
+    _dispatch_extra__siphon(battle, typed_unit, sum(value for _, value in source_damage_applied), action_id)
     if typed_unit.spec.character == "luna":
         for target_id in affected:
             target = battle.units[target_id]
             if target.alive and target.spec.side == "enemy":
-                battle._apply_ricochet_mark(typed_unit, target, action_id)
+                _dispatch_extra__apply_ricochet_mark(battle, typed_unit, target, action_id)
     if next_magical:
         for source in next_magical:
             if source in typed_unit.next_magical_amplification_sources:
                 typed_unit.next_magical_amplification_sources.remove(source)
-        battle._emit("status.removed", "system.next_magical_amplification",
+        _emit_native(battle, "status.removed", "system.next_magical_amplification",
                    typed_unit.spec.unit_id, typed_unit.spec.unit_id,
                    ["domain.status", "effect.buff", "effect.amplification"],
                    amount={"reason": "next_magical_attack_used"},
                    caused_by=[s["instance_id"] for s in next_magical])
     if ricochet_trigger:
-        battle._resolve_ricochet(typed_unit, source_damage_applied, damage_type, action_id,
+        _dispatch_extra__resolve_ricochet(battle, typed_unit, source_damage_applied, damage_type, action_id,
                                source_damage_events)
     if echo_percent is not None:
-        battle.apply_echo(echo_source_id or typed_unit.spec.unit_id, source_damage_events, echo_percent)
+        _dispatch_extra_apply_echo(battle, echo_source_id or typed_unit.spec.unit_id, source_damage_events, echo_percent)
     if trigger_follow_up and typed_unit.spec.side == "ally" and typed_unit.spec.character != "soul":
-        battle._trigger_soul_follow_up(affected, action_id)
-    battle._trigger_shade_desolated_prison(typed_unit, action_id)
+        _dispatch_extra__trigger_soul_follow_up(battle, affected, action_id)
+    _dispatch_extra__trigger_shade_desolated_prison(battle, typed_unit, action_id)
     if (typed_unit.spec.character == "tsunade" and mechanic_id in {
             "tsunade.basic_attack", "tsunade.body_slam", "tsunade.thrash"}):
         if any(battle.units[uid].spec.side != typed_unit.spec.side for uid in affected):
-            battle._momentum(typed_unit, 1, action_id, "attack_action")
+            _dispatch_extra__momentum(battle, typed_unit, 1, action_id, "attack_action")
     for uid in dict.fromkeys(affected):
         target = battle.units[uid]
         if target.spec.character == "tsunade" and target.spec.side != typed_unit.spec.side:
-            battle._momentum(target, 1, action_id, "attacked_by_entity", percent=10)
-    battle._trigger_prismatic_field(typed_unit, action_id)
+            _dispatch_extra__momentum(battle, target, 1, action_id, "attacked_by_entity", percent=10)
+    _dispatch_extra__trigger_prismatic_field(battle, typed_unit, action_id)
     return action_id
 
 
@@ -2287,7 +3041,7 @@ def apply_ricochet_mark_fast(battle, actor, target, caused_by):
     if target.marks.get("ricochet", 0) > 0:
         return
     instance_id = f"evt_{battle.sequence + 1:05d}"
-    instance_id = battle._emit(
+    instance_id = _emit_native(battle,
         "status.applied", "luna.ricochet", typed_unit.spec.unit_id,
         target.spec.unit_id,
         ["domain.status", "effect.mark", "target.enemy"],
@@ -2312,7 +3066,7 @@ def resolve_ricochet_fast(battle, actor, source_damage, damage_type, caused_by, 
               if battle.units[uid].marks.get("ricochet", 0) > 0}
     for owner_id in sorted(owner for owner in owners
                            if owner is not None and owner != typed_unit.spec.unit_id):
-        battle._resolve_owned_ricochet(battle.units[owner_id], source_damage,
+        _dispatch_extra__resolve_owned_ricochet(battle, battle.units[owner_id], source_damage,
                                     damage_type, caused_by, damage_events)
 
 
@@ -2325,12 +3079,12 @@ def resolve_owned_ricochet_fast(battle, actor, source_damage, damage_type, cause
         engine.round_ratio(applied, 10) for _, applied in source_damage)
     if ricochet_amount <= 0:
         return
-    recipients = [battle.units[uid] for uid in battle._living_ids("enemy")
+    recipients = [battle.units[uid] for uid in _dispatch_living_ids(battle, "enemy")
                   if battle.units[uid].marks.get("ricochet", 0) > 0
                   and battle.units[uid].ricochet_owner_id == typed_unit.spec.unit_id]
     if not recipients:
         return
-    reaction_id = battle._emit(
+    reaction_id = _emit_native(battle,
         "action.resolved", "luna.ricochet", typed_unit.spec.unit_id, None,
         ["trigger.reaction", f"damage.{damage_type}", "target.aoe",
          "distribution.full"],
@@ -2345,7 +3099,7 @@ def resolve_owned_ricochet_fast(battle, actor, source_damage, damage_type, cause
         vulnerability_percent = target.vulnerability_percent
         final_amount = engine.round_ratio(ricochet_amount * (100 + vulnerability_percent), 100)
         final_amount = engine.round_ratio(final_amount * (100 - min(50, target.fortified_percent)), 100)
-        remaining_damage = battle._absorb_shields(target, final_amount, reaction_id)
+        remaining_damage = _dispatch_extra__absorb_shields(battle, target, final_amount, reaction_id)
         applied = min(before, remaining_damage)
         total_hp_lost += applied
         target.current_hp -= applied
@@ -2358,7 +3112,7 @@ def resolve_owned_ricochet_fast(battle, actor, source_damage, damage_type, cause
                 knockout = "unit.removed"
         else:
             knockout = None
-        battle._emit(
+        _emit_native(battle,
             "health.damage", "luna.ricochet", typed_unit.spec.unit_id,
             target.spec.unit_id,
             ["domain.health", "effect.damage", f"damage.{damage_type}",
@@ -2381,12 +3135,12 @@ def resolve_owned_ricochet_fast(battle, actor, source_damage, damage_type, cause
             caused_by=[reaction_id], damage_type=damage_type,
             target_shape="aoe", damage_distribution="full")
         if knockout:
-            battle._emit(knockout, "luna.ricochet", typed_unit.spec.unit_id,
+            _emit_native(battle, knockout, "luna.ricochet", typed_unit.spec.unit_id,
                        target.spec.unit_id,
                        ["domain.health", "effect.knockout"],
                        caused_by=[reaction_id])
-            battle._remove_source_taunts(target)
-    battle._siphon(typed_unit, total_hp_lost, reaction_id)
+            _dispatch_extra__remove_source_taunts(battle, target)
+    _dispatch_extra__siphon(battle, typed_unit, total_hp_lost, reaction_id)
 
 
 def resolve_reflect_fast(battle, attacker, defender, damage_event_id, absorbed):
@@ -2402,15 +3156,15 @@ def resolve_reflect_fast(battle, attacker, defender, damage_event_id, absorbed):
         amount = engine.round_ratio(absorbed * effect.percent, 100)
         if not amount:
             continue
-        reaction = battle._emit(
+        reaction = _emit_native(battle,
             "action.resolved", "mechanic.reflect", defender.spec.unit_id, typed_unit.spec.unit_id,
             ["trigger.reaction", "effect.reflect", "damage.true"],
             amount={"source_damage": absorbed, "reflect_percent": effect.percent,
                     "requested": amount, "grant_source_id": effect.source_id},
             caused_by=[damage_event_id, effect.instance_id])
-        lost = battle._fixed_hp_damage(typed_unit, amount, defender.spec.unit_id, "mechanic.reflect",
+        lost = _dispatch_extra__fixed_hp_damage(battle, typed_unit, amount, defender.spec.unit_id, "mechanic.reflect",
                                      caused_by=[reaction], reaction=True)
-        battle._siphon(defender, lost, reaction)
+        _dispatch_extra__siphon(battle, defender, lost, reaction)
 
 
 def on_attack_received_fast(battle, attacker, defender, damage_event_id, hp_lost, shield_absorbed):
@@ -2418,7 +3172,7 @@ def on_attack_received_fast(battle, attacker, defender, damage_event_id, hp_lost
     if not isinstance(attacker, FastUnitState):
         raise TypeError("Expected FastUnitState")
     typed_unit = <FastUnitState>attacker
-    battle._resolve_reflect(typed_unit, defender, damage_event_id, hp_lost + shield_absorbed)
+    _dispatch_extra__resolve_reflect(battle, typed_unit, defender, damage_event_id, hp_lost + shield_absorbed)
 
 
 def siphon_fast(battle, actor, hp_lost, cause):
@@ -2440,7 +3194,7 @@ def siphon_fast(battle, actor, hp_lost, cause):
     before = typed_unit._get_hp()
     applied = min(requested, max(0, typed_unit.spec.stats.hp - before))
     typed_unit.current_hp += applied
-    battle._emit("health.heal", "logan.blood_pact", sources[0], typed_unit.spec.unit_id,
+    _emit_native(battle, "health.heal", "logan.blood_pact", sources[0], typed_unit.spec.unit_id,
                ["domain.health", "effect.siphon", "effect.heal", "metric.hp_restored"],
                amount={"source_hp_lost": hp_lost, "percent": percent,
                        "source_ids": sources, "requested": requested,
@@ -2457,7 +3211,7 @@ def empower_blood_pact_fast(battle, actor):
     if "logan.blood_pact" in typed_unit.spec.disabled_mechanics:
         return
     tuning = engine.CHARACTER_TUNING["logan"]
-    for uid in battle._living_ids("ally"):
+    for uid in _dispatch_living_ids(battle, "ally"):
         ally = battle.units[uid]
         source = typed_unit.spec.unit_id
         existing = ally.blood_pact_boosts.get(source)
@@ -2467,7 +3221,7 @@ def empower_blood_pact_fast(battle, actor):
             "applied_turn": battle.turn_counter if battle.active_actor_id == uid else -1,
             "instance_id": instance,
         }
-        battle._emit("status.refreshed" if existing else "status.applied",
+        _emit_native(battle, "status.refreshed" if existing else "status.applied",
                    "logan.blood_pact.empowered", source, uid,
                    ["domain.status", "effect.buff", "effect.siphon"],
                    amount={"percent": tuning["empowered_siphon"]},
@@ -2489,7 +3243,7 @@ def fixed_hp_damage_fast(battle, target, amount, source_id, mechanic_id, *, caus
     final = engine.round_ratio(after_vulnerability * (100 - fortified), 100)
     critical = False
     if mechanic_id == "status.bleed":
-        final, critical = battle._critical_damage(source_id, final)
+        final, critical = _dispatch_extra__critical_damage(battle, source_id, final)
     before = typed_unit._get_hp()
     remaining = _absorb_shields_fast(battle, typed_unit, final, (caused_by or ["system"])[0])
     applied = min(before, remaining)
@@ -2501,11 +3255,11 @@ def fixed_hp_damage_fast(battle, target, amount, source_id, mechanic_id, *, caus
             typed_unit.removed = True
     context = (["target.aoe", "distribution.distributed", "trigger.reaction"] if distributed
                else ["trigger.reaction"] if reaction else [])
-    battle._emit("health.damage", mechanic_id, source_id, typed_unit.spec.unit_id,
+    _emit_native(battle, "health.damage", mechanic_id, source_id, typed_unit.spec.unit_id,
                ["domain.health", "effect.damage", "damage.true", "metric.hp_loss",
                 f"target.{typed_unit.spec.side}", *(["effect.critical"] if critical else []), *context],
                amount={"calculated": amount, "critical": critical,
-                       "critical_multiplier": str(float(battle._critical_multiplier(source_id))) if critical else "1.0",
+                       "critical_multiplier": str(float(_dispatch_extra__critical_multiplier(battle, source_id))) if critical else "1.0",
                        "after_defense": amount, "applied": applied,
                        "final_before_hp_cap": final, "overkill": remaining - applied,
                        "shield_absorbed": final - remaining,
@@ -2515,9 +3269,9 @@ def fixed_hp_damage_fast(battle, target, amount, source_id, mechanic_id, *, caus
                target_shape="aoe" if distributed else None,
                damage_distribution="distributed" if distributed else None)
     if not typed_unit._get_hp():
-        battle._emit("unit.knocked_out" if typed_unit.downed else "unit.removed", mechanic_id,
+        _emit_native(battle, "unit.knocked_out" if typed_unit.downed else "unit.removed", mechanic_id,
                    source_id, typed_unit.spec.unit_id, ["domain.health", "effect.knockout"])
-        battle._remove_source_taunts(typed_unit)
+        _dispatch_extra__remove_source_taunts(battle, typed_unit)
     return applied
 
 
@@ -2532,13 +3286,13 @@ def momentum_fast(battle, unit, count, cause, reason, *, percent=20):
     before = typed_unit.action_progress
     advance = percent * count
     typed_unit.action_progress += Fraction(advance, 100)
-    battle._emit("turn.progress_changed", "tsunade.momentum", typed_unit.spec.unit_id,
+    _emit_native(battle, "turn.progress_changed", "tsunade.momentum", typed_unit.spec.unit_id,
                typed_unit.spec.unit_id, ["domain.turn_order", "effect.action_advance", "target.self"],
                amount={"action_advance_percent": advance, "entity_count": count, "reason": reason},
                state_change={"field": "action_progress", "before": str(before),
                              "after": str(typed_unit.action_progress)}, caused_by=[cause])
     if before < 1 <= typed_unit.action_progress:
-        battle._emit("turn.ready", "tsunade.momentum", typed_unit.spec.unit_id, typed_unit.spec.unit_id,
+        _emit_native(battle, "turn.ready", "tsunade.momentum", typed_unit.spec.unit_id, typed_unit.spec.unit_id,
                    ["domain.turn_order", "trigger.action_advance"],
                    amount={"action_progress": str(typed_unit.action_progress)}, caused_by=[cause])
 
@@ -2555,7 +3309,7 @@ def dylan_critical_boost_fast(battle, actor):
         boost.applied_turn = battle.turn_counter
     if len(typed_unit.timed_critical_boosts) >= tuning["critical_max_stacks"]:
         for boost in typed_unit.timed_critical_boosts:
-            battle._emit("status.refreshed", "dylan.basic_attack.critical_boost",
+            _emit_native(battle, "status.refreshed", "dylan.basic_attack.critical_boost",
                        typed_unit.spec.unit_id, typed_unit.spec.unit_id,
                        ["domain.status", "effect.buff", "stat.critical_chance"],
                        amount={"duration": turns}, effect_instance_id=boost.instance_id)
@@ -2563,7 +3317,7 @@ def dylan_critical_boost_fast(battle, actor):
     before = typed_unit.effective_critical_chance
     instance = f"evt_{battle.sequence + 1:05d}"
     typed_unit.timed_critical_boosts.append(_new_effect("TimedCriticalBoostState", turns, instance, battle.turn_counter))
-    battle._emit("status.applied", "dylan.basic_attack.critical_boost",
+    _emit_native(battle, "status.applied", "dylan.basic_attack.critical_boost",
                typed_unit.spec.unit_id, typed_unit.spec.unit_id,
                ["domain.status", "effect.buff", "stat.critical_chance"],
                amount={"relative_percent": tuning["critical_boost"], "maximum_stacks": tuning["critical_max_stacks"]},
@@ -2585,13 +3339,13 @@ def lily_amplify_fast(battle, actor, cause):
     typed_unit.magical_amplification_applied_turn = (
         battle.turn_counter if battle.active_actor_id == typed_unit.spec.unit_id else -1)
     typed_unit.magical_amplification_instance = instance
-    battle._emit("status.refreshed" if refreshed else "status.applied",
+    _emit_native(battle, "status.refreshed" if refreshed else "status.applied",
                "lily.primordial_energy.amplification", typed_unit.spec.unit_id, typed_unit.spec.unit_id,
                ["domain.status", "effect.buff", "effect.amplification", "damage.magical"],
                amount={"percent": 25, "damage_type": "magical"},
                duration={"value": 2, "unit": "target_turns", "tick_at": "turn_end", "remaining": 2},
                caused_by=[cause], effect_instance_id=instance)
-    for uid in battle._living_ids(typed_unit.spec.side):
+    for uid in _dispatch_living_ids(battle, typed_unit.spec.side):
         if uid == typed_unit.spec.unit_id:
             continue
         ally = battle.units[uid]
@@ -2599,7 +3353,7 @@ def lily_amplify_fast(battle, actor, cause):
                          if s["source_id"] == typed_unit.spec.unit_id), None)
         if existing:
             ally.next_magical_amplification_sources.remove(existing)
-        event = battle._emit("status.refreshed" if existing else "status.applied",
+        event = _emit_native(battle, "status.refreshed" if existing else "status.applied",
                            "lily.primordial_energy.ally_amplification",
                            typed_unit.spec.unit_id, uid,
                            ["domain.status", "effect.buff", "effect.amplification", "damage.magical"],
@@ -2623,7 +3377,7 @@ def apply_stun_fast(battle, target_id, turns, source_id, *, caused_by=None):
     if typed_unit.stunned_turns:
         raise ValueError("Refreshing or stacking an existing Stun is not standardized yet")
     typed_unit.stunned_turns = turns
-    instance_id = battle._emit("status.applied", "status.stun", source_id, target_id,
+    instance_id = _emit_native(battle, "status.applied", "status.stun", source_id, target_id,
                ["domain.status", "effect.debuff", "effect.control", "target.ally" if typed_unit.spec.side == "ally" else "target.enemy"],
                amount={"duration": turns, "unit": "target_turns"},
                state_change={"field": "stunned_turns", "before": 0, "after": turns},
@@ -2643,7 +3397,7 @@ def grant_shield_fast(battle, target_id, amount, source_id, *, caused_by=None, m
     if not amount:
         return 0
     before = sum(s.amount for s in typed_unit.shields)
-    instance = battle._emit(
+    instance = _emit_native(battle,
         "shield.granted", mechanic_id, source_id, target_id,
         ["domain.health", "effect.shield"],
         amount={"granted": amount, "unit": "HP"},
@@ -2665,7 +3419,7 @@ def apply_reflect_fast(battle, target_id, percent, turns, source_id, *, caused_b
         raise ValueError("Reflect requires a living target")
     if source_id not in battle.units:
         raise ValueError("Reflect requires a valid source")
-    instance = battle._emit(
+    instance = _emit_native(battle,
         "status.applied", "status.reflect", source_id, target_id,
         ["domain.status", "effect.buff", "effect.reflect"],
         amount={"reflect_percent": percent}, caused_by=caused_by,
@@ -2691,14 +3445,14 @@ def resolve_taunt_fast(battle, actor_id, normal_target, shape='single'):
             continue
         if source is None or source.removed:
             typed_unit.taunts.remove(taunt)
-            battle._emit("status.expired", "status.taunt", taunt.source_id, actor_id,
+            _emit_native(battle, "status.expired", "status.taunt", taunt.source_id, actor_id,
                        ["domain.status", "effect.debuff", "effect.taunt"],
                        amount={"reason": "source_unavailable"},
                        effect_instance_id=taunt.instance_id)
             continue
-        chance = battle._proc_chance(source, taunt.percent)
+        chance = _dispatch_extra__proc_chance(battle, source, taunt.percent)
         roll, success = engine.roll_percent(rng, chance)
-        battle._emit("chance.rolled", "status.taunt", taunt.source_id, actor_id,
+        _emit_native(battle, "chance.rolled", "status.taunt", taunt.source_id, actor_id,
                    ["domain.random", "domain.targeting", "effect.taunt"],
                    amount={"roll": roll, "chance_percent": chance,
                            "success": success},
@@ -2723,7 +3477,7 @@ def apply_vulnerability_fast(battle, target_id, percent, turns, source_id, *, ca
         raise ValueError("Vulnerability requires a living target")
     before = typed_unit.vulnerability_percent
     instance_id = f"evt_{battle.sequence + 1:05d}"
-    instance_id = battle._emit(
+    instance_id = _emit_native(battle,
         "status.applied", mechanic_id, source_id, target_id,
         ["domain.status", "effect.debuff",
          "target.ally" if typed_unit.spec.side == "ally" else "target.enemy"],
@@ -2762,7 +3516,7 @@ def apply_shred_fast(battle, target_id, percent, turns, source_id, *, kind='both
         tags.append("effect.physical_shred")
     if kind in {"both", "magical"}:
         tags.append("effect.magical_shred")
-    battle._emit("status.applied", mechanic_id, source_id, target_id, tags,
+    _emit_native(battle, "status.applied", mechanic_id, source_id, target_id, tags,
                amount={"shred_kind": kind, "shred_percent": percent},
                state_change={"field": "defenses", "before": list(before), "after": list(after)},
                duration={"value": turns, "unit": "target_turns",
@@ -2780,7 +3534,7 @@ def apply_attack_boost_fast(battle, target_id, percent, source_id, *, maximum_st
         raise ValueError("Attack Boost requires a living target and positive values")
     before = typed_unit.attack_boost_percent
     typed_unit.attack_boost_percent = min(percent * maximum_stacks, before + percent)
-    battle._emit("status.applied", "status.attack_boost", source_id, target_id,
+    _emit_native(battle, "status.applied", "status.attack_boost", source_id, target_id,
                ["domain.status", "effect.buff", "effect.attack_boost"],
                amount={"percent": percent, "total_percent": typed_unit.attack_boost_percent,
                        "permanent": True, "maximum_stacks": maximum_stacks},
@@ -2797,7 +3551,7 @@ def apply_bleed_fast(battle, target_id, source_id, *, maximum_stacks=10):
     if not typed_unit.alive or len(typed_unit.bleed_stacks) >= maximum_stacks:
         return False
     before = len(typed_unit.bleed_stacks)
-    instance = battle._emit("status.applied", "status.bleed", source_id, target_id,
+    instance = _emit_native(battle, "status.applied", "status.bleed", source_id, target_id,
                           ["domain.status", "effect.dot"],
                           amount={"percent": 2, "stacks": before + 1},
                           state_change={"field": "bleed_stacks", "before": before, "after": before + 1})
@@ -2848,10 +3602,10 @@ def apply_echo_fast(battle, source_id, damage_event_ids, percent):
         raise ValueError("Echo requires all opposing targets from the attack")
     total_lost = sum(hit["amount"]["applied"] for hit in hits)
     total_echo = engine.round_ratio(total_lost * percent, 100)
-    recipients = [battle.units[uid] for uid in battle._living_ids(opposing_side)]
+    recipients = [battle.units[uid] for uid in _dispatch_living_ids(battle, opposing_side)]
     if not recipients or total_echo == 0:
         return
-    echo_id = battle._emit(
+    echo_id = _emit_native(battle,
         "action.resolved", "mechanic.echo", source_id, None,
         ["trigger.reaction", "damage.true", "target.aoe", "distribution.distributed"],
         amount={"outcome": "triggered", "echo_percent": percent,
@@ -2862,12 +3616,12 @@ def apply_echo_fast(battle, source_id, damage_event_ids, percent):
     echo_lost = 0
     for index, target in enumerate(recipients):
         share = base + (index < remainder)
-        echo_lost += battle._fixed_hp_damage(
+        echo_lost += _dispatch_extra__fixed_hp_damage(battle,
             target, share, source_id, "mechanic.echo", caused_by=[echo_id],
             distributed=True,
             amount_extra={"echo_percent": percent, "source_hp_lost": total_lost,
                           "echo_pool": total_echo})
-    battle._siphon(typed_unit, echo_lost, echo_id)
+    _dispatch_extra__siphon(battle, typed_unit, echo_lost, echo_id)
 
 
 def apply_recoil_fast(battle, target_id, percent, source_id, *, caused_by=None):
@@ -2878,7 +3632,7 @@ def apply_recoil_fast(battle, target_id, percent, source_id, *, caused_by=None):
         raise ValueError("Recoil percentage cannot be negative")
     typed_unit = battle.units[target_id]
     amount = engine.round_ratio(typed_unit.spec.stats.hp * percent, 100)
-    return battle._fixed_hp_damage(typed_unit, amount, source_id, "toll.recoil", caused_by=caused_by)
+    return _dispatch_extra__fixed_hp_damage(battle, typed_unit, amount, source_id, "toll.recoil", caused_by=caused_by)
 
 
 def apply_slow_fast(battle, target_id, percent, turns, source_id, mechanic_id, *, caused_by=None):
@@ -2895,7 +3649,7 @@ def apply_slow_fast(battle, target_id, percent, turns, source_id, mechanic_id, *
                     if (e["source_id"], e["mechanic_id"]) != (source_id, mechanic_id)]
     typed_unit.slows.append({"source_id": source_id, "mechanic_id": mechanic_id,
                          "percent": percent, "remaining_turns": turns})
-    battle._emit("status.applied", mechanic_id, source_id, target_id,
+    _emit_native(battle, "status.applied", mechanic_id, source_id, target_id,
                ["domain.status", "effect.debuff", "effect.slow"],
                amount={"percent": percent}, duration={"value": turns, "unit": "target_turns",
                                                       "remaining": turns}, caused_by=caused_by)
@@ -2912,7 +3666,7 @@ def heal_flat_fast(battle, target_id, amount, source_id, mechanic_id, *, caused_
     before = typed_unit._get_hp()
     applied = min(amount, max(0, typed_unit.spec.stats.hp - before))
     typed_unit.current_hp += applied
-    battle._emit("health.heal", mechanic_id, source_id, target_id,
+    _emit_native(battle, "health.heal", mechanic_id, source_id, target_id,
                ["domain.health", "effect.heal", "metric.hp_restored"],
                amount={"requested": amount, "applied": applied,
                        "unapplied": amount - applied, "unit": "HP"},
@@ -2935,7 +3689,7 @@ def heal_fast(battle, target_id, percent, source_id):
     before = typed_unit._get_hp()
     applied = min(requested, max(0, typed_unit.spec.stats.hp - before))
     typed_unit.current_hp += applied
-    battle._emit("health.heal", source_id, source_id, target_id,
+    _emit_native(battle, "health.heal", source_id, source_id, target_id,
                ["domain.health", "effect.heal", "metric.hp_restored"],
                amount={"requested": requested, "applied": applied,
                        "unapplied": requested - applied, "unit": "HP"},
@@ -2962,7 +3716,7 @@ def overheal_fast(battle, target_id, percent, source_id):
     hp_filled = min(requested, maximum - before)
     overheal_added = requested - hp_filled
     typed_unit.current_hp += requested
-    battle._emit("health.overheal", source_id, source_id, target_id,
+    _emit_native(battle, "health.overheal", source_id, source_id, target_id,
                ["domain.health", "effect.overheal", "metric.hp_restored",
                 "metric.overheal_added"],
                amount={"requested": requested, "hp_filled": hp_filled,
@@ -2988,14 +3742,14 @@ def revive_fast(battle, target_id, percent, source_id):
     before = typed_unit._get_hp()
     typed_unit.current_hp = restored
     typed_unit.downed = False
-    action_id = battle._emit("health.revive_restore", source_id, source_id, target_id,
+    action_id = _emit_native(battle, "health.revive_restore", source_id, source_id, target_id,
                            ["domain.health", "effect.revival", "metric.hp_restored"],
                            amount={"requested": restored,
                                    "overheal_added": max(0, restored - typed_unit.spec.stats.hp),
                                    "unit": "HP"},
                            state_change={"field": "current_hp", "before": before,
                                          "after": typed_unit._get_hp()})
-    battle._emit("unit.revived", source_id, source_id, target_id,
+    _emit_native(battle, "unit.revived", source_id, source_id, target_id,
                ["domain.health", "effect.revival", "metric.units_revived"],
                caused_by=[action_id])
     return restored
@@ -3013,7 +3767,7 @@ def vitality_fast(battle, target_id, percent, source_id):
         raise ValueError("Removed enemies cannot receive Vitality")
     old_max = typed_unit.spec.stats.hp
     new_max = engine.round_ratio(old_max * (100 + percent), 100)
-    return battle._set_max_hp(typed_unit, new_max, source_id, percent)
+    return _dispatch_extra__set_max_hp(battle, typed_unit, new_max, source_id, percent)
 
 
 def set_max_hp_fast(battle, target, new_max, source_id, percent):
@@ -3029,12 +3783,12 @@ def set_max_hp_fast(battle, target, new_max, source_id, percent):
                    engine.round_ratio(before_current * new_max, old_max))
     typed_unit.spec = engine.replace(typed_unit.spec, stats=engine.replace(typed_unit.spec.stats, hp=new_max))
     typed_unit.current_hp = new_current
-    event_id = battle._emit("health.max_changed", source_id, source_id, target_id,
+    event_id = _emit_native(battle, "health.max_changed", source_id, source_id, target_id,
                           ["domain.health", "effect.vitality"],
                           amount={"percent": percent, "unit": "HP"},
                           state_change={"field": "max_hp", "before": old_max,
                                         "after": new_max})
-    battle._emit("health.current_changed", source_id, source_id, target_id,
+    _emit_native(battle, "health.current_changed", source_id, source_id, target_id,
                ["domain.health", "effect.vitality"],
                amount={"reason": "preserve_hp_ratio", "unit": "HP"},
                state_change={"field": "current_hp", "before": before_current,
@@ -3045,9 +3799,9 @@ def set_max_hp_fast(battle, target, new_max, source_id, percent):
 def tsunade_roll_fast(battle, actor, mechanic, chance, target_id=None):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
-    chance = battle._proc_chance(typed_unit, chance)
+    chance = _dispatch_extra__proc_chance(battle, typed_unit, chance)
     roll, success = engine.roll_percent(battle.mechanic_rng, chance)
-    event = battle._emit("chance.rolled", mechanic, typed_unit.spec.unit_id, target_id,
+    event = _emit_native(battle, "chance.rolled", mechanic, typed_unit.spec.unit_id, target_id,
                        ["domain.random"], amount={"chance_percent": chance,
                        "roll": roll, "success": success})
     return success, event
@@ -3063,7 +3817,7 @@ def tsunade_boost_fast(battle, actor, cause):
             before = boost.remaining_turns
             boost.remaining_turns = 2
             boost.applied_turn = battle.turn_counter if battle.active_actor_id == typed_unit.spec.unit_id else -1
-            battle._emit("status.refreshed", "tsunade.thrash.attack_boost",
+            _emit_native(battle, "status.refreshed", "tsunade.thrash.attack_boost",
                        typed_unit.spec.unit_id, typed_unit.spec.unit_id,
                        ["domain.status", "effect.buff", "effect.attack_boost"],
                        amount={"percent": engine.CHARACTER_TUNING["tsunade"]["attack_boost"], "maximum_stacks": 2},
@@ -3076,7 +3830,7 @@ def tsunade_boost_fast(battle, actor, cause):
     typed_unit.timed_attack_boosts.append(_new_effect("TimedAttackBoostState",
         engine.CHARACTER_TUNING["tsunade"]["attack_boost"], 2, instance, typed_unit.spec.unit_id,
         battle.turn_counter if battle.active_actor_id == typed_unit.spec.unit_id else -1))
-    battle._emit("status.applied", "tsunade.thrash.attack_boost", typed_unit.spec.unit_id,
+    _emit_native(battle, "status.applied", "tsunade.thrash.attack_boost", typed_unit.spec.unit_id,
                typed_unit.spec.unit_id, ["domain.status", "effect.buff", "effect.attack_boost"],
                amount={"percent": engine.CHARACTER_TUNING["tsunade"]["attack_boost"], "maximum_stacks": 2}, state_change={"field": "effective_attack",
                "before": before, "after": typed_unit.effective_attack},
@@ -3096,7 +3850,7 @@ def apply_basic_amplification_fast(battle, target_id, percent, source_id, *, mec
         raise ValueError("Amplification requires a living target")
     before = typed_unit.next_basic_amplification_percent
     typed_unit.next_basic_amplification_percent += percent
-    effect_id = battle._emit(
+    effect_id = _emit_native(battle,
         "status.applied", mechanic_id, source_id, target_id,
         ["domain.status", "effect.buff", "effect.amplification"],
         amount={"amplification_percent": percent, "uses": 1},
@@ -3111,19 +3865,19 @@ def remove_source_taunts_fast(battle, source):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>source
     if typed_unit.removed:
-        battle._transfer_radiant_glow(typed_unit)
+        _dispatch_extra__transfer_radiant_glow(battle, typed_unit)
     if typed_unit.prismatic_field_turns:
         typed_unit.prismatic_field_turns = 0
         for uid in battle.formation[typed_unit.spec.side]:
             battle.units[uid].field_attack_bonuses.pop(typed_unit.spec.unit_id, None)
-        battle._emit("status.expired", "aurora.prismatic_field", typed_unit.spec.unit_id,
+        _emit_native(battle, "status.expired", "aurora.prismatic_field", typed_unit.spec.unit_id,
                    typed_unit.spec.unit_id, ["domain.status", "effect.buff", "effect.attack_boost"],
                    amount={"reason": "source_unavailable"})
     for unit in battle.units.values():
         for taunt in list(unit.taunts):
             if taunt.source_id == typed_unit.spec.unit_id:
                 unit.taunts.remove(taunt)
-                battle._emit("status.expired", "status.taunt", taunt.source_id,
+                _emit_native(battle, "status.expired", "status.taunt", taunt.source_id,
                            unit.spec.unit_id, ["domain.status", "effect.debuff", "effect.taunt"],
                            amount={"reason": "source_unavailable"},
                            effect_instance_id=taunt.instance_id)
@@ -3154,7 +3908,7 @@ def change_energy_fast(battle, unit, delta, mechanic_id, actor_id=None, caused_b
                 battle._energy_ready_allies.add(typed_unit.spec.unit_id)
             else:
                 battle._energy_ready_allies.discard(typed_unit.spec.unit_id)
-        battle._omit_event()
+        _omit_native(battle)
         return
     before = typed_unit._get_energy()
     typed_unit.energy = min(typed_unit.spec.ultimate_cost, max(0, typed_unit.energy + delta))
@@ -3165,9 +3919,9 @@ def change_energy_fast(battle, unit, delta, mechanic_id, actor_id=None, caused_b
         else:
             battle._energy_ready_allies.discard(typed_unit.spec.unit_id)
     if battle.minimal_events and battle.compact_events:
-        battle._omit_event()
+        _omit_native(battle)
         return
-    battle._emit("resource.changed", mechanic_id, actor_id or typed_unit.spec.unit_id,
+    _emit_native(battle, "resource.changed", mechanic_id, actor_id or typed_unit.spec.unit_id,
                typed_unit.spec.unit_id, ["domain.resource"],
                amount={"resource": "ultimate_energy", "requested_delta": delta,
                        "applied_delta": typed_unit._get_energy() - before},
@@ -3181,18 +3935,18 @@ def start_turn_fast(battle, unit_id):
     typed_unit = battle.units.get(unit_id)
     if not (battle.active_actor_id is None and typed_unit and typed_unit.alive
             and typed_unit.action_progress.numerator >= typed_unit.action_progress.denominator):
-        ready = battle.ready_turns()
+        ready = _dispatch_extra_ready_turns(battle)
         if unit_id not in ready:
             raise ValueError(f"{unit_id} is not ready; ready units: {ready}")
     typed_unit = battle.units[unit_id]
     battle.turn_counter += 1
-    battle._tick_marks(typed_unit)
-    battle._tick_bleed(typed_unit)
+    _dispatch_extra__tick_marks(battle, typed_unit)
+    _dispatch_extra__tick_bleed(battle, typed_unit)
     if typed_unit.alive:
-        battle._tick_radiant_glow(typed_unit)
+        _dispatch_extra__tick_radiant_glow(battle, typed_unit)
     if not typed_unit.alive:
         typed_unit.action_progress -= 1
-        battle._emit("turn.ended", "status.bleed", unit_id, unit_id,
+        _emit_native(battle, "turn.ended", "status.bleed", unit_id, unit_id,
                    ["domain.turn_order", "trigger.turn_start"],
                    amount={"skipped": 1, "reason": "defeated_by_dot"})
         return False
@@ -3200,20 +3954,20 @@ def start_turn_fast(battle, unit_id):
         tuning = engine.CHARACTER_TUNING["angel"]
         percent = tuning["empowered_hydration"] if typed_unit.empowered_hydration_turns else tuning["hydration"]
         amount = engine.round_ratio(typed_unit.spec.stats.hp * percent, 100)
-        battle.heal_flat(unit_id, amount, unit_id, "angel.hydration")
+        _dispatch_extra_heal_flat(battle, unit_id, amount, unit_id, "angel.hydration")
         if typed_unit.empowered_hydration_turns:
             typed_unit.empowered_hydration_turns -= 1
-            battle._emit("status.ticked", "angel.hydration.empowered", unit_id, unit_id,
+            _emit_native(battle, "status.ticked", "angel.hydration.empowered", unit_id, unit_id,
                        ["domain.status", "effect.buff", "trigger.turn_start"],
                        amount={"remaining": typed_unit.empowered_hydration_turns, "unit": "angel_turns"})
             if not typed_unit.empowered_hydration_turns:
-                battle._emit("status.expired", "angel.hydration.empowered", unit_id, unit_id,
+                _emit_native(battle, "status.expired", "angel.hydration.empowered", unit_id, unit_id,
                            ["domain.status", "effect.buff"], amount={"reason": "duration_elapsed"})
     if typed_unit.stunned_turns:
         before = typed_unit.stunned_turns
         typed_unit.stunned_turns -= 1
         typed_unit.action_progress -= 1
-        battle._emit("status.ticked", "status.stun", unit_id, unit_id,
+        _emit_native(battle, "status.ticked", "status.stun", unit_id, unit_id,
                    ["domain.status", "effect.debuff", "effect.control", "trigger.turn_start"],
                    amount={"remaining": typed_unit.stunned_turns, "unit": "target_turns"},
                    state_change={"field": "stunned_turns", "before": before,
@@ -3221,31 +3975,31 @@ def start_turn_fast(battle, unit_id):
                    duration={"value": before, "unit": "target_turns",
                              "tick_at": "turn_start", "remaining": typed_unit.stunned_turns},
                    effect_instance_id=typed_unit.stun_instance_id)
-        battle._emit("turn.ended", "status.stun", unit_id, unit_id,
+        _emit_native(battle, "turn.ended", "status.stun", unit_id, unit_id,
                    ["domain.turn_order", "effect.debuff", "effect.control", "trigger.turn_start"],
                    amount={"skipped": 1, "stun_remaining": typed_unit.stunned_turns},
                    state_change={"field": "action_progress", "before": "1/1",
                                  "after": f"{typed_unit.action_progress.numerator}/{typed_unit.action_progress.denominator}"})
         if typed_unit.stunned_turns == 0:
-            battle._emit("status.expired", "status.stun", unit_id, unit_id,
+            _emit_native(battle, "status.expired", "status.stun", unit_id, unit_id,
                        ["domain.status", "effect.debuff", "effect.control"],
                        amount={"reason": "duration_elapsed"},
                        duration={"value": before, "unit": "target_turns", "remaining": 0},
                        effect_instance_id=typed_unit.stun_instance_id)
             typed_unit.stun_instance_id = None
-        battle._end_blood_effects(typed_unit)
-        battle._end_slow(typed_unit)
+        _dispatch_extra__end_blood_effects(battle, typed_unit)
+        _dispatch_extra__end_slow(battle, typed_unit)
         return False
     battle.active_actor_id = unit_id
     if battle.minimal_events and battle.compact_events:
-        turn_started_id = battle._omit_event()
+        turn_started_id = _omit_native(battle)
     else:
-        turn_started_id = battle._emit(
+        turn_started_id = _emit_native(battle,
             "turn.started", "system.turn", unit_id, unit_id,
             ["domain.turn_order", "trigger.turn_start"],
             amount={"action_progress": f"{typed_unit.action_progress.numerator}/{typed_unit.action_progress.denominator}"})
     if typed_unit.spec.character == "luna" and typed_unit.meteor_shower_charges > 0:
-        battle._launch_meteor_shower_attack(
+        _dispatch_extra__launch_meteor_shower_attack(battle,
             typed_unit, caused_by=[event_id for event_id in
                              (typed_unit.meteor_shower_instance_id, turn_started_id)
                              if event_id is not None])
@@ -3261,13 +4015,13 @@ def end_turn_fast(battle):
     typed_unit = battle.units[unit_id]
     before = typed_unit.action_progress
     typed_unit.action_progress -= 1
-    battle._end_blood_effects(typed_unit)
-    battle._end_slow(typed_unit)
+    _dispatch_extra__end_blood_effects(battle, typed_unit)
+    _dispatch_extra__end_slow(battle, typed_unit)
     battle.active_actor_id = None
     if battle.minimal_events and battle.compact_events:
-        battle._omit_event()
+        _omit_native(battle)
         return
-    battle._emit("turn.ended", "system.turn", unit_id, unit_id,
+    _emit_native(battle, "turn.ended", "system.turn", unit_id, unit_id,
                ["domain.turn_order", "trigger.turn_end"],
                amount={"progress_spent": "1/1"},
                state_change={"field": "action_progress",
@@ -3284,7 +4038,7 @@ def available_actions_fast(battle, actor_id):
     actions: list[dict[str, Any]] = []
     if battle.active_actor_id == actor_id:
         if not (typed_unit.spec.character == "shade" and typed_unit.desolated_prison_turns):
-            actions.append({"action": "basic", "targets": battle._living_ids(battle._opposing_side(typed_unit))})
+            actions.append({"action": "basic", "targets": _dispatch_living_ids(battle, _dispatch_extra__opposing_side(battle, typed_unit))})
         if typed_unit.spec.character == "shade":
             if typed_unit.desolated_prison_turns or battle.skill_points >= 1:
                 actions.append({"action": "eclipse", "skill_point_cost": 0 if typed_unit.desolated_prison_turns else 1})
@@ -3292,57 +4046,57 @@ def available_actions_fast(battle, actor_id):
             actions.append({"action": "enhance", "skill_point_cost": 1,
                             "consumes_turn": False})
         elif typed_unit.spec.character == "dawn" and battle.skill_points >= 1:
-            targets = [uid for uid in battle._living_ids("ally") if uid != actor_id]
+            targets = [uid for uid in _dispatch_living_ids(battle, "ally") if uid != actor_id]
             if targets:
                 actions.append({"action": "sponsor", "skill_point_cost": 1, "targets": targets})
         elif typed_unit.spec.character == "dylan" and battle.skill_points >= 1:
             actions.append({"action": "first_strike", "skill_point_cost": 1,
-                            "targets": battle._living_ids("enemy")})
+                            "targets": _dispatch_living_ids(battle, "enemy")})
         elif typed_unit.spec.character == "luna" and battle.skill_points >= 1:
             actions.append({"action": "exposed", "skill_point_cost": 1,
-                            "targets": battle._living_ids("enemy")})
+                            "targets": _dispatch_living_ids(battle, "enemy")})
         elif typed_unit.spec.character == "lily" and battle.skill_points >= 1:
             actions.append({"action": "arcane_acid", "skill_point_cost": 1,
-                            "targets": battle._living_ids("enemy")})
+                            "targets": _dispatch_living_ids(battle, "enemy")})
         elif typed_unit.spec.character == "tsunade" and battle.skill_points >= 1:
             actions.append({"action": "body_slam", "skill_point_cost": 1,
-                            "targets": battle._living_ids("enemy")})
-        elif typed_unit.spec.character == "logan" and battle.skill_points >= 1 and battle._can_blood_shield(typed_unit):
+                            "targets": _dispatch_living_ids(battle, "enemy")})
+        elif typed_unit.spec.character == "logan" and battle.skill_points >= 1 and _dispatch_extra__can_blood_shield(battle, typed_unit):
             actions.append({"action": "blood_shield", "skill_point_cost": 1,
                             "hp_cost": engine.round_ratio(typed_unit.spec.stats.hp, 5)})
         elif typed_unit.spec.character == "aurora" and (typed_unit.cosmic_veil_stacks or battle.skill_points >= 1):
             actions.append({"action": "radiant_glow", "skill_point_cost": 0 if typed_unit.cosmic_veil_stacks else 1,
-                            "targets": battle._living_ids("enemy")})
+                            "targets": _dispatch_living_ids(battle, "enemy")})
         elif typed_unit.spec.character == "angel" and battle.skill_points >= 1:
             actions.append({"action": "tidal_wave", "skill_point_cost": 1,
                             "mode": typed_unit.tidal_wave_mode + 1,
-                            "targets": battle._living_ids("enemy")})
+                            "targets": _dispatch_living_ids(battle, "enemy")})
     if typed_unit._get_energy() >= typed_unit.spec.ultimate_cost:
         if typed_unit.spec.character == "shade":
             actions.append({"action": "desolated_prison"})
         elif typed_unit.spec.character == "soul":
-            actions.append({"action": "lethal_slash", "targets": battle._living_ids("enemy")})
+            actions.append({"action": "lethal_slash", "targets": _dispatch_living_ids(battle, "enemy")})
         elif typed_unit.spec.character == "dawn":
-            targets = [uid for uid in battle._living_ids("ally") if uid != actor_id]
+            targets = [uid for uid in _dispatch_living_ids(battle, "ally") if uid != actor_id]
             if targets:
                 actions.append({"action": "investment_ultimate", "targets": targets})
         elif typed_unit.spec.character == "dylan":
-            actions.append({"action": "ambush", "targets": battle._living_ids("enemy")})
+            actions.append({"action": "ambush", "targets": _dispatch_living_ids(battle, "enemy")})
         elif typed_unit.spec.character == "luna":
             actions.append({"action": "meteor_shower",
-                            "targets": battle._living_ids("enemy")})
+                            "targets": _dispatch_living_ids(battle, "enemy")})
         elif typed_unit.spec.character == "lily":
-            actions.append({"action": "primordial_energy", "targets": battle._living_ids("enemy")})
+            actions.append({"action": "primordial_energy", "targets": _dispatch_living_ids(battle, "enemy")})
         elif typed_unit.spec.character == "tsunade":
-            actions.append({"action": "thrash", "targets": battle._living_ids("enemy")})
+            actions.append({"action": "thrash", "targets": _dispatch_living_ids(battle, "enemy")})
         elif typed_unit.spec.character == "logan":
             actions.append({"action": "blood_thirst",
-                            "targets": battle._living_ids("enemy")})
+                            "targets": _dispatch_living_ids(battle, "enemy")})
         elif typed_unit.spec.character == "aurora":
             actions.append({"action": "prismatic_field"})
         elif typed_unit.spec.character == "angel":
             actions.append({"action": "monsoon_spring", "targets": [
-                uid for uid in battle._living_ids("ally") if uid != actor_id]})
+                uid for uid in _dispatch_living_ids(battle, "ally") if uid != actor_id]})
     return actions
 
 
@@ -3358,7 +4112,7 @@ def act_fast(battle, actor_id, action, target_id=None):
                     "shade": "desolated_prison"}.get(typed_unit.spec.character)
         if action != expected:
             raise ValueError("Ultimate does not belong to this unit")
-        battle._ultimate(typed_unit, target_id)
+        _dispatch_ultimate(battle, typed_unit, target_id)
         return
     if battle.active_actor_id != actor_id:
         raise ValueError("This action requires the actor's active turn")
@@ -3368,42 +4122,42 @@ def act_fast(battle, actor_id, action, target_id=None):
         if typed_unit.spec.character == "shade" and typed_unit.desolated_prison_turns:
             raise ValueError("Shade cannot use a regular Basic while Desolated Prison is active")
         if typed_unit.spec.side == "enemy":
-            target_id = battle.resolve_taunt(actor_id, target_id)
-        battle._basic(typed_unit, target_id)
-        battle.end_turn()
+            target_id = _dispatch_extra_resolve_taunt(battle, actor_id, target_id)
+        _dispatch_basic(battle, typed_unit, target_id)
+        _dispatch_end_turn(battle)
     elif action == "eclipse" and typed_unit.spec.character == "shade":
-        battle._shade_eclipse(typed_unit)
-        battle.end_turn()
+        _dispatch_extra__shade_eclipse(battle, typed_unit)
+        _dispatch_end_turn(battle)
     elif action == "enhance" and typed_unit.spec.character == "soul":
-        battle._enhance(typed_unit)
+        _dispatch_extra__enhance(battle, typed_unit)
     elif action == "sponsor" and typed_unit.spec.character == "dawn":
         if target_id is None:
             raise ValueError("Sponsor requires an ally target")
-        battle._sponsor(typed_unit, target_id)
-        battle.end_turn()
+        _dispatch_extra__sponsor(battle, typed_unit, target_id)
+        _dispatch_end_turn(battle)
     elif action == "first_strike" and typed_unit.spec.character == "dylan":
         if target_id is None:
             raise ValueError("First Strike requires an enemy target")
-        battle._first_strike(typed_unit, target_id)
-        battle.end_turn()
+        _dispatch_extra__first_strike(battle, typed_unit, target_id)
+        _dispatch_end_turn(battle)
     elif action == "exposed" and typed_unit.spec.character == "luna":
-        battle._luna_exposed(typed_unit)
-        battle.end_turn()
+        _dispatch_extra__luna_exposed(battle, typed_unit)
+        _dispatch_end_turn(battle)
     elif action == "arcane_acid" and typed_unit.spec.character == "lily":
-        battle._arcane_acid(typed_unit)
-        battle.end_turn()
+        _dispatch_extra__arcane_acid(battle, typed_unit)
+        _dispatch_end_turn(battle)
     elif action == "body_slam" and typed_unit.spec.character == "tsunade":
-        battle._body_slam(typed_unit, target_id)
-        battle.end_turn()
+        _dispatch_extra__body_slam(battle, typed_unit, target_id)
+        _dispatch_end_turn(battle)
     elif action == "blood_shield" and typed_unit.spec.character == "logan":
-        battle._blood_shield(typed_unit)
-        battle.end_turn()
+        _dispatch_extra__blood_shield(battle, typed_unit)
+        _dispatch_end_turn(battle)
     elif action == "radiant_glow" and typed_unit.spec.character == "aurora":
-        battle._radiant_glow(typed_unit)
-        battle.end_turn()
+        _dispatch_extra__radiant_glow(battle, typed_unit)
+        _dispatch_end_turn(battle)
     elif action == "tidal_wave" and typed_unit.spec.character == "angel":
-        battle._tidal_wave(typed_unit, target_id)
-        battle.end_turn()
+        _dispatch_extra__tidal_wave(battle, typed_unit, target_id)
+        _dispatch_end_turn(battle)
     else:
         raise ValueError(f"Unknown or unavailable action: {action}")
 
@@ -3417,7 +4171,7 @@ def rune_rune_strength_fast(battle, actor, name):
 def rune_rune_value_fast(battle, actor, name, field):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
-    strength = battle._rune_strength(typed_unit, name)
+    strength = _dispatch_extra__rune_strength(battle, typed_unit, name)
     value = rune_module.RUNE_TUNING[name][field]
     return rune_module._scaled_rune_value(value, strength, field in rune_module._PERCENT_FIELDS)
 
@@ -3428,10 +4182,10 @@ def rune_rune_cooldown_fast(battle, actor, name, caused_by=None):
     uid = typed_unit.spec.unit_id
     turns = rune_module.COOLDOWNS[name]
     battle.rune_ready_at[uid][name] = battle.rune_turns[uid] + turns + 1
-    battle._emit("resource.changed", f"rune.{name}", uid, uid,
+    _emit_native(battle, "resource.changed", f"rune.{name}", uid, uid,
                ["domain.resource", "trigger.reaction"],
                amount={"resource": "rune_cooldown", "set": name,
-                       "strength": battle._rune_strength(typed_unit, name),
+                       "strength": _dispatch_extra__rune_strength(battle, typed_unit, name),
                        "turns": turns, "ready_at_owner_turn": battle.rune_ready_at[uid][name]},
                caused_by=caused_by)
 
@@ -3442,18 +4196,18 @@ def rune_start_turn_fast(battle, unit_id):
     typed_unit = battle.units.get(unit_id)
     if not (battle.active_actor_id is None and typed_unit and typed_unit.alive
             and typed_unit.action_progress.numerator >= typed_unit.action_progress.denominator):
-        if unit_id not in battle.ready_turns():
+        if unit_id not in _dispatch_extra_ready_turns(battle):
             return super(engine.RuneCombatMixin, battle).start_turn(unit_id)
     battle.rune_turns[unit_id] += 1
     for name, ready_at in list(battle.rune_ready_at[unit_id].items()):
         if ready_at == battle.rune_turns[unit_id]:
-            battle._emit("resource.changed", f"rune.{name}", unit_id, unit_id,
+            _emit_native(battle, "resource.changed", f"rune.{name}", unit_id, unit_id,
                        ["domain.resource", "trigger.turn_start"],
                        amount={"resource": "rune_cooldown", "set": name,
                                "turns": 0, "ready": True})
-    started = super(engine.RuneCombatMixin, battle).start_turn(unit_id)
+    started = (start_turn_fast(battle, unit_id) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle).start_turn(unit_id))
     if not started:
-        battle._expire_dark_matter_immunity(unit_id)
+        _dispatch_extra__expire_dark_matter_immunity(battle, unit_id)
     return started
 
 
@@ -3461,8 +4215,8 @@ def rune_end_turn_fast(battle):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>battle.units[battle.active_actor_id]
     unit_id = battle.active_actor_id
-    result = super(engine.RuneCombatMixin, battle).end_turn()
-    battle._expire_dark_matter_immunity(unit_id)
+    result = (end_turn_fast(battle) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle).end_turn())
+    _dispatch_extra__expire_dark_matter_immunity(battle, unit_id)
     return result
 
 
@@ -3479,9 +4233,9 @@ def rune_act_fast(battle, actor_id, action, target_id=None):
     if action not in rune_module.ETERNAL_SUN_ACTIONS or not typed_unit.spec.rune_set_strengths:
         return result
     stacks = battle.amplify_pending.get(actor_id, 0)
-    amplify = (typed_unit.alive and battle._rune_ready(typed_unit, "amplify")
+    amplify = (typed_unit.alive and _dispatch_extra__rune_ready(battle, typed_unit, "amplify")
                and stacks < rune_module.RUNE_TUNING["amplify"]["max_stacks"])
-    eternal_sun = battle._rune_ready(typed_unit, "eternal_sun")
+    eternal_sun = _dispatch_extra__rune_ready(battle, typed_unit, "eternal_sun")
     if not amplify and not eternal_sun:
         return result
     cause = next((e["event_id"] for e in battle.events[first_event:]
@@ -3489,60 +4243,60 @@ def rune_act_fast(battle, actor_id, action, target_id=None):
                   and e["actor_id"] == actor_id), None)
     if amplify:
         battle.amplify_pending[actor_id] = stacks + 1
-        battle.apply_basic_amplification(actor_id, battle._rune_value(typed_unit, "amplify", "basic_amplification"),
+        _dispatch_extra_apply_basic_amplification(battle, actor_id, _dispatch_extra__rune_value(battle, typed_unit, "amplify", "basic_amplification"),
                                        actor_id, mechanic_id="rune.amplify",
                                        caused_by=[cause] if cause else [])
     if eternal_sun:
         causes = [cause] if cause else []
-        battle._change_energy(typed_unit, battle._rune_value(typed_unit, "eternal_sun", "energy"),
+        _dispatch_change_energy(battle, typed_unit, _dispatch_extra__rune_value(battle, typed_unit, "eternal_sun", "energy"),
                             "rune.eternal_sun", caused_by=causes)
-        battle._rune_cooldown(typed_unit, "eternal_sun", causes)
+        _dispatch_extra__rune_cooldown(battle, typed_unit, "eternal_sun", causes)
     return result
 
 
 def rune_rune_recycle_fast(battle, actor):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
-    if not typed_unit.spec.rune_set_strengths or not battle._rune_ready(typed_unit, "recycle"):
+    if not typed_unit.spec.rune_set_strengths or not _dispatch_extra__rune_ready(battle, typed_unit, "recycle"):
         return
-    points = battle._rune_value(typed_unit, "recycle", "skill_points")
+    points = _dispatch_extra__rune_value(battle, typed_unit, "recycle", "skill_points")
     before = battle.skill_points
-    battle._change_sp(points, "rune.recycle", typed_unit.spec.unit_id)
+    _dispatch_change_sp(battle, points, "rune.recycle", typed_unit.spec.unit_id)
     if battle.skill_points > before:
-        battle._rune_cooldown(typed_unit, "recycle")
+        _dispatch_extra__rune_cooldown(battle, typed_unit, "recycle")
 
 
 def rune_basic_fast(battle, actor, target_id, *, caused_by=None):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     if not typed_unit.spec.rune_set_strengths and not battle.amplify_pending.get(typed_unit.spec.unit_id, 0):
-        return super(engine.RuneCombatMixin, battle)._basic(typed_unit, target_id, caused_by=caused_by)
+        return (basic_fast(battle, typed_unit, target_id, caused_by=caused_by) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._basic(typed_unit, target_id, caused_by=caused_by))
     stacks = battle.amplify_pending.get(typed_unit.spec.unit_id, 0)
     start = len(battle.events)
-    result = super(engine.RuneCombatMixin, battle)._basic(typed_unit, target_id, caused_by=caused_by)
-    if typed_unit.alive and battle._rune_ready(typed_unit, "thorns"):
+    result = (basic_fast(battle, typed_unit, target_id, caused_by=caused_by) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._basic(typed_unit, target_id, caused_by=caused_by))
+    if typed_unit.alive and _dispatch_extra__rune_ready(battle, typed_unit, "thorns"):
         from two_tone import round_ratio
         cause = next((e["event_id"] for e in battle.events[start:]
                       if e["event_type"] == "action.resolved"
                       and e["actor_id"] == typed_unit.spec.unit_id
                       and e["mechanic_id"].endswith(".basic_attack")), None)
         if cause:
-            percent = battle._rune_value(typed_unit, "thorns", "shield")
+            percent = _dispatch_extra__rune_value(battle, typed_unit, "thorns", "shield")
             shield = round_ratio(typed_unit.spec.stats.hp * percent, 100)
-            battle.grant_shield(typed_unit.spec.unit_id, shield, typed_unit.spec.unit_id,
+            _dispatch_extra_grant_shield(battle, typed_unit.spec.unit_id, shield, typed_unit.spec.unit_id,
                               caused_by=[cause], mechanic_id="rune.thorns")
-            battle._rune_cooldown(typed_unit, "thorns", [cause])
+            _dispatch_extra__rune_cooldown(battle, typed_unit, "thorns", [cause])
     if stacks and any(e["event_type"] == "health.damage"
                       and e["actor_id"] == typed_unit.spec.unit_id
                       and e["mechanic_id"].endswith(".basic_attack")
                       and e["amount"]["applied"] + e["amount"].get("shield_absorbed", 0) > 0
                       for e in battle.events[start:]):
         battle.amplify_pending.pop(typed_unit.spec.unit_id, None)
-        battle._rune_cooldown(typed_unit, "amplify")
+        _dispatch_extra__rune_cooldown(battle, typed_unit, "amplify")
     elif stacks and typed_unit.alive:
         # Restore the consumed Rune bonus if the Basic dealt no damage.
-        battle.apply_basic_amplification(typed_unit.spec.unit_id,
-                                       stacks * battle._rune_value(typed_unit, "amplify", "basic_amplification"),
+        _dispatch_extra_apply_basic_amplification(battle, typed_unit.spec.unit_id,
+                                       stacks * _dispatch_extra__rune_value(battle, typed_unit, "amplify", "basic_amplification"),
                                        typed_unit.spec.unit_id, mechanic_id="rune.amplify")
     return result
 
@@ -3550,110 +4304,110 @@ def rune_basic_fast(battle, actor, target_id, *, caused_by=None):
 def rune_on_attack_received_fast(battle, attacker, defender, damage_event_id, hp_lost, shield_absorbed):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>attacker
-    super(engine.RuneCombatMixin, battle)._on_attack_received(typed_unit, defender, damage_event_id, hp_lost, shield_absorbed)
-    strength = battle._rune_strength(defender, "thorns")
+    (on_attack_received_fast(battle, typed_unit, defender, damage_event_id, hp_lost, shield_absorbed) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._on_attack_received(typed_unit, defender, damage_event_id, hp_lost, shield_absorbed))
+    strength = _dispatch_extra__rune_strength(battle, defender, "thorns")
     if (strength not in (50, 100) or "rune.thorns" in defender.spec.disabled_mechanics
             or shield_absorbed <= 0 or not typed_unit.alive or typed_unit is defender):
         return
     from two_tone import round_ratio
-    percent = battle._rune_value(defender, "thorns", "reflect")
+    percent = _dispatch_extra__rune_value(battle, defender, "thorns", "reflect")
     amount = round_ratio(shield_absorbed * percent, 100)
     if not amount:
         return
-    reaction = battle._emit(
+    reaction = _emit_native(battle,
         "action.resolved", "rune.thorns", defender.spec.unit_id, typed_unit.spec.unit_id,
         ["trigger.reaction", "effect.reflect", "damage.true"],
         amount={"shield_absorbed": shield_absorbed, "reflect_percent": percent,
                 "strength": strength, "requested": amount},
         caused_by=[damage_event_id])
-    lost = battle._fixed_hp_damage(typed_unit, amount, defender.spec.unit_id, "rune.thorns.reflect",
+    lost = _dispatch_extra__fixed_hp_damage(battle, typed_unit, amount, defender.spec.unit_id, "rune.thorns.reflect",
                                  caused_by=[reaction], reaction=True)
-    battle._siphon(defender, lost, reaction)
+    _dispatch_extra__siphon(battle, defender, lost, reaction)
 
 
 def rune_enhance_fast(battle, actor):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
-    result = super(engine.RuneCombatMixin, battle)._enhance(typed_unit)
-    battle._rune_recycle(typed_unit)
+    result = (enhance_fast(battle, typed_unit) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._enhance(typed_unit))
+    _dispatch_extra__rune_recycle(battle, typed_unit)
     return result
 
 
 def rune_radiant_glow_fast(battle, actor):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
-    result = super(engine.RuneCombatMixin, battle)._radiant_glow(typed_unit)
-    battle._rune_recycle(typed_unit)
+    result = (radiant_glow_fast(battle, typed_unit) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._radiant_glow(typed_unit))
+    _dispatch_extra__rune_recycle(battle, typed_unit)
     return result
 
 
 def rune_tidal_wave_fast(battle, actor, target_id):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
-    result = super(engine.RuneCombatMixin, battle)._tidal_wave(typed_unit, target_id)
-    battle._rune_recycle(typed_unit)
+    result = (tidal_wave_fast(battle, typed_unit, target_id) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._tidal_wave(typed_unit, target_id))
+    _dispatch_extra__rune_recycle(battle, typed_unit)
     return result
 
 
 def rune_sponsor_fast(battle, actor, target_id):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
-    result = super(engine.RuneCombatMixin, battle)._sponsor(typed_unit, target_id)
-    battle._rune_recycle(typed_unit)
-    if target_id != typed_unit.spec.unit_id and battle._rune_ready(typed_unit, "unity"):
-        percent = battle._rune_value(typed_unit, "unity", "advance")
-        events = [battle._rune_progress(typed_unit, battle.units[uid], "unity", percent, 1)
-                  for uid in battle._living_ids(typed_unit.spec.side)]
-        battle._rune_cooldown(typed_unit, "unity", events)
+    result = (sponsor_fast(battle, typed_unit, target_id) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._sponsor(typed_unit, target_id))
+    _dispatch_extra__rune_recycle(battle, typed_unit)
+    if target_id != typed_unit.spec.unit_id and _dispatch_extra__rune_ready(battle, typed_unit, "unity"):
+        percent = _dispatch_extra__rune_value(battle, typed_unit, "unity", "advance")
+        events = [_dispatch_extra__rune_progress(battle, typed_unit, battle.units[uid], "unity", percent, 1)
+                  for uid in _dispatch_living_ids(battle, typed_unit.spec.side)]
+        _dispatch_extra__rune_cooldown(battle, typed_unit, "unity", events)
     return result
 
 
 def rune_first_strike_fast(battle, actor, target_id):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
-    result = super(engine.RuneCombatMixin, battle)._first_strike(typed_unit, target_id)
-    battle._rune_recycle(typed_unit)
+    result = (first_strike_fast(battle, typed_unit, target_id) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._first_strike(typed_unit, target_id))
+    _dispatch_extra__rune_recycle(battle, typed_unit)
     return result
 
 
 def rune_luna_exposed_fast(battle, actor):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
-    result = super(engine.RuneCombatMixin, battle)._luna_exposed(typed_unit)
-    battle._rune_recycle(typed_unit)
+    result = (luna_exposed_fast(battle, typed_unit) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._luna_exposed(typed_unit))
+    _dispatch_extra__rune_recycle(battle, typed_unit)
     return result
 
 
 def rune_arcane_acid_fast(battle, actor):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
-    result = super(engine.RuneCombatMixin, battle)._arcane_acid(typed_unit)
-    battle._rune_recycle(typed_unit)
+    result = (arcane_acid_fast(battle, typed_unit) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._arcane_acid(typed_unit))
+    _dispatch_extra__rune_recycle(battle, typed_unit)
     return result
 
 
 def rune_body_slam_fast(battle, actor, target_id):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
-    result = super(engine.RuneCombatMixin, battle)._body_slam(typed_unit, target_id)
-    battle._rune_recycle(typed_unit)
+    result = (body_slam_fast(battle, typed_unit, target_id) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._body_slam(typed_unit, target_id))
+    _dispatch_extra__rune_recycle(battle, typed_unit)
     return result
 
 
 def rune_blood_shield_fast(battle, actor):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
-    result = super(engine.RuneCombatMixin, battle)._blood_shield(typed_unit)
-    battle._rune_recycle(typed_unit)
-    if not battle._rune_ready(typed_unit, "unity"):
+    result = (blood_shield_fast(battle, typed_unit) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._blood_shield(typed_unit))
+    _dispatch_extra__rune_recycle(battle, typed_unit)
+    if not _dispatch_extra__rune_ready(battle, typed_unit, "unity"):
         return result
-    other_allies = [uid for uid in battle._living_ids(typed_unit.spec.side)
+    other_allies = [uid for uid in _dispatch_living_ids(battle, typed_unit.spec.side)
                     if uid != typed_unit.spec.unit_id]
     if other_allies:
-        percent = battle._rune_value(typed_unit, "unity", "advance")
-        events = [battle._rune_progress(typed_unit, battle.units[uid], "unity", percent, 1)
-                  for uid in battle._living_ids(typed_unit.spec.side)]
-        battle._rune_cooldown(typed_unit, "unity", events)
+        percent = _dispatch_extra__rune_value(battle, typed_unit, "unity", "advance")
+        events = [_dispatch_extra__rune_progress(battle, typed_unit, battle.units[uid], "unity", percent, 1)
+                  for uid in _dispatch_living_ids(battle, typed_unit.spec.side)]
+        _dispatch_extra__rune_cooldown(battle, typed_unit, "unity", events)
     return result
 
 
@@ -3661,29 +4415,30 @@ def rune_attack_fast(battle, actor, target_ids, damage_type, multiplier_quarters
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     active = (mechanic_id in {"dylan.first_strike", "luna.exposed", "tsunade.body_slam", "lily.arcane_acid", "angel.tidal_wave"}
-              and battle._rune_ready(typed_unit, "aftermath"))
+              and _dispatch_extra__rune_ready(battle, typed_unit, "aftermath"))
     if active:
-        kwargs["echo_percent"] = battle._rune_value(typed_unit, "aftermath", "echo")
+        kwargs["echo_percent"] = _dispatch_extra__rune_value(battle, typed_unit, "aftermath", "echo")
         kwargs["echo_source_id"] = typed_unit.spec.unit_id
-    result = super(engine.RuneCombatMixin, battle)._attack(typed_unit, target_ids, damage_type, multiplier_quarters,
-                             mechanic_id=mechanic_id, **kwargs)
+    result = (attack_fast(battle, typed_unit, target_ids, damage_type, multiplier_quarters,
+                             mechanic_id=mechanic_id, **kwargs) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._attack(typed_unit, target_ids, damage_type, multiplier_quarters,
+                             mechanic_id=mechanic_id, **kwargs))
     if active:
-        battle._rune_cooldown(typed_unit, "aftermath", [result])
+        _dispatch_extra__rune_cooldown(battle, typed_unit, "aftermath", [result])
     return result
 
 
 def rune_ultimate_fast(battle, actor, target_id):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
-    result = super(engine.RuneCombatMixin, battle)._ultimate(typed_unit, target_id)
-    if typed_unit.spec.rune_set_strengths and battle._rune_ready(typed_unit, "dark_matter"):
-        percent = battle._rune_value(typed_unit, "dark_matter", "delay")
-        for uid in battle._living_ids(battle._opposing_side(typed_unit)):
+    result = (ultimate_fast(battle, typed_unit, target_id) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._ultimate(typed_unit, target_id))
+    if typed_unit.spec.rune_set_strengths and _dispatch_extra__rune_ready(battle, typed_unit, "dark_matter"):
+        percent = _dispatch_extra__rune_value(battle, typed_unit, "dark_matter", "delay")
+        for uid in _dispatch_living_ids(battle, _dispatch_extra__opposing_side(battle, typed_unit)):
             if uid in battle.dark_matter_immunity:
                 continue
-            event = battle._rune_progress(typed_unit, battle.units[uid], "dark_matter", percent, -1)
+            event = _dispatch_extra__rune_progress(battle, typed_unit, battle.units[uid], "dark_matter", percent, -1)
             battle.dark_matter_immunity[uid] = battle.rune_turns[uid]
-            battle._emit("status.applied", "rune.dark_matter.immunity",
+            _emit_native(battle, "status.applied", "rune.dark_matter.immunity",
                        typed_unit.spec.unit_id, uid, ["domain.status", "effect.dark_matter_immunity"],
                        amount={"turns": 1},
                        duration={"value": 1, "unit": "target_turns", "remaining": 1},
@@ -3695,37 +4450,37 @@ def enemy_basic_fast(battle, actor, target_id, *, caused_by=None):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     if typed_unit.spec.character in {"tiger", "unicorn"}:
-        targets = battle._enemy_blast_targets(target_id)
-        battle._attack(typed_unit, targets, typed_unit.spec.basic_damage_type, 3,
+        targets = _dispatch_extra__enemy_blast_targets(battle, target_id)
+        _dispatch_attack(battle, typed_unit, targets, typed_unit.spec.basic_damage_type, 3,
                      mechanic_id=f"{typed_unit.spec.character}.basic_attack",
                      distribution="full", target_shape="blast")
     else:
-        super(enemy_module.Phase1Battle, battle)._basic(typed_unit, target_id, caused_by=caused_by)
+        (rune_basic_fast(battle, typed_unit, target_id, caused_by=caused_by) if _standard_battle(battle) else super(enemy_module.Phase1Battle, battle)._basic(typed_unit, target_id, caused_by=caused_by))
 
 
 def enemy_enemy_special_fast(battle, actor, target_id):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     kind = typed_unit.spec.character
-    target_id = battle.resolve_taunt(typed_unit.spec.unit_id, target_id, "blast")
-    targets = battle._enemy_blast_targets(target_id)
+    target_id = _dispatch_extra_resolve_taunt(battle, typed_unit.spec.unit_id, target_id, "blast")
+    targets = _dispatch_extra__enemy_blast_targets(battle, target_id)
     damage_type = "magical" if kind == "unicorn" else "physical"
     start = len(battle.events) if kind == "unicorn" else None
-    action = battle._attack(typed_unit, targets, damage_type, 4,
+    action = _dispatch_attack(battle, typed_unit, targets, damage_type, 4,
                           mechanic_id=f"{kind}.special_attack",
                           distribution="full", target_shape="blast")
     if kind == "tiger" and typed_unit.alive:
-        battle.apply_attack_boost(typed_unit.spec.unit_id, 10, typed_unit.spec.unit_id, maximum_stacks=5)
+        _dispatch_extra_apply_attack_boost(battle, typed_unit.spec.unit_id, 10, typed_unit.spec.unit_id, maximum_stacks=5)
     elif kind == "unicorn":
         # Heal is based on actual HP removed across all targets.
         damage = sum(e["amount"]["applied"] for e in battle.events[start:]
                      if e["event_type"] == "health.damage" and
                      e["mechanic_id"] == "unicorn.special_attack")
-        battle.heal_flat(typed_unit.spec.unit_id, enemy_module.round_value(Fraction(damage * 20, 100)),
+        _dispatch_extra_heal_flat(battle, typed_unit.spec.unit_id, enemy_module.round_value(Fraction(damage * 20, 100)),
                        typed_unit.spec.unit_id, "unicorn.special_attack", caused_by=[action])
     elif kind == "bear":
         for uid in targets:
-            battle.apply_bleed(uid, typed_unit.spec.unit_id, maximum_stacks=2)
+            _dispatch_extra_apply_bleed(battle, uid, typed_unit.spec.unit_id, maximum_stacks=2)
 
 
 def enemy_enemy_ultimate_fast(battle, actor):
@@ -3733,13 +4488,13 @@ def enemy_enemy_ultimate_fast(battle, actor):
     typed_unit = <FastUnitState>actor
     if typed_unit.spec.character != "bear":
         raise ValueError("Only Bear has a Phase 1 Ultimate")
-    targets = battle._living_ids("ally")
+    targets = _dispatch_living_ids(battle, "ally")
     if not targets:
         return
-    action = battle._attack(typed_unit, targets, "physical", 7,
+    action = _dispatch_attack(battle, typed_unit, targets, "physical", 7,
                           mechanic_id="bear.ultimate_attack",
                           distribution="full", target_shape="aoe")
-    battle.apply_recoil(typed_unit.spec.unit_id, 10, typed_unit.spec.unit_id, caused_by=[action])
+    _dispatch_extra_apply_recoil(battle, typed_unit.spec.unit_id, 10, typed_unit.spec.unit_id, caused_by=[action])
 
 
 def enemy_change_energy_fast(battle, unit, delta, mechanic_id, actor_id=None, caused_by=None):
@@ -3747,7 +4502,7 @@ def enemy_change_energy_fast(battle, unit, delta, mechanic_id, actor_id=None, ca
     typed_unit = <FastUnitState>unit
     if typed_unit.spec.side == "enemy":
         before = typed_unit._get_energy()
-        battle._emit("resource.change_suppressed", mechanic_id,
+        _emit_native(battle, "resource.change_suppressed", mechanic_id,
                    actor_id or typed_unit.spec.unit_id, typed_unit.spec.unit_id,
                    ["domain.resource", "target.enemy"],
                    amount={"resource": "ultimate_energy",
@@ -3756,29 +4511,33 @@ def enemy_change_energy_fast(battle, unit, delta, mechanic_id, actor_id=None, ca
                    state_change={"field": "energy", "before": before,
                                  "after": before})
         return
-    super(enemy_module.Phase1Battle, battle)._change_energy(typed_unit, delta, mechanic_id, actor_id, caused_by=caused_by)
+    (change_energy_fast(battle, typed_unit, delta, mechanic_id, actor_id, caused_by=caused_by) if _standard_battle(battle) else super(enemy_module.Phase1Battle, battle)._change_energy(typed_unit, delta, mechanic_id, actor_id, caused_by=caused_by))
 
 
 def enemy_attack_fast(battle, actor, target_ids, damage_type, multiplier_quarters, *, mechanic_id, distribution, target_shape=None, trigger_follow_up=True, caused_by=None):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
-    action_id = super(enemy_module.Phase1Battle, battle)._attack(
+    action_id = (rune_attack_fast(battle,
         typed_unit, target_ids, damage_type, multiplier_quarters,
         mechanic_id=mechanic_id, distribution=distribution,
         target_shape=target_shape, trigger_follow_up=trigger_follow_up,
-        caused_by=caused_by)
+        caused_by=caused_by) if _standard_battle(battle) else super(enemy_module.Phase1Battle, battle)._attack(
+        typed_unit, target_ids, damage_type, multiplier_quarters,
+        mechanic_id=mechanic_id, distribution=distribution,
+        target_shape=target_shape, trigger_follow_up=trigger_follow_up,
+        caused_by=caused_by))
     if typed_unit.spec.side != "enemy":
         return action_id
 
     for target_id in target_ids:
         target = battle.units[target_id]
         if typed_unit.spec.character == "monkey":
-            roll_event = battle._passive_roll(typed_unit, target, "monkey.banana_peel",
+            roll_event = _dispatch_extra__passive_roll(battle, typed_unit, target, "monkey.banana_peel",
                                             action_id, chance=15)
             roll = battle.events[-1]["amount"]["roll"]
             if roll <= 15:
                 if not target.alive:
-                    battle._emit(
+                    _emit_native(battle,
                         "status.application_skipped", "monkey.banana_peel",
                         typed_unit.spec.unit_id, target_id,
                         ["domain.status", "effect.debuff", "effect.control"],
@@ -3786,7 +4545,7 @@ def enemy_attack_fast(battle, actor, target_ids, damage_type, multiplier_quarter
                                 "duration": 1, "unit": "target_turns"},
                         caused_by=[roll_event])
                 elif target.stunned_turns:
-                    battle._emit(
+                    _emit_native(battle,
                         "status.application_skipped", "monkey.banana_peel",
                         typed_unit.spec.unit_id, target_id,
                         ["domain.status", "effect.debuff", "effect.control"],
@@ -3794,31 +4553,31 @@ def enemy_attack_fast(battle, actor, target_ids, damage_type, multiplier_quarter
                                 "duration": 1, "unit": "target_turns"},
                         caused_by=[roll_event])
                 else:
-                    battle._apply_passive_stun(typed_unit, target, roll_event)
+                    _dispatch_extra__apply_passive_stun(battle, typed_unit, target, roll_event)
         elif typed_unit.spec.character == "goblin" and typed_unit.alive:
-            roll_event = battle._passive_roll(typed_unit, target, "goblin.pursuit",
+            roll_event = _dispatch_extra__passive_roll(battle, typed_unit, target, "goblin.pursuit",
                                             action_id, chance=25)
             roll = battle.events[-1]["amount"]["roll"]
             if roll <= 25:
                 before = typed_unit.action_progress
                 typed_unit.action_progress += Fraction(1, 2)
-                battle._emit(
+                _emit_native(battle,
                     "turn.progress_changed", "goblin.pursuit",
                     typed_unit.spec.unit_id, typed_unit.spec.unit_id,
                     ["domain.turn_order", "effect.buff", "effect.action_advance"],
                     amount={"action_advance_percent": 50,
                             "unit": "turn_progress"},
                     state_change={"field": "action_progress",
-                                  "before": battle._fraction_text(before),
-                                  "after": battle._fraction_text(typed_unit.action_progress)},
+                                  "before": _dispatch_extra__fraction_text(battle, before),
+                                  "after": _dispatch_extra__fraction_text(battle, typed_unit.action_progress)},
                     caused_by=[roll_event])
         elif typed_unit.spec.character == "slime":
             if target.alive:
-                battle.apply_vulnerability(
+                _dispatch_extra_apply_vulnerability(battle,
                     target_id, 20, 2, typed_unit.spec.unit_id,
                     caused_by=[action_id], mechanic_id="slime.residue")
             else:
-                battle._emit(
+                _emit_native(battle,
                     "status.application_skipped", "slime.residue",
                     typed_unit.spec.unit_id, target_id,
                     ["domain.status", "effect.debuff"],
@@ -3833,7 +4592,7 @@ def enemy_passive_roll_fast(battle, actor, target, mechanic_id, caused_by, *, ch
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     roll = battle.rng.randint(1, 100)
-    return battle._emit(
+    return _emit_native(battle,
         "chance.rolled", mechanic_id, typed_unit.spec.unit_id, target.spec.unit_id,
         ["trigger.passive", "domain.random"],
         amount={"chance_percent": chance, "roll": roll,
@@ -3846,7 +4605,7 @@ def enemy_apply_passive_stun_fast(battle, actor, target, caused_by):
     typed_unit = <FastUnitState>actor
     before = target.stunned_turns
     target.stunned_turns = 1
-    instance_id = battle._emit(
+    instance_id = _emit_native(battle,
         "status.applied", "monkey.banana_peel", typed_unit.spec.unit_id,
         target.spec.unit_id,
         ["domain.status", "effect.debuff", "effect.control",
@@ -3869,7 +4628,7 @@ def enemy_turn_fast(battle, unit_id):
     kind = typed_unit.spec.character
     if typed_unit.spec.side != "enemy" or kind not in enemy_module._ENEMY_CATEGORIES:
         raise ValueError("No Phase 1 behavior defined for this unit")
-    if not battle.start_turn(unit_id):
+    if not _dispatch_start_turn(battle, unit_id):
         return False
     categories, total = enemy_module._ENEMY_CATEGORIES[kind]
     draw = battle.rng.randint(1, total)
@@ -3881,19 +4640,19 @@ def enemy_turn_fast(battle, unit_id):
             selected = action
             break
     if battle.minimal_events and battle.compact_events:
-        battle._omit_event()
+        _omit_native(battle)
     else:
-        battle._emit("enemy.action_selected", "system.enemy_action", unit_id, None,
+        _emit_native(battle, "enemy.action_selected", "system.enemy_action", unit_id, None,
                      ["domain.turn_order", "domain.random"],
                      amount={"eligible_categories": [{"action": a, "weight": w} for a, w in categories],
                              "draw": draw, "draw_range": [1, total], "selected_action": selected})
-    living = battle._living_ids("ally")
+    living = _dispatch_living_ids(battle, "ally")
     if not living:
-        battle.end_turn()
+        _dispatch_end_turn(battle)
         return False
     if selected == "ultimate":
-        battle.enemy_ultimate(typed_unit)
-        battle.end_turn()
+        _dispatch_extra_enemy_ultimate(battle, typed_unit)
+        _dispatch_end_turn(battle)
         return True
     if kind in {"tiger", "unicorn"} or (kind == "bear" and selected == "special"):
         order = battle.formation["ally"]
@@ -3904,17 +4663,17 @@ def enemy_turn_fast(battle, unit_id):
     target_id = battle.rng.choice(candidates)
     if battle.minimal_events and battle.compact_events:
         # Reserve the same event ID without building a discarded payload.
-        battle._omit_event()
+        _omit_native(battle)
     else:
-        battle._emit("enemy.target_selected", "system.enemy_target", unit_id, target_id,
+        _emit_native(battle, "enemy.target_selected", "system.enemy_target", unit_id, target_id,
                      ["domain.targeting", "domain.random"],
                      amount={"eligible_targets": candidates,
                              "selection": "max_blast_targets" if len(candidates) != len(living) else "uniform_random"})
     if selected == "basic":
-        battle.act(unit_id, "basic", target_id=target_id)
+        _dispatch_act(battle, unit_id, "basic", target_id=target_id)
     else:
-        battle.enemy_special(typed_unit, target_id)
-        battle.end_turn()
+        _dispatch_extra_enemy_special(battle, typed_unit, target_id)
+        _dispatch_end_turn(battle)
     return True
 
 
@@ -3935,11 +4694,11 @@ def critical_damage_fast(battle, source_id, amount):
     typed_unit = battle.units.get(source_id)
     if typed_unit is None or amount <= 0:
         return amount, False
-    chance = battle._critical_chance(typed_unit)
+    chance = _dispatch_extra__critical_chance(battle, typed_unit)
     critical = chance >= 100 or (chance > 0 and battle.critical_rng.randint(1, 400) <= round(chance * 4))
     if not critical:
         return amount, False
-    multiplier = battle._critical_multiplier(source_id)
+    multiplier = _dispatch_extra__critical_multiplier(battle, source_id)
     return engine.round_ratio(amount * multiplier.numerator, multiplier.denominator), True
 
 
@@ -3956,14 +4715,14 @@ def critical_chance_fast(battle, actor):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
     chance = typed_unit.effective_critical_chance
-    bonus = battle._shadow_cast_bonus(typed_unit)
+    bonus = _dispatch_extra__shadow_cast_bonus(battle, typed_unit)
     return engine._scaled_percent(chance, 100 + bonus) if bonus else chance
 
 
 def proc_chance_fast(battle, actor, chance):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
-    bonus = battle._shadow_cast_bonus(typed_unit)
+    bonus = _dispatch_extra__shadow_cast_bonus(battle, typed_unit)
     return min(100, engine._scaled_percent(chance, 100 + bonus))
 
 
@@ -3976,7 +4735,7 @@ def can_blood_shield_fast(battle, actor):
 def soul_basic_targets_fast(battle, primary):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>battle.units[battle.active_actor_id]
-    enemies = battle._living_ids("enemy")
+    enemies = _dispatch_living_ids(battle, "enemy")
     typed_unit = battle.units[battle.active_actor_id]
     if typed_unit.enhance_stacks >= 5:
         return enemies
@@ -3995,13 +4754,13 @@ def soul_basic_targets_fast(battle, primary):
 def selected_targets_fast(battle, actor, side, target_id):
     cdef FastUnitState typed_unit
     typed_unit = <FastUnitState>actor
-    if target_id not in battle._living_ids(side):
+    if target_id not in _dispatch_living_ids(battle, side):
         raise ValueError(f"Select a living {side} target")
     return [target_id]
 
 
 cdef object _policy_single_target(object battle):
-    cdef list living = battle._living_ids("enemy")
+    cdef list living = _dispatch_living_ids(battle, "enemy")
     cdef list tied
     cdef object uid, extreme, chosen
     cdef int draw
@@ -4018,27 +4777,27 @@ cdef object _policy_single_target(object battle):
         tied = living
     chosen = battle.target_rng.choice(tied)
     # target.selected is omitted in compact battles, but its ID is reserved.
-    battle._omit_event()
+    _omit_native(battle)
     return chosen
 
 
 cdef object _policy_blast_target(object battle):
-    cdef list living = battle._living_ids("enemy")
+    cdef list living = _dispatch_living_ids(battle, "enemy")
     cdef object centers, chosen
     if not living:
         raise ValueError("There is no living enemy to target")
     _, centers = engine.blast_target_options(tuple(battle.formation["enemy"]), tuple(living))
     chosen = battle.target_rng.choice(list(centers))
-    battle._omit_event()
+    _omit_native(battle)
     return chosen
 
 
 cdef object _policy_highest_attack(object battle, object actor_id):
-    cdef list living = [uid for uid in battle._living_ids("ally") if uid != actor_id]
+    cdef list living = [uid for uid in _dispatch_living_ids(battle, "ally") if uid != actor_id]
     cdef object highest = max((<FastUnitState>battle.units[uid]).spec.stats.attack for uid in living)
     cdef list tied = [uid for uid in living if (<FastUnitState>battle.units[uid]).spec.stats.attack == highest]
     cdef object chosen = battle.target_rng.choice(tied)
-    battle._omit_event()
+    _omit_native(battle)
     return chosen
 
 
@@ -4052,15 +4811,15 @@ cdef bint _policy_ultimate(object battle, object uid, object profile, object daw
     if not actor.alive or actor.stunned_turns or action is None or actor._get_energy() < actor.spec.ultimate_cost:
         return False
     if action == "investment_ultimate" and not any(
-            other != uid for other in battle._living_ids(actor.spec.side)):
+            other != uid for other in _dispatch_living_ids(battle, actor.spec.side)):
         return False
     roll = battle.action_rng.randint(1, 100)
-    battle._omit_event()
+    _omit_native(battle)
     if roll > profile["ultimate"]:
         return False
     if action == "investment_ultimate":
         if dawn_policy == "lowest_energy":
-            candidates = [other for other in battle._living_ids("ally") if other != uid]
+            candidates = [other for other in _dispatch_living_ids(battle, "ally") if other != uid]
             target = min(candidates, key=lambda other: (
                 (<FastUnitState>battle.units[other])._get_energy(),
                 -(<FastUnitState>battle.units[other]).spec.stats.attack))
@@ -4082,7 +4841,7 @@ cdef object _policy_action(object battle, object uid, object profile):
     if character == "shade" and actor.desolated_prison_turns:
         return "skill"
     if character == "logan":
-        can_skill = can_skill and battle._can_blood_shield(actor)
+        can_skill = can_skill and _dispatch_extra__can_blood_shield(battle, actor)
     # Profiles supplied by the rating runner contain ordinary positive ints.
     # Keep Python integer arithmetic for user-defined weights.
     if type(profile["basic"]) is not int or type(profile["skill"]) is not int or not (
@@ -4092,7 +4851,7 @@ cdef object _policy_action(object battle, object uid, object profile):
     basic_weight = profile["basic"]
     skill_weight = profile["skill"] if can_skill else 0
     draw = battle.action_rng.randint(1, basic_weight + skill_weight)
-    battle._omit_event()
+    _omit_native(battle)
     return "basic" if draw <= basic_weight else "skill"
 
 
@@ -4112,7 +4871,7 @@ cdef int _policy_enhances(object battle, FastUnitState actor) except -1:
         if draw <= boundary:
             selected = count
             break
-    battle._omit_event()
+    _omit_native(battle)
     return selected
 
 
@@ -4120,10 +4879,10 @@ cdef void _policy_ally_turn(object battle, object uid, object profile) except *:
     cdef FastUnitState actor
     cdef object choice, character, target
     cdef int count, i
-    if not battle.start_turn(uid):
+    if not _dispatch_start_turn(battle, uid):
         return
     if battle.outcome is not None:
-        battle.end_turn()
+        _dispatch_end_turn(battle)
         return
     actor = <FastUnitState>battle.units[uid]
     choice = _policy_action(battle, uid, profile)
@@ -4144,7 +4903,7 @@ cdef void _policy_ally_turn(object battle, object uid, object profile) except *:
             count = _policy_enhances(battle, actor)
             for i in range(count):
                 rune_act_fast(battle, uid, "enhance")
-        if character == "dawn" and any(other != uid for other in battle._living_ids("ally")):
+        if character == "dawn" and any(other != uid for other in _dispatch_living_ids(battle, "ally")):
             rune_act_fast(battle, uid, "sponsor", target_id=_policy_highest_attack(battle, uid))
             return
         if character == "dylan":
@@ -4184,7 +4943,9 @@ def run_compact_battle_loop(battle, profile, max_turns, dawn_target_policy):
         return NotImplemented
     limit = max_turns
     while battle.outcome is None and completed < limit:
-        ready = battle.ready_turns()
+        ready = ready_turns_fast(battle)
+        if ready is NotImplemented:
+            ready = _dispatch_extra_ready_turns(battle)
         if not ready:
             raise RuntimeError("Battle returned no ready units")
         changed = False
@@ -4207,7 +4968,7 @@ def run_compact_battle_loop(battle, profile, max_turns, dawn_target_policy):
             uid = ready[0]
         else:
             uid = battle.tie_rng.choice(ready)
-            battle._omit_event()
+            _omit_native(battle)
         actor = <FastUnitState>battle.units[uid]
         if actor.spec.side == "enemy":
             enemy_turn_fast(battle, uid)
@@ -4231,7 +4992,7 @@ def apply_taunt_fast(battle, target_id, percent, turns, source_id, *, refresh=Fa
         before = existing.remaining_turns
         existing.remaining_turns = turns
         existing.percent = percent
-        battle._emit("status.refreshed", "status.taunt", source_id, target_id,
+        _emit_native(battle, "status.refreshed", "status.taunt", source_id, target_id,
                    ["domain.status", "effect.debuff", "effect.taunt"],
                    amount={"chance_percent": percent, "remaining": turns},
                    state_change={"field": "taunt_duration", "before": before,
@@ -4240,7 +5001,7 @@ def apply_taunt_fast(battle, target_id, percent, turns, source_id, *, refresh=Fa
                    duration={"value": turns, "unit": "target_turns",
                              "remaining": turns})
         return
-    instance = battle._emit("status.applied", "status.taunt", source_id, target_id,
+    instance = _emit_native(battle, "status.applied", "status.taunt", source_id, target_id,
                           ["domain.status", "effect.debuff", "effect.taunt"],
                           amount={"chance_percent": percent, "duration": turns,
                                   "refresh_on_reapplication": refresh},

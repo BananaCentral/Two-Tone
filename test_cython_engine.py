@@ -39,6 +39,53 @@ print(digest.hexdigest())
 
 
 class CythonParityTests(unittest.TestCase):
+    def test_compact_native_loop_does_not_dispatch_battle_methods(self):
+        directory = build_directory()
+        if not (directory / "ready").exists():
+            self.skipTest("Cython build not available")
+        probe = r"""
+import random, sys
+sys.path.insert(0, sys.argv[1])
+import two_tone as t
+from enemy_controller import Phase1Battle, phase1_enemies
+from rating_runner import TEST_PROFILES
+from runes import balanced_runes, equip_runes
+from _twotone_cy_state import run_compact_battle_loop
+
+factories = [getattr(t, n + "_spec") for n in
+             "soul dawn dylan luna logan tsunade lily angel aurora shade".split()]
+sets = "amplify recycle aftermath dark_matter eternal_sun thorns sharpness armored_assault unity".split()
+rng = random.Random(817)
+for seed in range(60):
+    team = [equip_runes(f(), balanced_runes(rng.choices(sets, k=4), seed)).unit
+            for f in rng.sample(factories, 4)]
+    enemies = rng.choice([["tiger", "unicorn", "monkey", "slime"],
+                          ["bear", "tiger", "goblin", "slime"], ["monkey"] * 5])
+    profile = rng.choice(list(TEST_PROFILES.values()))
+    battles = []
+    for _ in range(2):
+        b = Phase1Battle(team, phase1_enemies(enemies), seed=seed,
+                         compact_events=True, minimal_events=True)
+        b.action_rng = random.Random(seed + 1_000_003)
+        b.target_rng = random.Random(seed + 2_000_033)
+        b.tie_rng = random.Random(seed + 3_000_091)
+        battles.append(b)
+    a, b = battles
+    expected = run_compact_battle_loop(a, profile, 10000, "highest_attack")
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Native loop called a battle method")
+    names = [n for n in dir(type(b)) if not n.startswith("__") and callable(getattr(type(b), n))]
+    for name in names:
+        setattr(b, name, forbidden)
+    actual = run_compact_battle_loop(b, profile, 10000, "highest_attack")
+    for name in names:
+        delattr(b, name)
+    assert actual == expected and a.state() == b.state(), seed
+    assert a.events == b.events, seed
+"""
+        subprocess.run([sys.executable, "-c", probe, str(directory / "lib")],
+                       cwd=ROOT, check=True)
+
     def test_native_scheduling_matches_fraction_reference(self):
         directory = build_directory()
         if not (directory / "ready").exists():
