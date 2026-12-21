@@ -305,17 +305,21 @@ impl Battle<'_, '_> {
         self.units[actor].energy = (self.units[actor].energy + amount).min(self.energy_cost(actor));
     }
 
-    // The selected ally policy prioritizes skills. Soul spends available SP on
-    // Enhance, with the pending multiplier retained until the ensuing basic.
+    // Rating decisions are made before resolving the selected action.
     pub(super) fn character_turn(&mut self, actor: usize) {
         let side = self.prep.side(actor);
         let character = self.prep.characters[actor];
+        let use_skill = self.rating_skill(actor);
         if character.extended() {
-            self.extended_turn(actor);
+            self.extended_turn(actor, use_skill);
             return;
         }
         if character == Character::Soul {
-            let n = self.sp[side].min(5);
+            let n = if use_skill {
+                self.rating_enhances(actor)
+            } else {
+                0
+            };
             self.sp[side] -= n;
             self.character_state[actor].enhance = n;
             if n > 0 {
@@ -330,10 +334,10 @@ impl Battle<'_, '_> {
                     self.rune_skill_end(actor);
                 }
             }
-        } else if self.sp[side] > 0 {
+        } else if use_skill && self.sp[side] > 0 {
             match character {
                 Character::Dawn => {
-                    if let Some(target) = self.random_living(side, Some(actor)) {
+                    if let Some(target) = self.rating_ally(actor) {
                         self.sp[side] -= 1;
                         if self.rune_state.is_some() {
                             self.rune_skill_begin(actor);
@@ -355,9 +359,12 @@ impl Battle<'_, '_> {
                     if self.rune_state.is_some() {
                         self.rune_skill_begin(actor);
                     }
-                    let target = self
-                        .taunt_target(actor)
-                        .or_else(|| self.random_living(1 - side, None));
+                    let target = if self.prep.rating_profile.is_some() {
+                        self.rating_target(actor, Shape::Single)
+                    } else {
+                        self.taunt_target(actor)
+                            .or_else(|| self.random_living(1 - side, None))
+                    };
                     if let Some(target) = target {
                         let quarters = if self.character_state[target].dylan_mark.active() {
                             4
@@ -434,7 +441,15 @@ impl Battle<'_, '_> {
             } else {
                 0
             };
-        let hits = self.character_attack(actor, basic, None, quarters, amp, true);
+        // The legacy policy chooses Soul's primary target with the single-target
+        // weights even when Enhance changes the attack to a Blast.
+        let targeting_shape = if character == Character::Soul && basic.shape == Shape::Blast {
+            Shape::Single
+        } else {
+            basic.shape
+        };
+        let target = self.rating_target(actor, targeting_shape);
+        let hits = self.character_attack(actor, basic, target, quarters, amp, true);
         if self.rune_state.is_some() {
             self.rune_basic_end(actor, hits);
         }
@@ -459,7 +474,7 @@ impl Battle<'_, '_> {
         let side = self.prep.side(actor);
         match self.prep.characters[actor] {
             Character::Dawn => {
-                if let Some(target) = self.random_living(side, Some(actor)) {
+                if let Some(target) = self.rating_ally(actor) {
                     if self.adjust_progress(target, 400).is_none() {
                         self.timing_error = true;
                     }

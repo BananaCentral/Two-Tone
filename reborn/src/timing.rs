@@ -255,19 +255,50 @@ impl Timeline {
     }
     /// Returns None on arithmetic overflow, Some(None) when nobody can act.
     pub(crate) fn take_next(&mut self, alive: &[bool; 8]) -> Option<Option<usize>> {
+        self.take_next_with_ties(alive, None)
+    }
+    pub(crate) fn take_next_with_ties(
+        &mut self,
+        alive: &[bool; 8],
+        mut rng: Option<&mut crate::Random>,
+    ) -> Option<Option<usize>> {
         let mut best: Option<(usize, Ratio)> = None;
+        let mut ties = [0; 8];
+        let mut count = 0;
         for (i, clock) in self.clocks[..self.len].iter().enumerate() {
             if !alive[i] {
                 continue;
             }
             if let Some(due) = clock.due {
-                if best.is_none() || due.cmp(best?.1)? == Ordering::Less {
-                    best = Some((i, due));
+                match best {
+                    None => {
+                        best = Some((i, due));
+                        ties[0] = i;
+                        count = 1;
+                    }
+                    Some((_, previous)) => match due.cmp(previous)? {
+                        Ordering::Less => {
+                            best = Some((i, due));
+                            ties[0] = i;
+                            count = 1;
+                        }
+                        Ordering::Equal => {
+                            ties[count] = i;
+                            count += 1;
+                        }
+                        Ordering::Greater => {}
+                    },
                 }
             }
         }
-        let Some((i, due)) = best else {
+        let Some((first, due)) = best else {
             return Some(None);
+        };
+        let i = if count > 1 {
+            rng.as_mut()
+                .map_or(first, |r| ties[r.below(count as u64) as usize])
+        } else {
+            first
         };
         self.now = due;
         let clock = &mut self.clocks[i];

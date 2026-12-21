@@ -50,6 +50,37 @@ impl WideTimeline {
         Self { clocks, now }
     }
     pub(crate) fn take_next(&mut self, alive: &[bool; 8]) -> Option<usize> {
+        self.take_next_with_ties(alive, None)
+    }
+    pub(crate) fn take_next_with_ties(
+        &mut self,
+        alive: &[bool; 8],
+        rng: Option<&mut crate::Random>,
+    ) -> Option<usize> {
+        if let Some(rng) = rng {
+            let due = self
+                .clocks
+                .iter()
+                .enumerate()
+                .filter(|(i, c)| alive[*i] && c.due.is_some())
+                .map(|(_, c)| c.due.as_ref().unwrap())
+                .min()?
+                .clone();
+            let mut ties = [0; 8];
+            let mut count = 0;
+            for (i, clock) in self.clocks.iter().enumerate() {
+                if alive[i] && clock.due.as_ref() == Some(&due) {
+                    ties[count] = i;
+                    count += 1;
+                }
+            }
+            let i = if count == 1 {
+                ties[0]
+            } else {
+                ties[rng.below(count as u64) as usize]
+            };
+            return Some(self.consume(i, due));
+        }
         let (i, due) = self
             .clocks
             .iter()
@@ -57,6 +88,9 @@ impl WideTimeline {
             .filter(|(i, c)| alive[*i] && c.due.is_some())
             .min_by(|(i, a), (j, b)| a.due.cmp(&b.due).then(i.cmp(j)))
             .map(|(i, c)| (i, c.due.clone().unwrap()))?;
+        Some(self.consume(i, due))
+    }
+    fn consume(&mut self, i: usize, due: Rational) -> usize {
         self.now = due.clone();
         let clock = &mut self.clocks[i];
         if due == clock.at {
@@ -66,7 +100,7 @@ impl WideTimeline {
             clock.progress = Rational::zero();
         }
         clock.update_due();
-        Some(i)
+        i
     }
     pub(crate) fn change_speed(&mut self, i: usize, speed: u32) {
         let clock = &mut self.clocks[i];

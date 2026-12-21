@@ -7,12 +7,14 @@ use std::thread;
 mod characters;
 mod enemies;
 mod extended;
+mod rating_policy;
 mod runes;
 mod timing;
 mod wide_timing;
 pub use characters::Character;
 use characters::{CharacterState, HitSet};
 pub use enemies::Enemy;
+pub use rating_policy::RatingProfile;
 pub use runes::{Rune, RuneSet, RuneStat};
 use timing::{Ratio, Timeline};
 use wide_timing::WideTimeline;
@@ -97,6 +99,7 @@ pub struct Prepared {
     runes: Vec<runes::Loadout>,
     has_runes: bool,
     rune_equipped: bool,
+    rating_profile: Option<RatingProfile>,
 }
 
 impl Prepared {
@@ -163,6 +166,7 @@ impl Prepared {
             runes: vec![runes::Loadout::default(); allies.len() + enemies.len()],
             has_runes: false,
             rune_equipped: false,
+            rating_profile: None,
         })
     }
 
@@ -186,6 +190,14 @@ impl Prepared {
     pub fn with_characters(mut self, characters: &[Character]) -> Result<Self, &'static str> {
         if characters.len() != self.units.len() {
             return Err("one character identifier is required per unit");
+        }
+        if self.rating_profile.is_some()
+            && (characters[..self.split].contains(&Character::Generic)
+                || characters[self.split..]
+                    .iter()
+                    .any(|&c| c != Character::Generic))
+        {
+            return Err("rating profiles require named allies and non-character enemies");
         }
         for side in [0, 1] {
             let roster = &characters[self.range(side)];
@@ -222,6 +234,20 @@ impl Prepared {
     pub fn with_exact_timeline(mut self) -> Self {
         self.force_timeline = true;
         self
+    }
+
+    /// Enable one of the three weighted profiles for rating battles.
+    /// The opposing side must use enemy kits or generic units.
+    pub fn with_rating_profile(mut self, profile: RatingProfile) -> Result<Self, &'static str> {
+        if self.characters[self.split..]
+            .iter()
+            .any(|&c| c != Character::Generic)
+            || self.characters[..self.split].contains(&Character::Generic)
+        {
+            return Err("rating profiles require named allies and non-character enemies");
+        }
+        self.rating_profile = Some(profile);
+        Ok(self)
     }
 
     fn side(&self, i: usize) -> usize {
@@ -415,6 +441,9 @@ struct Battle<'a, 't> {
     units: [Unit; MAX_UNITS],
     sp: [u32; 2],
     rng: Random,
+    action_rng: Random,
+    target_rng: Random,
+    tie_rng: Random,
     trace: Option<&'t mut Vec<Event>>,
     cycle_value: u32,
     cycle: u64,
@@ -461,6 +490,9 @@ impl<'a, 't> Battle<'a, 't> {
             units,
             sp: [3, 3],
             rng: Random(seed),
+            action_rng: Random(seed.wrapping_add(1_000_003)),
+            target_rng: Random(seed.wrapping_add(2_000_033)),
+            tie_rng: Random(seed.wrapping_add(3_000_091)),
             trace,
             cycle_value,
             cycle: 1,
@@ -656,7 +688,12 @@ impl<'a, 't> Battle<'a, 't> {
     fn take_turn(&mut self) -> Option<usize> {
         let actor = if let Some(timeline) = self.wide_timeline.as_mut() {
             let alive = self.units.map(|u| u.hp > 0);
-            match timeline.take_next(&alive) {
+            let next = if self.prep.rating_profile.is_some() {
+                timeline.take_next_with_ties(&alive, Some(&mut self.tie_rng))
+            } else {
+                timeline.take_next(&alive)
+            };
+            match next {
                 Some(i) => i,
                 None => {
                     self.stalled = true;
@@ -665,7 +702,12 @@ impl<'a, 't> Battle<'a, 't> {
             }
         } else if let Some(timeline) = self.timeline.as_mut() {
             let alive = self.units.map(|u| u.hp > 0);
-            match timeline.take_next(&alive)? {
+            let next = if self.prep.rating_profile.is_some() {
+                timeline.take_next_with_ties(&alive, Some(&mut self.tie_rng))
+            } else {
+                timeline.take_next(&alive)
+            };
+            match next? {
                 Some(i) => i,
                 None => {
                     self.stalled = true;
@@ -673,7 +715,28 @@ impl<'a, 't> Battle<'a, 't> {
                 }
             }
         } else {
-            self.next_turn()
+            let first = self.next_turn();
+            if self.prep.rating_profile.is_some() {
+                let mut ties = [0; MAX_UNITS];
+                let mut count = 0;
+                for (i, spec) in self.prep.units.iter().enumerate() {
+                    if self.units[i].hp > 0
+                        && (u64::from(self.units[i].turns) + 1)
+                            * u64::from(self.prep.units[first].speed)
+                            == (u64::from(self.units[first].turns) + 1) * u64::from(spec.speed)
+                    {
+                        ties[count] = i;
+                        count += 1;
+                    }
+                }
+                if count > 1 {
+                    ties[self.tie_rng.below(count as u64) as usize]
+                } else {
+                    first
+                }
+            } else {
+                first
+            }
         };
         self.units[actor].turns += 1;
         self.last_actor = Some(actor);
@@ -1020,6 +1083,9 @@ impl<'a, 't> Battle<'a, 't> {
             let spec = self.prep.units[i];
             let cost = self.energy_cost(i);
             if self.units[i].energy >= cost {
+                if self.prep.characters[i] != Character::Generic && !self.rating_ultimate() {
+                    continue;
+                }
                 self.units[i].energy -= cost;
                 if self.prep.characters[i] == Character::Generic {
                     self.units[i].charges = spec.follow_up_charges;

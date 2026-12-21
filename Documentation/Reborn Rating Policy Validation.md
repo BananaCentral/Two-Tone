@@ -43,10 +43,46 @@ The recorded output is in `reborn/parity/policy_probe_100.json`.
 python3 reborn/parity/policy_probe.py --seeds 100
 ```
 
+## Rust integration
+
+Use `Prepared::with_rating_profile` with `RatingProfile::BasicFocused`,
+`RatingProfile::SkillFocused`, or `RatingProfile::Balanced`. Rating decisions
+use separate action and target random streams. The rating mode requires named
+allies and non-character enemies. Existing mechanics-only simulations remain
+available for regression tests.
+
+Tests for profile frequencies, target eligibility, Soul's affordable Enhance
+counts, repeatability and randomized turn ties are included in the Rust module.
+Rating mode uses a separate seeded stream for turn ties. Mechanics-only mode
+retains its deterministic formation-order tie break.
+
+## Rust and Python distribution check
+
+The probe compares three teams, two four-enemy encounters and three profiles
+with fixed two-piece Sharpness and two-piece Thorns loadouts. Each cell uses
+1,000 seeds. Rust and Python use different random generators, so comparisons
+use win distributions and mean turns.
+
+| Profile | Rust wins | Python wins |
+|---|---:|---:|
+| Basic-focused | 4,835 / 6,000 | 4,663 / 6,000 |
+| Skill-focused | 5,629 / 6,000 | 5,583 / 6,000 |
+| Balanced | 5,404 / 6,000 | 5,351 / 6,000 |
+
+Randomizing rating turn ties reduced the average Rust advantage across cells
+from 3.06 to 1.51 percentage points. Some individual cells still show a
+measurable gap. Distribution parity remains unverified. The per-cell results
+and approximate intervals are in `reborn/parity/rating_comparison_1000.json`.
+
+```sh
+cargo build --release --offline --manifest-path reborn/Cargo.toml --example rating_probe
+python3 reborn/parity/compare_rating.py --seeds 1000
+```
+
 ## Remaining integration
 
-1. Implement the three weighted profiles in Rust for rating runs. Test action,
-   target and ultimate probabilities and legal-action exceptions.
+1. Investigate the remaining distribution gaps with targeted combat and policy
+   comparisons.
 2. Support the five-enemy grunt lineups in the Rust scheduler and hit storage.
    The current engine supports up to four enemies.
 3. Run distribution comparisons using the actual Rust engine and legacy engine

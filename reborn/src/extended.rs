@@ -3,7 +3,7 @@ use super::{emit, rounded, Ability, Battle, Character, Damage, Event, HitSet, Sh
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct Extra {
-    veil: u8,
+    pub(super) veil: u8,
     mode: u8,
     hydration: u8,
     field: u8,
@@ -15,7 +15,7 @@ pub(super) struct Extra {
     magic_amp: u8,
     magic_next: bool,
     magic_turn: u32,
-    prison: u8,
+    pub(super) prison: u8,
     prison_turn: u32,
     shade_turn: u32,
     shade_seen: u16,
@@ -398,7 +398,8 @@ impl Battle<'_, '_> {
                     0
                 };
             self.character_state[actor].amplification = 0;
-            let hits = self.character_attack(actor, s, None, u32::from(s.quarters), amp, true);
+            let target = self.rating_target(actor, s.shape);
+            let hits = self.character_attack(actor, s, target, u32::from(s.quarters), amp, true);
             if self.rune_state.is_some() {
                 self.rune_basic_end(actor, hits);
             }
@@ -459,12 +460,12 @@ impl Battle<'_, '_> {
         self.energy(actor, 10);
     }
 
-    pub(super) fn extended_turn(&mut self, actor: usize) {
+    pub(super) fn extended_turn(&mut self, actor: usize, use_skill: bool) {
         let side = self.prep.side(actor);
         let character = self.prep.characters[actor];
         let extra = self.character_state[actor].extra;
         match character {
-            Character::Logan if self.sp[side] > 0 => {
+            Character::Logan if use_skill && self.sp[side] > 0 => {
                 let cost = rounded(i64::from(self.prep.units[actor].hp) * 20, 100);
                 if self.units[actor].hp > cost {
                     self.sp[side] -= 1;
@@ -495,7 +496,9 @@ impl Battle<'_, '_> {
                     return;
                 }
             }
-            Character::Lily | Character::Tsunade | Character::Angel if self.sp[side] > 0 => {
+            Character::Lily | Character::Tsunade | Character::Angel
+                if use_skill && self.sp[side] > 0 =>
+            {
                 self.sp[side] -= 1;
                 if self.rune_state.is_some() {
                     self.rune_skill_begin(actor);
@@ -526,7 +529,8 @@ impl Battle<'_, '_> {
                 } else {
                     return;
                 };
-                let hits = self.character_attack(actor, s, None, u32::from(s.quarters), 0, true);
+                let target = self.rating_target(actor, s.shape);
+                let hits = self.character_attack(actor, s, target, u32::from(s.quarters), 0, true);
                 if character == Character::Lily {
                     for t in &hits.targets[..hits.len] {
                         self.shred(actor, *t, true);
@@ -541,7 +545,7 @@ impl Battle<'_, '_> {
                 self.energy(actor, 20);
                 return;
             }
-            Character::Aurora if extra.veil > 0 || self.sp[side] > 0 => {
+            Character::Aurora if use_skill && (extra.veil > 0 || self.sp[side] > 0) => {
                 if self.rune_state.is_some() {
                     self.rune_skill_begin(actor);
                 }
@@ -568,7 +572,11 @@ impl Battle<'_, '_> {
                         && (self.units[i].hp < i64::from(self.prep.units[i].hp)
                             || self.units[i].energy < u32::from(self.prep.units[i].ultimate_cost))
                 });
-                if extra.prison > 0 || (useful && self.sp[side] > 0) {
+                if extra.prison > 0
+                    || (use_skill
+                        && self.sp[side] > 0
+                        && (self.prep.rating_profile.is_some() || useful))
+                {
                     self.shade_eclipse(actor);
                     return;
                 }
@@ -677,7 +685,7 @@ mod tests {
     fn logan_drain_shields_siphon_and_taunt() {
         let prep = setup(&[Character::Logan, Character::Lily], &[Character::Dylan]);
         let mut b = Battle::new(&prep, 0, None);
-        b.extended_turn(0);
+        b.extended_turn(0, true);
         assert_eq!(b.units[0].hp, 120);
         assert_eq!(b.units[0].shield, 30);
         assert_eq!(b.units[1].shield, 30);
@@ -807,7 +815,7 @@ mod tests {
         b.units[0].stunned = 0;
         for expected in [1, 2, 0] {
             b.sp[0] = 5;
-            b.extended_turn(0);
+            b.extended_turn(0, true);
             assert_eq!(b.character_state[0].extra.mode, expected);
         }
     }
@@ -819,10 +827,10 @@ mod tests {
             &[Character::Soul, Character::Dylan],
         );
         let mut b = Battle::new(&prep, 0, None);
-        b.extended_turn(0);
+        b.extended_turn(0, true);
         assert_eq!(b.character_state[0].extra.veil, 2);
         assert_eq!(b.character_state[2].extra.glow, 1);
-        b.extended_turn(0);
+        b.extended_turn(0, true);
         b.units[2].hp = 0;
         b.extended_death(2);
         assert_eq!(b.character_state[3].extra.glow, 3);

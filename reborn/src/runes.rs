@@ -215,10 +215,10 @@ impl Battle<'_, '_> {
         }
     }
     pub(super) fn rune_skill_end(&mut self, actor: usize) {
-        if !self
+        if self
             .rune_state
             .as_ref()
-            .is_some_and(|s| s.skill == Some(actor))
+            .is_none_or(|s| s.skill != Some(actor))
         {
             return;
         }
@@ -282,10 +282,10 @@ impl Battle<'_, '_> {
         }
     }
     pub(super) fn rune_echo(&mut self, actor: usize, hits: HitSet) {
-        if !self
+        if self
             .rune_state
             .as_ref()
-            .is_some_and(|s| s.skill == Some(actor))
+            .is_none_or(|s| s.skill != Some(actor))
             || !self.rune_ready(actor, RuneSet::Aftermath)
         {
             return;
@@ -315,10 +315,10 @@ impl Battle<'_, '_> {
         self.rune_cooldown(actor, RuneSet::Aftermath, 1);
     }
     pub(super) fn rune_unity(&mut self, actor: usize) {
-        if !self
+        if self
             .rune_state
             .as_ref()
-            .is_some_and(|s| s.skill == Some(actor))
+            .is_none_or(|s| s.skill != Some(actor))
             || !self.rune_ready(actor, RuneSet::Unity)
         {
             return;
