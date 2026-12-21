@@ -39,6 +39,68 @@ print(digest.hexdigest())
 
 
 class CythonParityTests(unittest.TestCase):
+    def test_native_status_ticks_match_reference(self):
+        directory = build_directory()
+        if not (directory / "ready").exists():
+            self.skipTest("Cython build not available")
+        probe = r"""
+import random, sys
+sys.path.insert(0, sys.argv[1])
+import two_tone as t
+import _twotone_cy_state as cy
+from enemy_controller import Phase1Battle, phase1_enemies
+
+def make(native, seed):
+    saved = t._FastUnitState
+    try:
+        if not native:
+            t._FastUnitState = None
+        return Phase1Battle([t.luna_spec()], phase1_enemies(["monkey"]),
+                            seed=seed, compact_events=True, minimal_events=True)
+    finally:
+        t._FastUnitState = saved
+
+rng = random.Random(781)
+for seed in range(100):
+    battles = [make(native, seed) for native in (False, True)]
+    marks = [(key, rng.randrange(1, 5)) for key in ("ricochet", "lethality", "test")]
+    exposed = [(rng.randrange(1, 5), f"mark{i}", f"vuln{i}") for i in range(rng.randrange(4))]
+    shreds = [(rng.choice(["both", "physical", "magical"]), rng.randrange(1, 50),
+               rng.randrange(1, 5), f"shred{i}", "luna") for i in range(rng.randrange(4))]
+    vulnerabilities = [(rng.randrange(1, 50), rng.randrange(1, 5), f"v{i}", "luna")
+                       for i in range(rng.randrange(4))]
+    reflects = [("luna", rng.randrange(1, 50), rng.randrange(1, 5), f"r{i}",
+                 rng.choice([-1, 0, 1])) for i in range(rng.randrange(4))]
+    for native, battle in enumerate(battles):
+        unit = battle.units["monkey_1"]
+        for key, turns in marks:
+            unit.marks[key] = turns
+            unit.mark_instance_ids[key] = "id_" + key
+        unit.ricochet_owner_id = "luna"
+        for field, name, args_list in (
+            ("exposed_stacks", "ExposedStackState", exposed),
+            ("shred_effects", "ShredState", shreds),
+            ("vulnerability_effects", "VulnerabilityState", vulnerabilities),
+            ("reflect_effects", "ReflectState", reflects)):
+            for args in args_list:
+                effect = cy._new_effect(name, *args) if native else getattr(t, name)(*args)
+                getattr(unit, field).append(effect)
+    for _ in range(5):
+        for battle in battles:
+            battle._tick_marks(battle.units["monkey_1"])
+            battle._tick_reflect(battle.units["monkey_1"])
+        a, b = (battle.units["monkey_1"] for battle in battles)
+        assert dict(a.marks.items()) == dict(b.marks.items()), seed
+        assert a.ricochet_owner_id == b.ricochet_owner_id, seed
+        for field in ("exposed_stacks", "shred_effects", "vulnerability_effects", "reflect_effects"):
+            assert [x.remaining_turns for x in getattr(a, field)] == [
+                x.remaining_turns for x in getattr(b, field)], seed
+        assert battles[0].sequence == battles[1].sequence, seed
+    assert battles[0].events == battles[1].events, seed
+"""
+        subprocess.run([sys.executable, "-c", probe, str(directory / "lib")],
+                       cwd=ROOT, check=True)
+
     def test_native_shields_and_reflect_match_reference(self):
         directory = build_directory()
         if not (directory / "ready").exists():

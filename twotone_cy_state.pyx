@@ -262,9 +262,18 @@ cdef class NativeEffectMap:
         cdef Py_ssize_t i = self._find(key)
         if i < 0:
             raise KeyError(key)
+        self._delete_at(i)
+
+    cdef void _delete_at(self, Py_ssize_t i) except *:
         self._keys._pop(i)
         self._values._pop(i)
         self._reindex(self._mask + 1)
+
+    cdef void _replace_at(self, Py_ssize_t i, object value) except *:
+        cdef PyObject* old = self._values._data[i]
+        Py_INCREF(value)
+        self._values._data[i] = <PyObject*>value
+        Py_DECREF(<object>old)
 
     def get(self, key, default=None):
         cdef Py_ssize_t i = self._find(key)
@@ -2947,6 +2956,137 @@ def absorb_shields_fast(battle, target, damage, caused_by):
     return _absorb_shields_fast(battle, <FastUnitState>target, damage, caused_by)
 
 
+cdef bint _valid_status_vector(object values, int kind) except -1:
+    cdef NativeEffectVector vector
+    cdef NativeExposedStackState exposed
+    cdef NativeShredState shred
+    cdef NativeVulnerabilityState vulnerability
+    cdef object value, instance
+    cdef set seen = set()
+    cdef Py_ssize_t i
+    if type(values) is not NativeEffectVector:
+        return False
+    vector = <NativeEffectVector>values
+    for i in range(vector._size):
+        value = vector._at(i)
+        if kind == 0:
+            if type(value) is not NativeExposedStackState:
+                return False
+            exposed = <NativeExposedStackState>value
+            if exposed.remaining_turns <= -1152921504606846976:
+                return False
+            instance = exposed.mark_instance_id
+        elif kind == 1:
+            if type(value) is not NativeShredState:
+                return False
+            shred = <NativeShredState>value
+            if shred.remaining_turns <= -1152921504606846976 or type(shred.kind) is not str:
+                return False
+            instance = shred.instance_id
+        else:
+            if type(value) is not NativeVulnerabilityState:
+                return False
+            vulnerability = <NativeVulnerabilityState>value
+            if vulnerability.remaining_turns <= -1152921504606846976:
+                return False
+            instance = vulnerability.instance_id
+        # Distinct IDs make removal by position equivalent to removal by
+        # value. Preserve the general path for externally duplicated effects.
+        if type(instance) is not str or instance in seen:
+            return False
+        seen.add(instance)
+    return True
+
+
+cdef bint _tick_native_statuses(object battle, FastUnitState unit) except -1:
+    cdef NativeEffectMap marks, instances
+    cdef NativeEffectVector exposed, shreds, vulnerabilities
+    cdef NativeExposedStackState stack
+    cdef NativeShredState shred
+    cdef NativeVulnerabilityState vulnerability
+    cdef NativeEventLog log
+    cdef object key, value, log_obj
+    cdef Py_ssize_t i, slot, count = 0
+    cdef long long remaining
+    if (not _standard_battle(battle) or not battle.minimal_events or not battle.compact_events
+            or type(unit) is not FastUnitState or type(unit.marks) is not NativeEffectMap
+            or type(unit.mark_instance_ids) is not NativeEffectMap):
+        return False
+    log_obj = battle._event_log
+    if type(log_obj) is not NativeEventLog:
+        return False
+    if not _valid_status_vector(unit.exposed_stacks, 0):
+        return False
+    if not _valid_status_vector(unit.shred_effects, 1):
+        return False
+    if not _valid_status_vector(unit.vulnerability_effects, 2):
+        return False
+    marks = <NativeEffectMap>unit.marks
+    instances = <NativeEffectMap>unit.mark_instance_ids
+    for i in range(marks._keys._size):
+        key = marks._keys._at(i)
+        value = marks._values._at(i)
+        if type(key) is not str or not _field_integer(value) or value <= -1152921504606846976:
+            return False
+    i = 0
+    while i < marks._keys._size:
+        key = marks._keys._at(i)
+        remaining = marks._values._at(i)
+        remaining -= 1
+        count += 1
+        if remaining <= 0:
+            marks._delete_at(i)
+            slot = instances._find(key)
+            if slot >= 0:
+                instances._delete_at(slot)
+            if key == "ricochet":
+                unit.ricochet_owner_id = None
+            count += 1
+        else:
+            marks._replace_at(i, remaining)
+            i += 1
+    exposed = <NativeEffectVector>unit.exposed_stacks
+    i = 0
+    while i < exposed._size:
+        stack = <NativeExposedStackState>exposed._at(i)
+        stack.remaining_turns -= 1
+        count += 1
+        if stack.remaining_turns <= 0:
+            exposed._pop(i)
+            count += 1
+        else:
+            i += 1
+    shreds = <NativeEffectVector>unit.shred_effects
+    i = 0
+    while i < shreds._size:
+        shred = <NativeShredState>shreds._at(i)
+        shred.remaining_turns -= 1
+        count += 1
+        if shred.remaining_turns <= 0:
+            shreds._pop(i)
+            count += 1
+        else:
+            i += 1
+    vulnerabilities = <NativeEffectVector>unit.vulnerability_effects
+    i = 0
+    while i < vulnerabilities._size:
+        vulnerability = <NativeVulnerabilityState>vulnerabilities._at(i)
+        vulnerability.remaining_turns -= 1
+        count += 1
+        if vulnerability.remaining_turns <= 0:
+            vulnerabilities._pop(i)
+            count += 1
+        else:
+            i += 1
+    if count:
+        log = <NativeEventLog>log_obj
+        omitted = engine._OMITTED_EVENT
+        for i in range(count):
+            log._records._append(omitted)
+        battle.sequence += count
+    return True
+
+
 def tick_statuses_fast(battle, target):
     """Tick marks, shred, and vulnerability in reference event order."""
     cdef FastUnitState unit
@@ -2954,6 +3094,8 @@ def tick_statuses_fast(battle, target):
     if not isinstance(target, FastUnitState):
         return False
     unit = <FastUnitState>target
+    if _tick_native_statuses(battle, unit):
+        return True
     for mark_id, remaining in list(unit.marks.items()):
         after = remaining - 1
         instance_id = unit.mark_instance_ids.get(mark_id)
@@ -3146,11 +3288,57 @@ cpdef object resolve_hit_fast(battle, attacker, defender, amount, damage_type, a
     return _resolve_hit_native(battle, <FastUnitState>attacker, <FastUnitState>defender,
                                amount, damage_type, action_id)
 
+cdef bint _tick_compact_reflect(object battle, FastUnitState unit) except -1:
+    cdef NativeEffectVector effects
+    cdef NativeReflectState effect
+    cdef NativeEventLog log
+    cdef object item, log_obj
+    cdef set seen = set()
+    cdef Py_ssize_t i, count = 0
+    if (not _standard_battle(battle) or not battle.minimal_events or not battle.compact_events
+            or type(unit) is not FastUnitState or type(unit.reflect_effects) is not NativeEffectVector):
+        return False
+    log_obj = battle._event_log
+    if type(log_obj) is not NativeEventLog:
+        return False
+    effects = <NativeEffectVector>unit.reflect_effects
+    for i in range(effects._size):
+        item = effects._at(i)
+        if type(item) is not NativeReflectState:
+            return False
+        effect = <NativeReflectState>item
+        if (type(effect.instance_id) is not str or effect.instance_id in seen
+                or effect.remaining_turns <= -1152921504606846976):
+            return False
+        seen.add(effect.instance_id)
+    i = 0
+    while i < effects._size:
+        effect = <NativeReflectState>effects._at(i)
+        if effect.applied_turn == battle.turn_counter:
+            i += 1
+            continue
+        effect.remaining_turns -= 1
+        count += 1
+        if effect.remaining_turns <= 0:
+            effects._pop(i)
+            count += 1
+        else:
+            i += 1
+    if count:
+        log = <NativeEventLog>log_obj
+        for i in range(count):
+            log._records._append(engine._OMITTED_EVENT)
+        battle.sequence += count
+    return True
+
+
 def tick_reflect_fast(battle, value):
     cdef FastUnitState target
     if not isinstance(value, FastUnitState):
         return False
     target = <FastUnitState>value
+    if _tick_compact_reflect(battle, target):
+        return True
     for effect in list(target.reflect_effects):
         if effect.applied_turn == battle.turn_counter:
             continue
