@@ -323,7 +323,7 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
             or len(kinds) > 8 or any(kind not in {"monkey", "goblin", "slime", "tiger", "unicorn", "bear"} for kind in kinds)
             or type(max_turns) is not int or not 0 <= max_turns <= 10_000_000):
         return None
-    from two_tone import lily_spec, round_ratio
+    from two_tone import lily_spec, dawn_spec, round_ratio
     from balance_parameters import CHARACTER_TUNING
     tuning = CHARACTER_TUNING["lily"]
     if any(type(value) is not int for value in (
@@ -331,7 +331,9 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
             *(tuning[key] for key in ("basic_quarters", "skill_quarters", "ultimate_quarters",
                                       "magical_penetration", "shred")))):
         return None
-    if any(spec.character != "lily" or spec != lily_spec(spec.unit_id) for spec in allies):
+    factories = {"lily": lily_spec, "dawn": dawn_spec}
+    if any(spec.character not in factories or spec != factories[spec.character](spec.unit_id)
+           for spec in allies):
         return None
     enemies = phase1_enemies(kinds)
     specs = (*allies, *enemies)
@@ -343,7 +345,7 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
         return None
     enemy_kinds = {"monkey": 1, "goblin": 2, "slime": 3, "tiger": 4, "unicorn": 5, "bear": 6}
     rows = [
-        dict(kind=enemy_kinds.get(s.character, 0), hp=s.stats.hp, attack=s.stats.attack, physical=s.stats.physical_defense,
+        dict(kind=7 if s.character == "dawn" else enemy_kinds.get(s.character, 0), hp=s.stats.hp, attack=s.stats.attack, physical=s.stats.physical_defense,
              magical=s.stats.magical_defense,
              speed=round_ratio(s.stats.speed * (100 + s.starting_speed_boost_percent), 100),
              fortified=s.starting_fortified_percent,
@@ -353,7 +355,8 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
     ]
     cycle = round_ratio(sum(s.stats.speed for s in allies), len(allies))
     try:
-        return run_lily_enemy_battle(rows, cycle, seed, max_turns, profile, tuning)
+        return run_lily_enemy_battle(rows, cycle, seed, max_turns, profile, tuning,
+                                     CHARACTER_TUNING["dawn"])
     except (OverflowError, ValueError):
         # Unusual tuning or timeline values can exceed the native bounds.
         return None
@@ -377,7 +380,7 @@ def run_weighted_battle(allies: Iterable[UnitSpec], grunt_kinds: Iterable[str],
     allies, grunt_kinds = tuple(allies), tuple(grunt_kinds)
     profile = TEST_PROFILES[profile_name]
     compact = bool(outcome_only and not include_events)
-    if compact and not include_state:
+    if compact and not include_state and dawn_target_policy != "lowest_energy":
         native = _try_native_lily_enemies(allies, grunt_kinds, profile, seed, max_turns)
         if native is not None:
             outcome, completed_turns = native

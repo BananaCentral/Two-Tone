@@ -130,6 +130,25 @@ class NativeCoreTests(unittest.TestCase):
                         self.assertEqual(result, (expected["outcome"], expected["completed_turns"]),
                                          (count, kinds, profile, seed))
 
+    def test_dawn_lily_teams_match_reference(self):
+        import rating_runner as runner
+        for factories in ((reference.dawn_spec,), (reference.dawn_spec, reference.lily_spec),
+                          (reference.lily_spec, reference.dawn_spec,
+                           reference.dawn_spec, reference.lily_spec)):
+            allies = [factory(str(i)) for i, factory in enumerate(factories)]
+            for kinds in (["monkey", "goblin", "slime"], ["tiger", "unicorn", "bear"]):
+                for profile in runner.TEST_PROFILES:
+                    for seed in range(20):
+                        with patch.object(runner, "_try_native_lily_enemies", return_value=None), \
+                                patch.object(reference, "_FastUnitState", None):
+                            expected = runner.run_weighted_battle(
+                                allies, kinds, profile, seed=seed, outcome_only=True)
+                        with patch.object(runner, "_cy_state", object()):
+                            actual = runner._try_native_lily_enemies(
+                                allies, kinds, runner.TEST_PROFILES[profile], seed, 10000)
+                        self.assertEqual(actual, (expected["outcome"], expected["completed_turns"]),
+                                         (factories, kinds, profile, seed))
+
     def test_unsupported_rosters_use_reference(self):
         import rating_runner as runner
         with patch.object(runner, "_cy_state", object()):
