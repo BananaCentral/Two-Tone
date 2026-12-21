@@ -39,6 +39,102 @@ print(digest.hexdigest())
 
 
 class CythonParityTests(unittest.TestCase):
+    def test_native_scheduling_matches_fraction_reference(self):
+        directory = build_directory()
+        if not (directory / "ready").exists():
+            self.skipTest("Cython build not available")
+        probe = r"""
+import random, sys
+from dataclasses import replace
+from fractions import Fraction
+from types import SimpleNamespace
+sys.path.insert(0, sys.argv[1])
+import two_tone as t
+from _twotone_cy_state import FastUnitState, ready_turns_fast
+rng = random.Random(237)
+for _ in range(1000):
+    units = {}
+    state = []
+    for i in range(rng.randint(2, 8)):
+        speed = rng.randint(1, 100)
+        spec = t.dylan_spec()
+        spec = replace(spec, stats=replace(spec.stats, speed=speed))
+        unit = FastUnitState(spec, 100, 40)
+        progress = Fraction(rng.randint(-100, 99), rng.choice([100, 101, 2**25]))
+        if progress >= 1:
+            progress = Fraction(1, 2)
+        unit.action_progress = progress
+        units[i] = unit
+        state.append((speed, progress))
+    cycle = rng.randint(1, 100)
+    elapsed, updated = t._advance_timeline(cycle, tuple(state))
+    battle = SimpleNamespace(units=units, cycle_value=cycle, elapsed_cycles=Fraction(0),
+                             active_actor_id=None, minimal_events=True, compact_events=True,
+                             _omit_event=lambda: None)
+    ready = ready_turns_fast(battle)
+    assert battle.elapsed_cycles == elapsed
+    assert tuple(u.action_progress for u in units.values()) == updated
+    assert ready == [i for i, p in enumerate(updated) if p >= 1]
+"""
+        subprocess.run([sys.executable, "-c", probe, str(directory / "lib")],
+                       cwd=ROOT, check=True)
+
+    def test_native_effect_records_match_reference(self):
+        directory = build_directory()
+        if not (directory / "ready").exists():
+            self.skipTest("Cython build not available")
+        probe = r"""
+import sys
+sys.path.insert(0, sys.argv[1])
+import two_tone as t
+from _twotone_cy_state import FastUnitState, _new_effect
+FastUnitState(t.dylan_spec(), 100, 40)
+cases = {
+    "ExposedStackState": (2, "a", "b"),
+    "VulnerabilityState": (20, 2, "a", "b"),
+    "ShredState": ("physical", 25, 2, "a", "b", None),
+    "TimedAttackBoostState": (25, 2, "a", "b", 3),
+    "TimedCriticalBoostState": (2, "a", 3),
+    "ShieldState": (40, "a", "b"),
+    "TauntState": ("a", 25, 3, "b"),
+    "ReflectState": ("a", 25, 2, "b", 3),
+}
+for name, args in cases.items():
+    reference = getattr(t, name)(*args)
+    native = _new_effect(name, *args)
+    assert native.record() == vars(reference), name
+    assert native == _new_effect(name, *args), name
+    field = next(k for k, v in vars(reference).items() if type(v) is int)
+    setattr(native, field, 17)
+    setattr(reference, field, 17)
+    assert native.record() == vars(reference), name
+assert isinstance(_new_effect("ShieldState", 1.5, "a", "b"), t.ShieldState)
+"""
+        subprocess.run([sys.executable, "-c", probe, str(directory / "lib")],
+                       cwd=ROOT, check=True)
+
+    def test_native_timeline_matches_exact_reference(self):
+        directory = build_directory()
+        if not (directory / "ready").exists():
+            self.skipTest("Cython build not available")
+        probe = r"""
+import random, sys
+from fractions import Fraction
+sys.path.insert(0, sys.argv[1])
+import two_tone as t
+from _twotone_cy_state import FastUnitState, advance_timeline_fast
+FastUnitState(t.dylan_spec(), 100, 40)  # Initialize the reference engine.
+rng = random.Random(171)
+for _ in range(5000):
+    state = tuple((rng.choice([1, 20, 35, 1000, 1001]),
+                   Fraction(rng.randint(-10000, 10000), rng.choice([1, 100, 999, 2**30])))
+                  for _ in range(rng.randint(1, 12)))
+    cycle = rng.choice([1, 20, 100, 1000001])
+    assert advance_timeline_fast(cycle, state) == t._advance_timeline(cycle, state), (cycle, state)
+"""
+        subprocess.run([sys.executable, "-c", probe, str(directory / "lib")],
+                       cwd=ROOT, check=True)
+
     def test_native_hp_and_energy_storage_preserves_python_values(self):
         directory = build_directory()
         if not (directory / "ready").exists():

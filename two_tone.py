@@ -320,6 +320,12 @@ class ReflectState:
     applied_turn: int
 
 
+def _effect_record(effect):
+    """Serialize both reference and native combat effects."""
+    record = getattr(effect, "record", None)
+    return record() if record is not None else vars(effect).copy()
+
+
 @dataclass
 class UnitState:
     spec: UnitSpec
@@ -776,9 +782,9 @@ class _BattleCore:
                         for effect in unit.vulnerability_effects],
                     "meteor_shower_charges": unit.meteor_shower_charges,
                     "shield": sum(shield.amount for shield in unit.shields),
-                    "shield_sources": [vars(shield).copy() for shield in unit.shields],
-                    "taunts": [vars(taunt).copy() for taunt in unit.taunts],
-                    "reflect_sources": [vars(effect).copy() for effect in unit.reflect_effects],
+                    "shield_sources": [_effect_record(shield) for shield in unit.shields],
+                    "taunts": [_effect_record(taunt) for taunt in unit.taunts],
+                    "reflect_sources": [_effect_record(effect) for effect in unit.reflect_effects],
                     "cosmic_veil_stacks": unit.cosmic_veil_stacks,
                     "radiant_glow": {k: v.copy() for k, v in unit.radiant_glow.items()},
                     "prismatic_field_turns": unit.prismatic_field_turns,
@@ -944,6 +950,9 @@ class _BattleCore:
     def apply_taunt(self, target_id: str, percent: int, turns: int,
                     source_id: str, *, refresh: bool = False,
                     caused_by: list[str] | None = None) -> None:
+        if self._fast_state and _cy_state and isinstance(self.units.get(target_id), _FastUnitState):
+            return _cy_state.apply_taunt_fast(self, target_id, percent, turns, source_id,
+                                              refresh=refresh, caused_by=caused_by)
         percent = round_percent(percent)
         target, source = self.units[target_id], self.units[source_id]
         if not 0 < percent <= 100 or turns <= 0:

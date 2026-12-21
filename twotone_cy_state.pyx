@@ -1,9 +1,74 @@
 # cython: language_level=3
 """Compact Cython state used by outcome-only battles."""
 from fractions import Fraction
+from functools import lru_cache
 cdef object engine = None
 cdef object rune_module = None
 cdef object enemy_module = None
+
+# Bound stored ratios so intermediate cross-products fit signed 64-bit C integers.
+cdef long long _RATIO_LIMIT = 1048576
+
+
+cdef inline long long _ratio_gcd(long long a, long long b) noexcept:
+    cdef long long r
+    if a < 0:
+        a = -a
+    while b:
+        r = a % b
+        a = b
+        b = r
+    return a
+
+
+cdef inline void _reduce_ratio(long long* n, long long* d) noexcept:
+    cdef long long common = _ratio_gcd(n[0], d[0])
+    n[0] //= common
+    d[0] //= common
+
+
+@lru_cache(maxsize=32768)
+def advance_timeline_fast(cycle_value, tuple state):
+    """Advance exact turn progress with bounded C integer arithmetic.
+
+    Unusual values retain the reference timeline's arbitrary precision.
+    """
+    cdef long long n, d, speed, candidate_n, candidate_d
+    cdef long long best_n = 0, best_d = 1, out_n, out_d, cycle
+    cdef bint first = True
+    cdef object speed_value, progress
+    cdef list updated
+    if (type(cycle_value) is not int or not 0 < cycle_value <= 1000000 or not state):
+        return engine._advance_timeline(cycle_value, state)
+    cycle = cycle_value
+    for speed_value, progress in state:
+        if (type(speed_value) is not int or not 0 < speed_value <= 1000
+                or type(progress) is not Fraction
+                or abs(progress.numerator) > _RATIO_LIMIT
+                or progress.denominator > _RATIO_LIMIT):
+            return engine._advance_timeline(cycle_value, state)
+        speed = speed_value
+        n = progress.numerator
+        d = progress.denominator
+        candidate_n = d - n
+        candidate_d = d * speed
+        if first or candidate_n * best_d < best_n * candidate_d:
+            best_n = candidate_n
+            best_d = candidate_d
+            first = False
+    if best_n <= 0:
+        return Fraction(0), tuple(progress for _, progress in state)
+    _reduce_ratio(&best_n, &best_d)
+    elapsed = Fraction(best_n * cycle, best_d)
+    updated = []
+    for speed_value, progress in state:
+        speed = speed_value
+        n = progress.numerator
+        d = progress.denominator
+        out_n = n * best_d + speed * best_n * d
+        out_d = d * best_d
+        updated.append(Fraction(out_n, out_d))
+    return elapsed, tuple(updated)
 
 
 def change_sp_fast(battle, delta, mechanic_id, actor_id):
@@ -67,12 +132,58 @@ def soul_follow_up_fast(battle, target_ids, caused_by):
     return None
 
 
+@lru_cache(maxsize=32768)
+def _advance_ratio_state(long long cycle, tuple state):
+    """Cache exact native transitions for recurring speed and progress states."""
+    cdef long long n, d, speed, best_n = 0, best_d = 1
+    cdef long long candidate_n, candidate_d, out_n, out_d
+    cdef bint first = True
+    cdef list updated = []
+    for speed, n, d in state:
+        candidate_n = d - n
+        candidate_d = d * speed
+        if first or candidate_n * best_d < best_n * candidate_d:
+            best_n = candidate_n
+            best_d = candidate_d
+            first = False
+    if best_n <= 0:
+        best_n = 0
+        best_d = 1
+    else:
+        _reduce_ratio(&best_n, &best_d)
+    for speed, n, d in state:
+        out_n = n * best_d + speed * best_n * d
+        out_d = d * best_d
+        _reduce_ratio(&out_n, &out_d)
+        if abs(out_n) > _RATIO_LIMIT or out_d > _RATIO_LIMIT:
+            return NotImplemented
+        updated.append((out_n, out_d))
+    return Fraction(best_n * cycle, best_d), tuple(updated)
+
+
+cdef object _advance_units_native(object cycle_value, list moving):
+    """Calculate a complete timeline step before committing any unit changes."""
+    cdef FastUnitState unit
+    cdef object uid, value, speed_value
+    cdef list state = []
+    if type(cycle_value) is not int or not 0 < cycle_value <= 1000000:
+        return NotImplemented
+    for uid, value, speed_value in moving:
+        unit = <FastUnitState>value
+        if (not unit._progress_native or type(speed_value) is not int
+                or not 0 < speed_value <= 1000):
+            return NotImplemented
+        state.append((speed_value, unit._progress_n, unit._progress_d))
+    return _advance_ratio_state(cycle_value, tuple(state))
+
+
 def ready_turns_fast(battle):
     """Advance the exact timeline using typed unit scans."""
     cdef FastUnitState unit
     cdef object uid, value, time_to_ready, progress, old_time, new_time
-    cdef object first_boundary, last_boundary, boundary
+    cdef object first_boundary, last_boundary, boundary, native_step
     cdef list ready, moving, newly_ready
+    cdef bint native_progress
     cdef dict units = battle.units
     if battle.active_actor_id is not None:
         raise ValueError("End the active turn before requesting a new one")
@@ -82,7 +193,7 @@ def ready_turns_fast(battle):
             if not isinstance(value, FastUnitState):
                 return NotImplemented
             unit = <FastUnitState>value
-            if unit.alive and unit.action_progress.numerator >= unit.action_progress.denominator:
+            if unit.alive and unit._progress_ready():
                 ready.append(uid)
         if ready:
             return ready
@@ -93,16 +204,27 @@ def ready_turns_fast(battle):
                 moving.append((uid, unit, unit.effective_speed))
         if not moving:
             raise RuntimeError("No active unit has positive Speed")
-        state = tuple((speed, unit.action_progress) for _, unit, speed in moving)
-        time_to_ready, progress = engine._advance_timeline(battle.cycle_value, state)
+        native_step = (_advance_units_native(battle.cycle_value, moving)
+                       if battle.minimal_events and battle.compact_events else NotImplemented)
+        native_progress = native_step is not NotImplemented
+        if native_progress:
+            time_to_ready, progress = native_step
+        else:
+            state = tuple((speed, unit.action_progress) for _, unit, speed in moving)
+            time_to_ready, progress = advance_timeline_fast(battle.cycle_value, state)
         old_time = battle.elapsed_cycles
         new_time = old_time + time_to_ready
         newly_ready = []
         for (uid, value, _), progress_value in zip(moving, progress):
             unit = <FastUnitState>value
-            if unit.action_progress < 1 <= progress_value:
-                newly_ready.append((uid, progress_value))
-            unit.action_progress = progress_value
+            if native_progress:
+                if not unit._progress_ready() and progress_value[0] >= progress_value[1]:
+                    newly_ready.append((uid, None))
+                unit._set_progress_ratio(progress_value[0], progress_value[1])
+            else:
+                if unit.action_progress < 1 <= progress_value:
+                    newly_ready.append((uid, progress_value))
+                unit.action_progress = progress_value
         for uid, progress_value in newly_ready:
             if battle.minimal_events and battle.compact_events:
                 battle._omit_event()
@@ -187,12 +309,214 @@ def rune_progress_fast(battle, actor, target, name, percent, sign):
     return event
 
 
+cdef class _NativeEffect:
+    """Base for native combat effects with dataclass-compatible equality."""
+    def record(self):
+        raise NotImplementedError
+
+    def __richcmp__(self, other, int op):
+        if op != 2 and op != 3:
+            return NotImplemented
+        if type(self) is not type(other):
+            return NotImplemented
+        equal = self.record() == other.record()
+        return equal if op == 2 else not equal
+
+cdef class NativeExposedStackState(_NativeEffect):
+    cdef public long long remaining_turns
+    cdef public object mark_instance_id
+    cdef public object vulnerability_instance_id
+
+    def __init__(self, remaining_turns, mark_instance_id, vulnerability_instance_id):
+        self.remaining_turns = remaining_turns
+        self.mark_instance_id = mark_instance_id
+        self.vulnerability_instance_id = vulnerability_instance_id
+
+    def record(self):
+        return {
+            "remaining_turns": self.remaining_turns,
+            "mark_instance_id": self.mark_instance_id,
+            "vulnerability_instance_id": self.vulnerability_instance_id,
+        }
+
+cdef class NativeVulnerabilityState(_NativeEffect):
+    cdef public long long percent
+    cdef public long long remaining_turns
+    cdef public object instance_id
+    cdef public object source_id
+
+    def __init__(self, percent, remaining_turns, instance_id, source_id):
+        self.percent = percent
+        self.remaining_turns = remaining_turns
+        self.instance_id = instance_id
+        self.source_id = source_id
+
+    def record(self):
+        return {
+            "percent": self.percent,
+            "remaining_turns": self.remaining_turns,
+            "instance_id": self.instance_id,
+            "source_id": self.source_id,
+        }
+
+cdef class NativeShredState(_NativeEffect):
+    cdef public object kind
+    cdef public long long percent
+    cdef public long long remaining_turns
+    cdef public object instance_id
+    cdef public object source_id
+    cdef public object stack_group
+
+    def __init__(self, kind, percent, remaining_turns, instance_id, source_id, stack_group=None):
+        self.kind = kind
+        self.percent = percent
+        self.remaining_turns = remaining_turns
+        self.instance_id = instance_id
+        self.source_id = source_id
+        self.stack_group = stack_group
+
+    def record(self):
+        return {
+            "kind": self.kind,
+            "percent": self.percent,
+            "remaining_turns": self.remaining_turns,
+            "instance_id": self.instance_id,
+            "source_id": self.source_id,
+            "stack_group": self.stack_group,
+        }
+
+cdef class NativeTimedAttackBoostState(_NativeEffect):
+    cdef public long long percent
+    cdef public long long remaining_turns
+    cdef public object instance_id
+    cdef public object source_id
+    cdef public long long applied_turn
+
+    def __init__(self, percent, remaining_turns, instance_id, source_id, applied_turn):
+        self.percent = percent
+        self.remaining_turns = remaining_turns
+        self.instance_id = instance_id
+        self.source_id = source_id
+        self.applied_turn = applied_turn
+
+    def record(self):
+        return {
+            "percent": self.percent,
+            "remaining_turns": self.remaining_turns,
+            "instance_id": self.instance_id,
+            "source_id": self.source_id,
+            "applied_turn": self.applied_turn,
+        }
+
+cdef class NativeTimedCriticalBoostState(_NativeEffect):
+    cdef public long long remaining_turns
+    cdef public object instance_id
+    cdef public long long applied_turn
+
+    def __init__(self, remaining_turns, instance_id, applied_turn):
+        self.remaining_turns = remaining_turns
+        self.instance_id = instance_id
+        self.applied_turn = applied_turn
+
+    def record(self):
+        return {
+            "remaining_turns": self.remaining_turns,
+            "instance_id": self.instance_id,
+            "applied_turn": self.applied_turn,
+        }
+
+cdef class NativeShieldState(_NativeEffect):
+    cdef public long long amount
+    cdef public object source_id
+    cdef public object instance_id
+
+    def __init__(self, amount, source_id, instance_id):
+        self.amount = amount
+        self.source_id = source_id
+        self.instance_id = instance_id
+
+    def record(self):
+        return {
+            "amount": self.amount,
+            "source_id": self.source_id,
+            "instance_id": self.instance_id,
+        }
+
+cdef class NativeTauntState(_NativeEffect):
+    cdef public object source_id
+    cdef public long long percent
+    cdef public long long remaining_turns
+    cdef public object instance_id
+
+    def __init__(self, source_id, percent, remaining_turns, instance_id):
+        self.source_id = source_id
+        self.percent = percent
+        self.remaining_turns = remaining_turns
+        self.instance_id = instance_id
+
+    def record(self):
+        return {
+            "source_id": self.source_id,
+            "percent": self.percent,
+            "remaining_turns": self.remaining_turns,
+            "instance_id": self.instance_id,
+        }
+
+cdef class NativeReflectState(_NativeEffect):
+    cdef public object source_id
+    cdef public long long percent
+    cdef public long long remaining_turns
+    cdef public object instance_id
+    cdef public long long applied_turn
+
+    def __init__(self, source_id, percent, remaining_turns, instance_id, applied_turn):
+        self.source_id = source_id
+        self.percent = percent
+        self.remaining_turns = remaining_turns
+        self.instance_id = instance_id
+        self.applied_turn = applied_turn
+
+    def record(self):
+        return {
+            "source_id": self.source_id,
+            "percent": self.percent,
+            "remaining_turns": self.remaining_turns,
+            "instance_id": self.instance_id,
+            "applied_turn": self.applied_turn,
+        }
+
+
+_NATIVE_EFFECTS = {
+    "ExposedStackState": (NativeExposedStackState, ('remaining_turns', 'mark_instance_id', 'vulnerability_instance_id'), ('remaining_turns',)),
+    "VulnerabilityState": (NativeVulnerabilityState, ('percent', 'remaining_turns', 'instance_id', 'source_id'), ('percent', 'remaining_turns')),
+    "ShredState": (NativeShredState, ('kind', 'percent', 'remaining_turns', 'instance_id', 'source_id', 'stack_group'), ('percent', 'remaining_turns')),
+    "TimedAttackBoostState": (NativeTimedAttackBoostState, ('percent', 'remaining_turns', 'instance_id', 'source_id', 'applied_turn'), ('percent', 'remaining_turns', 'applied_turn')),
+    "TimedCriticalBoostState": (NativeTimedCriticalBoostState, ('remaining_turns', 'instance_id', 'applied_turn'), ('remaining_turns', 'applied_turn')),
+    "ShieldState": (NativeShieldState, ('amount', 'source_id', 'instance_id'), ('amount',)),
+    "TauntState": (NativeTauntState, ('source_id', 'percent', 'remaining_turns', 'instance_id'), ('percent', 'remaining_turns')),
+    "ReflectState": (NativeReflectState, ('source_id', 'percent', 'remaining_turns', 'instance_id', 'applied_turn'), ('percent', 'remaining_turns', 'applied_turn')),
+}
+
+
+def _new_effect(name, *args, **kwargs):
+    """Use native fields for ordinary effects and preserve unusual values."""
+    cls, fields, integers = _NATIVE_EFFECTS[name]
+    for field in integers:
+        index = fields.index(field)
+        value = args[index] if index < len(args) else kwargs.get(field)
+        if type(value) is not int or not -1152921504606846976 <= value <= 1152921504606846976:
+            return getattr(engine, name)(*args, **kwargs)
+    return cls(*args, **kwargs)
+
+
 cdef class FastUnitState:
     cdef public object spec
     cdef long long _hp_native, _energy_native
     cdef bint _hp_is_native, _energy_is_native
     cdef object _hp_other, _energy_other
-    cdef public object action_progress
+    cdef long long _progress_n, _progress_d
+    cdef bint _progress_native
+    cdef object _progress_other, _progress_cache
     cdef public bint downed
     cdef public bint removed
     cdef public object stunned_turns
@@ -235,6 +559,43 @@ cdef class FastUnitState:
     cdef public object prismatic_field_turns
     cdef public object prismatic_field_applied_turn
     cdef public object field_attack_bonuses
+
+    cdef inline object _get_progress(self):
+        if not self._progress_native:
+            return self._progress_other
+        if self._progress_cache is None:
+            self._progress_cache = Fraction(self._progress_n, self._progress_d)
+        return self._progress_cache
+
+    cdef inline bint _progress_ready(self) except *:
+        if self._progress_native:
+            return self._progress_n >= self._progress_d
+        return self._progress_other >= 1
+
+    cdef inline void _set_progress_ratio(self, long long n, long long d) noexcept:
+        self._progress_n = n
+        self._progress_d = d
+        self._progress_native = True
+        self._progress_other = None
+        self._progress_cache = None
+
+    @property
+    def action_progress(self):
+        return self._get_progress()
+
+    @action_progress.setter
+    def action_progress(self, value):
+        if (type(value) is Fraction and abs(value.numerator) <= _RATIO_LIMIT
+                and value.denominator <= _RATIO_LIMIT):
+            self._progress_n = value.numerator
+            self._progress_d = value.denominator
+            self._progress_native = True
+            self._progress_other = None
+            self._progress_cache = value
+        else:
+            self._progress_other = value
+            self._progress_native = False
+            self._progress_cache = None
 
     cdef inline object _get_hp(self):
         if self._hp_is_native:
@@ -1248,7 +1609,7 @@ def luna_exposed_fast(battle, actor):
             vulnerability_instance_id = battle.apply_vulnerability(
                 target_id, engine.LUNA_EXPOSED_VULNERABILITY_PERCENT, engine.LUNA_EXPOSED_DURATION, typed_unit.spec.unit_id,
                 caused_by=[mark_instance_id], mechanic_id="luna.exposed_vulnerability")
-            target.exposed_stacks.append(engine.ExposedStackState(
+            target.exposed_stacks.append(_new_effect("ExposedStackState",
                 remaining_turns=engine.LUNA_EXPOSED_DURATION, mark_instance_id=mark_instance_id,
                 vulnerability_instance_id=vulnerability_instance_id))
         else:
@@ -2201,7 +2562,7 @@ def dylan_critical_boost_fast(battle, actor):
         return
     before = typed_unit.effective_critical_chance
     instance = f"evt_{battle.sequence + 1:05d}"
-    typed_unit.timed_critical_boosts.append(engine.TimedCriticalBoostState(turns, instance, battle.turn_counter))
+    typed_unit.timed_critical_boosts.append(_new_effect("TimedCriticalBoostState", turns, instance, battle.turn_counter))
     battle._emit("status.applied", "dylan.basic_attack.critical_boost",
                typed_unit.spec.unit_id, typed_unit.spec.unit_id,
                ["domain.status", "effect.buff", "stat.critical_chance"],
@@ -2288,7 +2649,7 @@ def grant_shield_fast(battle, target_id, amount, source_id, *, caused_by=None, m
         amount={"granted": amount, "unit": "HP"},
         state_change={"field": "shield", "before": before, "after": before + amount},
         caused_by=caused_by, duration={"unit": "until_depleted"})
-    typed_unit.shields.append(engine.ShieldState(amount, source_id, instance))
+    typed_unit.shields.append(_new_effect("ShieldState", amount, source_id, instance))
     return amount
 
 
@@ -2310,7 +2671,7 @@ def apply_reflect_fast(battle, target_id, percent, turns, source_id, *, caused_b
         amount={"reflect_percent": percent}, caused_by=caused_by,
         duration={"value": turns, "unit": "target_turns",
                   "tick_at": "turn_end", "remaining": turns})
-    typed_unit.reflect_effects.append(engine.ReflectState(
+    typed_unit.reflect_effects.append(_new_effect("ReflectState",
         source_id, percent, turns, instance, battle.turn_counter))
     return instance
 
@@ -2374,7 +2735,7 @@ def apply_vulnerability_fast(battle, target_id, percent, turns, source_id, *, ca
         duration={"value": turns, "unit": "target_turns",
                   "tick_at": "turn_start", "remaining": turns},
         effect_instance_id=instance_id)
-    typed_unit.vulnerability_effects.append(engine.VulnerabilityState(
+    typed_unit.vulnerability_effects.append(_new_effect("VulnerabilityState",
         percent=percent, remaining_turns=turns, instance_id=instance_id,
         source_id=source_id))
     return instance_id
@@ -2394,7 +2755,7 @@ def apply_shred_fast(battle, target_id, percent, turns, source_id, *, kind='both
         raise ValueError("Shred requires a living target")
     before = typed_unit.effective_defenses
     instance_id = f"evt_{battle.sequence + 1:05d}"
-    typed_unit.shred_effects.append(engine.ShredState(kind, percent, turns, instance_id, source_id, stack_group))
+    typed_unit.shred_effects.append(_new_effect("ShredState", kind, percent, turns, instance_id, source_id, stack_group))
     after = typed_unit.effective_defenses
     tags = ["domain.status", "effect.debuff", "effect.shred"]
     if kind in {"both", "physical"}:
@@ -2712,7 +3073,7 @@ def tsunade_boost_fast(battle, actor, cause):
         return
     instance = f"evt_{battle.sequence + 1:05d}"
     before = typed_unit.effective_attack
-    typed_unit.timed_attack_boosts.append(engine.TimedAttackBoostState(
+    typed_unit.timed_attack_boosts.append(_new_effect("TimedAttackBoostState",
         engine.CHARACTER_TUNING["tsunade"]["attack_boost"], 2, instance, typed_unit.spec.unit_id,
         battle.turn_counter if battle.active_actor_id == typed_unit.spec.unit_id else -1))
     battle._emit("status.applied", "tsunade.thrash.attack_boost", typed_unit.spec.unit_id,
@@ -3854,3 +4215,36 @@ def run_compact_battle_loop(battle, profile, max_turns, dawn_target_policy):
             _policy_ally_turn(battle, uid, profile)
         completed += 1
     return completed
+
+
+def apply_taunt_fast(battle, target_id, percent, turns, source_id, *, refresh=False, caused_by=None):
+    cdef FastUnitState typed_unit
+    typed_unit = <FastUnitState>battle.units[target_id]
+    percent = engine.round_percent(percent)
+    target, source = battle.units[target_id], battle.units[source_id]
+    if not 0 < percent <= 100 or turns <= 0:
+        raise ValueError("Taunt requires a chance from 1 to 100 and positive duration")
+    if not target.alive or not source.alive or target.spec.side == source.spec.side:
+        raise ValueError("Taunt requires living opponents")
+    existing = next((t for t in target.taunts if t.source_id == source_id), None)
+    if refresh and existing:
+        before = existing.remaining_turns
+        existing.remaining_turns = turns
+        existing.percent = percent
+        battle._emit("status.refreshed", "status.taunt", source_id, target_id,
+                   ["domain.status", "effect.debuff", "effect.taunt"],
+                   amount={"chance_percent": percent, "remaining": turns},
+                   state_change={"field": "taunt_duration", "before": before,
+                                 "after": turns}, caused_by=caused_by,
+                   effect_instance_id=existing.instance_id,
+                   duration={"value": turns, "unit": "target_turns",
+                             "remaining": turns})
+        return
+    instance = battle._emit("status.applied", "status.taunt", source_id, target_id,
+                          ["domain.status", "effect.debuff", "effect.taunt"],
+                          amount={"chance_percent": percent, "duration": turns,
+                                  "refresh_on_reapplication": refresh},
+                          caused_by=caused_by,
+                          duration={"value": turns, "unit": "target_turns",
+                                    "remaining": turns})
+    target.taunts.append(_new_effect("TauntState", source_id, percent, turns, instance))

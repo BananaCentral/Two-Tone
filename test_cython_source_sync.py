@@ -22,6 +22,13 @@ class RestoreReferenceNames(ast.NodeTransformer):
         return self.generic_visit(node)
 
     def visit_Call(self, node):
+        if (isinstance(node.func, ast.Name) and node.func.id == "_new_effect"
+                and node.args and isinstance(node.args[0], ast.Constant)):
+            replacement = ast.Call(
+                func=ast.Attribute(value=ast.Name(id="engine", ctx=ast.Load()),
+                                   attr=node.args[0].value, ctx=ast.Load()),
+                args=node.args[1:], keywords=node.keywords)
+            return self.generic_visit(replacement)
         if (isinstance(node.func, ast.Attribute) and node.func.attr in {"_get_hp", "_get_energy"}
                 and not node.args and not node.keywords):
             field = "current_hp" if node.func.attr == "_get_hp" else "energy"
