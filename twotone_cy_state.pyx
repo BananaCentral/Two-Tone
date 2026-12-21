@@ -469,7 +469,7 @@ cdef object _emit_compact_damage(object battle, object mechanic_id, object actor
     cdef object ids, event_id
     cdef NativeEventLog log = <NativeEventLog>battle._event_log
     cdef _CompactEvent record = _CompactEvent.__new__(_CompactEvent)
-    battle.sequence += 1
+    _add_battle_sequence(battle, 1)
     ids = engine._EVENT_IDS
     event_id = ids[battle.sequence] if battle.sequence < len(ids) else f"evt_{battle.sequence:05d}"
     record.event_id = event_id
@@ -502,7 +502,7 @@ cdef object _emit_compact_action(object battle, object mechanic_id, object actor
     cdef NativeEventLog log = <NativeEventLog>battle._event_log
     cdef _CompactEvent record = _CompactEvent.__new__(_CompactEvent)
     cdef object ids, event_id
-    battle.sequence += 1
+    _add_battle_sequence(battle, 1)
     ids = engine._EVENT_IDS
     event_id = ids[battle.sequence] if battle.sequence < len(ids) else f"evt_{battle.sequence:05d}"
     record.event_id = event_id
@@ -876,7 +876,7 @@ cdef object _omit_native(battle):
     cdef object log
     if not _standard_battle(battle):
         return battle._omit_event()
-    battle.sequence += 1
+    _add_battle_sequence(battle, 1)
     ids = engine._EVENT_IDS
     event_id = ids[battle.sequence] if battle.sequence < len(ids) else f"evt_{battle.sequence:05d}"
     log = battle._event_log
@@ -893,7 +893,7 @@ def _emit_native(battle, event_type, mechanic_id, actor_id, target_id, tags, **d
         return battle._emit(event_type, mechanic_id, actor_id, target_id, tags, **details)
     if event_type not in engine._COMBAT_EVENT_TYPES:
         return _omit_native(battle)
-    battle.sequence += 1
+    _add_battle_sequence(battle, 1)
     ids = engine._EVENT_IDS
     event_id = ids[battle.sequence] if battle.sequence < len(ids) else f"evt_{battle.sequence:05d}"
     log = battle._event_log
@@ -1976,7 +1976,7 @@ cdef object _ready_turns_compact(object battle):
         log = <NativeEventLog>log_obj
         for i in range(count):
             log._records._append(engine._OMITTED_EVENT)
-        battle.sequence += count
+        _add_battle_sequence(battle, count)
         return ready
     finally:
         PyMem_Free(entries)
@@ -2472,6 +2472,111 @@ def _new_effect(name, *args, **kwargs):
     return cls(*args, **kwargs)
 
 
+cdef long long _STATUS_OTHER = -1152921504606846977
+
+
+cdef struct NativeBattleCore:
+    long long sequence, turn_counter, skill_points, max_skill_points, cycle_value
+
+
+cdef class NativeBattleFields:
+    """Store battle counters in C while retaining Python-facing properties."""
+    cdef NativeBattleCore _battle_core
+    cdef dict _battle_other
+
+    def __cinit__(self):
+        self._battle_other = {}
+
+    cdef object _read_counter(self, long long value, str name):
+        if value == _STATUS_OTHER:
+            return self._battle_other[name]
+        return value
+
+    cdef long long _store_counter(self, object value, str name) except? -1152921504606846977:
+        if type(value) is int and -1152921504606846976 <= value <= 1152921504606846976:
+            self._battle_other.pop(name, None)
+            return value
+        self._battle_other[name] = value
+        return _STATUS_OTHER
+
+    @property
+    def sequence(self):
+        return self._read_counter(self._battle_core.sequence, "sequence")
+
+    @sequence.setter
+    def sequence(self, value):
+        self._battle_core.sequence = self._store_counter(value, "sequence")
+
+    @property
+    def turn_counter(self):
+        return self._read_counter(self._battle_core.turn_counter, "turn_counter")
+
+    @turn_counter.setter
+    def turn_counter(self, value):
+        self._battle_core.turn_counter = self._store_counter(value, "turn_counter")
+
+    @property
+    def skill_points(self):
+        return self._read_counter(self._battle_core.skill_points, "skill_points")
+
+    @skill_points.setter
+    def skill_points(self, value):
+        self._battle_core.skill_points = self._store_counter(value, "skill_points")
+
+    @property
+    def max_skill_points(self):
+        return self._read_counter(self._battle_core.max_skill_points, "max_skill_points")
+
+    @max_skill_points.setter
+    def max_skill_points(self, value):
+        self._battle_core.max_skill_points = self._store_counter(value, "max_skill_points")
+
+    @property
+    def cycle_value(self):
+        return self._read_counter(self._battle_core.cycle_value, "cycle_value")
+
+    @cycle_value.setter
+    def cycle_value(self, value):
+        self._battle_core.cycle_value = self._store_counter(value, "cycle_value")
+
+
+cdef void _add_battle_sequence(object battle, Py_ssize_t count) except *:
+    cdef NativeBattleFields native
+    if _standard_battle(battle) and isinstance(battle, NativeBattleFields):
+        native = <NativeBattleFields>battle
+        if (-1152921504606846976 < native._battle_core.sequence < 1152921504606846976
+                and -1000000 <= count <= 1000000):
+            native._battle_core.sequence += count
+            return
+    battle.sequence += count
+
+
+cdef void _increment_battle_turn(object battle) except *:
+    cdef NativeBattleFields native
+    if _standard_battle(battle) and isinstance(battle, NativeBattleFields):
+        native = <NativeBattleFields>battle
+        if -1152921504606846976 <= native._battle_core.turn_counter < 1152921504606846976:
+            native._battle_core.turn_counter += 1
+            return
+    battle.turn_counter += 1
+
+
+cdef struct NativeStatusCore:
+    long long stunned_turns
+    long long desolated_prison_turns
+    long long desolated_prison_applied_turn
+    long long desolated_prison_trigger_turn
+    long long magical_amplification_turns
+    long long magical_amplification_applied_turn
+    long long attack_boost_percent
+    long long speed_boost_percent
+    long long empowered_hydration_turns
+    long long fortified_percent
+    long long prismatic_field_turns
+    long long prismatic_field_applied_turn
+    long long next_basic_amplification_percent
+
+
 cdef struct NativeUnitCore:
     int character_code
     bint native_stats
@@ -2484,6 +2589,8 @@ cdef struct NativeUnitCore:
 
 cdef class FastUnitState:
     cdef NativeUnitCore _core
+    cdef NativeStatusCore _status
+    cdef object _status_other
     cdef object _spec
     # Python-facing metadata is refreshed when the immutable spec changes.
     cdef readonly object unit_id, side, character
@@ -2493,10 +2600,8 @@ cdef class FastUnitState:
     cdef object _progress_other, _progress_cache
     cdef public bint downed
     cdef public bint removed
-    cdef public object stunned_turns
     cdef public Py_ssize_t enhance_stacks
     cdef public Py_ssize_t follow_up_charges
-    cdef public object next_basic_amplification_percent
     cdef public object basic_amplification_sources
     cdef public object next_magical_amplification_sources
     cdef public object ricochet_owner_id
@@ -2514,25 +2619,212 @@ cdef class FastUnitState:
     cdef public object timed_attack_boosts
     cdef public object timed_critical_boosts
     cdef public object blood_pact_boosts
-    cdef public object desolated_prison_turns
-    cdef public object desolated_prison_applied_turn
-    cdef public object desolated_prison_trigger_turn
     cdef public object desolated_prison_sources
-    cdef public object magical_amplification_turns
-    cdef public object magical_amplification_applied_turn
     cdef public object magical_amplification_instance
-    cdef public object attack_boost_percent
-    cdef public object speed_boost_percent
     cdef public object slows
     cdef public Py_ssize_t tidal_wave_mode
-    cdef public object empowered_hydration_turns
-    cdef public object fortified_percent
     cdef public object bleed_stacks
     cdef public Py_ssize_t cosmic_veil_stacks
     cdef public object radiant_glow
-    cdef public object prismatic_field_turns
-    cdef public object prismatic_field_applied_turn
     cdef public object field_attack_bonuses
+
+    def __cinit__(self):
+        self._status_other = {}
+
+    @property
+    def stunned_turns(self):
+        if self._status.stunned_turns == _STATUS_OTHER:
+            return self._status_other["stunned_turns"]
+        return self._status.stunned_turns
+
+    @stunned_turns.setter
+    def stunned_turns(self, value):
+        if type(value) is int and -1152921504606846976 <= value <= 1152921504606846976:
+            self._status.stunned_turns = value
+            self._status_other.pop("stunned_turns", None)
+        else:
+            self._status.stunned_turns = _STATUS_OTHER
+            self._status_other["stunned_turns"] = value
+
+    @property
+    def desolated_prison_turns(self):
+        if self._status.desolated_prison_turns == _STATUS_OTHER:
+            return self._status_other["desolated_prison_turns"]
+        return self._status.desolated_prison_turns
+
+    @desolated_prison_turns.setter
+    def desolated_prison_turns(self, value):
+        if type(value) is int and -1152921504606846976 <= value <= 1152921504606846976:
+            self._status.desolated_prison_turns = value
+            self._status_other.pop("desolated_prison_turns", None)
+        else:
+            self._status.desolated_prison_turns = _STATUS_OTHER
+            self._status_other["desolated_prison_turns"] = value
+
+    @property
+    def desolated_prison_applied_turn(self):
+        if self._status.desolated_prison_applied_turn == _STATUS_OTHER:
+            return self._status_other["desolated_prison_applied_turn"]
+        return self._status.desolated_prison_applied_turn
+
+    @desolated_prison_applied_turn.setter
+    def desolated_prison_applied_turn(self, value):
+        if type(value) is int and -1152921504606846976 <= value <= 1152921504606846976:
+            self._status.desolated_prison_applied_turn = value
+            self._status_other.pop("desolated_prison_applied_turn", None)
+        else:
+            self._status.desolated_prison_applied_turn = _STATUS_OTHER
+            self._status_other["desolated_prison_applied_turn"] = value
+
+    @property
+    def desolated_prison_trigger_turn(self):
+        if self._status.desolated_prison_trigger_turn == _STATUS_OTHER:
+            return self._status_other["desolated_prison_trigger_turn"]
+        return self._status.desolated_prison_trigger_turn
+
+    @desolated_prison_trigger_turn.setter
+    def desolated_prison_trigger_turn(self, value):
+        if type(value) is int and -1152921504606846976 <= value <= 1152921504606846976:
+            self._status.desolated_prison_trigger_turn = value
+            self._status_other.pop("desolated_prison_trigger_turn", None)
+        else:
+            self._status.desolated_prison_trigger_turn = _STATUS_OTHER
+            self._status_other["desolated_prison_trigger_turn"] = value
+
+    @property
+    def magical_amplification_turns(self):
+        if self._status.magical_amplification_turns == _STATUS_OTHER:
+            return self._status_other["magical_amplification_turns"]
+        return self._status.magical_amplification_turns
+
+    @magical_amplification_turns.setter
+    def magical_amplification_turns(self, value):
+        if type(value) is int and -1152921504606846976 <= value <= 1152921504606846976:
+            self._status.magical_amplification_turns = value
+            self._status_other.pop("magical_amplification_turns", None)
+        else:
+            self._status.magical_amplification_turns = _STATUS_OTHER
+            self._status_other["magical_amplification_turns"] = value
+
+    @property
+    def magical_amplification_applied_turn(self):
+        if self._status.magical_amplification_applied_turn == _STATUS_OTHER:
+            return self._status_other["magical_amplification_applied_turn"]
+        return self._status.magical_amplification_applied_turn
+
+    @magical_amplification_applied_turn.setter
+    def magical_amplification_applied_turn(self, value):
+        if type(value) is int and -1152921504606846976 <= value <= 1152921504606846976:
+            self._status.magical_amplification_applied_turn = value
+            self._status_other.pop("magical_amplification_applied_turn", None)
+        else:
+            self._status.magical_amplification_applied_turn = _STATUS_OTHER
+            self._status_other["magical_amplification_applied_turn"] = value
+
+    @property
+    def attack_boost_percent(self):
+        if self._status.attack_boost_percent == _STATUS_OTHER:
+            return self._status_other["attack_boost_percent"]
+        return self._status.attack_boost_percent
+
+    @attack_boost_percent.setter
+    def attack_boost_percent(self, value):
+        if type(value) is int and -1152921504606846976 <= value <= 1152921504606846976:
+            self._status.attack_boost_percent = value
+            self._status_other.pop("attack_boost_percent", None)
+        else:
+            self._status.attack_boost_percent = _STATUS_OTHER
+            self._status_other["attack_boost_percent"] = value
+
+    @property
+    def speed_boost_percent(self):
+        if self._status.speed_boost_percent == _STATUS_OTHER:
+            return self._status_other["speed_boost_percent"]
+        return self._status.speed_boost_percent
+
+    @speed_boost_percent.setter
+    def speed_boost_percent(self, value):
+        if type(value) is int and -1152921504606846976 <= value <= 1152921504606846976:
+            self._status.speed_boost_percent = value
+            self._status_other.pop("speed_boost_percent", None)
+        else:
+            self._status.speed_boost_percent = _STATUS_OTHER
+            self._status_other["speed_boost_percent"] = value
+
+    @property
+    def empowered_hydration_turns(self):
+        if self._status.empowered_hydration_turns == _STATUS_OTHER:
+            return self._status_other["empowered_hydration_turns"]
+        return self._status.empowered_hydration_turns
+
+    @empowered_hydration_turns.setter
+    def empowered_hydration_turns(self, value):
+        if type(value) is int and -1152921504606846976 <= value <= 1152921504606846976:
+            self._status.empowered_hydration_turns = value
+            self._status_other.pop("empowered_hydration_turns", None)
+        else:
+            self._status.empowered_hydration_turns = _STATUS_OTHER
+            self._status_other["empowered_hydration_turns"] = value
+
+    @property
+    def fortified_percent(self):
+        if self._status.fortified_percent == _STATUS_OTHER:
+            return self._status_other["fortified_percent"]
+        return self._status.fortified_percent
+
+    @fortified_percent.setter
+    def fortified_percent(self, value):
+        if type(value) is int and -1152921504606846976 <= value <= 1152921504606846976:
+            self._status.fortified_percent = value
+            self._status_other.pop("fortified_percent", None)
+        else:
+            self._status.fortified_percent = _STATUS_OTHER
+            self._status_other["fortified_percent"] = value
+
+    @property
+    def prismatic_field_turns(self):
+        if self._status.prismatic_field_turns == _STATUS_OTHER:
+            return self._status_other["prismatic_field_turns"]
+        return self._status.prismatic_field_turns
+
+    @prismatic_field_turns.setter
+    def prismatic_field_turns(self, value):
+        if type(value) is int and -1152921504606846976 <= value <= 1152921504606846976:
+            self._status.prismatic_field_turns = value
+            self._status_other.pop("prismatic_field_turns", None)
+        else:
+            self._status.prismatic_field_turns = _STATUS_OTHER
+            self._status_other["prismatic_field_turns"] = value
+
+    @property
+    def prismatic_field_applied_turn(self):
+        if self._status.prismatic_field_applied_turn == _STATUS_OTHER:
+            return self._status_other["prismatic_field_applied_turn"]
+        return self._status.prismatic_field_applied_turn
+
+    @prismatic_field_applied_turn.setter
+    def prismatic_field_applied_turn(self, value):
+        if type(value) is int and -1152921504606846976 <= value <= 1152921504606846976:
+            self._status.prismatic_field_applied_turn = value
+            self._status_other.pop("prismatic_field_applied_turn", None)
+        else:
+            self._status.prismatic_field_applied_turn = _STATUS_OTHER
+            self._status_other["prismatic_field_applied_turn"] = value
+
+    @property
+    def next_basic_amplification_percent(self):
+        if self._status.next_basic_amplification_percent == _STATUS_OTHER:
+            return self._status_other["next_basic_amplification_percent"]
+        return self._status.next_basic_amplification_percent
+
+    @next_basic_amplification_percent.setter
+    def next_basic_amplification_percent(self, value):
+        if type(value) is int and -1152921504606846976 <= value <= 1152921504606846976:
+            self._status.next_basic_amplification_percent = value
+            self._status_other.pop("next_basic_amplification_percent", None)
+        else:
+            self._status.next_basic_amplification_percent = _STATUS_OTHER
+            self._status_other["next_basic_amplification_percent"] = value
 
     @property
     def spec(self):
@@ -3193,7 +3485,7 @@ cdef bint _tick_native_statuses(object battle, FastUnitState unit) except -1:
         omitted = engine._OMITTED_EVENT
         for i in range(count):
             log._records._append(omitted)
-        battle.sequence += count
+        _add_battle_sequence(battle, count)
     return True
 
 
@@ -3438,7 +3730,7 @@ cdef bint _tick_compact_reflect(object battle, FastUnitState unit) except -1:
         log = <NativeEventLog>log_obj
         for i in range(count):
             log._records._append(engine._OMITTED_EVENT)
-        battle.sequence += count
+        _add_battle_sequence(battle, count)
     return True
 
 
@@ -3538,7 +3830,7 @@ cdef bint _tick_compact_turn_buffs(object battle, FastUnitState unit, bint taunt
         log = <NativeEventLog>log_obj
         for i in range(count):
             log._records._append(engine._OMITTED_EVENT)
-        battle.sequence += count
+        _add_battle_sequence(battle, count)
     return True
 
 
@@ -3666,6 +3958,18 @@ cpdef object tick_lily_amplification_fast(battle, value):
     if not isinstance(value, FastUnitState):
         return False
     unit = <FastUnitState>value
+    if (_standard_battle(battle) and battle.minimal_events and battle.compact_events
+            and type(battle._event_log) is NativeEventLog
+            and unit._status.magical_amplification_turns != _STATUS_OTHER
+            and unit._status.magical_amplification_turns > -1152921504606846976
+            and unit._status.magical_amplification_applied_turn != _STATUS_OTHER):
+        if (unit._status.magical_amplification_turns
+                and unit._status.magical_amplification_applied_turn != battle.turn_counter):
+            unit._status.magical_amplification_turns -= 1
+            if not unit._status.magical_amplification_turns:
+                _omit_native(battle)
+                unit.magical_amplification_instance = None
+        return True
     if (not unit.magical_amplification_turns
             or unit.magical_amplification_applied_turn == battle.turn_counter):
         return True
@@ -3714,6 +4018,20 @@ def tick_prismatic_field_fast(battle, value):
     if not isinstance(value, FastUnitState):
         return False
     actor = <FastUnitState>value
+    if (_standard_battle(battle) and battle.minimal_events and battle.compact_events
+            and type(battle._event_log) is NativeEventLog
+            and actor._status.prismatic_field_turns != _STATUS_OTHER
+            and actor._status.prismatic_field_turns > -1152921504606846976
+            and actor._status.prismatic_field_applied_turn != _STATUS_OTHER):
+        if (actor._status.prismatic_field_turns
+                and actor._status.prismatic_field_applied_turn != battle.turn_counter):
+            actor._status.prismatic_field_turns -= 1
+            if not actor._status.prismatic_field_turns:
+                uid = actor.unit_id
+                for ally_id in battle.formation[actor.side]:
+                    _map_at(battle.units, ally_id).field_attack_bonuses.pop(uid, None)
+                _omit_native(battle)
+        return True
     if not actor.prismatic_field_turns or actor.prismatic_field_applied_turn == battle.turn_counter:
         return True
     actor.prismatic_field_turns -= 1
@@ -5752,7 +6070,7 @@ def start_turn_fast(battle, unit_id):
         if unit_id not in ready:
             raise ValueError(f"{unit_id} is not ready; ready units: {ready}")
     typed_unit = _map_at(battle.units, unit_id)
-    battle.turn_counter += 1
+    _increment_battle_turn(battle)
     _dispatch_extra__tick_marks(battle, typed_unit)
     _dispatch_extra__tick_bleed(battle, typed_unit)
     if typed_unit.alive:
@@ -5776,6 +6094,19 @@ def start_turn_fast(battle, unit_id):
             if not typed_unit.empowered_hydration_turns:
                 _emit_native(battle, "status.expired", "angel.hydration.empowered", unit_id, unit_id,
                            ["domain.status", "effect.buff"], amount={"reason": "duration_elapsed"})
+    if (_standard_battle(battle) and battle.minimal_events and battle.compact_events
+            and type(battle._event_log) is NativeEventLog
+            and -1152921504606846976 < typed_unit._status.stunned_turns != 0):
+        typed_unit._status.stunned_turns -= 1
+        _shift_progress_ratio(typed_unit, -1, 1)
+        _omit_native(battle)  # status.ticked
+        _omit_native(battle)  # turn.ended
+        if not typed_unit._status.stunned_turns:
+            _omit_native(battle)  # status.expired
+            typed_unit.stun_instance_id = None
+        _dispatch_extra__end_blood_effects(battle, typed_unit)
+        _dispatch_extra__end_slow(battle, typed_unit)
+        return False
     if typed_unit.stunned_turns:
         before = typed_unit.stunned_turns
         typed_unit.stunned_turns -= 1

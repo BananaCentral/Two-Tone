@@ -31,6 +31,13 @@ class RestoreReferenceNames(ast.NodeTransformer):
     def visit_Expr(self, node):
         call = node.value
         if (isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
+                and call.func.id == "_increment_battle_turn"):
+            replacement = ast.AugAssign(
+                target=ast.Attribute(value=ast.Name(id="battle", ctx=ast.Load()),
+                                     attr="turn_counter", ctx=ast.Store()),
+                op=ast.Add(), value=ast.Constant(value=1))
+            return self.generic_visit(replacement)
+        if (isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
                 and call.func.id == "_shift_progress_ratio"):
             unit, numerator, denominator = call.args
             subtract = isinstance(numerator, ast.UnaryOp) and isinstance(numerator.op, ast.USub)
@@ -287,6 +294,16 @@ class TypedSourceSyncTests(unittest.TestCase):
                         native, re.M | re.S)
                     self.assertIsNotNone(match_dispatch)
                     body.extend(ast.parse(textwrap.dedent(match_dispatch.group(1))).body)
+                if name == "start_turn_fast":
+                    # Compact stun handling is covered by native parity tests.
+                    index = next(i for i, stmt in enumerate(body)
+                                 if isinstance(stmt, ast.If)
+                                 and "_status.stunned_turns" in ast.unparse(stmt.test))
+                    self.assertTrue(any(isinstance(node, ast.Call)
+                                        and isinstance(node.func, ast.Name)
+                                        and node.func.id == "_omit_native"
+                                        for node in ast.walk(body[index])))
+                    body.pop(index)
                 if name == "change_energy_fast":
                     # The bounded integer path has separate behavior tests.
                     fast_path = body[0]

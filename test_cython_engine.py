@@ -39,6 +39,63 @@ print(digest.hexdigest())
 
 
 class CythonParityTests(unittest.TestCase):
+    def test_native_scalar_statuses_match_reference(self):
+        directory = build_directory()
+        if not (directory / "ready").exists():
+            self.skipTest("Cython build not available")
+        probe = r"""
+import sys
+from fractions import Fraction
+sys.path.insert(0, sys.argv[1])
+import two_tone as t
+from enemy_controller import Phase1Battle, phase1_enemies
+
+def make(native):
+    saved = t._FastUnitState
+    try:
+        if not native:
+            t._FastUnitState = None
+        return Phase1Battle([t.lily_spec()], phase1_enemies(["monkey"]),
+                            seed=12, compact_events=True, minimal_events=True)
+    finally:
+        t._FastUnitState = saved
+
+for turns in (1, 2, 4):
+    battles = [make(False), make(True)]
+    for b in battles:
+        u = b.units["lily"]
+        u.action_progress = Fraction(1)
+        u.stunned_turns = turns
+        u.magical_amplification_turns = turns
+        u.magical_amplification_applied_turn = -1
+        u.magical_amplification_instance = "amp"
+        u.prismatic_field_turns = turns
+        u.prismatic_field_applied_turn = -1
+        u.field_attack_bonuses["lily"] = 25
+    for _ in range(5):
+        for b in battles:
+            u = b.units["lily"]
+            b._tick_lily_amplification(u)
+            b._tick_prismatic_field(u)
+            if u.stunned_turns:
+                u.action_progress = Fraction(1)
+                assert not b.start_turn("lily")
+        a, c = (b.units["lily"] for b in battles)
+        for field in ("stunned_turns", "magical_amplification_turns",
+                      "magical_amplification_instance", "prismatic_field_turns"):
+            assert getattr(a, field) == getattr(c, field), (turns, field)
+        assert dict(a.field_attack_bonuses.items()) == dict(c.field_attack_bonuses.items())
+        assert battles[0].sequence == battles[1].sequence
+    assert battles[0].events == battles[1].events
+
+u = make(True).units["lily"]
+for value in (Fraction(3, 2), 2**100, None, 0, 5):
+    u.stunned_turns = value
+    assert u.stunned_turns == value
+"""
+        subprocess.run([sys.executable, "-c", probe, str(directory / "lib")],
+                       cwd=ROOT, check=True)
+
     def test_native_timeline_matches_reference(self):
         directory = build_directory()
         if not (directory / "ready").exists():

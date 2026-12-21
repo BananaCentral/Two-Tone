@@ -554,7 +554,10 @@ def enemy_spec(unit_id: str, name: str, stats: Stats, *,
                     basic_multiplier_quarters=quarters)
 
 
-class _BattleCore:
+_NativeBattleFields = _cy_state.NativeBattleFields if _cy_state else object
+
+
+class _BattleCore(_NativeBattleFields):
     """Battle state and deterministic action resolver.
 
     The caller controls the player: inspect ``ready_turns`` and
