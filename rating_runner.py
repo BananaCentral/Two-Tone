@@ -323,8 +323,11 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
             or len(kinds) > 8 or any(kind not in {"monkey", "goblin", "slime", "tiger", "unicorn", "bear"} for kind in kinds)
             or type(max_turns) is not int or not 0 <= max_turns <= 10_000_000):
         return None
-    from two_tone import lily_spec, dawn_spec, round_ratio
-    from balance_parameters import CHARACTER_TUNING
+    from dataclasses import replace
+    from two_tone import (lily_spec, dawn_spec, round_ratio, _prepare_rune_spec,
+                          _critical_multiplier_for)
+    from balance_parameters import CHARACTER_TUNING, RUNE_TUNING
+    from rune_combat import _scaled_rune_value
     tuning = CHARACTER_TUNING["lily"]
     if any(type(value) is not int for value in (
             profile["basic"], profile["skill"], profile["ultimate"],
@@ -332,9 +335,16 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
                                       "magical_penetration", "shred")))):
         return None
     factories = {"lily": lily_spec, "dawn": dawn_spec}
-    if any(spec.character not in factories or spec != factories[spec.character](spec.unit_id)
-           for spec in allies):
-        return None
+    for spec in allies:
+        if spec.character not in factories:
+            return None
+        base = factories[spec.character](spec.unit_id)
+        if replace(spec, stats=base.stats, rune_set_strengths=()) != base:
+            return None
+        if any(name not in {"sharpness", "armored_assault", "eternal_sun", "dark_matter",
+                            "amplify", "recycle", "unity", "aftermath", "thorns"} or strength not in (50, 100)
+               for name, strength in spec.rune_set_strengths):
+            return None
     enemies = phase1_enemies(kinds)
     specs = (*allies, *enemies)
     if len({spec.unit_id for spec in specs}) != len(specs):
@@ -344,15 +354,60 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns):
     except ImportError:
         return None
     enemy_kinds = {"monkey": 1, "goblin": 2, "slime": 3, "tiger": 4, "unicorn": 5, "bear": 6}
-    rows = [
-        dict(kind=7 if s.character == "dawn" else enemy_kinds.get(s.character, 0), hp=s.stats.hp, attack=s.stats.attack, physical=s.stats.physical_defense,
-             magical=s.stats.magical_defense,
-             speed=round_ratio(s.stats.speed * (100 + s.starting_speed_boost_percent), 100),
-             fortified=s.starting_fortified_percent,
-             critical_quarters=int(s.stats.critical_chance * 4),
-             ally=s.side == "ally", cost=s.ultimate_cost)
-        for s in specs
-    ]
+    rows = []
+    for original in specs:
+        s, _ = _prepare_rune_spec(original, RUNE_TUNING["sharpness"]["critical_chance"])
+        sharpness = s.sharpness_strength
+        critical = _critical_multiplier_for(sharpness, RUNE_TUNING["sharpness"]["critical_damage"])
+        attack = s.stats.attack
+        strength = s.armored_assault_strength
+        if strength in (50, 100):
+            values = RUNE_TUNING["armored_assault"]
+            multiplier = values["defense_multiplier_halves" if strength == 100
+                                else "two_piece_defense_multiplier_halves"]
+            budget = values["budget_per_damage_point"]
+            attack = round_ratio((s.stats.physical_defense + s.stats.magical_defense) * multiplier * budget
+                                 + 2 * attack * values["attack_budget_per_point"], 2 * budget)
+        strengths = dict(s.rune_set_strengths)
+        sun = strengths.get("eternal_sun", 0)
+        dark = strengths.get("dark_matter", 0)
+        sun_energy = (_scaled_rune_value(RUNE_TUNING["eternal_sun"]["energy"], sun, False)
+                      if sun else 0)
+        delay = (_scaled_rune_value(RUNE_TUNING["dark_matter"]["delay"], dark, True)
+                 if dark else 0)
+        if int(delay) != delay:
+            return None
+        extra = {}
+        for name, field in (("amplify", "basic_amplification"), ("recycle", "skill_points"),
+                            ("unity", "advance")):
+            strength = strengths.get(name, 0)
+            value = _scaled_rune_value(RUNE_TUNING[name][field], strength,
+                                       field in {"basic_amplification", "advance"}) if strength else 0
+            if name == "unity":
+                value *= 4  # Native progress uses quarter percentage points.
+            if int(value) != value:
+                return None
+            extra[name] = int(value)
+            extra[name + "_cd"] = RUNE_TUNING[name]["cooldown"]
+        for name, field in (("aftermath", "echo"), ("thorns", "shield"), ("thorns", "reflect")):
+            strength = strengths.get(name, 0)
+            value = (_scaled_rune_value(RUNE_TUNING[name][field], strength, True)
+                     if strength else 0)
+            extra[name + "_" + field] = round(value * 4)
+        extra["aftermath_cd"] = RUNE_TUNING["aftermath"]["cooldown"]
+        extra["thorns_cd"] = RUNE_TUNING["thorns"]["cooldown"]
+        if RUNE_TUNING["amplify"]["max_stacks"] != 3:
+            return None
+        rows.append(dict(**extra, sun_energy=sun_energy, sun_cooldown=RUNE_TUNING["eternal_sun"]["cooldown"],
+                         dark_delay=int(delay), kind=7 if s.character == "dawn" else enemy_kinds.get(s.character, 0),
+                         hp=s.stats.hp, attack=attack, target_attack=s.stats.attack, physical=s.stats.physical_defense,
+                         magical=s.stats.magical_defense,
+                         speed=round_ratio(s.stats.speed * (100 + s.starting_speed_boost_percent), 100),
+                         fortified=s.starting_fortified_percent,
+                         critical_quarters=round(s.stats.critical_chance * 4),
+                         critical_n=critical.numerator, critical_d=critical.denominator,
+                         ally=s.side == "ally", cost=s.ultimate_cost,
+                         starting_energy=round_ratio(original.ultimate_cost * 40, 100)))
     cycle = round_ratio(sum(s.stats.speed for s in allies), len(allies))
     try:
         return run_lily_enemy_battle(rows, cycle, seed, max_turns, profile, tuning,

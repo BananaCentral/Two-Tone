@@ -180,9 +180,9 @@ streams and event records. Unusual values and custom battle classes can use
 reference paths. Gains depend on the workload.
 
 A separate C-only combat loop currently handles outcome-only battles with
-standard Lily and Dawn allies against Phase 1 enemies, without Runes. It owns combat
+Lily and Dawn allies against Phase 1 enemies, with all Phase 1 Rune sets. It owns combat
 state in C structures and C++ vectors and runs the battle without the GIL.
-Other ally kits, Rune builds, state snapshots and event traces still use the
+Other ally kits, state snapshots and event traces still use the
 existing engine. The native loop is checked against seeded reference battles
 in `test_native_core.py`.
 Compare timings with the same seeds, worker count and cache settings. The first
