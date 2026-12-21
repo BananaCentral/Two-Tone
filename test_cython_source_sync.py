@@ -35,6 +35,9 @@ class RestoreReferenceNames(ast.NodeTransformer):
 
     def visit_IfExp(self, node):
         if (isinstance(node.body, ast.Call) and isinstance(node.body.func, ast.Name)
+                and node.body.func.id == "_emit_compact_action"):
+            return self.visit(node.orelse)
+        if (isinstance(node.body, ast.Call) and isinstance(node.body.func, ast.Name)
                 and node.body.func.id == "_emit_compact_damage"):
             return self.visit(node.orelse)
         if (isinstance(node.body, ast.Call) and isinstance(node.body.func, ast.Name)
@@ -220,6 +223,14 @@ class TypedSourceSyncTests(unittest.TestCase):
                     self.assertIsInstance(fast_path, ast.If)
                     self.assertIsInstance(fast_path.body[-1], ast.Return)
                     body = body[1:]
+                if name == "apply_echo_fast":
+                    # The compact-record path has separate parity coverage.
+                    index = next(i for i, stmt in enumerate(body)
+                                 if isinstance(stmt, ast.Assign)
+                                 and isinstance(stmt.targets[0], ast.Name)
+                                 and stmt.targets[0].id == "native_side")
+                    self.assertIsInstance(body[index + 2], ast.If)
+                    body = body[:index] + body[index + 3:]
                 unit_name = {"resolve_taunt": "actor", "apply_echo": "source",
                              "_critical_multiplier": "source", "_critical_damage": "source",
                              "_soul_basic_targets": "soul",

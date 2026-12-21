@@ -600,6 +600,22 @@ for name in ("effective_attack", "effective_speed", "effective_defenses", "damag
                 [sys.executable, "-c", PROBE, path], cwd=ROOT, env=env, text=True).strip()
         self.assertEqual(run("-"), run(str(directory / "lib")))
 
+    def test_live_tuning_changes_match_reference(self):
+        directory = build_directory()
+        if not (directory / "ready").exists():
+            self.skipTest("Cython build not available")
+        probe = PROBE.replace(
+            "for seed in range(100):",
+            """for seed in range(30):
+    t.CHARACTER_TUNING["shade"]["proc_boost"] = 10 + seed
+    t.RUNE_TUNING["sharpness"]["critical_damage"] = 25 + seed""")
+        env = dict(os.environ)
+        env.pop("TWOTONE_DISABLE_NATIVE", None)
+        def run(path):
+            return subprocess.check_output(
+                [sys.executable, "-c", probe, path], cwd=ROOT, env=env, text=True).strip()
+        self.assertEqual(run("-"), run(str(directory / "lib")))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -5,6 +5,8 @@ from functools import lru_cache
 from libc.stdint cimport uint32_t
 from cpython.mem cimport PyMem_Realloc, PyMem_Free
 from cpython.ref cimport PyObject, Py_INCREF, Py_DECREF
+from cpython.dict cimport PyDict_GetItemWithError
+from cpython.long cimport PyLong_AsLongLong
 from operator import index as _index
 import random as _random
 cdef object engine = None
@@ -19,6 +21,27 @@ cdef inline long long _round_signed_ratio(long long n, long long d) noexcept:
     if n < 0:
         return -((-n + d // 2) // d)
     return (n + d // 2) // d
+
+
+cdef inline bint _tuning_integer(object table, object row_key, object field,
+                                 long long* result) except -1:
+    """Read live balance settings without allocating intermediate values."""
+    cdef PyObject* row
+    cdef PyObject* value
+    cdef object number
+    if type(table) is not dict:
+        return False
+    row = PyDict_GetItemWithError(table, row_key)
+    if row == NULL or type(<object>row) is not dict:
+        return False
+    value = PyDict_GetItemWithError(<object>row, field)
+    if value == NULL:
+        return False
+    number = <object>value
+    if type(number) is not int or not -1000000 <= number <= 1000000:
+        return False
+    result[0] = PyLong_AsLongLong(number)
+    return True
 
 
 cdef class NativeEffectVector:
@@ -359,7 +382,7 @@ cdef class _CompactEvent:
     cdef object event_id, event_type, mechanic_id, actor_id, target_id
     cdef object tags, amount, caused_by, _mapping
     cdef object damage_type, target_side, target_shape, distribution
-    cdef bint damage_tags, critical
+    cdef bint damage_tags, action_tags, critical
 
     cdef object mapping(self):
         if self._mapping is None:
@@ -370,6 +393,9 @@ cdef class _CompactEvent:
                 tags = ["domain.health", "effect.damage", f"damage.{self.damage_type}",
                         "metric.hp_loss", f"target.{self.target_side}",
                         *(["effect.critical"] if self.critical else []),
+                        f"target.{self.target_shape}", f"distribution.{self.distribution}"]
+            elif self.action_tags:
+                tags = ["trigger.action", f"damage.{self.damage_type}",
                         f"target.{self.target_shape}", f"distribution.{self.distribution}"]
             self._mapping = {"event_id": self.event_id, "event_type": self.event_type,
                              "mechanic_id": self.mechanic_id, "actor_id": self.actor_id,
@@ -444,6 +470,101 @@ cdef object _emit_compact_damage(object battle, object mechanic_id, object actor
     record.caused_by = [action_id]
     log._records._append(record)
     return event_id
+
+
+cdef object _emit_compact_action(object battle, object mechanic_id, object actor_id,
+                                 object damage_type, object shape, object distribution,
+                                 object caused_by):
+    cdef NativeEventLog log = <NativeEventLog>battle._event_log
+    cdef _CompactEvent record = _CompactEvent.__new__(_CompactEvent)
+    cdef object ids, event_id
+    battle.sequence += 1
+    ids = engine._EVENT_IDS
+    event_id = ids[battle.sequence] if battle.sequence < len(ids) else f"evt_{battle.sequence:05d}"
+    record.event_id = event_id
+    record.event_type = "action.resolved"
+    record.mechanic_id = mechanic_id
+    record.actor_id = actor_id
+    record.action_tags = True
+    record.damage_type = damage_type
+    record.target_shape = shape
+    record.distribution = distribution
+    record.amount = {}
+    record.caused_by = caused_by or []
+    log._records._append(record)
+    return event_id
+
+
+cdef object _echo_total_native(object battle, object ids, object opposing_side):
+    """Read compact records directly. Defer unusual records to the general validator."""
+    cdef object log_obj = battle._event_log
+    cdef NativeEventLog log
+    cdef _CompactEvent event, action
+    cdef _DamageAmounts amounts
+    cdef object uid, record, action_id, target
+    cdef set wanted, found
+    cdef Py_ssize_t index, action_index = -1, i
+    cdef long long total = 0
+    if type(log_obj) is not NativeEventLog:
+        return NotImplemented
+    log = <NativeEventLog>log_obj
+    wanted = set(ids)
+    if not wanted or len(wanted) != len(ids):
+        return NotImplemented
+    action_id = None
+    for uid in ids:
+        if type(uid) is not str or not uid.startswith("evt_") or not uid[4:].isdigit():
+            return NotImplemented
+        index = int(uid[4:]) - 1
+        if index < 0 or index >= log._records._size:
+            return NotImplemented
+        record = log._records._at(index)
+        if type(record) is not _CompactEvent:
+            return NotImplemented
+        event = <_CompactEvent>record
+        if (event._mapping is not None or event.event_id != uid or event.event_type != "health.damage"
+                or not event.damage_tags or not event.caused_by or type(event.amount) is not _DamageAmounts):
+            return NotImplemented
+        target = _map_get(battle.units, event.target_id)
+        if target is None or target.side != opposing_side:
+            return NotImplemented
+        if action_id is None:
+            action_id = event.caused_by[0]
+        if event.caused_by != [action_id]:
+            return NotImplemented
+        amounts = <_DamageAmounts>event.amount
+        if not 0 <= amounts.applied <= 100000000:
+            return NotImplemented
+        total += amounts.applied
+    if type(action_id) is not str or not action_id.startswith("evt_") or not action_id[4:].isdigit():
+        return NotImplemented
+    action_index = int(action_id[4:]) - 1
+    if action_index < 0 or action_index >= log._records._size:
+        return NotImplemented
+    record = log._records._at(action_index)
+    if type(record) is not _CompactEvent:
+        return NotImplemented
+    action = <_CompactEvent>record
+    if action._mapping is not None or action.event_id != action_id or action.event_type != "action.resolved":
+        return NotImplemented
+    found = set()
+    for i in range(action_index + 1, log._records._size):
+        record = log._records._at(i)
+        if record is engine._OMITTED_EVENT:
+            continue
+        if type(record) is not _CompactEvent:
+            return NotImplemented
+        event = <_CompactEvent>record
+        if event._mapping is not None:
+            return NotImplemented
+        if event.event_type != "health.damage" or event.caused_by != [action_id]:
+            continue
+        if not event.damage_tags:
+            return NotImplemented
+        target = _map_get(battle.units, event.target_id)
+        if target is not None and target.side == opposing_side:
+            found.add(event.event_id)
+    return total if found == wanted else NotImplemented
 
 
 cdef class NativeRandom:
@@ -2449,6 +2570,7 @@ cdef object _shadow_bonus_native(object battle):
     cdef object sources = battle._shadow_cast_sources
     cdef object source
     cdef Py_ssize_t i, count = 0
+    cdef long long boost
     if type(sources) is tuple:
         for i in range(len(sources)):
             source = sources[i]
@@ -2457,6 +2579,8 @@ cdef object _shadow_bonus_native(object battle):
             if not (<FastUnitState>source).downed and not (<FastUnitState>source).removed:
                 count += 1
         else:
+            if _tuning_integer(engine.CHARACTER_TUNING, "shade", "proc_boost", &boost):
+                return boost * count
             return engine.CHARACTER_TUNING["shade"]["proc_boost"] * count
     return engine.CHARACTER_TUNING["shade"]["proc_boost"] * sum(
         source.alive for source in sources)
@@ -2465,7 +2589,7 @@ cdef object _shadow_bonus_native(object battle):
 cdef object _critical_damage_typed(object battle, FastUnitState actor, object amount):
     """Resolve a hit's critical roll without re-entering each combat hook."""
     cdef object chance, bonus, source, strength, multiplier, damage_bonus
-    cdef long long numerator
+    cdef long long numerator, native_bonus
     cdef bint critical
     if amount <= 0:
         return amount, False
@@ -2483,6 +2607,11 @@ cdef object _critical_damage_typed(object battle, FastUnitState actor, object am
             return _round_signed_ratio((<long long>amount) * 3, 2), True
         multiplier = engine._critical_multiplier_for(0, 0)
     else:
+        if (type(amount) is int and 0 < amount <= 100000000 and type(strength) is int
+                and _tuning_integer(engine.RUNE_TUNING, "sharpness", "critical_damage", &native_bonus)
+                and -100 <= native_bonus <= 10000):
+            numerator = 3 * (10000 + native_bonus * strength)
+            return _round_signed_ratio((<long long>amount) * numerator, 20000), True
         damage_bonus = engine.RUNE_TUNING["sharpness"]["critical_damage"]
         # The multiplier is 3 * (10000 + bonus * strength) / 20000.
         # Read tuning on each hit so live balance changes remain visible.
@@ -3789,7 +3918,11 @@ def attack_fast(battle, actor, target_ids, damage_type, multiplier_quarters, *, 
         typed_unit.side == "ally" and
         any(target.marks.get("ricochet", 0) > 0 for target in targets)
     )
-    action_id = _emit_native(battle, "action.resolved", mechanic_id, typed_unit.unit_id, None,
+    action_id = (_emit_compact_action(battle, mechanic_id, typed_unit.unit_id, damage_type,
+                                      target_shape, distribution, caused_by)
+                 if (_standard_battle(battle) and battle.minimal_events and battle.compact_events
+                     and type(battle._event_log) is NativeEventLog)
+                 else _emit_native(battle, "action.resolved", mechanic_id, typed_unit.unit_id, None,
                            ["trigger.action", f"damage.{damage_type}", *context_tags],
                            amount=(None if battle.minimal_events else
                                    {"outcome": "hit", "target_ids": target_ids,
@@ -3799,7 +3932,7 @@ def attack_fast(battle, actor, target_ids, damage_type, multiplier_quarters, *, 
                            caused_by=caused_by, damage_type=damage_type,
                            target_shape=target_shape,
                            damage_distribution=distribution,
-                           multiplier_quarters=multiplier_quarters)
+                           multiplier_quarters=multiplier_quarters))
     affected: list[str] = []
     source_damage_applied: list[tuple[str, int]] = []
     source_damage_events: list[str] = []
@@ -4468,6 +4601,10 @@ def apply_echo_fast(battle, source_id, damage_event_ids, percent):
     typed_unit = _map_at(battle.units, source_id)
     if not damage_event_ids or len(set(damage_event_ids)) != len(damage_event_ids):
         raise ValueError("Echo requires unique damage events from one attack")
+    native_side = "enemy" if typed_unit.side == "ally" else "ally"
+    native_total = _echo_total_native(battle, damage_event_ids, native_side)
+    if native_total is not NotImplemented:
+        return _echo_apply(battle, typed_unit, source_id, damage_event_ids, percent, native_side, native_total)
     def event_by_id(uid):
         try:
             index = int(uid.removeprefix("evt_")) - 1
@@ -4500,6 +4637,30 @@ def apply_echo_fast(battle, source_id, damage_event_ids, percent):
     if set(damage_event_ids) != all_hits:
         raise ValueError("Echo requires all opposing targets from the attack")
     total_lost = sum(hit["amount"]["applied"] for hit in hits)
+    total_echo = engine.round_ratio(total_lost * percent, 100)
+    recipients = [_map_at(battle.units, uid) for uid in _dispatch_living_ids(battle, opposing_side)]
+    if not recipients or total_echo == 0:
+        return
+    echo_id = _emit_native(battle,
+        "action.resolved", "mechanic.echo", source_id, None,
+        ["trigger.reaction", "damage.true", "target.aoe", "distribution.distributed"],
+        amount={"outcome": "triggered", "echo_percent": percent,
+                "source_hp_lost": total_lost, "echo_pool": total_echo},
+        caused_by=damage_event_ids, damage_type="true", target_shape="aoe",
+        damage_distribution="distributed")
+    base, remainder = divmod(total_echo, len(recipients))
+    echo_lost = 0
+    for index, target in enumerate(recipients):
+        share = base + (index < remainder)
+        echo_lost += _dispatch_extra__fixed_hp_damage(battle,
+            target, share, source_id, "mechanic.echo", caused_by=[echo_id],
+            distributed=True,
+            amount_extra={"echo_percent": percent, "source_hp_lost": total_lost,
+                          "echo_pool": total_echo})
+    _dispatch_extra__siphon(battle, typed_unit, echo_lost, echo_id)
+
+
+def _echo_apply(battle, typed_unit, source_id, damage_event_ids, percent, opposing_side, total_lost):
     total_echo = engine.round_ratio(total_lost * percent, 100)
     recipients = [_map_at(battle.units, uid) for uid in _dispatch_living_ids(battle, opposing_side)]
     if not recipients or total_echo == 0:
