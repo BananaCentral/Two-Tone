@@ -282,15 +282,15 @@ impl Battle<'_, '_> {
             .iter()
             .filter(|t| t.active())
             .count();
-        let base = u32::from(self.prep.units[actor].crit_quarters);
-        let shade = self.shade_bonus(actor);
-        let chance =
-            ((base * (100 + stacks as u32 * 5) * (100 + shade) + 5000) / 10000).min(400) as u16;
-        if self.rune_state.is_some() {
-            self.rune_crit_chance(actor, chance)
+        let base = self.prep.units[actor].crit_quarters;
+        let base = if self.rune_state.is_some() {
+            self.rune_crit_chance(actor, base)
         } else {
-            chance
-        }
+            base
+        };
+        let shade = self.shade_bonus(actor);
+        let boosted = (u32::from(base) * (100 + stacks as u32 * 5) + 50) / 100;
+        ((boosted * (100 + shade) + 50) / 100).min(400) as u16
     }
 
     pub(super) fn character_ultimate_available(&self, actor: usize) -> bool {

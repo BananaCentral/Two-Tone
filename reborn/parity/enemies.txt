@@ -1,0 +1,11 @@
+# enemy action enemy_hp ally_hp vulnerability stun bleed attack_bonus
+monkey basic 50 985 0 0 0 0
+goblin basic 50 974 0 0 0 0
+slime basic 50 986 20 0 0 0
+tiger basic 100 958 0 0 0 0
+tiger special 100 944 0 0 0 10
+unicorn basic 75 982 0 0 0 0
+unicorn special 80 976 0 0 0 0
+bear basic 225 928 0 0 0 0
+bear special 225 928 0 0 1 0
+bear ultimate 180 874 0 0 0 0

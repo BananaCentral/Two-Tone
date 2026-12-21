@@ -19,7 +19,7 @@ use wide_timing::WideTimeline;
 
 pub const MAX_UNITS: usize = 8;
 pub const MAX_TEAM: usize = 4;
-pub const RULES_VERSION: u32 = 6;
+pub const RULES_VERSION: u32 = 7;
 pub const RNG_VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]

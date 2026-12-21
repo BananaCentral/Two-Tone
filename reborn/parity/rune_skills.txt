@@ -1,0 +1,19 @@
+# set pieces actor_hp target_hp energy sp basic_amplification
+amplify 2 100 918 60 2 10
+amplify 4 150 898 60 2 20
+recycle 2 100 918 60 3 0
+recycle 4 150 898 60 4 0
+aftermath 2 100 897 60 2 0
+aftermath 4 150 847 60 2 0
+unity 2 100 918 60 2 0
+unity 4 150 898 60 2 0
+dark_matter 2 100 918 60 2 0
+dark_matter 4 150 898 60 2 0
+eternal_sun 2 100 918 65 2 0
+eternal_sun 4 150 898 70 2 0
+thorns 2 100 918 60 2 0
+thorns 4 150 898 60 2 0
+sharpness 2 100 918 60 2 0
+sharpness 4 150 898 60 2 0
+armored_assault 2 100 978 60 2 0
+armored_assault 4 150 970 60 2 0

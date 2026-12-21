@@ -273,9 +273,9 @@ impl Battle<'_, '_> {
         if self.rune_state.is_none() || attacker == target || absorbed == 0 {
             return;
         }
-        let percent = self.prep.runes[target].value(RuneSet::Thorns, 25);
-        if percent > 0 && self.units[attacker].hp > 0 {
-            let amount = rounded(absorbed * i64::from(percent), 100);
+        let strength = self.prep.runes[target].get(RuneSet::Thorns);
+        if strength > 0 && self.units[attacker].hp > 0 {
+            let amount = rounded(absorbed * 25 * i64::from(strength), 10_000);
             if amount > 0 {
                 self.derived_damage(target, attacker, amount, "rune.thorns");
             }
@@ -323,14 +323,19 @@ impl Battle<'_, '_> {
         {
             return;
         }
-        let percent = self.prep.runes[actor].value(RuneSet::Unity, 25);
+        let quarters = u32::from(self.prep.runes[actor].get(RuneSet::Unity));
         let side = self.prep.side(actor);
         for i in self.prep.range(side) {
-            if self.units[i].hp > 0 && self.adjust_progress(i, (percent * 4) as i32).is_none() {
+            if self.units[i].hp > 0 && self.adjust_progress(i, quarters as i32).is_none() {
                 self.timing_error = true;
             }
         }
-        self.effect(actor, actor, "rune.unity", i64::from(percent));
+        self.effect(
+            actor,
+            actor,
+            "rune.unity.advance_quarters",
+            i64::from(quarters),
+        );
         self.rune_cooldown(actor, RuneSet::Unity, 2);
     }
     pub(super) fn rune_ultimate(&mut self, actor: usize) {
@@ -386,6 +391,242 @@ mod tests {
             .unwrap()
             .with_runes(&[equipment(set, count), vec![]])
             .unwrap()
+    }
+    fn parse_set(name: &str) -> RuneSet {
+        match name {
+            "amplify" => RuneSet::Amplify,
+            "recycle" => RuneSet::Recycle,
+            "aftermath" => RuneSet::Aftermath,
+            "unity" => RuneSet::Unity,
+            "dark_matter" => RuneSet::DarkMatter,
+            "eternal_sun" => RuneSet::EternalSun,
+            "thorns" => RuneSet::Thorns,
+            "sharpness" => RuneSet::Sharpness,
+            "armored_assault" => RuneSet::ArmoredAssault,
+            _ => panic!("unknown set"),
+        }
+    }
+    #[test]
+    fn rune_skill_outcomes_match_python_reference() {
+        for line in include_str!("../parity/rune_skills.txt")
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+        {
+            let fields: Vec<_> = line.split_whitespace().collect();
+            let set = parse_set(fields[0]);
+            let pieces: usize = fields[1].parse().unwrap();
+            let mut actor = Character::Dylan.spec().unwrap();
+            actor.crit_quarters = 0;
+            let target = super::super::UnitSpec {
+                hp: 1000,
+                attack: 20,
+                physical_defense: 4,
+                magical_defense: 6,
+                speed: 20,
+                crit_quarters: 0,
+                ..actor
+            };
+            let prep = Prepared::new(&[actor], &[target], 500)
+                .unwrap()
+                .with_characters(&[Character::Dylan, Character::Generic])
+                .unwrap()
+                .with_runes(&[equipment(set, pieces), vec![]])
+                .unwrap();
+            let mut battle = Battle::new(&prep, 0, None);
+            battle.units[0].turns = 1;
+            battle.character_turn(0);
+            battle.rune_skill_end(0);
+            let actual = [
+                battle.units[0].hp,
+                battle.units[1].hp,
+                i64::from(battle.units[0].energy),
+                i64::from(battle.sp[0]),
+                i64::from(battle.rune_basic_amp(0)),
+            ];
+            let expected: Vec<i64> = fields[2..].iter().map(|v| v.parse().unwrap()).collect();
+            assert_eq!(actual.as_slice(), expected, "{line}");
+        }
+    }
+    #[test]
+    fn rune_rotations_match_python_reference() {
+        for line in include_str!("../parity/rune_rotations.txt")
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+        {
+            let fields: Vec<_> = line.split_whitespace().collect();
+            let set = parse_set(fields[0]);
+            let pieces = fields[1].parse().unwrap();
+            let mut actor = Character::Dylan.spec().unwrap();
+            actor.crit_quarters = 0;
+            let target = super::super::UnitSpec {
+                hp: 1000,
+                attack: 20,
+                physical_defense: 4,
+                magical_defense: 6,
+                speed: 20,
+                crit_quarters: 0,
+                ..actor
+            };
+            let prep = Prepared::new(&[actor], &[target], 500)
+                .unwrap()
+                .with_characters(&[Character::Dylan, Character::Generic])
+                .unwrap()
+                .with_runes(&[equipment(set, pieces), vec![]])
+                .unwrap();
+            let mut battle = Battle::new(&prep, 0, None);
+            battle.units[0].turns = 1;
+            battle.character_turn(0);
+            battle.rune_skill_end(0);
+            battle.sp[0] = 0;
+            battle.units[0].turns = 2;
+            battle.character_turn(0);
+            let actual = [
+                battle.units[0].hp,
+                battle.units[1].hp,
+                battle.units[0].shield,
+                i64::from(battle.units[0].energy),
+                i64::from(battle.sp[0]),
+                i64::from(battle.rune_basic_amp(0)),
+            ];
+            let expected: Vec<i64> = fields[2..].iter().map(|v| v.parse().unwrap()).collect();
+            assert_eq!(actual.as_slice(), expected, "{line}");
+        }
+    }
+    #[test]
+    fn unity_targets_match_python_reference() {
+        for line in include_str!("../parity/unity.txt")
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+        {
+            let fields: Vec<_> = line.split_whitespace().collect();
+            let character = match fields[0] {
+                "dawn" => Character::Dawn,
+                "logan" => Character::Logan,
+                _ => panic!("unknown character"),
+            };
+            let pieces = fields[1].parse().unwrap();
+            let actor = character.spec().unwrap();
+            let friend = Character::Soul.spec().unwrap();
+            let target = super::super::UnitSpec { hp: 1000, ..friend };
+            let prep = Prepared::new(&[actor, friend], &[target], 500)
+                .unwrap()
+                .with_characters(&[character, Character::Generic, Character::Generic])
+                .unwrap()
+                .with_runes(&[equipment(RuneSet::Unity, pieces), vec![], vec![]])
+                .unwrap();
+            let mut events = Vec::new();
+            {
+                let mut battle = Battle::new(&prep, 0, Some(&mut events));
+                battle.units[0].turns = 1;
+                battle.character_turn(0);
+                battle.rune_skill_end(0);
+            }
+            let advances: Vec<_> = events
+                .iter()
+                .filter_map(|event| match event {
+                    Event::ProgressAdjusted { target, quarters } => Some((*target, *quarters)),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(
+                advances.len(),
+                fields[2].parse::<usize>().unwrap(),
+                "{line}"
+            );
+            for (_, quarters) in advances {
+                assert_eq!(quarters, fields[3].parse::<i32>().unwrap(), "{line}");
+            }
+        }
+    }
+    #[test]
+    fn thorns_reflection_matches_python_reference() {
+        for line in include_str!("../parity/thorns.txt")
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+        {
+            let fields: Vec<i64> = line
+                .split_whitespace()
+                .map(|v| v.parse().unwrap())
+                .collect();
+            let actor = Character::Dylan.spec().unwrap();
+            let enemy = super::super::UnitSpec {
+                hp: 1000,
+                attack: 100,
+                crit_quarters: 0,
+                ..actor
+            };
+            let prep = Prepared::new(&[actor], &[enemy], 500)
+                .unwrap()
+                .with_characters(&[Character::Dylan, Character::Generic])
+                .unwrap()
+                .with_runes(&[equipment(RuneSet::Thorns, fields[0] as usize), vec![]])
+                .unwrap();
+            let mut battle = Battle::new(&prep, 0, None);
+            battle.units[0].shield = fields[1];
+            let strike = super::super::Strike {
+                damage: super::super::Damage::True,
+                shape: super::super::Shape::Single,
+                quarters: 4,
+                distributed: false,
+            };
+            battle.resolve_targets(1, strike, &[0], 4, 0);
+            assert_eq!(
+                [
+                    battle.units[0].hp,
+                    battle.units[0].shield,
+                    battle.units[1].hp
+                ],
+                fields[2..],
+                "{line}"
+            );
+        }
+    }
+    #[test]
+    fn sharpness_and_critical_buffs_match_python_reference() {
+        for line in include_str!("../parity/sharpness.txt")
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+        {
+            let fields: Vec<usize> = line
+                .split_whitespace()
+                .map(|v| v.parse().unwrap())
+                .collect();
+            let actor = Character::Dylan.spec().unwrap();
+            let mut allies = vec![actor];
+            let mut characters = vec![Character::Dylan];
+            let mut equipment_list = vec![vec![
+                Rune {
+                    set: RuneSet::Sharpness,
+                    stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::CriticalChance]
+                };
+                fields[0]
+            ]];
+            if fields[1] == 1 {
+                allies.push(Character::Shade.spec().unwrap());
+                characters.push(Character::Shade);
+                equipment_list.push(vec![]);
+            }
+            let target = super::super::UnitSpec {
+                hp: 10000,
+                crit_quarters: 0,
+                ..actor
+            };
+            characters.push(Character::Generic);
+            equipment_list.push(vec![]);
+            let prep = Prepared::new(&allies, &[target], 500)
+                .unwrap()
+                .with_characters(&characters)
+                .unwrap()
+                .with_runes(&equipment_list)
+                .unwrap();
+            let mut battle = Battle::new(&prep, 0, None);
+            for turn in 1..=fields[2] {
+                battle.sp[0] = 0;
+                battle.units[0].turns = turn as u32;
+                battle.character_turn(0);
+            }
+            assert_eq!(usize::from(battle.critical_chance(0)), fields[3], "{line}");
+        }
     }
     #[test]
     fn equipment_validates_and_scales() {

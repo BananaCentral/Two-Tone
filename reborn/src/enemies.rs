@@ -191,6 +191,10 @@ impl Battle<'_, '_> {
             Enemy::Tiger | Enemy::Unicorn => self.rng.below(90),
             Enemy::Bear => self.rng.below(100),
         };
+        self.enemy_action(actor, enemy, roll);
+    }
+
+    fn enemy_action(&mut self, actor: usize, enemy: Enemy, roll: u64) {
         let spec = self.prep.units[actor];
         let action = if roll < 60 {
             spec.basic
@@ -294,6 +298,54 @@ impl Battle<'_, '_> {
 mod tests {
     use super::*;
     use crate::{simulate, simulate_parallel, trace_battle, Character, Prepared};
+    #[test]
+    fn enemy_actions_match_python_reference() {
+        for line in include_str!("../parity/enemies.txt")
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+        {
+            let fields: Vec<_> = line.split_whitespace().collect();
+            let enemy = match fields[0] {
+                "monkey" => Enemy::Monkey,
+                "goblin" => Enemy::Goblin,
+                "slime" => Enemy::Slime,
+                "tiger" => Enemy::Tiger,
+                "unicorn" => Enemy::Unicorn,
+                "bear" => Enemy::Bear,
+                _ => panic!("unknown enemy"),
+            };
+            let roll = match fields[1] {
+                "basic" => 0,
+                "special" => 60,
+                "ultimate" => 90,
+                _ => panic!("unknown action"),
+            };
+            let ally = super::super::UnitSpec {
+                hp: 1000,
+                attack: 20,
+                physical_defense: 4,
+                magical_defense: 6,
+                speed: 20,
+                crit_quarters: 0,
+                ..Character::Soul.spec().unwrap()
+            };
+            let mut prep = Prepared::against_enemies(&[ally], &[enemy], 500).unwrap();
+            prep.units[1].crit_quarters = 0;
+            let mut battle = Battle::new(&prep, 2, None);
+            battle.units[1].hp /= 2;
+            battle.enemy_action(1, enemy, roll);
+            let actual = [
+                battle.units[1].hp,
+                battle.units[0].hp,
+                battle.enemy_vulnerability(0),
+                i64::from(battle.units[0].stunned),
+                i64::from(battle.enemy_state.as_ref().unwrap().bleed[0]),
+                battle.enemy_attack_bonus(1),
+            ];
+            let expected: Vec<i64> = fields[2..].iter().map(|v| v.parse().unwrap()).collect();
+            assert_eq!(actual.as_slice(), expected, "{line}");
+        }
+    }
     #[test]
     fn enemy_stats_and_battle_replay() {
         assert_eq!(Enemy::Tiger.spec().speed, 60);

@@ -12,6 +12,7 @@ os.environ["TWOTONE_DISABLE_NATIVE"] = "1"
 
 import two_tone as legacy
 import enemy_controller
+from runes import Rune, equip_runes
 
 HERE = Path(__file__).resolve().parent
 
@@ -138,6 +139,134 @@ def rotation_cases():
     return "\n".join(rows) + "\n"
 
 
+def rune_skill_cases():
+    rows = ["# set pieces actor_hp target_hp energy sp basic_amplification"]
+    sets = ("amplify", "recycle", "aftermath", "unity", "dark_matter", "eternal_sun",
+            "thorns", "sharpness", "armored_assault")
+    for name in sets:
+        for pieces in (2, 4):
+            spec = legacy.dylan_spec()
+            spec = replace(spec, stats=replace(spec.stats, critical_chance=0))
+            spec = equip_runes(spec, [Rune(name, ("hp", "attack", "speed"))] * pieces).unit
+            target = legacy.enemy_spec("target", "Target", legacy.Stats(1000, 20, 4, 6, 20, 0))
+            battle = legacy.Battle([spec], [target])
+            actor = battle.units["dylan"]
+            actor.action_progress = 1
+            assert battle.start_turn("dylan")
+            battle.act("dylan", "first_strike", "target")
+            rows.append(f"{name} {pieces} {actor.current_hp} {battle.units['target'].current_hp} "
+                        f"{actor.energy} {battle.skill_points} {actor.next_basic_amplification_percent}")
+    return "\n".join(rows) + "\n"
+
+
+def rune_rotation_cases():
+    rows = ["# set pieces actor_hp target_hp shield energy sp amplification"]
+    for name in ("amplify", "recycle", "aftermath", "unity", "dark_matter", "eternal_sun",
+                 "thorns", "sharpness", "armored_assault"):
+        for pieces in (2, 4):
+            spec = legacy.dylan_spec()
+            spec = replace(spec, stats=replace(spec.stats, critical_chance=0))
+            spec = equip_runes(spec, [Rune(name, ("hp", "attack", "speed"))] * pieces).unit
+            target = legacy.enemy_spec("target", "Target", legacy.Stats(1000, 20, 4, 6, 20, 0))
+            battle = legacy.Battle([spec], [target])
+            actor = battle.units["dylan"]
+            actor.action_progress = 1
+            assert battle.start_turn("dylan")
+            battle.act("dylan", "first_strike", "target")
+            battle.skill_points = 0
+            actor.action_progress = 1
+            assert battle.start_turn("dylan")
+            battle.act("dylan", "basic", "target")
+            rows.append(f"{name} {pieces} {actor.current_hp} {battle.units['target'].current_hp} "
+                        f"{sum(s.amount for s in actor.shields)} {actor.energy} {battle.skill_points} "
+                        f"{actor.next_basic_amplification_percent}")
+    return "\n".join(rows) + "\n"
+
+
+def unity_cases():
+    rows = ["# character pieces advances percent_quarters"]
+    for name, action in (("dawn", "sponsor"), ("logan", "blood_shield")):
+        for pieces in (2, 4):
+            spec = equip_runes(getattr(legacy, name + "_spec")(),
+                               [Rune("unity", ("hp", "attack", "speed"))] * pieces).unit
+            friend = legacy.UnitSpec("friend", "Friend", "ally", legacy.Stats(100, 20, 4, 6, 20, 0))
+            target = legacy.enemy_spec("target", "Target", legacy.Stats(1000, 20, 4, 6, 20, 0))
+            battle = legacy.Battle([spec, friend], [target])
+            battle.units[name].action_progress = 1
+            assert battle.start_turn(name)
+            battle.act(name, action, "friend" if name == "dawn" else None)
+            advances = [e for e in battle.events if e["event_type"] == "turn.progress_changed"
+                        and e["mechanic_id"] == "rune.unity"]
+            rows.append(f"{name} {pieces} {len(advances)} "
+                        f"{int(advances[0]['amount']['action_advance_percent'] * 4) if advances else 0}")
+    return "\n".join(rows) + "\n"
+
+
+def thorns_cases():
+    rows = ["# pieces shield_before defender_hp shield_after attacker_hp"]
+    for pieces in (2, 4):
+        for shield in (1, 4, 12, 20, 36, 60, 100):
+            spec = equip_runes(legacy.dylan_spec(), [Rune("thorns", ("hp", "attack", "speed"))] * pieces).unit
+            enemy = legacy.enemy_spec("enemy", "Enemy", legacy.Stats(1000, 100, 4, 6, 20, 0))
+            battle = legacy.Battle([spec], [enemy])
+            battle.grant_shield("dylan", shield, "dylan")
+            battle._attack(battle.units["enemy"], ["dylan"], "true", 4,
+                           mechanic_id="enemy.test", distribution="full")
+            defender = battle.units["dylan"]
+            rows.append(f"{pieces} {shield} {defender.current_hp} "
+                        f"{sum(s.amount for s in defender.shields)} {battle.units['enemy'].current_hp}")
+    return "\n".join(rows) + "\n"
+
+
+def sharpness_cases():
+    rows = ["# pieces shade basics critical_quarters"]
+    for pieces in (2, 4):
+        for shade in (0, 1):
+            for basics in (0, 1, 2, 4):
+                spec = equip_runes(legacy.dylan_spec(), [Rune("sharpness", ("hp", "attack", "critical_chance"))] * pieces).unit
+                allies = [spec] + ([legacy.shade_spec()] if shade else [])
+                target = legacy.enemy_spec("target", "Target", legacy.Stats(10000, 20, 4, 6, 20, 0))
+                battle = legacy.Battle(allies, [target])
+                battle.active_actor_id = "dylan"
+                for _ in range(basics):
+                    battle._basic(battle.units["dylan"], "target")
+                rows.append(f"{pieces} {shade} {basics} {int(battle._critical_chance(battle.units['dylan']) * 4)}")
+    return "\n".join(rows) + "\n"
+
+
+def enemy_cases():
+    class FailedPassive(random.Random):
+        def randint(self, low, high):
+            return high
+
+    rows = ["# enemy action enemy_hp ally_hp vulnerability stun bleed attack_bonus"]
+    for name in ("monkey", "goblin", "slime", "tiger", "unicorn", "bear"):
+        actions = ["basic"]
+        if name in ("tiger", "unicorn", "bear"):
+            actions.append("special")
+        if name == "bear":
+            actions.append("ultimate")
+        for action in actions:
+            spec = getattr(enemy_controller, name + "_spec")()
+            spec = replace(spec, stats=replace(spec.stats, critical_chance=0))
+            ally = legacy.UnitSpec("ally", "Ally", "ally", legacy.Stats(1000, 20, 4, 6, 20, 0))
+            battle = enemy_controller.Phase1Battle([ally], [spec])
+            battle.rng = FailedPassive(2)
+            actor, target = battle.units[name], battle.units["ally"]
+            actor.current_hp = spec.stats.hp // 2
+            battle.active_actor_id = name
+            if action == "basic":
+                battle._basic(actor, "ally")
+            elif action == "special":
+                battle.enemy_special(actor, "ally")
+            else:
+                battle.enemy_ultimate(actor)
+            rows.append(f"{name} {action} {actor.current_hp} {target.current_hp} "
+                        f"{target.vulnerability_percent} {target.stunned_turns} "
+                        f"{len(target.bleed_stacks)} {actor.attack_boost_percent}")
+    return "\n".join(rows) + "\n"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
@@ -145,7 +274,10 @@ def main():
     for filename, contents in (("damage.txt", damage_cases()), ("defenses.txt", defense_cases()),
                                ("stats.txt", stat_cases()), ("basics.txt", basic_cases()),
                                ("skills.txt", skill_cases()), ("ultimates.txt", ultimate_cases()),
-                               ("rotations.txt", rotation_cases())):
+                               ("rotations.txt", rotation_cases()), ("rune_skills.txt", rune_skill_cases()),
+                               ("enemies.txt", enemy_cases()), ("rune_rotations.txt", rune_rotation_cases()),
+                               ("unity.txt", unity_cases()), ("thorns.txt", thorns_cases()),
+                               ("sharpness.txt", sharpness_cases())):
         path = HERE / filename
         if args.check:
             if not path.exists() or path.read_text() != contents:

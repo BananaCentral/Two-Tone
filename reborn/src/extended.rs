@@ -486,6 +486,14 @@ impl Battle<'_, '_> {
                             );
                         }
                     }
+                    if self.rune_state.is_some()
+                        && self
+                            .prep
+                            .range(side)
+                            .any(|i| i != actor && self.units[i].hp > 0)
+                    {
+                        self.rune_unity(actor);
+                    }
                     return;
                 }
             }
