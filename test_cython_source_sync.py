@@ -23,7 +23,7 @@ class RestoreReferenceNames(ast.NodeTransformer):
         return ast.copy_location(ast.Name(id=names.get(node.id, node.id), ctx=node.ctx), node)
 
     def visit_Compare(self, node):
-        if (isinstance(node.left, ast.Attribute) and node.left.attr == "_character_code"
+        if (isinstance(node.left, ast.Attribute) and node.left.attr in {"_character_code", "character_code"}
                 and len(node.comparators) == 1 and isinstance(node.comparators[0], ast.Tuple)):
             node.comparators[0] = ast.Set(elts=node.comparators[0].elts)
         return self.generic_visit(node)
@@ -75,6 +75,10 @@ class RestoreReferenceNames(ast.NodeTransformer):
         assert node.func.id.endswith("_fast")
 
     def visit_Attribute(self, node):
+        if (node.attr == "character_code" and isinstance(node.value, ast.Attribute)
+                and node.value.attr == "_core" and isinstance(node.value.value, ast.Name)
+                and node.value.value.id == "typed_unit"):
+            node = ast.copy_location(ast.Attribute(value=node.value.value, attr="character", ctx=node.ctx), node)
         if (isinstance(node.value, ast.Name) and node.value.id == "typed_unit"
                 and node.attr == "_character_code"):
             node = ast.copy_location(ast.Attribute(value=node.value, attr="character", ctx=node.ctx), node)
@@ -97,6 +101,17 @@ class RestoreReferenceNames(ast.NodeTransformer):
         return self.generic_visit(node)
 
     def visit_Call(self, node):
+        if isinstance(node.func, ast.Name):
+            args = [ast.unparse(arg) for arg in node.args]
+            expressions = {
+                "_sum_source_percent": lambda: f'sum(source["percent"] for source in {args[0]})',
+                "_sum_source_damage": lambda: f'sum(value for _, value in {args[0]})',
+                "_any_ricochet": lambda: f'any(target.marks.get("ricochet", 0) > 0 for target in {args[0]})',
+                "_any_opposing": lambda: (
+                    f'any(_map_at({args[0]}.units, uid).spec.side != {args[2]} for uid in {args[1]})'),
+            }
+            if node.func.id in expressions:
+                return self.visit(ast.parse(expressions[node.func.id](), mode="eval").body)
         if isinstance(node.func, ast.Name) and node.func.id == "_find_action_event":
             log, start, actor, suffix = map(ast.unparse, node.args)
             suffix_test = "" if suffix == "None" else f' and e["mechanic_id"].endswith({suffix})'
@@ -235,14 +250,14 @@ class TypedSourceSyncTests(unittest.TestCase):
                     and ret.value.func.value.id == "_cy_state"):
                 continue
             name = ret.value.func.attr
-            pattern = (r"^def " + re.escape(name) + r"\([^\n]*\):\n"
+            pattern = (r"^(?:def|cpdef object) " + re.escape(name) + r"\([^\n]*\):\n"
                        r"(?:    cdef int action_code\n)?"
                        r"(?:    cdef long long [^\n]*\n)?"
                        r"    cdef FastUnitState typed_unit\n"
                        r"(?:    if not isinstance\(\w+, FastUnitState\):\n"
                        r"        raise TypeError\([^\n]*\)\n)?"
                        r"    typed_unit = <FastUnitState>[^\n]+\n"
-                       r"(.*?)(?=^def |^cdef |\Z)")
+                       r"(.*?)(?=^def |^cdef |^cpdef |\Z)")
             match = re.search(pattern, native, re.M | re.S)
             with self.subTest(method=method.name):
                 self.assertIsNotNone(match, name)
@@ -300,10 +315,10 @@ class TypedSourceSyncTests(unittest.TestCase):
                     and ret.value.func.value.id == "_cy_state"):
                 continue
             name = ret.value.func.attr
-            pattern = (r"^def " + re.escape(name) + r"\([^\n]*\):\n"
+            pattern = (r"^(?:def|cpdef object) " + re.escape(name) + r"\([^\n]*\):\n"
                        r"    cdef FastUnitState typed_unit\n"
                        r"    typed_unit = <FastUnitState>[^\n]+\n"
-                       r"(.*?)(?=^def |^cdef |\Z)")
+                       r"(.*?)(?=^def |^cdef |^cpdef |\Z)")
             match = re.search(pattern, native, re.M | re.S)
             with self.subTest(method=method.name):
                 self.assertIsNotNone(match, name)
@@ -343,10 +358,10 @@ class TypedSourceSyncTests(unittest.TestCase):
                     and ret.value.func.value.id == "_cy_state"):
                 continue
             name = ret.value.func.attr
-            pattern = (r"^def " + re.escape(name) + r"\([^\n]*\):\n"
+            pattern = (r"^(?:def|cpdef object) " + re.escape(name) + r"\([^\n]*\):\n"
                        r"    cdef FastUnitState typed_unit\n"
                        r"    typed_unit = <FastUnitState>[^\n]+\n"
-                       r"(.*?)(?=^def |^cdef |\Z)")
+                       r"(.*?)(?=^def |^cdef |^cpdef |\Z)")
             match = re.search(pattern, native, re.M | re.S)
             with self.subTest(method=method.name):
                 self.assertIsNotNone(match, name)
