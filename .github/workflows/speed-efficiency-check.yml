@@ -1,0 +1,14 @@
+name: Speed Efficiency verification
+on:
+  push:
+    branches: [speed-efficiency]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --manifest-path reborn/Cargo.toml --offline
+      - run: cargo test --release --manifest-path reborn/Cargo.toml --offline
+      - run: cargo clippy --manifest-path reborn/Cargo.toml --offline --all-targets -- -D warnings
