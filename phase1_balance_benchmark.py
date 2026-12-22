@@ -11,25 +11,25 @@ from rating_report import (CHARACTER_FACTORIES, ranked_character_ratings, charac
                            with_best_full_runes)
 from rating_runner import DEFAULT_SEEDS
 
-FULL_TEST_SEEDS = DEFAULT_SEEDS
+FULL_TEST_SEEDS = tuple(range(100))
 
 DEFAULT_REPORT = Path(__file__).parent / "Reports/phase1-unified-balance.json"
 
 
-def _linear_pool(roster, ranked, target):
+def _linear_pool(roster, ranked, target, *, cap=None, team_count=None):
     """Solve the larger exact team selection problem with SciPy when available."""
     try:
         import numpy as np
         from scipy.optimize import Bounds, LinearConstraint, milp
     except ImportError:
         return None
-    team_count = ceil(target * len(roster) / 4)
+    team_count = team_count if team_count is not None else ceil(target * len(roster) / 4)
     if not ranked:
         return ()
     incidence = np.array([[int(name in team) for team, _ in ranked] for name in roster])
     matrix = np.vstack((incidence, np.ones(len(ranked))))
     lower = np.array([target] * len(roster) + [team_count])
-    upper = np.array([target + 1] * len(roster) + [team_count])
+    upper = np.array([min(target + 1, cap) if cap is not None else target + 1] * len(roster) + [team_count])
     result = milp(c=-np.array([score for _, score in ranked], dtype=float),
                   integrality=np.ones(len(ranked)), bounds=Bounds(0, 1),
                   constraints=LinearConstraint(matrix, lower, upper),
@@ -41,10 +41,10 @@ def _linear_pool(roster, ranked, target):
     return tuple(team for (team, _), selected in zip(ranked, result.x) if selected > 0.5)
 
 
-def _search_pool(roster, ranked, target):
+def _search_pool(roster, ranked, target, *, cap=None, team_count=None):
     """Exact branch-and-bound search for larger rosters."""
     slots = target * len(roster)
-    team_count = ceil(slots / 4)
+    team_count = team_count if team_count is not None else ceil(slots / 4)
     extra = team_count * 4 - slots
     indexes = {name: i for i, name in enumerate(roster)}
     ordered = sorted(enumerate(ranked), key=lambda item: (-item[1][1], item[0]))
@@ -83,7 +83,8 @@ def _search_pool(roster, ranked, target):
         seen[key] = score
         members = teams[pos]
         new_overflow = overflow + sum(counts[i] >= target for i in members)
-        if new_overflow <= extra and all(counts[i] < target + 1 for i in members):
+        ceiling = min(target + 1, cap) if cap is not None else target + 1
+        if new_overflow <= extra and all(counts[i] < ceiling for i in members):
             for i in members:
                 counts[i] += 1
             chosen.append(ordered[pos][0])
@@ -138,10 +139,79 @@ def _optimal_pool(roster, ranked, target):
     return tuple(ranked[index][0] for index in chosen)
 
 
-def formation_contexts(max_formations=5):
+def _balanced_pool_fallback(roster, ranked, target, cap, team_count):
+    """Find a balanced pool without SciPy, then improve it by single-team swaps."""
+    import random
+    rng = random.Random(0)
+    indexes = {name: i for i, name in enumerate(roster)}
+    teams = [tuple(indexes[name] for name in team) for team, _ in ranked]
+    scores = [score for _, score in ranked]
+    best, best_score = (), float("-inf")
+    for _ in range(256):
+        counts = [0] * len(roster)
+        chosen, available = [], set(range(len(teams)))
+        while len(chosen) < team_count:
+            eligible = [i for i in sorted(available) if all(counts[j] < cap for j in teams[i])]
+            if not eligible:
+                break
+            # Favor underrepresented members, with deterministic seeded restarts.
+            i = max(eligible, key=lambda i: (
+                -sum(counts[j] for j in teams[i]) + rng.random() * 3, scores[i]))
+            chosen.append(i)
+            available.remove(i)
+            for j in teams[i]:
+                counts[j] += 1
+        if len(chosen) != team_count or min(counts) < target or max(counts) > target + 1:
+            continue
+        # Preserve the appearance bounds while improving total synergy.
+        improved = True
+        while improved:
+            improved = False
+            for old in sorted(chosen, key=lambda i: (scores[i], i)):
+                for new in sorted(available, key=lambda i: (-scores[i], i)):
+                    if scores[new] <= scores[old]:
+                        break
+                    next_counts = counts.copy()
+                    for j in teams[old]:
+                        next_counts[j] -= 1
+                    for j in teams[new]:
+                        next_counts[j] += 1
+                    if min(next_counts) >= target and max(next_counts) <= min(cap, target + 1):
+                        chosen.remove(old)
+                        chosen.append(new)
+                        available.remove(new)
+                        available.add(old)
+                        counts = next_counts
+                        improved = True
+                        break
+                if improved:
+                    break
+        score = sum(scores[i] for i in chosen)
+        if score > best_score:
+            best_score, best = score, tuple(sorted(chosen))
+    return tuple(ranked[i][0] for i in best)
+
+
+@lru_cache(maxsize=32)
+def _capped_pool(roster, ranked, cap):
+    """Maximize distinct teams, balance appearances, then maximize synergy."""
+    for team_count in range(min(len(ranked), cap * len(roster) // 4), 0, -1):
+        target = (team_count * 4) // len(roster)
+        solution = _linear_pool(roster, ranked, target, cap=cap, team_count=team_count)
+        if solution is None:
+            if len(roster) >= 9:
+                solution = _balanced_pool_fallback(roster, ranked, target, cap, team_count)
+            else:
+                solution = _search_pool(roster, ranked, target, cap=cap, team_count=team_count)
+        if solution:
+            return solution
+    return ()
+
+
+def formation_contexts(max_formations=7):
     """Select a shared synergy-maximizing pool and rate every member in each team."""
-    if not 1 <= max_formations <= 5:
-        raise ValueError("Maximum formations must be between 1 and 5")
+    if not 1 <= max_formations <= 7:
+        raise ValueError("Maximum formations must be between 1 and 7")
     validate_profiles()
     roster = sorted(CHARACTER_FACTORIES)
     if len(roster) < 4:
@@ -149,12 +219,16 @@ def formation_contexts(max_formations=5):
     ranked = suggest_teams(size=4, candidates=roster, connected_only=True)
     contexts = {name: [] for name in roster}
     ranked_data = tuple((row["team"], row["score"]) for row in ranked)
-    pool = ()
-    target = max_formations
-    while target > 0 and not pool:
-        pool = _optimal_pool(tuple(roster), ranked_data, target)
-        if not pool:
-            target -= 1
+    if max_formations >= 6:
+        pool = _capped_pool(tuple(roster), ranked_data, max_formations)
+    else:
+        # Preserve historical selection for comparisons with earlier reports.
+        pool = ()
+        target = max_formations
+        while target > 0 and not pool:
+            pool = _optimal_pool(tuple(roster), ranked_data, target)
+            if not pool:
+                target -= 1
     for name in roster:
         contexts[name] = [team for team in pool if name in team]
     return contexts
@@ -192,7 +266,7 @@ def cached_formation_contexts(max_formations, cache):
         return plan
 
 
-def run_balance(seeds=FULL_TEST_SEEDS, workers=1, max_formations=5, *,
+def run_balance(seeds=FULL_TEST_SEEDS, workers=1, max_formations=7, *,
                 cache_path=None, stat_count=3, full_sets_only=False, batch_size=64):
     """Run the full benchmark once and return character and Rune ratings."""
     from rune_shortlist_benchmark import run_shortlist
@@ -248,8 +322,8 @@ def main(default_view="all", *, full_sets_only=False, default_report=DEFAULT_REP
                         help="Use the Python engine without building the native accelerator")
     parser.add_argument("--seed-count", type=int, default=len(FULL_TEST_SEEDS))
     parser.add_argument("--start-seed", type=int, default=0)
-    parser.add_argument("--max-formations", type=int, default=5,
-                        help="Target appearances per character; unavoidable extras also count")
+    parser.add_argument("--max-formations", type=int, default=7,
+                        help="Formation budget per character (six and seven use a strict cap)")
     parser.add_argument("--stat-count", type=int, choices=(1, 2, 3), default=3,
                         help="Number of distinct stat allocations per Rune build")
     parser.add_argument("--view", choices=("all", "character", "runes"), default=default_view)
@@ -267,8 +341,8 @@ def main(default_view="all", *, full_sets_only=False, default_report=DEFAULT_REP
     if args.from_report:
         report = json.loads(args.from_report.read_text())
     else:
-        if args.seed_count < 2 or args.workers < 1 or not 1 <= args.max_formations <= 5:
-            parser.error("At least two seeds and a positive worker count are required and formations must be 1–5")
+        if args.seed_count < 2 or args.workers < 1 or not 1 <= args.max_formations <= 7:
+            parser.error("At least two seeds and a positive worker count are required and formations must be 1–7")
         from cython_bootstrap import ensure_cython
         ensure_cython(python_only=args.python_only)
         seeds = range(args.start_seed, args.start_seed + args.seed_count)

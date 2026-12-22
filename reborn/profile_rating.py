@@ -30,7 +30,7 @@ def start_worker_profile(folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workers", type=int, default=8)
-    parser.add_argument("--seeds", type=int, default=10)
+    parser.add_argument("--seeds", type=int, default=100)
     parser.add_argument("--output-dir", type=Path, default=Path("/tmp/reborn-rating-profile"))
     args = parser.parse_args()
     if args.workers < 2 or args.seeds < 2:

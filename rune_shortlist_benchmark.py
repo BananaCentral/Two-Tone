@@ -143,8 +143,11 @@ def rune_rating_table(configurations):
                 rune_configurations_by_win_rate(configurations).items(), 1)}
 
 
-def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_count=3, max_formations=5,
-                  *, full_sets_only=False, batch_size=64, engine="python"):
+REBORN_TEST_SEEDS = FULL_TEST_SEEDS
+
+
+def run_shortlist(seeds=REBORN_TEST_SEEDS, workers=None, cache_path=None, stat_count=3, max_formations=7,
+                  *, full_sets_only=False, batch_size=64, engine="python", build_limit=7):
     seeds = tuple(seeds)
     workers = default_workers() if workers is None else workers
     if len(seeds) < 2 or len(set(seeds)) != len(seeds) or workers < 1 or batch_size < 1:
@@ -153,6 +156,8 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
         raise ValueError("Choose a supported engine")
     split = len(seeds) // 2
     selection_seeds, scoring_seeds = seeds[:split], seeds[split:]
+    if build_limit < 1:
+        raise ValueError("Build limit must be positive")
     if not 1 <= stat_count <= 3:
         raise ValueError("Stat shortlist limit must be between 1 and 3")
     validate_allocation_rules()
@@ -164,7 +169,7 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
     contexts = cached_formation_contexts(max_formations, context_cache)
     teams = sorted({team for group in contexts.values() for team in group})
     baseline = {team: recommend_team(team, include_mixed=not full_sets_only) for team in teams}
-    shared_builds = {n: shared_ranked_sets(n, group, limit=5, include_mixed=not full_sets_only)
+    shared_builds = {n: shared_ranked_sets(n, group, limit=build_limit, include_mixed=not full_sets_only)
                      for n, group in contexts.items() if group}
     candidates = {(n, team): shared_builds[n]
                   for n, group in contexts.items() for team in group}
@@ -277,7 +282,9 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
             teams[team] = sorted(rows, key=lambda row: (
                 row["win_rate"] is None, -(row["win_rate"] or 0),
                 row["selection_rank"]))
-    return {"engine": engine, "execution_metrics": dict(zip(("selection", "scoring"), execution_metrics)),
+    return {"engine": engine, "configuration_budget": {"full_builds": build_limit,
+            "mixed_builds": 0 if full_sets_only else build_limit, "stat_allocations": stat_count,
+            "formation_budget": max_formations}, "execution_metrics": dict(zip(("selection", "scoring"), execution_metrics)),
             "test_type": "character_performance" if full_sets_only else "unified_balance",
             "seeds": seeds, "selection_seeds": selection_seeds, "scoring_seeds": scoring_seeds,
             "formations": contexts,
@@ -296,7 +303,7 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
                       "Every selected appearance counts toward its character rating. "
                       + ("Up to five full Rune builds are synergy-ranked per character across all teams. "
                          if full_sets_only else
-                         "Up to five full and five mixed builds are synergy-ranked per character across all teams. ")
+                         f"Up to {build_limit} full and {build_limit} mixed builds are synergy-ranked per character across all teams. ")
                       + "Builds and stats are selected "
                       "on selection seeds. Each build's selected stats are scored on disjoint seeds."}
 

@@ -63,7 +63,7 @@ The registry is available through `UnitSpec.content_tags`, `Rune.content_tags` a
 
 ## Benchmark formation selection
 
-The unified benchmark selects up to five distinct four-character teams per rated character using the same tag interactions as team suggestions. Every member must be connected to the team through at least one synergy path. Every pair does not need a direct match.
+The unified benchmark selects up to seven distinct four-character teams per rated character using the same tag interactions as team suggestions. Every member must be connected to the team through at least one synergy path. Every pair does not need a direct match.
 
 Each eligible directed provider–recipient rule contributes one match. Teams rank by the total matches across all four members. Every match counts equally, regardless of which character is being rated. Stable character IDs break ties. A team must still contain the rated character.
 

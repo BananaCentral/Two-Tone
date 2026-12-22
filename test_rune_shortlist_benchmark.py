@@ -20,7 +20,7 @@ class RuneShortlistBenchmarkTests(unittest.TestCase):
         for formations in report["candidate_results"].values():
             build_sets = [{tuple(row["sets"]) for row in rows} for rows in formations.values()]
             self.assertTrue(all(builds == build_sets[0] for builds in build_sets))
-            self.assertEqual(len(build_sets[0]), 10)
+            self.assertEqual(len(build_sets[0]), 14)
         for build in report["rune_results"]["ratings"].values():
             self.assertEqual(build["team_count"], len(report["formations"][build["wearer"]]))
 
@@ -43,7 +43,7 @@ class RuneShortlistBenchmarkTests(unittest.TestCase):
             run_shortlist([0], workers=1, stat_count=4)
 
     def test_selection_and_scoring_are_disjoint(self):
-        self.assertEqual(FULL_TEST_SEEDS, tuple(range(10)))
+        self.assertEqual(FULL_TEST_SEEDS, tuple(range(100)))
         seen = set()
         def batch(job):
             team, loadouts, override, label, profile, seeds, cache = job

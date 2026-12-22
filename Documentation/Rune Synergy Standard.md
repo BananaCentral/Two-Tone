@@ -2,7 +2,7 @@
 
 ## Team loadouts
 
-The full benchmark equips every team member with four Runes. Tag affinities shortlist up to five legal four-piece builds and five legal two-plus-two builds once per wearer across all of their selected formations. Every shortlisted build is tested in each of those formations. Each build is tested with up to three stat allocations on selection seeds. Only its best stat allocation needs scoring battles. Other allies retain their recommended loadouts during that comparison.
+The full benchmark equips every team member with four Runes. Tag affinities shortlist up to seven legal four-piece builds and seven legal two-plus-two builds once per wearer across all of their selected formations. Every shortlisted build is tested in each of those formations. Each build is tested with up to three stat allocations on selection seeds. Only its best stat allocation needs scoring battles. Other allies retain their recommended loadouts during that comparison.
 
 Rune trigger compatibility is checked first. Each matching kit or teammate affinity contributes one vote per formation. Scores are summed across the wearer's selected formations. A full set contributes two copies of its affinity score per formation, while a mixed set contributes one score from each set. Distinct matched links across formations break ties, followed by stable Rune IDs. Battle results do not influence the synergy shortlist.
 
@@ -48,15 +48,29 @@ Thorns gains affinities when the wearer can Shield themselves, Taunt, increase t
 
 ## Full benchmark
 
-Run `python phase1_balance_benchmark.py` to test up to five tag-ranked full builds, five tag-ranked mixed builds, and three distinct stat allocations per wearer and formation. Each candidate replaces only that wearer's build and stats. The same shortlist is used in every formation for that wearer. The other three allies retain their recommended, fully equipped loadouts. Identical team loadouts share battles. A shared pool of connected teams maximizes total synergy subject to even appearance limits. Every selected appearance counts toward each member’s rating. With seven characters, nine four-person teams give six characters five appearances and one character six. All six appearances count for that character. Use `--stat-count 1` or `--stat-count 2` for a smaller comparison.
+Run `python phase1_balance_benchmark.py` to test up to seven tag-ranked full builds, seven tag-ranked mixed builds, and three distinct stat allocations per wearer and formation. Each candidate replaces only that wearer's build and stats. The same shortlist is used in every formation for that wearer. The other three allies retain their recommended, fully equipped loadouts. Identical team loadouts share battles. A shared pool of connected teams maximizes total synergy subject to even appearance limits. Every selected appearance counts toward each member’s rating. With ten characters, the seven-formation cap gives 17 four-person teams. Eight characters appear seven times and two appear six times. All appearances count. Use `--stat-count 1` or `--stat-count 2` for a smaller comparison.
 
-The shortlist caches individual seeds by default in `.cache/equal-stat-shortlist.sqlite3`. Use `--no-cache` for a fresh run or `--cache-path` to choose another database. Worker count defaults to the available CPU budget, capped at eight. Workers return aggregated results while the cache retains individual seeds. The full, character and Rune benchmarks default to 10 seeds.
+The shortlist caches individual seeds by default in `.cache/equal-stat-shortlist.sqlite3`. Use `--no-cache` for a fresh run or `--cache-path` to choose another database. Worker count defaults to the available CPU budget, capped at eight. Workers return aggregated results while the cache retains individual seeds. The unified benchmark defaults to 100 seeds.
 
 Stat candidates are generated per wearer, team and Rune build using the allocation standard above. Duplicate totals are removed. Each candidate uses four legal Runes with three equally valued stats each.
 
 Candidates rank by team win rate on selection seeds, with tag rank and stat rank breaking ties. Character ratings pool scoring results for the selected candidate from each formation. The report lists every tested candidate and the winners by team. Rune ratings use wins divided by battles across all encounters in each build's tested formations.
 
-The default 10 seeds are split into selection seeds 0–4 and scoring seeds 5–9. All candidates use the same split. Every stat allocation is tested during selection. Scoring runs only the selection-best stat allocation for each build and formation. Identical setups share results. Candidate rows without scoring results have null scoring metrics and retain their selection metrics. Selection metrics choose builds and stats, and scoring metrics use the held-out seeds. The nine fixed enemy lineups remain unchanged. Custom runs split the supplied seed sequence in half, with an extra scoring seed when the count is odd. At least two distinct seeds are required.
+The default 100 seeds are split into selection seeds 0–49 and scoring seeds 50–99. All candidates use the same split. Every stat allocation is tested during selection. Scoring runs only the selection-best stat allocation for each build and formation. Identical setups share results. Candidate rows without scoring results have null scoring metrics and retain their selection metrics. Selection metrics choose builds and stats, and scoring metrics use the held-out seeds. The nine fixed enemy lineups remain unchanged. Custom runs split the supplied seed sequence in half, with an extra scoring seed when the count is odd. At least two distinct seeds are required.
 
 Published character ratings are ordered by descending win rate. Rune ratings are ordered by descending overall win rate across all encounters. Ties use alphabetical names. Candidate results display scoring win rates, with selection rank and the selected build recorded separately.
 
+
+## Reborn configuration budget
+
+The default budget is seven full builds and seven mixed builds per wearer,
+with up to three stat allocations per build and seven team appearances.
+The formation planner uses a strict cap for budgets of six or seven. It
+maximizes the number of balanced teams and then total synergy with SciPy.
+Without SciPy, a deterministic balanced search improves the pool by swaps
+and may find a lower-synergy solution. Historical budgets of five or fewer
+retain their previous appearance behavior for report comparisons.
+
+The 100-seed uncached Rust run with eight workers took 11.72 seconds on the
+test host. It requested 5,140,800 battles and executed 5,027,400 after sharing
+identical results. See `Reports/reborn-phase1-7x7-100-seeds.json.gz`.
