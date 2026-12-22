@@ -46,7 +46,7 @@ def cases():
 
 def team_cases():
     lines = ["# team encounter profile roll outcome turns"]
-    equipment = [Rune(s, ("hp", "attack", "speed"))
+    equipment = [Rune(s, ("hp", "attack", "speed", "physical_defense"))
                  for s in ("sharpness", "sharpness", "thorns", "thorns")]
     for ti, team in enumerate(TEAMS):
         allies = [equip_runes(CHARACTER_FACTORIES[n](), equipment).unit for n in team]

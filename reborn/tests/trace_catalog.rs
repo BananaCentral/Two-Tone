@@ -52,13 +52,14 @@ fn roster_and_rune_traces_use_registered_mechanics() {
                 let mut chars = team.to_vec();
                 chars.extend([Character::Generic; 4]);
                 let mut gear = vec![
-                    vec![
-                        Rune {
+                    (0..4).map(|i| {
+                        let mut rune = Rune {
                             set,
-                            stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed]
+                            stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed, RuneStat::PhysicalDefense]
                         };
-                        4
-                    ];
+                        rune.stats.swap(0, i);
+                        rune
+                    }).collect::<Vec<_>>();
                     4
                 ];
                 gear.extend(vec![Vec::new(); 4]);

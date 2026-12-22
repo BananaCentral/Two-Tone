@@ -6,19 +6,24 @@
 
 Each character can equip up to four Runes. Every Rune belongs to one Rune Set. Runes from the same set are interchangeable for set bonuses. Mixed sets and multiple Runes from the same set are allowed.
 
-Each Rune has three distinct stats of equal value. Different Runes may select the same stats.
+Each Rune has one main stat and three distinct substats. All four stats on a Rune must differ. Different Runes may select the same stats.
+
+Main stats must be unique across a character's equipped Runes. A substat may
+match another Rune's main or substat.
 
 ## 2. Stat values
 
-Each selected stat grants 25% of its Base Mechanics value.
+Each main stat grants 40% of the shared baseline. Each substat grants 20%.
+The baseline represents 100 character budget points for that stat.
 
-| Stat | Base value | Bonus per Rune |
-|---|---:|---:|
-| HP | 100 | +25 |
-| Attack | 20 | +5 |
-| Physical Defense | 4 | +1 |
-| Magical Defense | 4 | +1 |
-| Speed | 20 | +5 |
+| Stat | Baseline | Main | Sub |
+|---|---:|---:|---:|
+| HP | 80 | +32 | +16 |
+| Attack | 20 | +8 | +4 |
+| Physical Defense | 5 | +2 | +1 |
+| Magical Defense | 5 | +2 | +1 |
+| Speed | 20 | +8 | +4 |
+| Critical Chance | 10% | +4 percentage points | +2 percentage points |
 
 ## 3. Equipped base stats
 
@@ -28,7 +33,8 @@ Rune bonuses add directly to the character's base stats. Percentage-based combat
 Equipped base stat = character base stat + sum of equipped Rune bonuses
 ```
 
-Four Runes with HP, Attack and Speed grant +100 HP, +20 Attack and +20 Speed. A character with 20 base Attack has 40 equipped base Attack. A 50% Attack Boost raises it to 60.
+Four Runes can each include HP if only one has HP as its main. That gives
++32 HP from the main and +48 HP from the three substats, for +80 HP total.
 
 ## 4. Rune Set abilities
 
@@ -62,19 +68,17 @@ Each set's ability definition must specify how its effects work at both strength
 
 ## 6. Stat value budget
 
-Each selected stat contributes 25 stat value.
+Each Rune allocates 100% of a baseline across its four distinct stats.
 
-| Component | Stat value |
+| Component | Baseline percentage |
 |---|---:|
-| Stat 1 | 25 |
-| Stat 2 | 25 |
-| Stat 3 | 25 |
-| One Rune | 75 |
-| Four Runes | 300 |
-| Character base budget | 500 |
-| Fully equipped budget | 800 |
+| Main | 40% |
+| Each of three subs | 20% |
+| One Rune | 100% |
+| Four Runes | 400% |
 
-Set abilities do not change the Rune's stat value budget. Their effects are tracked separately during combat.
+Character base allocations total 600 points. Each stat converts 100 points
+to its own baseline. Rune set effects are tracked separately.
 
 ## 7. Implementation scope
 

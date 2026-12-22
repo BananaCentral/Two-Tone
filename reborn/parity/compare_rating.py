@@ -45,7 +45,7 @@ def compare(binary, count, loadout="mixed", all_formations=False):
         rust.setdefault(key, {})[int(seed)] = (outcome == "win", int(turns))
     rows = []
     for ti, team in enumerate(TEAMS):
-        equipment = [Rune(s, ("hp", "attack", "speed")) for s in LOADOUTS[loadout]]
+        equipment = [Rune(s, ("hp", "attack", "speed", "physical_defense")) for s in LOADOUTS[loadout]]
         allies = tuple(equip_runes(CHARACTER_FACTORIES[name](), equipment).unit for name in team)
         for ei, encounter in enumerate(encounters):
             for profile in policy.TEST_PROFILES:

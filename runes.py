@@ -9,13 +9,14 @@ from typing import Iterable
 from two_tone import Stats, UnitSpec, round_value
 
 STAT_NAMES = ("hp", "attack", "physical_defense", "magical_defense", "speed", "critical_chance")
-BASE_VALUES = dict(zip(STAT_NAMES, (100, 20, 4, 4, 20, 10)))
+BASE_VALUES = dict(zip(STAT_NAMES, (80, 20, 5, 5, 20, 10)))
 
 
 @dataclass(frozen=True)
 class Rune:
     set_id: str
-    stats: tuple[str, str, str]
+    # Main first, followed by three substats.
+    stats: tuple[str, str, str, str]
 
     @property
     def content_tags(self) -> frozenset[str]:
@@ -26,20 +27,21 @@ class Rune:
     def __post_init__(self) -> None:
         if not isinstance(self.set_id, str) or not self.set_id.strip():
             raise ValueError("A Rune requires a set ID")
-        if len(self.stats) != 3 or len(set(self.stats)) != 3:
-            raise ValueError("A Rune requires three distinct stats")
+        if len(self.stats) != 4 or len(set(self.stats)) != 4:
+            raise ValueError("A Rune requires one main and three distinct substats")
         if any(stat not in BASE_VALUES for stat in self.stats):
             raise ValueError("Unknown Rune stat")
 
     def bonuses(self) -> dict[str, int | float]:
         result = dict.fromkeys(STAT_NAMES, 0)
-        for stat in self.stats:
-            result[stat] = (BASE_VALUES[stat] / 4 if stat == "critical_chance"
-                            else round_value(Fraction(BASE_VALUES[stat], 4)))
+        for slot, stat in enumerate(self.stats):
+            percent = 40 if slot == 0 else 20
+            result[stat] = (BASE_VALUES[stat] * percent / 100 if stat == "critical_chance"
+                            else round_value(Fraction(BASE_VALUES[stat] * percent, 100)))
         return result
 
 
-STAT_TRIPLES = ((0, 1, 2), (1, 2, 3), (2, 3, 4), (4, 0, 1))
+STAT_TRIPLES = ((0, 1, 2, 3), (1, 2, 3, 4), (2, 3, 4, 5), (4, 5, 0, 1))
 
 
 def balanced_runes(set_ids: Iterable[str], seed: int) -> list[Rune]:
@@ -67,6 +69,8 @@ def equip_runes(unit: UnitSpec, runes: Iterable[Rune]) -> EquippedRunes:
     runes = list(runes)
     if len(runes) > 4:
         raise ValueError("A character can equip at most four Runes")
+    if len({rune.stats[0] for rune in runes}) != len(runes):
+        raise ValueError("Equipped Runes must have distinct main stats")
     bonuses = dict.fromkeys(STAT_NAMES, 0)
     counts: dict[str, int] = {}
     for rune in runes:

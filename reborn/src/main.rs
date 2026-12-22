@@ -252,13 +252,14 @@ fn main() {
         let enemy_count = enemy_formation.as_ref().map_or(enemies.len(), Vec::len);
         let mut equipment = vec![Vec::new(); allies.len() + enemy_count];
         for slot in equipment.iter_mut().take(allies.len()) {
-            *slot = vec![
-                Rune {
+            *slot = (0..4).map(|i| {
+                let mut rune = Rune {
                     set,
-                    stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed]
+                    stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed, RuneStat::PhysicalDefense]
                 };
-                4
-            ];
+                rune.stats.swap(0, i);
+                rune
+            }).collect();
         }
         prep = prep.with_runes(&equipment).expect("valid rune fixture");
     }

@@ -14,7 +14,7 @@ candidate allocates those matching stats on each Armored Assault piece.
 
 ## Rune stat allocation standard
 
-Every Rune has three distinct stat allocations. Each grants 25% of the shared baseline value in `runes.BASE_VALUES`, independently of the wearer’s base stats. Four pieces can therefore grant up to +100 HP, +20 Attack, +4 of either Defense, +20 Speed, or +10 percentage points of Critical Chance. These maxima cannot all be reached together.
+Every Rune has one main stat at 40% and three distinct substats at 20% of the shared baseline in `runes.BASE_VALUES`, independently of the wearer’s base stats. Main stats must be unique across a character's Runes. A stat can appear as one main and three subs at most, granting up to +80 HP, +20 Attack, +5 of either Defense, +20 Speed, or +10 percentage points of Critical Chance. These maxima cannot all be reached together.
 
 ### Candidate generation
 
@@ -53,7 +53,7 @@ Run `python phase1_balance_benchmark.py` to test up to seven tag-ranked full bui
 
 The shortlist caches individual seeds by default in `.cache/equal-stat-shortlist.sqlite3`. Use `--no-cache` for a fresh run or `--cache-path` to choose another database. Worker count defaults to the available CPU budget, capped at eight. Workers return aggregated results while the cache retains individual seeds. The unified benchmark defaults to 100 seeds.
 
-Stat candidates are generated per wearer, team and Rune build using the allocation standard above. Duplicate totals are removed. Each candidate uses four legal Runes with three equally valued stats each.
+Stat candidates are generated per wearer, team and Rune build using the allocation standard above. Duplicate totals are removed. Each candidate uses four legal Runes with one main and three substats each.
 
 Candidates rank by team win rate on selection seeds, with tag rank and stat rank breaking ties. Character ratings pool scoring results for the selected candidate from each formation. The report lists every tested candidate and the winners by team. Rune ratings use wins divided by battles across all encounters in each build's tested formations.
 

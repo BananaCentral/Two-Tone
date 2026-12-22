@@ -30,7 +30,7 @@ use wide_timing::WideTimeline;
 pub const MAX_ALLIES: usize = 4;
 pub const MAX_TEAM: usize = 5;
 pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
-pub const RULES_VERSION: u32 = 11;
+pub const RULES_VERSION: u32 = 12;
 pub const RNG_VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -1780,9 +1780,9 @@ mod tests {
                 ids.extend(vec![Character::Generic; enemies.len()]);
                 prep = prep.with_characters(&ids).unwrap();
                 if scenario != "strikes" {
-                    let stats = [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed];
+                    let stats = [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed, RuneStat::PhysicalDefense];
                     let pieces = |set| vec![Rune { set, stats }; 2];
-                    let equipment = match scenario {
+                    let mut equipment = match scenario {
                         "support" => vec![
                             pieces(RuneSet::DarkMatter),
                             pieces(RuneSet::Unity),
@@ -1810,6 +1810,11 @@ mod tests {
                             vec![],
                         ],
                     };
+                    for slots in &mut equipment {
+                        for (i, rune) in slots.iter_mut().enumerate() {
+                            rune.stats.swap(0, i);
+                        }
+                    }
                     prep = prep.with_runes(&equipment).unwrap();
                 }
                 let mut events = Vec::new();
@@ -2285,13 +2290,14 @@ mod tests {
             .unwrap()
             .with_runes(&[
                 vec![],
-                vec![
-                    Rune {
+                (0..4).map(|i| {
+                    let mut rune = Rune {
                         set: RuneSet::Thorns,
-                        stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed],
+                        stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed, RuneStat::PhysicalDefense],
                     };
-                    4
-                ],
+                    rune.stats.swap(0, i);
+                    rune
+                }).collect(),
                 vec![],
             ])
             .unwrap();

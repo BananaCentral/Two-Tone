@@ -29,25 +29,25 @@ def sequence_cases():
             elif scenario == "support":
                 allies = [legacy.dawn_spec(), legacy.logan_spec()]
                 allies = [replace(s, stats=replace(s.stats, hp=s.stats.hp * 6)) for s in allies]
-                allies = [equip_runes(allies[0], [Rune("dark_matter", ("hp", "attack", "speed"))] * 2).unit,
-                          equip_runes(allies[1], [Rune("unity", ("hp", "attack", "speed"))] * 2).unit]
+                allies = [equip_runes(allies[0], [Rune("dark_matter", ("hp", "attack", "speed", "physical_defense"))] * 2).unit,
+                          equip_runes(allies[1], [Rune("unity", ("hp", "attack", "speed", "physical_defense"))] * 2).unit]
                 enemies = [enemy_controller.tiger_spec(), enemy_controller.bear_spec()]
             elif scenario == "reactions":
                 allies = [legacy.soul_spec(), legacy.luna_spec(), legacy.shade_spec(), legacy.aurora_spec()]
                 allies = [replace(s, stats=replace(s.stats, hp=s.stats.hp * 6)) for s in allies]
-                allies[1] = equip_runes(allies[1], [Rune("aftermath", ("hp", "attack", "speed"))] * 2 +
-                                        [Rune("sharpness", ("hp", "attack", "speed"))] * 2).unit
-                allies[2] = equip_runes(allies[2], [Rune("thorns", ("hp", "attack", "speed"))] * 2 +
-                                        [Rune("eternal_sun", ("hp", "attack", "speed"))] * 2).unit
+                allies[1] = equip_runes(allies[1], [Rune("aftermath", ("hp", "attack", "speed", "physical_defense"))] * 2 +
+                                        [Rune("sharpness", ("hp", "attack", "speed", "physical_defense"))] * 2).unit
+                allies[2] = equip_runes(allies[2], [Rune("thorns", ("hp", "attack", "speed", "physical_defense"))] * 2 +
+                                        [Rune("eternal_sun", ("hp", "attack", "speed", "physical_defense"))] * 2).unit
                 enemies = [enemy_controller.bear_spec(), enemy_controller.unicorn_spec(),
                            enemy_controller.slime_spec(), enemy_controller.tiger_spec()]
             else:
                 allies = [legacy.tsunade_spec(), legacy.angel_spec(), legacy.lily_spec(), legacy.dylan_spec()]
                 allies = [replace(s, stats=replace(s.stats, hp=s.stats.hp * 6)) for s in allies]
-                allies[0] = equip_runes(allies[0], [Rune("recycle", ("hp", "attack", "speed"))] * 2 +
-                                        [Rune("amplify", ("hp", "attack", "speed"))] * 2).unit
-                allies[1] = equip_runes(allies[1], [Rune("eternal_sun", ("hp", "attack", "speed"))] * 2).unit
-                allies[2] = equip_runes(allies[2], [Rune("aftermath", ("hp", "attack", "speed"))] * 2).unit
+                allies[0] = equip_runes(allies[0], [Rune("recycle", ("hp", "attack", "speed", "physical_defense"))] * 2 +
+                                        [Rune("amplify", ("hp", "attack", "speed", "physical_defense"))] * 2).unit
+                allies[1] = equip_runes(allies[1], [Rune("eternal_sun", ("hp", "attack", "speed", "physical_defense"))] * 2).unit
+                allies[2] = equip_runes(allies[2], [Rune("aftermath", ("hp", "attack", "speed", "physical_defense"))] * 2).unit
                 enemies = [enemy_controller.goblin_spec(), enemy_controller.monkey_spec(),
                            enemy_controller.unicorn_spec(), enemy_controller.bear_spec()]
             if scenario == "strikes":

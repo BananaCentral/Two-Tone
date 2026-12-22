@@ -19,7 +19,7 @@ def library():
                 "libtwotone_reborn.dylib" if sys.platform == "darwin" else "libtwotone_reborn.so")
     lib = c.CDLL(str(ROOT / "reborn/target/release" / filename))
     lib.reborn_abi_version.restype = c.c_uint32
-    if lib.reborn_abi_version() != 1:
+    if lib.reborn_abi_version() != 2:
         raise RuntimeError("Unsupported Reborn ABI")
     byteptr = c.POINTER(c.c_uint8)
     lib.reborn_prepare.argtypes = [byteptr, c.c_size_t, byteptr, c.c_size_t, byteptr, c.c_uint8]

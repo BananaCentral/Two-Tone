@@ -290,7 +290,8 @@ def character_stat_synergies(character, sets=(), team=()):
     from balance_parameters import CHARACTER_STATS
     base = dict(zip(STAT_NAMES, CHARACTER_STATS[character]))
     links = dict(allocation_synergies(character, sets, team))
-    return {stat: {"base": base[stat], "per_rune": BASE_VALUES[stat] / 4,
+    return {stat: {"base": base[stat], "main": BASE_VALUES[stat] * 0.4,
+                   "sub": BASE_VALUES[stat] * 0.2,
                    "links": tuple(sorted(links[stat]))}
             for stat in STAT_NAMES}
 
@@ -319,28 +320,6 @@ def validate_allocation_rules():
     return True
 
 
-@lru_cache(maxsize=1)
-def _allocation_counts():
-    """All distinct legal totals for four runes with three distinct stats each."""
-    from itertools import product
-    return tuple(counts for counts in product(range(5), repeat=len(STAT_NAMES))
-                 if sum(counts) == 12)
-
-
-def _layout_from_counts(counts):
-    """Distribute totals into four legal triples deterministically."""
-    remaining = list(counts)
-    layout = []
-    for _ in range(4):
-        indices = sorted(range(len(STAT_NAMES)), key=lambda i: (-remaining[i], i))[:3]
-        if any(remaining[i] <= 0 for i in indices):
-            raise ValueError("Invalid rune stat totals")
-        for i in indices:
-            remaining[i] -= 1
-        layout.append(tuple(STAT_NAMES[i] for i in sorted(indices)))
-    return tuple(layout)
-
-
 @lru_cache(maxsize=4096)
 def _base_aware_layout(base, link_counts, armored_strength, sharpness_strength, excluded=()):
     """Explore relative stat and scaling gains using the wearer's base stats.
@@ -349,7 +328,7 @@ def _base_aware_layout(base, link_counts, armored_strength, sharpness_strength, 
     """
     from math import log1p
     hp, attack, physical, magical, speed, crit = base
-    increments = tuple(BASE_VALUES[stat] / 4 for stat in STAT_NAMES)
+    increments = tuple(BASE_VALUES[stat] / 5 for stat in STAT_NAMES)
     sharpness = RUNE_TUNING["sharpness"]
     armor = RUNE_TUNING["armored_assault"]
     crit_bonus = sharpness["critical_damage"] * sharpness_strength / 10000
@@ -382,29 +361,59 @@ def _base_aware_layout(base, link_counts, armored_strength, sharpness_strength, 
         coverage = sum(n for n, count in zip(link_counts, counts) if count)
         return coverage, value(counts), counts
 
-    counts = max((c for c in _allocation_counts() if c not in excluded), key=rank)
-    return _layout_from_counts(counts)
+    # Each main contributes two 20% units and each sub contributes one.
+    # Keep distinct weighted totals while exploring four legal pieces.
+    from itertools import combinations
+    choices = [(main, *subs) for main in range(len(STAT_NAMES))
+               for subs in combinations((i for i in range(len(STAT_NAMES)) if i != main), 3)]
+    beam = {(tuple(0 for _ in STAT_NAMES), 0): ()}
+    for depth in range(4):
+        candidates = {}
+        for (totals, mains), layout in beam.items():
+            for choice in choices:
+                main_bit = 1 << choice[0]
+                if mains & main_bit:
+                    continue
+                updated = list(totals)
+                for slot, index in enumerate(choice):
+                    updated[index] += 2 if slot == 0 else 1
+                key = (tuple(updated), mains | main_bit)
+                if depth == 3 and key[0] in excluded:
+                    continue
+                if key not in candidates:
+                    candidates[key] = layout + (choice,)
+        beam = dict(sorted(candidates.items(), key=lambda item: rank(item[0][0]), reverse=True)[:24])
+    if not beam:
+        raise ValueError("No legal rune allocation remains")
+    best = max(beam, key=lambda key: rank(key[0]))
+    return tuple(tuple(STAT_NAMES[i] for i in choice) for choice in beam[best])
 
 
 def _rune_linked_layout(sets, links):
     """Allocate each Rune's own matching stats, filling other slots by balance."""
     totals = dict.fromkeys(STAT_NAMES, 0)
     layout = []
+    mains = set()
     for rune in sets:
         matching = {stat for stat in STAT_NAMES if ("rune", rune, stat) in links[stat]}
-        chosen = sorted(matching, key=STAT_NAMES.index)[:3]
-        while len(chosen) < 3:
+        main = min((s for s in STAT_NAMES if s not in mains),
+                   key=lambda s: (s not in matching, totals[s], -len(links[s]), STAT_NAMES.index(s)))
+        mains.add(main)
+        chosen = [main]
+        chosen.extend(sorted(matching - {main}, key=lambda s: (-len(links[s]), STAT_NAMES.index(s)))[:3])
+        while len(chosen) < 4:
             available = (stat for stat in STAT_NAMES if stat not in chosen)
             stat = min(available, key=lambda s: (totals[s], -len(links[s]), STAT_NAMES.index(s)))
             chosen.append(stat)
-        for stat in chosen:
-            totals[stat] += 1
-        layout.append(tuple(sorted(chosen, key=STAT_NAMES.index)))
+        for slot, stat in enumerate(chosen):
+            totals[stat] += 2 if slot == 0 else 1
+        layout.append(tuple(chosen))
     return tuple(layout)
 
 
 def _layout_totals(layout):
-    return tuple(sum(stat in triple for triple in layout) for stat in STAT_NAMES)
+    return tuple(sum((2 if slot == 0 else 1) for rune in layout
+                     for slot, selected in enumerate(rune) if selected == stat) for stat in STAT_NAMES)
 
 
 @lru_cache(maxsize=8192)

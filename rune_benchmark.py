@@ -15,17 +15,32 @@ from rating_report import PHASE1_LINEUPS, PHASE1_ROSTER
 from rating_runner import DEFAULT_SEEDS, TEST_PROFILES, run_weighted_battle
 from runes import Rune, equip_runes
 
+
+def _distinct_fixture_mains(runes):
+    """Assign distinct mains to the fixed benchmark pieces."""
+    used = set()
+    result = []
+    for rune in runes:
+        stats = list(rune.stats)
+        index = next(i for i, stat in enumerate(stats) if stat not in used)
+        stats[0], stats[index] = stats[index], stats[0]
+        used.add(stats[0])
+        result.append(Rune(rune.set_id, tuple(stats)))
+    return tuple(result)
+
+
 BUILD_RUNES = {
     "unequipped": (),
-    "critical_offense": (Rune("A", ("attack", "critical_chance", "speed")),) * 4,
-    "critical_defense": (Rune("A", ("hp", "critical_chance", "physical_defense")),) * 4,
-    "hp_attack_speed": (Rune("A", ("hp", "attack", "speed")),) * 4,
-    "hp_speed_defense": (Rune("A", ("hp", "speed", "physical_defense")),) * 4,
-    "attack_speed_defense": (Rune("A", ("attack", "speed", "magical_defense")),) * 4,
-    "hp_dual_defense": (Rune("A", ("hp", "physical_defense", "magical_defense")),) * 4,
-    "mixed_offense": (Rune("A", ("hp", "attack", "speed")),) * 2
-                     + (Rune("A", ("attack", "speed", "magical_defense")),) * 2,
+    "critical_offense": (Rune("A", ("attack", "critical_chance", "speed", "hp")),) * 4,
+    "critical_defense": (Rune("A", ("hp", "critical_chance", "physical_defense", "attack")),) * 4,
+    "hp_attack_speed": (Rune("A", ("hp", "attack", "speed", "physical_defense")),) * 4,
+    "hp_speed_defense": (Rune("A", ("hp", "speed", "physical_defense", "attack")),) * 4,
+    "attack_speed_defense": (Rune("A", ("attack", "speed", "magical_defense", "hp")),) * 4,
+    "hp_dual_defense": (Rune("A", ("hp", "physical_defense", "magical_defense", "attack")),) * 4,
+    "mixed_offense": (Rune("A", ("hp", "attack", "speed", "physical_defense")),) * 2
+                     + (Rune("A", ("attack", "speed", "magical_defense", "hp")),) * 2,
 }
+BUILD_RUNES = {name: _distinct_fixture_mains(runes) for name, runes in BUILD_RUNES.items()}
 
 
 def encounter_tier(kinds: tuple[str, ...]) -> str:

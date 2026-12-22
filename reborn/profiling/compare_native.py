@@ -20,7 +20,7 @@ def load_library(path):
     lib = c.CDLL(str(path.resolve()))
     ptr = c.POINTER(c.c_uint8)
     lib.reborn_abi_version.restype = c.c_uint32
-    if lib.reborn_abi_version() != 1:
+    if lib.reborn_abi_version() != 2:
         raise RuntimeError("Unsupported ABI")
     lib.reborn_prepare.argtypes = [ptr, c.c_size_t, ptr, c.c_size_t, ptr, c.c_uint8]
     lib.reborn_prepare.restype = c.c_void_p
@@ -41,7 +41,7 @@ def main():
     if args.seeds < 1 or args.rounds < 1:
         parser.error("Seeds and rounds must be positive")
     libs = [load_library(args.baseline), load_library(args.candidate)]
-    gear = [Rune(s, ("hp", "attack", "speed"))
+    gear = [Rune(s, ("hp", "attack", "speed", "physical_defense"))
             for s in ("sharpness", "sharpness", "thorns", "thorns")]
     preparations = []
     for lib in libs:

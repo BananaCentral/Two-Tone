@@ -49,11 +49,11 @@ const STATS: [RuneStat; 6] = [
 
 #[no_mangle]
 pub extern "C" fn reborn_abi_version() -> u32 {
-    1
+    2
 }
 
 /// Input arrays contain valid pointers for their indicated lengths. Each ally has
-/// exactly four runes encoded as (set, stat, stat, stat).
+/// exactly four runes encoded as (set, main, sub, sub, sub).
 #[no_mangle]
 pub unsafe extern "C" fn reborn_prepare(
     characters: *const u8,
@@ -87,15 +87,16 @@ pub unsafe extern "C" fn reborn_prepare(
         ]
         .get(profile as usize)?;
         let mut equipment_by_unit = Vec::new();
-        for chunk in slice::from_raw_parts(equipment, allies * 16).chunks_exact(16) {
+        for chunk in slice::from_raw_parts(equipment, allies * 20).chunks_exact(20) {
             let mut runes = Vec::new();
-            for r in chunk.chunks_exact(4) {
+            for r in chunk.chunks_exact(5) {
                 runes.push(Rune {
                     set: *RUNES.get(r[0] as usize)?,
                     stats: [
                         *STATS.get(r[1] as usize)?,
                         *STATS.get(r[2] as usize)?,
                         *STATS.get(r[3] as usize)?,
+                        *STATS.get(r[4] as usize)?,
                     ],
                 });
             }

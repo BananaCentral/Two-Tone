@@ -41,7 +41,28 @@ pub enum RuneStat {
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub struct Rune {
     pub set: RuneSet,
-    pub stats: [RuneStat; 3],
+    /// Main stat first, followed by three distinct substats.
+    pub stats: [RuneStat; 4],
+}
+
+impl RuneStat {
+    /// Shared baseline for 100 character budget points. Critical Chance uses quarters of a percent.
+    pub const fn baseline(self) -> u16 {
+        match self {
+            Self::Hp => 80,
+            Self::Attack | Self::Speed => 20,
+            Self::PhysicalDefense | Self::MagicalDefense => 5,
+            Self::CriticalChance => 40,
+        }
+    }
+
+    pub const fn from_budget(self, points: u16) -> u16 {
+        ((self.baseline() as u32 * points as u32 + 50) / 100) as u16
+    }
+
+    pub const fn rune_bonus(self, main: bool) -> u16 {
+        self.from_budget(if main { 40 } else { 20 })
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
@@ -59,7 +80,7 @@ impl Loadout {
 }
 
 impl Prepared {
-    /// Equip up to four runes per unit. Each rune must have three distinct stats.
+    /// Equip up to four runes per unit. Each rune has a main stat and three distinct substats.
     pub fn with_runes(mut self, equipment: &[Vec<Rune>]) -> Result<Self, &'static str> {
         if self.has_runes || equipment.len() != self.units.len() {
             return Err("rune equipment must be supplied once for every unit");
@@ -69,41 +90,45 @@ impl Prepared {
                 return Err("a unit can equip at most four runes");
             }
             let mut counts = [0u8; 9];
+            let mut main_stats = 0u8;
             for rune in runes {
-                if rune.stats[0] == rune.stats[1]
-                    || rune.stats[0] == rune.stats[2]
-                    || rune.stats[1] == rune.stats[2]
-                {
+                let main_bit = 1u8 << rune.stats[0] as usize;
+                if main_stats & main_bit != 0 {
+                    return Err("equipped runes must have distinct main stats");
+                }
+                main_stats |= main_bit;
+                if rune.stats.iter().enumerate().any(|(i, stat)| rune.stats[..i].contains(stat)) {
                     return Err("rune stats must be distinct");
                 }
                 counts[rune.set as usize] += 1;
                 let unit = &mut self.units[i];
-                for stat in rune.stats {
+                for (slot, stat) in rune.stats.into_iter().enumerate() {
+                    let bonus = stat.rune_bonus(slot == 0);
                     match stat {
                         RuneStat::Hp => {
-                            unit.hp = unit.hp.checked_add(25).ok_or("rune HP overflow")?
+                            unit.hp = unit.hp.checked_add(i32::from(bonus)).ok_or("rune HP overflow")?
                         }
                         RuneStat::Attack => {
                             unit.attack =
-                                unit.attack.checked_add(5).ok_or("rune attack overflow")?
+                                unit.attack.checked_add(i32::from(bonus)).ok_or("rune attack overflow")?
                         }
                         RuneStat::PhysicalDefense => {
                             unit.physical_defense = unit
                                 .physical_defense
-                                .checked_add(1)
+                                .checked_add(i32::from(bonus))
                                 .ok_or("rune defense overflow")?
                         }
                         RuneStat::MagicalDefense => {
                             unit.magical_defense = unit
                                 .magical_defense
-                                .checked_add(1)
+                                .checked_add(i32::from(bonus))
                                 .ok_or("rune defense overflow")?
                         }
                         RuneStat::Speed => {
-                            unit.speed = unit.speed.checked_add(5).ok_or("rune speed overflow")?
+                            unit.speed = unit.speed.checked_add(bonus).ok_or("rune speed overflow")?
                         }
                         RuneStat::CriticalChance => {
-                            unit.crit_quarters = unit.crit_quarters.saturating_add(10).min(400)
+                            unit.crit_quarters = unit.crit_quarters.saturating_add(bonus).min(400)
                         }
                     }
                 }
@@ -446,13 +471,14 @@ mod tests {
     use crate::{simulate, simulate_parallel, trace_battle, Character, Enemy, Outcome};
 
     fn equipment(set: RuneSet, count: usize) -> Vec<Rune> {
-        vec![
-            Rune {
+        (0..count).map(|i| {
+            let mut rune = Rune {
                 set,
-                stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed]
+                stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed, RuneStat::PhysicalDefense]
             };
-            count
-        ]
+            rune.stats.swap(0, i % 4);
+            rune
+        }).collect()
     }
     fn prepared(set: RuneSet, count: usize) -> Prepared {
         let soul = Character::Soul.spec().unwrap();
@@ -665,13 +691,14 @@ mod tests {
             let actor = Character::Dylan.spec().unwrap();
             let mut allies = vec![actor];
             let mut characters = vec![Character::Dylan];
-            let mut equipment_list = vec![vec![
-                Rune {
+            let mut equipment_list = vec![(0..fields[0]).map(|i| {
+                let mut rune = Rune {
                     set: RuneSet::Sharpness,
-                    stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::CriticalChance]
+                    stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::CriticalChance, RuneStat::PhysicalDefense]
                 };
-                fields[0]
-            ]];
+                rune.stats.swap(0, i % 4);
+                rune
+            }).collect::<Vec<_>>()];
             if fields[1] == 1 {
                 allies.push(Character::Shade.spec().unwrap());
                 characters.push(Character::Shade);
@@ -700,6 +727,33 @@ mod tests {
         }
     }
     #[test]
+    fn budget_and_rune_values_follow_shared_baselines() {
+        let stats = [RuneStat::Hp, RuneStat::Attack, RuneStat::PhysicalDefense,
+            RuneStat::MagicalDefense, RuneStat::Speed, RuneStat::CriticalChance];
+        assert_eq!(stats.map(|s| s.from_budget(100)), [80, 20, 5, 5, 20, 40]);
+        assert_eq!(stats.map(|s| s.rune_bonus(true)), [32, 8, 2, 2, 8, 16]);
+        assert_eq!(stats.map(|s| s.rune_bonus(false)), [16, 4, 1, 1, 4, 8]);
+        for character in [Character::Soul, Character::Dawn, Character::Dylan,
+            Character::Luna, Character::Logan, Character::Lily, Character::Tsunade,
+            Character::Angel, Character::Aurora, Character::Shade] {
+            assert_eq!(character.stat_budget().unwrap().iter().sum::<u16>(), 600);
+        }
+    }
+
+    #[test]
+    fn main_stats_must_be_unique_per_wearer_but_substats_can_overlap() {
+        let soul = Character::Soul.spec().unwrap();
+        let prep = Prepared::new(&[soul, soul], &[soul], 500).unwrap();
+        let rune = Rune { set: RuneSet::Unity, stats: [
+            RuneStat::Hp, RuneStat::Attack, RuneStat::Speed, RuneStat::PhysicalDefense
+        ] };
+        assert!(prep.clone().with_runes(&[vec![rune, rune], vec![], vec![]]).is_err());
+        let mut other = rune;
+        other.stats.swap(0, 1);
+        assert!(prep.with_runes(&[vec![rune, other], vec![rune], vec![]]).is_ok());
+    }
+
+    #[test]
     fn equipment_validates_and_scales() {
         let soul = Character::Soul.spec().unwrap();
         let prep = Prepared::new(&[soul], &[soul], 500).unwrap();
@@ -713,9 +767,9 @@ mod tests {
         let p = prep
             .with_runes(&[equipment(RuneSet::Amplify, 3), vec![]])
             .unwrap();
-        assert_eq!(p.units[0].hp, 175);
-        assert_eq!(p.units[0].attack, 35);
-        assert_eq!(p.units[0].speed, 35);
+        assert_eq!(p.units[0].hp, 144);
+        assert_eq!(p.units[0].attack, 36);
+        assert_eq!(p.units[0].speed, 36);
         assert_eq!(p.runes[0].get(RuneSet::Amplify), 50);
         assert!(p.clone().with_runes(&[vec![], vec![]]).is_err());
         assert_eq!(p.runes[0].value(RuneSet::Unity, 25), 0);
@@ -735,7 +789,7 @@ mod tests {
         assert_eq!(b.units[0].energy, 40);
         let p = prepared(RuneSet::ArmoredAssault, 4);
         let b = Battle::new(&p, 0, None);
-        assert_eq!(b.rune_attack_value(0, 20), 20);
+        assert_eq!(b.rune_attack_value(0, 20), 34);
     }
     #[test]
     fn triggers_and_cooldowns() {
@@ -760,7 +814,7 @@ mod tests {
         let p = prepared(RuneSet::Thorns, 4);
         let mut b = Battle::new(&p, 0, None);
         b.rune_basic_end(0, HitSet::default());
-        assert_eq!(b.units[0].shield, 20);
+        assert_eq!(b.units[0].shield, 16);
         assert!(!b.rune_ready(0, RuneSet::Thorns));
         let hp = b.units[1].hp;
         b.rune_reflect(1, 0, 20);

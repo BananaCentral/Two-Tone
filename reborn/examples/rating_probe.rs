@@ -66,11 +66,14 @@ fn main() {
     };
     let ally_equipment: Vec<Vec<Rune>> = (0..4)
         .map(|_| {
-            sets.map(|set| Rune {
-                set,
-                stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed],
-            })
-            .to_vec()
+            (0..4).map(|i| {
+                let mut rune = Rune {
+                    set: sets[i],
+                    stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed, RuneStat::PhysicalDefense],
+                };
+                rune.stats.swap(0, i);
+                rune
+            }).collect::<Vec<_>>()
         })
         .collect();
     for (team_index, team) in teams.iter().enumerate() {

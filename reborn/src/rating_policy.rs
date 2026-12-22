@@ -305,11 +305,14 @@ mod tests {
                     RuneSet::Thorns,
                     RuneSet::Thorns,
                 ]
-                .map(|set| Rune {
-                    set,
-                    stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed],
-                })
-                .to_vec()
+                .into_iter().enumerate().map(|(i, set)| {
+                    let mut rune = Rune {
+                        set,
+                        stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed, RuneStat::PhysicalDefense],
+                    };
+                    rune.stats.swap(0, i);
+                    rune
+                }).collect::<Vec<_>>()
             })
             .chain((0..4).map(|_| Vec::new()))
             .collect();

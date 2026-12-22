@@ -1,4 +1,5 @@
 //! Initial real-kit workload. Rules follow the current character sheets and balance parameters.
+use super::RuneStat;
 use super::{emit, rounded, Ability, Battle, Damage, Event, Shape, Strike, UnitSpec, MAX_TEAM};
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -62,18 +63,36 @@ impl Character {
         }
     }
 
+    /// Allocation points in HP, Attack, Physical Defense, Magical Defense, Speed, Crit order.
+    pub fn stat_budget(self) -> Option<[u16; 6]> {
+        Some(match self {
+            Self::Soul => [100, 100, 100, 100, 100, 100],
+            Self::Dawn => [100, 150, 50, 150, 150, 0],
+            Self::Dylan => [50, 175, 50, 50, 175, 100],
+            Self::Luna => [75, 100, 75, 75, 175, 100],
+            Self::Logan => [150, 50, 125, 125, 150, 0],
+            Self::Lily => [100, 75, 75, 125, 125, 100],
+            Self::Tsunade => [150, 125, 125, 75, 25, 100],
+            Self::Angel => [125, 100, 75, 75, 125, 100],
+            Self::Aurora => [100, 100, 125, 125, 150, 0],
+            Self::Shade => [125, 100, 75, 75, 125, 100],
+            Self::Generic => return None,
+        })
+    }
+
     /// Base combat stats and ordinary action descriptions. Kit-specific effects are
     /// resolved by the character handlers. Generic has no canonical stats.
     pub fn spec(self) -> Option<UnitSpec> {
-        let (hp, attack, pd, md, speed, crit, basic, skill, ult, cost, follow) = match self {
+        let [hp, attack, pd, md, speed, crit] = self.stat_budget()?;
+        let hp = i32::from(RuneStat::Hp.from_budget(hp));
+        let attack = i32::from(RuneStat::Attack.from_budget(attack));
+        let pd = i32::from(RuneStat::PhysicalDefense.from_budget(pd));
+        let md = i32::from(RuneStat::MagicalDefense.from_budget(md));
+        let speed = RuneStat::Speed.from_budget(speed);
+        let crit = RuneStat::CriticalChance.from_budget(crit);
+        let (basic, skill, ult, cost, follow) = match self {
             Self::Generic => return None,
             Self::Soul => (
-                100,
-                20,
-                4,
-                4,
-                20,
-                40,
                 strike(Damage::True, Shape::Single, 3, false),
                 None,
                 strike(Damage::True, Shape::Aoe, 5, false),
@@ -81,12 +100,6 @@ impl Character {
                 Some(strike(Damage::True, Shape::Single, 1, true)),
             ),
             Self::Dawn => (
-                100,
-                30,
-                2,
-                6,
-                30,
-                0,
                 strike(Damage::Magical, Shape::Single, 4, false),
                 None,
                 strike(Damage::True, Shape::Single, 1, false),
@@ -94,12 +107,6 @@ impl Character {
                 None,
             ),
             Self::Dylan => (
-                50,
-                35,
-                2,
-                2,
-                35,
-                40,
                 strike(Damage::Physical, Shape::Blast, 2, false),
                 Some(strike(Damage::Physical, Shape::Single, 8, false)),
                 strike(Damage::Physical, Shape::Aoe, 5, false),
@@ -107,12 +114,6 @@ impl Character {
                 None,
             ),
             Self::Luna => (
-                75,
-                20,
-                3,
-                3,
-                35,
-                40,
                 strike(Damage::Mixed, Shape::Aoe, 3, true),
                 Some(strike(Damage::Mixed, Shape::Aoe, 4, true)),
                 strike(Damage::Mixed, Shape::Aoe, 2, true),
@@ -120,12 +121,6 @@ impl Character {
                 None,
             ),
             Self::Logan => (
-                150,
-                10,
-                5,
-                5,
-                30,
-                0,
                 strike(Damage::Magical, Shape::Blast, 2, false),
                 None,
                 strike(Damage::Magical, Shape::Aoe, 5, false),
@@ -133,12 +128,6 @@ impl Character {
                 None,
             ),
             Self::Lily => (
-                100,
-                15,
-                3,
-                5,
-                25,
-                40,
                 strike(Damage::Magical, Shape::Aoe, 2, false),
                 Some(strike(Damage::Magical, Shape::Aoe, 3, false)),
                 strike(Damage::Magical, Shape::Aoe, 5, false),
@@ -146,12 +135,6 @@ impl Character {
                 None,
             ),
             Self::Tsunade => (
-                150,
-                25,
-                5,
-                3,
-                5,
-                40,
                 strike(Damage::Physical, Shape::Single, 3, false),
                 Some(strike(Damage::Physical, Shape::Blast, 4, false)),
                 strike(Damage::Physical, Shape::Aoe, 5, false),
@@ -159,12 +142,6 @@ impl Character {
                 None,
             ),
             Self::Angel => (
-                125,
-                20,
-                3,
-                3,
-                25,
-                40,
                 strike(Damage::Magical, Shape::Single, 3, false),
                 Some(strike(Damage::Magical, Shape::Aoe, 2, false)),
                 strike(Damage::True, Shape::Single, 1, false),
@@ -172,12 +149,6 @@ impl Character {
                 None,
             ),
             Self::Aurora => (
-                100,
-                20,
-                5,
-                5,
-                30,
-                0,
                 strike(Damage::True, Shape::Aoe, 2, false),
                 None,
                 strike(Damage::True, Shape::Single, 1, false),
@@ -185,12 +156,6 @@ impl Character {
                 None,
             ),
             Self::Shade => (
-                125,
-                20,
-                3,
-                3,
-                25,
-                40,
                 strike(Damage::Mixed, Shape::Aoe, 1, false),
                 None,
                 strike(Damage::True, Shape::Single, 1, false),

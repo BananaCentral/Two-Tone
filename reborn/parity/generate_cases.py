@@ -148,7 +148,7 @@ def rune_skill_cases():
         for pieces in (2, 4):
             spec = legacy.dylan_spec()
             spec = replace(spec, stats=replace(spec.stats, critical_chance=0))
-            spec = equip_runes(spec, [Rune(name, ("hp", "attack", "speed"))] * pieces).unit
+            spec = equip_runes(spec, [Rune(name, ("hp", "attack", "speed", "physical_defense"))] * pieces).unit
             target = legacy.enemy_spec("target", "Target", legacy.Stats(1000, 20, 4, 6, 20, 0))
             battle = legacy.Battle([spec], [target])
             actor = battle.units["dylan"]
@@ -167,7 +167,7 @@ def rune_rotation_cases():
         for pieces in (2, 4):
             spec = legacy.dylan_spec()
             spec = replace(spec, stats=replace(spec.stats, critical_chance=0))
-            spec = equip_runes(spec, [Rune(name, ("hp", "attack", "speed"))] * pieces).unit
+            spec = equip_runes(spec, [Rune(name, ("hp", "attack", "speed", "physical_defense"))] * pieces).unit
             target = legacy.enemy_spec("target", "Target", legacy.Stats(1000, 20, 4, 6, 20, 0))
             battle = legacy.Battle([spec], [target])
             actor = battle.units["dylan"]
@@ -189,7 +189,7 @@ def unity_cases():
     for name, action in (("dawn", "sponsor"), ("logan", "blood_shield")):
         for pieces in (2, 4):
             spec = equip_runes(getattr(legacy, name + "_spec")(),
-                               [Rune("unity", ("hp", "attack", "speed"))] * pieces).unit
+                               [Rune("unity", ("hp", "attack", "speed", "physical_defense"))] * pieces).unit
             friend = legacy.UnitSpec("friend", "Friend", "ally", legacy.Stats(100, 20, 4, 6, 20, 0))
             target = legacy.enemy_spec("target", "Target", legacy.Stats(1000, 20, 4, 6, 20, 0))
             battle = legacy.Battle([spec, friend], [target])
@@ -207,7 +207,7 @@ def thorns_cases():
     rows = ["# pieces shield_before defender_hp shield_after attacker_hp"]
     for pieces in (2, 4):
         for shield in (1, 4, 12, 20, 36, 60, 100):
-            spec = equip_runes(legacy.dylan_spec(), [Rune("thorns", ("hp", "attack", "speed"))] * pieces).unit
+            spec = equip_runes(legacy.dylan_spec(), [Rune("thorns", ("hp", "attack", "speed", "physical_defense"))] * pieces).unit
             enemy = legacy.enemy_spec("enemy", "Enemy", legacy.Stats(1000, 100, 4, 6, 20, 0))
             battle = legacy.Battle([spec], [enemy])
             battle.grant_shield("dylan", shield, "dylan")
@@ -224,7 +224,7 @@ def sharpness_cases():
     for pieces in (2, 4):
         for shade in (0, 1):
             for basics in (0, 1, 2, 4):
-                spec = equip_runes(legacy.dylan_spec(), [Rune("sharpness", ("hp", "attack", "critical_chance"))] * pieces).unit
+                spec = equip_runes(legacy.dylan_spec(), [Rune("sharpness", ("hp", "attack", "critical_chance", "physical_defense"))] * pieces).unit
                 allies = [spec] + ([legacy.shade_spec()] if shade else [])
                 target = legacy.enemy_spec("target", "Target", legacy.Stats(10000, 20, 4, 6, 20, 0))
                 battle = legacy.Battle(allies, [target])

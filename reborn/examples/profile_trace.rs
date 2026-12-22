@@ -38,23 +38,28 @@ fn fixtures() -> Vec<Prepared> {
                 vec![
                     Rune {
                         set: RuneSet::Sharpness,
-                        stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed]
+                        stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed, RuneStat::PhysicalDefense]
                     },
                     Rune {
                         set: RuneSet::Thorns,
-                        stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed]
+                        stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed, RuneStat::PhysicalDefense]
                     },
                     Rune {
                         set: RuneSet::Sharpness,
-                        stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed]
+                        stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed, RuneStat::PhysicalDefense]
                     },
                     Rune {
                         set: RuneSet::Thorns,
-                        stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed]
+                        stats: [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed, RuneStat::PhysicalDefense]
                     },
                 ];
                 4
             ];
+            for slots in &mut gear {
+                for (i, rune) in slots.iter_mut().enumerate() {
+                    rune.stats.swap(0, i);
+                }
+            }
             gear.extend(vec![Vec::new(); 4]);
             Prepared::against_enemies(&specs, &enemies, 10_000)
                 .unwrap()
