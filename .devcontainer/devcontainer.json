@@ -1,0 +1,8 @@
+{
+  "name": "Two-Tone Rust",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "remoteUser": "root"
+}

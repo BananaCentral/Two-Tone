@@ -16,16 +16,29 @@ The runner executes independent seeds on scoped threads and returns results in s
 
 ## Toolchain setup
 
-Install Rust and Cargo using [rustup](https://rustup.rs/). The current
-implementation uses Rust 1.88 or newer. Ensure `cargo --version` and
-`rustc --version` both succeed in the shell running the checks. Rustup
-normally adds `~/.cargo/bin` to PATH on Unix. Restart the shell or source
-`~/.cargo/env` if necessary. On Windows, reopen the terminal after setup.
+The pinned compiler and components are defined in `rust-toolchain.toml`.
+For a fresh workspace, run from the repository root
 
-The repository vendors its Rust dependencies. Run checks from the repository
-root so Cargo reads `.cargo/config.toml` and can build offline. A missing
-toolchain is a workspace setup issue. `reborn/check_change.py` checks for it
-before starting the test suite.
+```sh
+python3 reborn/rust_toolchain.py setup
+python3 reborn/rust_toolchain.py run -- python3 reborn/check_change.py
+```
+
+The helper reuses an installed pinned toolchain or installs Rust, Cargo,
+rustfmt and Clippy under the ignored `.rust-tools/` directory. It uses the
+official Rust distribution server and verifies the rustup installer checksum.
+Set `TWOTONE_RUST_HOME` to place the local toolchain elsewhere. Each
+`run` invocation sets the toolchain environment for its child command.
+
+For a preinstalled environment, open the repository using the development
+container in `.devcontainer/`. Its image contains the pinned Rust version.
+The hosted workspace must support development containers to use this image.
+Update the Dockerfile tag when changing the pinned version.
+
+Cargo dependencies are vendored. Run checks from the repository root so
+Cargo reads `.cargo/config.toml` and can build offline after setup. Network
+access is needed for a first toolchain installation or container build.
+`reborn/check_change.py` reports missing tools before starting tests.
 
 The parity fixtures use the historical Python timing model. Rust tests select
 that model explicitly for those comparisons. Speed Efficiency has separate

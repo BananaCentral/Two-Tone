@@ -8,3 +8,6 @@ _twotone_fast*.pyd
 
 # Rust build output
 /reborn/target/
+
+# Repository-local Rust toolchain
+/.rust-tools/
