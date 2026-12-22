@@ -1091,10 +1091,10 @@ mod tests {
         b.extended_death(2);
         assert_eq!(b.character_state[3].extra.glow, 3);
         b.character_ultimate(0);
-        assert_eq!(b.effective_attack(1), 19);
+        assert_eq!(b.effective_attack(1), 20);
         assert_eq!(b.character_state[0].extra.field, 3);
         b.units[0].hp = 0;
-        assert_eq!(b.effective_attack(1), 15);
+        assert_eq!(b.effective_attack(1), 16);
     }
 
     #[test]

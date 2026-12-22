@@ -4,7 +4,7 @@
 
 | HP | Attack | Critical Chance | Physical Defense | Magical Defense | Speed |
 |---:|---:|---:|---:|---:|---:|
-| 100 | 20 | 0% | 5 | 5 | 30 |
+| 112 | 12 | 0% | 5 | 5 | 40 |
 
 ## Passive — Cosmic Veil
 
@@ -12,9 +12,7 @@ Start battle with 3 Cosmic Veil stacks. Using Radiant Glow consumes one stack in
 
 ## Basic Attack
 
-Deal full AoE mixed true damage with a 0.5 multiplier. Restore 10 Energy and 1 Skill Point.
-
-The simulator interprets mixed true damage as half mixed damage and half true damage. Both halves use the same attack and multiplier.
+Deal full AoE true damage with a 0.5 multiplier. Restore 10 Energy and 1 Skill Point.
 
 ## Skill — Radiant Glow
 
@@ -24,4 +22,4 @@ When a marked enemy dies, half its stacks transfer to the next living enemy in f
 
 ## Ultimate — Prismatic Field
 
-Cost 120 Energy. Advance Aurora by 25% and create a field that increases the party’s Attack by 25% for three Aurora turns. Each attack by another ally advances Aurora by 25%, once per attack action. Aurora’s own attacks do not trigger this effect. Reusing the Ultimate refreshes the field. The field ends if Aurora is downed.
+Cost 110 Energy. Advance Aurora by 25% and create a field that increases the party’s Attack by 25% for three Aurora turns. Each attack by another ally advances Aurora by 25%, once per attack action. Aurora’s own attacks do not trigger this effect. Reusing the Ultimate refreshes the field. The field ends if Aurora is downed.

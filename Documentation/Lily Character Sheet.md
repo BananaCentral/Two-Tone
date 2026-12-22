@@ -2,11 +2,11 @@
 
 ## Base stats
 
-| HP | Attack | Physical Defense | Magical Defense | Speed |
-|---:|---:|---:|---:|---:|
-| 100 | 15 | 3 | 5 | 25 |
+| HP | Attack | Critical Chance | Physical Defense | Magical Defense | Speed |
+|---:|---:|---:|---:|---:|---:|
+| 80 | 16 | 10% | 3 | 5 | 32 |
 
-The stat allocation totals 500.
+The stat allocation totals 600.
 
 ## Passive — Diminishing Light
 
@@ -24,7 +24,7 @@ Costs 1 SP. Deals full AoE Magical damage at 0.75×, then applies 25% Magical Sh
 
 ## Ultimate — Primordial Energy
 
-Costs 100 Energy. Deals full AoE Magical damage at 1.25×, then amplifies Lily's Magical damage by 25% for two Lily turns. Each other living ally receives 25% amplification on their next Magical attack.
+Costs 90 Energy. Deals full AoE Magical damage at 1.25×, then amplifies Lily's Magical damage by 25% for two Lily turns. Each other living ally receives 25% amplification on their next Magical attack.
 
 The ally buff lasts until a Magical attack is used. Physical, Mixed and True attacks leave it in place. A full AoE Magical attack benefits on every target and consumes the buff once. Reapplying the buff from the same Lily refreshes it without stacking.
 

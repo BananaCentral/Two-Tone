@@ -30,7 +30,7 @@ use wide_timing::WideTimeline;
 pub const MAX_ALLIES: usize = 4;
 pub const MAX_TEAM: usize = 5;
 pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
-pub const RULES_VERSION: u32 = 17;
+pub const RULES_VERSION: u32 = 18;
 pub const RNG_VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -2179,6 +2179,9 @@ mod tests {
                 i64::from(spec.ultimate_cost),
             ];
             let updated: Option<[i64; 7]> = match name.as_str() {
+                "lily" => Some([80, 16, 3, 5, 32, 40, 90]),
+                "aurora" => Some([112, 12, 5, 5, 40, 0, 110]),
+                "shade" => Some([112, 20, 3, 3, 28, 40, 120]),
                 "angel" => Some([96, 24, 3, 3, 28, 40, 100]),
                 "dawn" => Some([64, 32, 3, 7, 32, 0, 80]),
                 "logan" => Some([128, 12, 8, 8, 12, 0, 100]),
