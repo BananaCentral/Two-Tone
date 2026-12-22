@@ -1102,7 +1102,7 @@ mod tests {
         let prep = setup(&[Character::Shade, Character::Dylan], &[Character::Logan]);
         let mut events = Vec::new();
         let mut b = Battle::new(&prep, 0, Some(&mut events));
-        assert_eq!(b.critical_chance(1), 50);
+        assert_eq!(b.critical_chance(1), 80);
         b.character_ultimate(0);
         b.opportunity = 10;
         b.character_attack(

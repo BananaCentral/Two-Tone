@@ -13,10 +13,10 @@ Soul is an ally whose Skill builds a damage increase for their next Basic Attack
 |---|---:|---:|
 | HP | 100 | 100 |
 | Attack | 20 | 100 |
-| Physical Defense | 4 | 100 |
-| Magical Defense | 4 | 100 |
+| Physical Defense | 5 | 100 |
+| Magical Defense | 5 | 100 |
 | Speed | 20 | 100 |
-| Critical Chance | 100 | 100 |
+| Critical Chance | 10% | 100 |
 | **Total** |  | **600** |
 
 Soul uses the baseline allocation for each stat and meets the 600-point Stat Budget Standard.
@@ -74,10 +74,10 @@ Soul may activate Enhance only during their own turn. Each activation:
 
 - Costs 1 shared Skill Point.
 - Increases Soul's next Basic Attack damage by 100%.
-- Adds 20 Ultimate energy to the pending Enhance energy payout.
+- Restores 20 Ultimate energy.
 - Does not consume Soul's turn.
 
-Soul may activate Enhance repeatedly during the same turn while the ally team has enough Skill Points. There is no activation cap. The accumulated damage increase and pending energy reset when Soul uses Basic Attack.
+Soul may activate Enhance repeatedly during the same turn while the ally team has enough Skill Points. There is a five-activation cap. At three activations, Basic Attack becomes full Blast. At five, it becomes full AoE. The accumulated damage increase resets when Soul uses Basic Attack.
 
 ## Ultimate — Lethal Slash
 
@@ -91,4 +91,4 @@ After Lethal Slash's damage resolves, Soul's Follow Up charges refill to 5. Soul
 
 ## Event and tag tracking
 
-Register each mechanic under its listed `mechanic_id` and record its resolved effects according to the Event and Tag Standard. For Follow Up, record the triggering ally attack as its cause, the charge spent, each enemy affected, and the damage distribution when more than one enemy is hit. For Enhance, record Skill Point spending, the accumulated Basic Attack damage increase, and pending energy granted when Basic Attack is used.
+Register each mechanic under its listed `mechanic_id` and record its resolved effects according to the Event and Tag Standard. For Follow Up, record the triggering ally attack as its cause, the charge spent, each enemy affected, and the damage distribution when more than one enemy is hit. For Enhance, record Skill Point spending, the accumulated Basic Attack damage increase, and energy restored per activation.

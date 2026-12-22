@@ -484,7 +484,7 @@ mod tests {
             let fields: Vec<_> = line.split_whitespace().collect();
             let set = parse_set(fields[0]);
             let pieces: usize = fields[1].parse().unwrap();
-            let mut actor = Character::Dylan.spec().unwrap();
+            let mut actor = crate::tests::reference_character_spec(Character::Dylan);
             actor.crit_quarters = 0;
             let target = super::super::UnitSpec {
                 hp: 1000,
@@ -525,7 +525,7 @@ mod tests {
             let fields: Vec<_> = line.split_whitespace().collect();
             let set = parse_set(fields[0]);
             let pieces = fields[1].parse().unwrap();
-            let mut actor = Character::Dylan.spec().unwrap();
+            let mut actor = crate::tests::reference_character_spec(Character::Dylan);
             actor.crit_quarters = 0;
             let target = super::super::UnitSpec {
                 hp: 1000,
@@ -619,7 +619,7 @@ mod tests {
                 .split_whitespace()
                 .map(|v| v.parse().unwrap())
                 .collect();
-            let actor = Character::Dylan.spec().unwrap();
+            let actor = crate::tests::reference_character_spec(Character::Dylan);
             let enemy = super::super::UnitSpec {
                 hp: 1000,
                 attack: 100,
@@ -662,7 +662,7 @@ mod tests {
                 .split_whitespace()
                 .map(|v| v.parse().unwrap())
                 .collect();
-            let actor = Character::Dylan.spec().unwrap();
+            let actor = crate::tests::reference_character_spec(Character::Dylan);
             let mut allies = vec![actor];
             let mut characters = vec![Character::Dylan];
             let mut equipment_list = vec![(0..fields[0]).map(|i| {
@@ -685,12 +685,13 @@ mod tests {
             };
             characters.push(Character::Generic);
             equipment_list.push(vec![]);
-            let prep = Prepared::new(&allies, &[target], 500)
+            let mut prep = Prepared::new(&allies, &[target], 500)
                 .unwrap()
                 .with_characters(&characters)
                 .unwrap()
                 .with_runes(&equipment_list)
                 .unwrap();
+            prep.use_legacy_reference();
             let mut battle = Battle::new(&prep, 0, None);
             for turn in 1..=fields[2] {
                 battle.sp[0] = 0;

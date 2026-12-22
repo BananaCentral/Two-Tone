@@ -68,8 +68,8 @@ impl Character {
         Some(match self {
             Self::Soul => [100, 100, 100, 100, 100, 100],
             Self::Dawn => [80, 160, 60, 140, 160, 0],
-            Self::Dylan => [50, 175, 50, 50, 175, 100],
-            Self::Luna => [75, 100, 75, 75, 175, 100],
+            Self::Dylan => [60, 140, 40, 40, 160, 160],
+            Self::Luna => [140, 100, 60, 60, 140, 100],
             Self::Logan => [160, 60, 160, 160, 60, 0],
             Self::Lily => [100, 80, 60, 100, 160, 100],
             Self::Tsunade => [140, 140, 140, 60, 20, 100],
@@ -225,6 +225,7 @@ impl TimedKind {
                     "dylan.critical.2",
                     "dylan.critical.3",
                     "dylan.critical.4",
+                    "dylan.critical.5",
                 ][i],
                 None,
                 "effect.buff",
@@ -253,7 +254,7 @@ pub(super) struct CharacterState {
     dylan_mark: Timed,
     ricochet: Timed,
     exposed: [Timed; 2],
-    critical: [Timed; 4],
+    critical: [Timed; 5],
     pub(super) amplification: u32,
     enhance: u32,
     meteor: u8,
@@ -443,7 +444,8 @@ impl Battle<'_, '_> {
             base
         };
         let shade = self.shade_bonus(actor);
-        let boosted = (u32::from(base) * (100 + stacks as u32 * 5) + 50) / 100;
+        let boost = if self.prep.legacy_enemy_rules() { 5 } else { 10 };
+        let boosted = (u32::from(base) * (100 + stacks as u32 * boost) + 50) / 100;
         ((boosted * (100 + shade) + 50) / 100).min(400) as u16
     }
 
@@ -731,6 +733,8 @@ impl Battle<'_, '_> {
         }
         if character == Character::Dylan {
             let stacks = self.character_state[actor].critical;
+            let limit = if self.prep.legacy_enemy_rules() { 4 } else { 5 };
+            let stacks = &stacks[..limit];
             for (i, stack) in stacks.iter().enumerate().filter(|(_, t)| t.active()) {
                 let _ = stack;
                 self.set_timed(actor, actor, TimedKind::Critical(i));
@@ -741,7 +745,7 @@ impl Battle<'_, '_> {
             {
                 self.set_timed(actor, actor, TimedKind::Critical(i));
             }
-            self.effect(actor, actor, "dylan.critical_boost", 5);
+            self.effect(actor, actor, "dylan.critical_boost", if self.prep.legacy_enemy_rules() { 5 } else { 10 });
         }
         self.energy(actor, if character == Character::Dawn { 20 } else { 10 });
         self.change_sp(side, 1, actor);
@@ -842,7 +846,7 @@ impl Battle<'_, '_> {
                 effect.tick(turn);
             }
         } else {
-            for i in 0..4 {
+            for i in 0..5 {
                 self.tick_timed(actor, TimedKind::Critical(i));
             }
         }
@@ -1145,9 +1149,16 @@ mod tests {
         b.character_attack(0, attack, Some(1), 1, 0, true);
         assert_eq!(b.units[1].hp, 0);
         b.character_state[0].critical[0].set(2, 0);
-        assert_eq!(b.critical_chance(0), 42);
+        assert_eq!(b.critical_chance(0), 70);
         b.character_state[0].critical[1].set(2, 0);
-        assert_eq!(b.critical_chance(0), 44);
+        assert_eq!(b.critical_chance(0), 77);
+        for _ in 0..6 {
+            b.sp[0] = 0;
+            b.units[1].hp = 10000;
+            b.character_turn(0);
+        }
+        assert_eq!(b.character_state[0].critical.iter().filter(|t| t.active()).count(), 5);
+        assert_eq!(b.critical_chance(0), 96);
     }
 
     #[test]

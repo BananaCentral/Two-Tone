@@ -65,7 +65,7 @@ class StatSynergyTests(unittest.TestCase):
             self.assertIn(("rune", "thorns", "hp"), profile["hp"]["links"])
         logan = character_stat_synergies("logan")
         self.assertIn(("ability", "blood_shield"), logan["hp"]["links"])
-        self.assertEqual(character_stat_synergies("dylan")["physical_defense"]["base"], 3)
+        self.assertEqual(character_stat_synergies("dylan")["physical_defense"]["base"], 2)
         # Holding links constant, different base stats change the allocation.
         links = (1, 1, 1, 1, 1, 1)
         low_hp = _layout_totals(_base_aware_layout((50, 35, 2, 2, 35, 10), links, 0))
