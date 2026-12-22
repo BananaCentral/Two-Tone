@@ -14,8 +14,8 @@ The following values follow the existing half-strength rule. Cooldown lengths re
 | Recycle | Restore 2 shared Skill Points | Restore 1 | 2 turns |
 | Aftermath | 50% Echo | 25% Echo | 1 turn |
 | Unity | 25% Action Advance | 13% Action Advance | 2 turns |
-| Dark Matter | 80% Action Delay on Ultimate | 40% Action Delay | 2 target turns of immunity |
-| Eternal Sun | Reduce Ultimate cost by 10, restore 10 Energy after a Skill | Reduce cost by 5, restore 5 Energy | 1 wearer turn |
+| Dark Matter | 100% / 80% / 60% Action Delay on Ultimate | 50% / 40% / 30% Action Delay | 2 target turns of immunity |
+| Eternal Sun | Restore 20 Energy after a Skill | Restore 10 Energy | 1 wearer turn |
 | Thorns | 10% max HP Shield, 25% Shield damage Reflect | 5% Shield, 13% Reflect | 2 wearer turns for Shield grant |
 | Sharpness | +50% relative Critical Chance, +50% relative Critical Damage | +25% Critical Chance, +25% Critical Damage | None |
 | Armored Assault | Twice the sum of both Defenses plus converted Attack | 1.5 times the sum of both Defenses plus converted Attack | None |
@@ -46,11 +46,11 @@ When the wearer targets another ally with a Skill, Action Advance all living all
 
 ## 6. Dark Matter
 
-When the wearer uses an Ultimate, Action Delay all eligible living enemies by 80% at full strength or 40% at half strength. Each affected entity gains immunity to Dark Matter for two turns. Immunity is shared across wearers and expires after the target completes two turns, including stunned turns. Other enemies remain eligible. The wearer has no additional cooldown.
+When the wearer uses an Ultimate, Action Delay eligible living enemies based on the number of living enemies at resolution. One enemy receives 100% delay, two to three receive 80%, and four to five receive 60% at full strength. Half strength halves these values. Immune enemies count toward the threshold but receive no delay. Each affected entity gains immunity to Dark Matter for two turns. Immunity is shared across wearers and expires after the target completes two turns, including stunned turns. Other enemies remain eligible. The wearer has no additional cooldown. For formations above five, the simulator currently uses the 60% group rate.
 
 ## 7. Eternal Sun
 
-Eternal Sun permanently reduces the wearer's Ultimate energy cost by 10 at full strength or 5 at half strength. After the wearer completes a Skill, it restores 10 Energy at full strength or 5 at half strength, then enters a one-turn cooldown. The effect triggers even if Energy is already capped. The effective cost is at least 1. Starting Energy uses the original cost, and the cap uses the reduced cost. A default 100-cost Ultimate therefore costs 90 at full strength, with 40 starting Energy. Basic Attacks and Ultimates do not trigger Energy restoration. Soul's free Enhance counts as a Skill.
+After the wearer completes a Skill, Eternal Sun restores 20 Energy at full strength or 10 at half strength, then enters a one-turn cooldown. The effect triggers even if Energy is already capped. Ultimate costs and starting Energy are unchanged. Basic Attacks and Ultimates do not trigger Energy restoration. Soul's free Enhance counts as a Skill.
 
 ## 8. Cooldowns and timing
 

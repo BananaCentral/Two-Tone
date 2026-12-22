@@ -35,6 +35,14 @@ ETERNAL_SUN_ACTIONS = frozenset({
 })
 
 
+def dark_matter_delay(enemy_count, strength):
+    """Count living enemies, including those immune to Dark Matter."""
+    tuning = RUNE_TUNING["dark_matter"]
+    full = (tuning["delay_single"] if enemy_count == 1 else
+            tuning["delay"] if enemy_count <= 3 else tuning["delay_group"])
+    return _scaled_rune_value(full, strength, True) if enemy_count else 0
+
+
 class RuneCombatMixin:
     def __init__(self, *args, **kwargs):
         self.amplify_pending = {}
@@ -339,8 +347,9 @@ class RuneCombatMixin:
             return _cy_state.rune_ultimate_fast(self, actor, target_id)
         result = super()._ultimate(actor, target_id)
         if actor.spec.rune_set_strengths and self._rune_ready(actor, "dark_matter"):
-            percent = self._rune_value(actor, "dark_matter", "delay")
-            for uid in self._living_ids(self._opposing_side(actor)):
+            enemies = self._living_ids(self._opposing_side(actor))
+            percent = dark_matter_delay(len(enemies), self._rune_strength(actor, "dark_matter"))
+            for uid in enemies:
                 if uid in self.dark_matter_immunity:
                     continue
                 event = self._rune_progress(actor, self.units[uid], "dark_matter", percent, -1)

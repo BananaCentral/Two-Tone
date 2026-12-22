@@ -9,9 +9,8 @@ Rune trigger compatibility is checked first. Each matching kit or teammate affin
 Armored Assault additionally scores the change in damage Attack relative to
 the wearer's base Attack. Its score uses the appropriate two- or four-piece
 Defense multiplier. This estimate guides shortlisting and excludes combat
-buffs and enemy mitigation. Its stat allocation favors both Defenses and
-reduces the priority of Attack scaling. The first stat candidate for an
-active Armored Assault set includes both Defenses on all four pieces.
+buffs and enemy mitigation. Its Rune stat links include both Defenses and Attack. The Rune-linked
+candidate allocates those matching stats on each Armored Assault piece.
 
 ## Rune stat allocation standard
 
@@ -19,23 +18,25 @@ Every Rune has three distinct stat allocations. Each grants 25% of the shared ba
 
 ### Candidate generation
 
-The allocator generates up to three distinct stat totals per wearer, team and Rune build. Each candidate uses four legal pieces. It reads the following information.
+The allocator uses each character's base stats from `CHARACTER_STATS` and applicable synergy links for the wearer, team and active Rune build. It assigns no fixed numerical priorities to stats.
 
-- `STAT_SYNERGIES` maps stats to ability scaling and critical eligibility tags. HP and Speed also have universal combat value.
-- `RUNE_STAT_AFFINITIES` maps every Rune to stats that support its effect and the wearer ability required for that link. Only active two- or four-piece sets contribute. Four-piece effects receive full weight and two-piece effects half weight.
-- `TEAM_STAT_AFFINITIES` maps incoming, directed team synergy links to stats that benefit the recipient. Ability requirements must match the same ability. Each provider effect counts once.
-- Base stat values break close priority ties using marginal gains. Defense uses a neutral tie breaker because its value depends on incoming attacks.
+- `STAT_SYNERGIES` matches stats to source ability scaling and critical eligibility. Logan's Blood Shield links to source maximum HP.
+- `UNIVERSAL_STAT_LINKS` records general combat effects. Physical and Magical Defense mitigate their respective damage types and mixed damage. HP and Speed also have universal effects.
+- `RUNE_STAT_AFFINITIES` matches active Rune effects to stats and the wearer's abilities. Armored Assault links both Defenses and Attack. Sharpness links Critical Chance and Attack for crit-capable damage.
+- `TEAM_STAT_AFFINITIES` matches directed team effects to eligible recipients. Ability requirements must match the same ability.
 
-The `synergy` candidate combines these priorities. Alternative policies favor balanced stats, Critical Chance, survival, offense or one Defense. The first three distinct totals are retained. These priorities are heuristics for selecting candidates, not measured win rates. A candidate may omit a stat, and critical eligibility alone does not establish that investing in Critical Chance is best.
+The base-aware candidate compares relative changes to linked stats, effective Attack under Armored Assault and expected critical damage. It uses raw Defense growth as an estimate, since mitigation depends on incoming attacks. This estimate guides candidate generation. Selection battles measure actual performance.
 
-Layouts stay fixed across seeds. The benchmark selects the best allocation on selection seeds and evaluates it on independent scoring seeds. `stat_shortlists_by_build` records the candidates for each wearer, team and build. The top-level `stat_shortlists` provides context-free examples.
+The allocator also explores Rune-specific links and distinct alternatives within the three-candidate budget. Use `character_stat_synergies` to inspect each character's base stats, per-Rune gains and links.
+
+Layouts stay fixed across seeds. The benchmark selects the best allocation on selection seeds and evaluates it on independent scoring seeds. `stat_shortlists_by_build` records candidates per wearer, team and build.
 
 ### Adding content
 
 1. Add character abilities and their actual scaling and critical eligibility in `CHARACTER_SCALING` in `content_tags.py`. Distinguish source HP from target HP. Do not tag fixed damage as independently critical unless the combat engine rolls it.
 2. Add Rune activation metadata and kit affinities, then add an entry in `RUNE_STAT_AFFINITIES`. Use an empty entry when the Rune has no special stat interaction.
 3. Add any new directed buff or debuff to the team synergy rules and `TEAM_STAT_AFFINITIES` when it changes a recipient’s stat benefit.
-4. For a new stat, update the stat model, `STAT_NAMES`, `BASE_VALUES`, `STAT_TAGS`, `STATS` and `STAT_SYNERGIES`. Define its combat effect and marginal tie breaker before use.
+4. For a new stat, update the stat model, `STAT_NAMES`, `BASE_VALUES`, `STAT_TAGS`, `STATS` and `STAT_SYNERGIES`. Define its combat effect and applicable synergy links before use.
 5. Run `python -m unittest discover`. The benchmark validates allocation metadata before running.
 
 ## Reporting

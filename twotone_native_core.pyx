@@ -1141,13 +1141,19 @@ cdef void dark_matter(vector[Unit]* units, vector[int]* delay,
                       vector[int]* immunity, size_t actor) noexcept nogil:
     cdef size_t i
     cdef Ratio p
+    cdef int living = 0
+    cdef int percent
     if not delay[0][actor]:
         return
+    for i in range(units.size()):
+        if not units[0][i].ally and alive(&units[0][i]):
+            living += 1
+    percent = delay[0][actor] * (100 if living == 1 else 80 if living <= 3 else 60) // 80
     for i in range(units.size()):
         if units[0][i].ally or not alive(&units[0][i]) or immunity[0][i]:
             continue
         p = units[0][i].progress
-        units[0][i].progress = reduced(p.n * 100 - p.d * delay[0][actor], p.d * 100)
+        units[0][i].progress = reduced(p.n * 100 - p.d * percent, p.d * 100)
         immunity[0][i] = 2
 
 

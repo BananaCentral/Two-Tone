@@ -19,12 +19,12 @@ class EternalSunTests(unittest.TestCase):
         assert b.start_turn("soul")
 
     def test_cost_and_original_starting_energy(self):
-        for pieces, cost, energy in ((1, 100, 40), (2, 95, 40), (4, 90, 40)):
+        for pieces, cost, energy in ((1, 100, 40), (2, 100, 40), (4, 100, 40)):
             battle = self.battle(pieces)
             self.assertEqual(battle.units["soul"].spec.ultimate_cost, cost)
             self.assertEqual(battle.units["soul"].energy, energy)
-        self.assertEqual(self.battle(cost=150).units["soul"].spec.ultimate_cost, 140)
-        self.assertEqual(self.battle(cost=5).units["soul"].spec.ultimate_cost, 1)
+        self.assertEqual(self.battle(cost=150).units["soul"].spec.ultimate_cost, 150)
+        self.assertEqual(self.battle(cost=5).units["soul"].spec.ultimate_cost, 5)
         self.assertEqual(self.battle(disabled=True).units["soul"].spec.ultimate_cost, 100)
 
     def test_basic_does_not_trigger_and_skill_cooldown(self):
@@ -36,7 +36,7 @@ class EternalSunTests(unittest.TestCase):
         self.assertEqual(b.rune_state("soul")["eternal_sun"]["cooldown"], 0)
         self.begin(b)
         b.act("soul", "enhance")
-        self.assertEqual(soul.energy, 80)  # 50 + 20 Enhance + 10 Eternal Sun
+        self.assertEqual(soul.energy, 90)  # 50 + 20 Enhance + 20 Eternal Sun
         self.assertEqual(b.rune_state("soul")["eternal_sun"]["cooldown"], 1)
         b.end_turn()
         for _ in range(1):
@@ -51,11 +51,11 @@ class EternalSunTests(unittest.TestCase):
         b = self.battle(pieces=2)
         self.begin(b)
         b.act("soul", "enhance")
-        self.assertEqual(b.units["soul"].energy, 65)  # 40 + 20 Enhance + 5 Eternal Sun
+        self.assertEqual(b.units["soul"].energy, 70)  # 40 + 20 Enhance + 10 Eternal Sun
         b.act("soul", "enhance")
-        self.assertEqual(b.units["soul"].energy, 85)
+        self.assertEqual(b.units["soul"].energy, 90)
         b.act("soul", "basic", "enemy")
-        self.assertEqual(b.units["soul"].energy, 95)
+        self.assertEqual(b.units["soul"].energy, 100)
 
     def test_ultimate_does_not_trigger_energy_or_cooldown(self):
         b = self.battle()

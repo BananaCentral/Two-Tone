@@ -59,7 +59,6 @@ AFFINITIES = {
     "eternal_sun": (
         rule("skill_use", ability="action.skill"),
         rule("skill_energy", ability="action.skill resource.energy"),
-        rule("ultimate_cost", ability="action.ultimate resource.energy"),
     ),
     "thorns": (
         rule("basic_use", ability="action.basic_attack"),
@@ -190,8 +189,8 @@ def recommend_team(team, *, include_mixed=True):
 STAT_SYNERGIES = {
     "hp": frozenset({"scaling.max_hp", "scaling.current_hp"}),
     "attack": frozenset({"scaling.attack"}),
-    "physical_defense": frozenset(),
-    "magical_defense": frozenset(),
+    "physical_defense": frozenset({"scaling.physical_defense"}),
+    "magical_defense": frozenset({"scaling.magical_defense"}),
     "speed": frozenset({"mechanic.turn_frequency"}),
     "critical_chance": frozenset({"mechanic.can_crit"}),
 }
@@ -246,55 +245,65 @@ def _ability_matches(character, required):
     return any(set(required.split()) <= tags for _, tags in CHARACTERS[character].abilities)
 
 
-@lru_cache(maxsize=8192)
-def allocation_scores(character, sets=(), team=()):
-    """Return kit, active-Rune and incoming-team stat priorities.
+# Universal effects apply even when no character ability scales with the stat.
+# Defense links describe incoming damage types. True damage has no Defense link.
+UNIVERSAL_STAT_LINKS = {
+    "hp": frozenset({"stat.hp"}),
+    "attack": frozenset(),
+    "physical_defense": frozenset({"damage.physical", "damage.mixed"}),
+    "magical_defense": frozenset({"damage.magical", "damage.mixed"}),
+    "speed": frozenset({"mechanic.turn_frequency"}),
+    "critical_chance": frozenset(),
+}
 
-    Scores are heuristic priorities for candidate generation, not win rates.
-    Each scaling category counts once, regardless of the number of abilities.
-    """
+
+@lru_cache(maxsize=8192)
+def allocation_synergies(character, sets=(), team=()):
+    """Return the applicable links for each stat, without numeric priorities."""
     from content_tags import synergy_links, active_rune_sets
-    links = stat_affinities(character)
-    kit = dict.fromkeys(STAT_NAMES, 0)
-    kit.update(hp=4, speed=4, physical_defense=1, magical_defense=1,
-               attack=1, critical_chance=1)
-    if links["hp"]:
-        kit["hp"] += 3
-    if links["attack"]:
-        kit["attack"] += 0.6 if sets and "armored_assault" in active_rune_sets(sets) else 3
-    if links["critical_chance"]:
-        kit["critical_chance"] += 1
-    rune_scores = dict.fromkeys(STAT_NAMES, 0)
+    profile = CHARACTERS[character]
+    links = {stat: {("combat", tag) for tag in UNIVERSAL_STAT_LINKS[stat]}
+             for stat in STAT_NAMES}
+    for stat, abilities in stat_affinities(character).items():
+        links[stat].update(("ability", ability) for ability in abilities)
     if sets:
-        for rune, strength in active_rune_sets(sets).items():
+        for rune in active_rune_sets(sets):
             for stat, required in RUNE_STAT_AFFINITIES.get(rune, {}).items():
                 if _ability_matches(character, required):
-                    weight = 1 if stat == "critical_chance" else 2
-                    if rune == "armored_assault" and stat in ("physical_defense", "magical_defense"):
-                        weight = 4
-                    rune_scores[stat] += weight * strength / 100
-    team_scores = dict.fromkeys(STAT_NAMES, 0)
+                    links[stat].add(("rune", rune, stat))
     if team:
         if character not in team or len(set(team)) != len(team):
             raise ValueError("Team must contain the wearer and distinct characters")
-        seen = set()
         for source, target, provider, _ in synergy_links(team):
             if target != character or provider not in TEAM_STAT_AFFINITIES:
                 continue
             stat, required = TEAM_STAT_AFFINITIES[provider]
-            if _ability_matches(character, required) and provider not in seen:
-                seen.add(provider)
-                team_scores[stat] += 2
+            if _ability_matches(character, required):
+                links[stat].add(("team", source, provider))
                 if stat == "attack" and _ability_matches(character, required + " mechanic.can_crit"):
-                    team_scores["critical_chance"] += 0.5
-    return tuple(kit.items()), tuple(rune_scores.items()), tuple(team_scores.items())
+                    links["critical_chance"].add(("team", source, provider))
+    return tuple((stat, frozenset(links[stat])) for stat in STAT_NAMES)
+
+
+def character_stat_synergies(character, sets=(), team=()):
+    """Inspect base stats, per-Rune gains and matching links for any character."""
+    from balance_parameters import CHARACTER_STATS
+    base = dict(zip(STAT_NAMES, CHARACTER_STATS[character]))
+    links = dict(allocation_synergies(character, sets, team))
+    return {stat: {"base": base[stat], "per_rune": BASE_VALUES[stat] / 4,
+                   "links": tuple(sorted(links[stat]))}
+            for stat in STAT_NAMES}
 
 
 def validate_allocation_rules():
     """Validate extension points when adding stats, Runes or team effects."""
     from content_tags import CATALOG
-    if set(STAT_SYNERGIES) != set(STAT_NAMES) or set(BASE_VALUES) != set(STAT_NAMES):
+    if (set(STAT_SYNERGIES) != set(STAT_NAMES) or set(BASE_VALUES) != set(STAT_NAMES)
+            or set(UNIVERSAL_STAT_LINKS) != set(STAT_NAMES)):
         raise ValueError("Every stat requires a baseline and synergy definition")
+    for tags in UNIVERSAL_STAT_LINKS.values():
+        if not tags <= CATALOG.keys():
+            raise ValueError("Unknown universal stat synergy tag")
     if set(RUNE_STAT_AFFINITIES) != set(RUNES):
         raise ValueError("Every Rune requires a stat affinity entry")
     for tags in STAT_SYNERGIES.values():
@@ -310,138 +319,133 @@ def validate_allocation_rules():
     return True
 
 
-def stat_preferences(character):
-    """Return the three highest kit priorities without a specific loadout."""
-    kit = dict(allocation_scores(character)[0])
-    return frozenset(sorted(STAT_NAMES, key=lambda s: (-kit[s], STAT_NAMES.index(s)))[:3])
+@lru_cache(maxsize=1)
+def _allocation_counts():
+    """All distinct legal totals for four runes with three distinct stats each."""
+    from itertools import product
+    return tuple(counts for counts in product(range(5), repeat=len(STAT_NAMES))
+                 if sum(counts) == 12)
 
 
-@lru_cache(maxsize=None)
-def stat_layout(stats, preferred, rotation):
-    """Select three equally valued stats per Rune using kit priorities."""
-    order = STAT_NAMES[rotation:] + STAT_NAMES[:rotation]
-    triples = list(combinations(STAT_NAMES, 3))
-    values = dict.fromkeys(STAT_NAMES, 0)
-    fallback = "attack" if "attack" not in preferred else "hp"
+def _layout_from_counts(counts):
+    """Distribute totals into four legal triples deterministically."""
+    remaining = list(counts)
     layout = []
     for _ in range(4):
-        def rank(triple):
-            missing = len(preferred - set(triple))
-            fallback_missing = int(fallback not in triple)
-            relative = sum((Fraction((values[s] + 25) * BASE_VALUES[s]) /
-                         max(Fraction(1), Fraction(str(getattr(stats, s))))) ** 2
-                           for s in triple if s in preferred)
-            return missing, fallback_missing, relative, tuple(sorted(order.index(s) for s in triple))
-
-        triple = min(triples, key=rank)
-        layout.append(triple)
-        for stat in triple:
-            values[stat] += 25
+        indices = sorted(range(len(STAT_NAMES)), key=lambda i: (-remaining[i], i))[:3]
+        if any(remaining[i] <= 0 for i in indices):
+            raise ValueError("Invalid rune stat totals")
+        for i in indices:
+            remaining[i] -= 1
+        layout.append(tuple(STAT_NAMES[i] for i in sorted(indices)))
     return tuple(layout)
 
 
-def _tag_layout(scores, stats):
-    """Use base-stat marginal gains to break close tag-priority ties.
+@lru_cache(maxsize=4096)
+def _base_aware_layout(base, link_counts, armored_strength, sharpness_strength, excluded=()):
+    """Explore relative stat and scaling gains using the wearer's base stats.
 
-    Defense effectiveness depends on enemy Attack, so both defenses use the
-    same neutral tie breaker. Critical Chance adds 1.5x critical damage.
+    These estimates generate a candidate. Combat scoring still decides its value.
     """
+    from math import log1p
+    hp, attack, physical, magical, speed, crit = base
+    increments = tuple(BASE_VALUES[stat] / 4 for stat in STAT_NAMES)
+    sharpness = RUNE_TUNING["sharpness"]
+    armor = RUNE_TUNING["armored_assault"]
+    crit_bonus = sharpness["critical_damage"] * sharpness_strength / 10000
+    crit_excess = 1.5 * (1 + crit_bonus) - 1
+    old_crit_factor = 1 + min(100, crit) / 100 * crit_excess
+    armor_key = "defense_multiplier_halves" if armored_strength == 100 else "two_piece_defense_multiplier_halves"
+    armored_multiplier = armor[armor_key] / 2
+    attack_conversion = armor["attack_budget_per_point"] / armor["budget_per_damage_point"]
+    old_armored_attack = max(1, armored_multiplier * (physical + magical) + attack_conversion * attack)
+
+    def value(counts):
+        gains = [count * step for count, step in zip(counts, increments)]
+        # Relative changes describe each stat's own effect. Defense mitigation
+        # depends on incoming attacks, so combat results decide its actual value.
+        bases = (hp, attack, physical, magical, speed)
+        relative = sum(log1p(gains[i] / max(1, bases[i])) for i in (0, 2, 3, 4)
+                       if link_counts[i])
+        if armored_strength:
+            new_attack = (armored_multiplier * (physical + magical + gains[2] + gains[3])
+                          + attack_conversion * (attack + gains[1]))
+            relative += log1p((new_attack - old_armored_attack) / old_armored_attack)
+        elif link_counts[1]:
+            relative += log1p(gains[1] / max(1, attack))
+        if link_counts[5]:
+            new_crit_factor = 1 + min(100, crit + gains[5]) / 100 * crit_excess
+            relative += log1p((new_crit_factor - old_crit_factor) / old_crit_factor)
+        return relative
+
+    def rank(counts):
+        coverage = sum(n for n, count in zip(link_counts, counts) if count)
+        return coverage, value(counts), counts
+
+    counts = max((c for c in _allocation_counts() if c not in excluded), key=rank)
+    return _layout_from_counts(counts)
+
+
+def _rune_linked_layout(sets, links):
+    """Allocate each Rune's own matching stats, filling other slots by balance."""
     totals = dict.fromkeys(STAT_NAMES, 0)
     layout = []
-    for score in scores:
-        def rank(stat):
-            base = getattr(stats, stat) + totals[stat]
-            if stat == "critical_chance":
-                gain = 0.0125 / (1 + 0.005 * base)
-            elif stat in ("physical_defense", "magical_defense"):
-                gain = 0.2
-            else:
-                gain = BASE_VALUES[stat] / 4 / max(1, base)
-            return (-(score[stat] + min(1, gain) * 0.5), STAT_NAMES.index(stat))
-        chosen = sorted(sorted(STAT_NAMES, key=rank)[:3], key=STAT_NAMES.index)
-        layout.append(tuple(chosen))
+    for rune in sets:
+        matching = {stat for stat in STAT_NAMES if ("rune", rune, stat) in links[stat]}
+        chosen = sorted(matching, key=STAT_NAMES.index)[:3]
+        while len(chosen) < 3:
+            available = (stat for stat in STAT_NAMES if stat not in chosen)
+            stat = min(available, key=lambda s: (totals[s], -len(links[s]), STAT_NAMES.index(s)))
+            chosen.append(stat)
         for stat in chosen:
-            totals[stat] += BASE_VALUES[stat] / 4
+            totals[stat] += 1
+        layout.append(tuple(sorted(chosen, key=STAT_NAMES.index)))
     return tuple(layout)
 
 
-def stat_shortlist(character, limit=3, *, sets=(), team=()):
-    """Generate up to three distinct, tag-driven allocations for a loadout.
+def _layout_totals(layout):
+    return tuple(sum(stat in triple for triple in layout) for stat in STAT_NAMES)
 
-    The same stat budget applies to every wearer. Selection battles choose
-    among these candidates; the priorities make no claim of optimality.
+
+@lru_cache(maxsize=8192)
+def stat_shortlist(character, limit=3, *, sets=(), team=()):
+    """Generate legal allocations from matching synergy links.
+
+    Candidates use base stats, matching links and each Rune's matching stats.
+    Selection battles determine which candidate wins.
     """
-    from collections import Counter
     if not 1 <= limit <= 3:
         raise ValueError("Stat shortlist limit must be between 1 and 3")
-    from rating_report import CHARACTER_FACTORIES
     sets, team = tuple(sets), tuple(team)
-    stats = CHARACTER_FACTORIES[character]().stats
     if sets and len(sets) != 4:
         raise ValueError("A benchmark loadout requires four Runes")
-    kit, rune, team_scores = map(dict, allocation_scores(character, sets, team))
-    counts = Counter(sets)
-    # Set effects matter only on active two- or four-piece sets. Scale the
-    # shared bonus to the piece's strength and its actual set interaction.
-    per_piece = []
-    for set_id in sets or ("",) * 4:
-        local = dict.fromkeys(STAT_NAMES, 0)
-        strength = (100 if counts[set_id] >= 4 else 50) if counts[set_id] >= 2 else 0
-        for stat, required in RUNE_STAT_AFFINITIES.get(set_id, {}).items():
-            if strength and _ability_matches(character, required):
-                weight = 1 if stat == "critical_chance" else 2
-                if set_id == "armored_assault" and stat in ("physical_defense", "magical_defense"):
-                    weight = 4
-                local[stat] += weight * strength / 100
-        per_piece.append(local)
-    policies = (("armored_defenses",) if counts["armored_assault"] >= 2 else ()) + (
-        "synergy", "balanced", "critical", "survival", "offense", "physical", "magical")
-    result, seen = [], set()
-    for policy in policies:
-        scores = []
-        for local in per_piece:
-            score = {s: kit[s] + local[s] + team_scores[s] for s in STAT_NAMES}
-            if policy == "balanced":
-                for s in ("hp", "attack", "speed"):
-                    score[s] += 12
-            elif policy == "survival":
-                for s in ("hp", "physical_defense", "magical_defense"):
-                    score[s] += 5 if s == "hp" else 3
-            elif policy == "critical":
-                if not stat_affinities(character)["critical_chance"]:
-                    continue
-                score["critical_chance"] += 6
-            elif policy == "offense":
-                score["attack"] += 6
-                if stat_affinities(character)["critical_chance"]:
-                    score["critical_chance"] += 3
-            elif policy in ("physical", "magical"):
-                score[policy + "_defense"] += 7
-            scores.append(score)
-        if len(scores) != 4:
-            continue
-        layout = _tag_layout(scores, stats)
-        if policy == "armored_defenses":
-            defenses = {"physical_defense", "magical_defense"}
-            focused = []
-            for score in scores:
-                third = max((s for s in STAT_NAMES if s not in defenses),
-                            key=lambda s: (score[s], -STAT_NAMES.index(s)))
-                focused.append(tuple(s for s in STAT_NAMES if s in defenses or s == third))
-            layout = tuple(focused)
-        # Equipped stats are summed across pieces. Equal totals give the
-        # same combat stats even when the individual pieces differ.
-        key = tuple(sum(stat in triple for triple in layout) for stat in STAT_NAMES)
+    links = dict(allocation_synergies(character, sets, team))
+    counts = tuple(len(links[stat]) for stat in STAT_NAMES)
+    from balance_parameters import CHARACTER_STATS
+    from content_tags import active_rune_sets
+    strengths = active_rune_sets(sets) if sets else {}
+    base = CHARACTER_STATS[character]
+    first = _base_aware_layout(base, counts, strengths.get("armored_assault", 0),
+                               strengths.get("sharpness", 0))
+    result = [("base_stat_synergy", first)]
+    seen = {_layout_totals(first)}
+    if sets:
+        focused = _rune_linked_layout(sets, links)
+        key = _layout_totals(focused)
         if key not in seen:
+            result.append(("rune_synergy", focused))
             seen.add(key)
-            result.append((policy, layout))
-        if len(result) == limit:
-            break
-    return tuple(result)
+    # Exclude already selected totals when generating the next candidate.
+    while len(result) < limit:
+        alternative = _base_aware_layout(base, counts, strengths.get("armored_assault", 0),
+                                         strengths.get("sharpness", 0), tuple(sorted(seen)))
+        result.append(("base_stat_alternative", alternative))
+        seen.add(_layout_totals(alternative))
+    return tuple(result[:limit])
 
 
 def synergy_runes(character, sets, seed, *, team=()):
-    """Equip the top tag candidate, fixed across battle seeds for fair comparisons."""
+    """Equip the first synergy candidate, fixed across battle seeds."""
     sets = tuple(sets)
     if len(sets) != 4:
         raise ValueError("A benchmark loadout requires four Runes")

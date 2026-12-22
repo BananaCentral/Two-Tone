@@ -24,9 +24,10 @@ class ArmoredAssaultTests(unittest.TestCase):
         self.assertGreater(rune_affinity_score("logan", team, "armored_assault", 100),
                            rune_affinity_score("logan", team, "armored_assault", 50))
         for sets in (("armored_assault",) * 4, ("armored_assault",) * 2 + ("thorns",) * 2):
-            name, layout = stat_shortlist("logan", sets=sets, team=team)[0]
-            self.assertEqual(name, "armored_defenses")
-            self.assertTrue(all({"physical_defense", "magical_defense"} <= set(t) for t in layout))
+            layouts = [layout for _, layout in stat_shortlist("logan", sets=sets, team=team)]
+            self.assertTrue(any(sum("physical_defense" in t for t in layout) >= 2
+                                and sum("magical_defense" in t for t in layout) >= 2
+                                for layout in layouts))
 
     def test_conversion_and_actual_stats(self):
         for pieces, disabled, expected in ((4, False, 22), (2, False, 17), (4, True, 10)):

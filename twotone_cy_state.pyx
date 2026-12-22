@@ -6622,8 +6622,9 @@ def rune_ultimate_fast(battle, actor, target_id):
     typed_unit = <FastUnitState>actor
     result = (ultimate_fast(battle, typed_unit, target_id) if _standard_battle(battle) else super(engine.RuneCombatMixin, battle)._ultimate(typed_unit, target_id))
     if typed_unit.spec.rune_set_strengths and _dispatch_extra__rune_ready(battle, typed_unit, "dark_matter"):
-        percent = _dispatch_extra__rune_value(battle, typed_unit, "dark_matter", "delay")
-        for uid in _dispatch_living_ids(battle, _dispatch_extra__opposing_side(battle, typed_unit)):
+        enemies = _dispatch_living_ids(battle, _dispatch_extra__opposing_side(battle, typed_unit))
+        percent = rune_module.dark_matter_delay(len(enemies), _dispatch_extra__rune_strength(battle, typed_unit, "dark_matter"))
+        for uid in enemies:
             if uid in battle.dark_matter_immunity:
                 continue
             event = _dispatch_extra__rune_progress(battle, typed_unit, _map_at(battle.units, uid), "dark_matter", percent, -1)

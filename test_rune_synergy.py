@@ -1,7 +1,7 @@
 import unittest
 
 from content_tags import CHARACTERS, RUNES, rune_compatibility
-from rune_synergy import AFFINITIES, affinity_links, ranked_sets, shared_ranked_sets, recommend_team, stat_layout, stat_preferences, stat_shortlist, synergy_runes
+from rune_synergy import AFFINITIES, affinity_links, ranked_sets, shared_ranked_sets, recommend_team, allocation_synergies, stat_shortlist, synergy_runes
 from runes import Rune, STAT_NAMES, equip_runes
 from rating_report import CHARACTER_FACTORIES
 
@@ -93,9 +93,9 @@ class RuneSynergyTests(unittest.TestCase):
         self.assertIn(("thorns",) * 4, ranked_sets("logan", team, separate=True))
 
     def test_stats_follow_kit_and_remain_legal(self):
-        self.assertIn("hp", stat_preferences("logan"))
-        self.assertIn("attack", stat_preferences("soul"))
-        self.assertIn("speed", stat_preferences("dawn"))
+        self.assertTrue(dict(allocation_synergies("logan"))["hp"])
+        self.assertTrue(dict(allocation_synergies("soul"))["attack"])
+        self.assertTrue(dict(allocation_synergies("dawn"))["speed"])
         for name in CHARACTERS:
             for seed in range(5):
                 first = synergy_runes(name, ("amplify",) * 4, seed)
@@ -125,13 +125,11 @@ class RuneSynergyTests(unittest.TestCase):
         self.assertNotIn(("vitality_shield", "soul"), soul)
         self.assertIn(("shield_support", "team"), soul)
 
-    def test_layout_prioritizes_kit_stats(self):
-        from two_tone import Stats
-        preferred = frozenset({"attack", "speed"})
-        for rotation in range(5):
-            layout = stat_layout(Stats(100, 20, 4, 4, 20), preferred, rotation)
-            self.assertTrue(all(preferred <= set(triple) for triple in layout))
-
+    def test_rune_linked_layout_uses_matching_stats(self):
+        sets = ("armored_assault",) * 4
+        layouts = dict(stat_shortlist("logan", sets=sets))
+        self.assertTrue(all(set(triple) == {"attack", "physical_defense", "magical_defense"}
+                            for triple in layouts["rune_synergy"]))
 
 if __name__ == "__main__":
     unittest.main()

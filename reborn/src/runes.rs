@@ -195,10 +195,7 @@ impl Battle<'_, '_> {
         }
     }
     pub(super) fn energy_cost(&self, actor: usize) -> u32 {
-        let reduction = self.prep.runes[actor].value(RuneSet::EternalSun, 10);
         u32::from(self.prep.units[actor].ultimate_cost)
-            .saturating_sub(reduction)
-            .max(1)
     }
     pub(super) fn rune_attack_value(&self, actor: usize, attack: i64) -> i64 {
         let load = self.prep.runes[actor];
@@ -268,7 +265,7 @@ impl Battle<'_, '_> {
             self.effect(actor, actor, "rune.amplify", i64::from(count));
         }
         if self.rune_ready(actor, RuneSet::EternalSun) {
-            let energy = self.prep.runes[actor].value(RuneSet::EternalSun, 10);
+            let energy = self.prep.runes[actor].value(RuneSet::EternalSun, 20);
             self.energy(actor, energy);
             self.effect(actor, actor, "rune.eternal_sun", i64::from(energy));
             self.rune_cooldown(actor, RuneSet::EternalSun, 1);
@@ -400,8 +397,19 @@ impl Battle<'_, '_> {
         if !self.rune_ready(actor, RuneSet::DarkMatter) {
             return;
         }
-        let percent = self.prep.runes[actor].value(RuneSet::DarkMatter, 80);
-        for i in self.prep.range(1 - self.prep.side(actor)) {
+        let enemies = self.prep.range(1 - self.prep.side(actor));
+        let living = enemies.clone().filter(|&i| self.units[i].hp > 0).count();
+        if living == 0 {
+            return;
+        }
+        // Count immune enemies too. For formations above five, retain the group rate.
+        let full = match living {
+            1 => 100,
+            2..=3 => 80,
+            _ => 60,
+        };
+        let percent = self.prep.runes[actor].value(RuneSet::DarkMatter, full);
+        for i in enemies {
             if self.units[i].hp <= 0
                 || self.rune_state.as_ref().unwrap().wearers[i]
                     .dark_immunity_turn
@@ -723,7 +731,7 @@ mod tests {
         assert_eq!(b.rune_critical_damage(0, 100), 188);
         let p = prepared(RuneSet::EternalSun, 4);
         let b = Battle::new(&p, 0, None);
-        assert_eq!(b.energy_cost(0), 90);
+        assert_eq!(b.energy_cost(0), 100);
         assert_eq!(b.units[0].energy, 40);
         let p = prepared(RuneSet::ArmoredAssault, 4);
         let b = Battle::new(&p, 0, None);
@@ -791,6 +799,49 @@ mod tests {
     }
 
     #[test]
+    fn dark_matter_scales_with_living_enemies() {
+        for (count, full) in [(1, 100), (2, 80), (3, 80), (4, 60), (5, 60)] {
+            for (pieces, percent) in [(2, full / 2), (4, full)] {
+                let p = Prepared::against_enemies(&[Character::Soul.spec().unwrap()],
+                    &vec![Enemy::Bear; count], 500).unwrap()
+                    .with_runes(&[equipment(RuneSet::DarkMatter, pieces)]
+                        .into_iter().chain((0..count).map(|_| vec![])).collect::<Vec<_>>())
+                    .unwrap();
+                let mut b = Battle::new(&p, 0, None);
+                b.ensure_timeline().unwrap();
+                let before = b.timeline.as_ref().unwrap().progress_at_now(1).unwrap();
+                b.rune_ultimate(0);
+                let after = b.timeline.as_ref().unwrap().progress_at_now(1).unwrap();
+                assert_eq!((before.n * after.d - after.n * before.d) * 100,
+                    i128::from(percent) * before.d * after.d);
+                for i in 1..=count {
+                    assert!(b.rune_state.as_ref().unwrap().wearers[i].dark_immunity_turn.is_some());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn dark_matter_counts_immune_but_not_defeated_enemies() {
+        let p = Prepared::against_enemies(&[Character::Soul.spec().unwrap()],
+            &[Enemy::Bear; 4], 500).unwrap()
+            .with_runes(&[equipment(RuneSet::DarkMatter, 4), vec![], vec![], vec![], vec![]])
+            .unwrap();
+        let mut b = Battle::new(&p, 0, None);
+        b.ensure_timeline().unwrap();
+        b.units[4].hp = 0;
+        b.rune_state.as_mut().unwrap().wearers[3].dark_immunity_turn = Some(0);
+        let before = b.timeline.as_ref().unwrap().progress_at_now(1).unwrap();
+        b.rune_ultimate(0);
+        let after = b.timeline.as_ref().unwrap().progress_at_now(1).unwrap();
+        assert_eq!((before.n * after.d - after.n * before.d) * 100, 80 * before.d * after.d);
+        let turns = &b.rune_state.as_ref().unwrap().wearers;
+        assert!(turns[1].dark_immunity_turn.is_some());
+        assert_eq!(turns[3].dark_immunity_turn, Some(0));
+        assert!(turns[4].dark_immunity_turn.is_none());
+    }
+
+    #[test]
     fn echo_unity_dark_matter_and_sun_resolve() {
         let p = prepared(RuneSet::Aftermath, 4);
         let mut b = Battle::new(&p, 0, None);
@@ -831,7 +882,7 @@ mod tests {
         let mut b = Battle::new(&p, 0, None);
         b.rune_skill_begin(0);
         b.rune_skill_end(0);
-        assert_eq!(b.units[0].energy, 50);
+        assert_eq!(b.units[0].energy, 60);
         assert!(!b.rune_ready(0, RuneSet::EternalSun));
         b.units[0].turns = 1;
         assert!(!b.rune_ready(0, RuneSet::EternalSun));

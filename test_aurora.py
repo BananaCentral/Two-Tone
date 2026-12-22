@@ -121,7 +121,7 @@ class AuroraTests(unittest.TestCase):
         before = b.units["aurora"].energy
         turn(b, "aurora", "radiant_glow")
         self.assertEqual(b.skill_points, 2)
-        self.assertEqual(b.units["aurora"].energy, before + 30)
+        self.assertEqual(b.units["aurora"].energy, before + 40)
         self.assertGreater(b.rune_state("aurora")["eternal_sun"]["cooldown"], 0)
 
     def test_skill_available_without_sp(self):

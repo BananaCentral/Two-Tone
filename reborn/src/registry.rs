@@ -374,7 +374,8 @@ pub fn mechanic_definition(id: &str) -> Option<MechanicDefinition> {
         speed_effect_percent: None,
         action_progress_percent: match id {
             "rune.unity.advance_quarters" => Some(25),
-            "rune.dark_matter" => Some(-80),
+            // Dark Matter is resolved from the living enemy count at activation.
+            "rune.dark_matter" => None,
             _ => None,
         },
     })

@@ -9,8 +9,8 @@ unity 2 100 918 60 2 0
 unity 4 150 898 60 2 0
 dark_matter 2 100 918 60 2 0
 dark_matter 4 150 898 60 2 0
-eternal_sun 2 100 918 65 2 0
-eternal_sun 4 150 898 70 2 0
+eternal_sun 2 100 918 70 2 0
+eternal_sun 4 150 898 80 2 0
 thorns 2 100 918 60 2 0
 thorns 4 150 898 60 2 0
 sharpness 2 100 918 60 2 0

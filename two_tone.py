@@ -236,13 +236,7 @@ def _prepare_rune_spec(spec: UnitSpec, sharpness_chance: int) -> tuple[UnitSpec,
         bonus = Fraction(sharpness_chance * sharpness, 10000)
         chance = round_percent(Fraction(str(spec.stats.critical_chance)) * (1 + bonus))
         spec = replace(spec, stats=replace(spec.stats, critical_chance=chance))
-    strength = strengths.get("eternal_sun", 0)
-    reduction = None
-    if strength in (50, 100) and "rune.eternal_sun" not in spec.disabled_mechanics:
-        cost = max(1, spec.ultimate_cost - 10 * strength // 100)
-        reduction = spec.ultimate_cost - cost
-        spec = replace(spec, ultimate_cost=cost)
-    return spec, reduction
+    return spec, None
 
 
 _OMITTED_EVENT = {"event_type": "_omitted", "event_id": ""}

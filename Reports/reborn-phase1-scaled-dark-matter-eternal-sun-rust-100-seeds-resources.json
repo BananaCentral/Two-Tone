@@ -1,0 +1,22 @@
+{
+  "command": [
+    "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+    "reborn/run_rating.py",
+    "--workers",
+    "9",
+    "--seeds",
+    "100",
+    "--build-limit",
+    "7",
+    "--max-formations",
+    "7",
+    "--output",
+    "/tmp/reborn-scaled-runes-rust-check/ratings.json.gz"
+  ],
+  "exit_code": 0,
+  "wall_seconds": 12.5,
+  "peak_summed_rss_mib": 1044.32,
+  "sample_interval_seconds": 0.2,
+  "samples": 63,
+  "memory_method": "Sampled sum of process-tree RSS; shared pages may be counted multiple times."
+}
