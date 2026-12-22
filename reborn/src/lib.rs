@@ -19,7 +19,7 @@ pub use enemies::Enemy;
 pub use rating_policy::RatingProfile;
 pub use runes::{Rune, RuneSet, RuneStat};
 use timing::{Ratio, Timeline};
-pub use trace::{detailed_trace, DetailedEvent, Duration, ExactRatio, StateChange};
+pub use trace::{detailed_trace, validate_trace, DetailedEvent, Duration, ExactRatio, StateChange};
 use wide_timing::WideTimeline;
 
 pub const MAX_ALLIES: usize = 4;

@@ -330,6 +330,24 @@ pub fn detailed_trace(
                 row.tags
                     .extend(["domain.health", "effect.damage", "metric.hp_loss"]);
                 row.tags.push(damage_tag(damage_name(damage)));
+                row.tags.push(if source == target {
+                    "target.self"
+                } else if (source < prep.split) == (target < prep.split) {
+                    "target.ally"
+                } else {
+                    "target.enemy"
+                });
+                row.tags.push(match shape {
+                    Shape::Single => "target.single",
+                    Shape::Blast => "target.blast",
+                    Shape::Aoe => "target.aoe",
+                });
+                row.tags.push(if distributed {
+                    "distribution.distributed"
+                } else {
+                    "distribution.full"
+                });
+                row.tags.push("trigger.action");
                 if critical {
                     row.tags.push("effect.critical");
                     row.amount.insert(
@@ -580,6 +598,158 @@ pub fn detailed_trace(
     (result, out)
 }
 
+/// Check structural invariants of the current trace projection.
+///
+/// This does not certify mechanic registration or complete status lifecycle
+/// coverage. Validation is separate from simulation and is never run by ratings.
+pub fn validate_trace(events: &[DetailedEvent]) -> Result<(), String> {
+    // The projection also uses action, battle and cooldown domain tags.
+    const TAGS: &[&str] = &[
+        "domain.action",
+        "domain.battle",
+        "domain.health",
+        "domain.resource",
+        "domain.status",
+        "domain.turn_order",
+        "damage.physical",
+        "damage.magical",
+        "damage.mixed",
+        "damage.true",
+        "distribution.full",
+        "distribution.distributed",
+        "effect.buff",
+        "effect.control",
+        "effect.cooldown",
+        "effect.critical",
+        "effect.damage",
+        "effect.debuff",
+        "effect.heal",
+        "effect.mark",
+        "effect.shield",
+        "metric.hp_loss",
+        "target.self",
+        "target.ally",
+        "target.enemy",
+        "target.single",
+        "target.blast",
+        "target.aoe",
+        "trigger.action",
+        "trigger.passive",
+        "trigger.reaction",
+    ];
+    let Some(first) = events.first() else {
+        return Err("empty trace".into());
+    };
+    if first.event_type != "battle.started" || first.cycle_value == 0 {
+        return Err("trace must start with a positive cycle value".into());
+    }
+    for (index, event) in events.iter().enumerate() {
+        let fail = |message: &str| Err(format!("event {}: {message}", index + 1));
+        let id = index as u64 + 1;
+        if event.schema_version != 1 || event.event_id != id || event.sequence != id {
+            return fail("invalid schema version or sequence");
+        }
+        if event.battle_id != first.battle_id || event.cycle_value != first.cycle_value {
+            return fail("battle identity or cycle value changed");
+        }
+        if !matches!(
+            event.event_type,
+            "battle.started"
+                | "cycle.started"
+                | "cycle.ended"
+                | "turn.started"
+                | "turn.ended"
+                | "turn.progress_changed"
+                | "turn.speed_changed"
+                | "action.resolved"
+                | "effect.resolved"
+                | "health.damage"
+                | "health.heal"
+                | "resource.changed"
+                | "status.applied"
+                | "status.refreshed"
+                | "status.expired"
+                | "status.ticked"
+        ) {
+            return Err(format!(
+                "event {id}: unknown event type {}",
+                event.event_type
+            ));
+        }
+        if event.mechanic_id.is_empty() || event.tags.iter().any(|tag| !TAGS.contains(tag)) {
+            return fail("empty mechanic or unknown tag");
+        }
+        if event
+            .caused_by
+            .iter()
+            .any(|&parent| parent == 0 || parent >= id)
+        {
+            return fail("causal link must refer to an earlier event");
+        }
+        if event
+            .effect_instance_id
+            .is_some_and(|instance| instance == 0 || instance > id)
+        {
+            return fail("invalid effect instance");
+        }
+        for ratio in [&event.rotation_value, &event.action_progress]
+            .into_iter()
+            .flatten()
+        {
+            let numerator = ratio.numerator.parse::<num_bigint::BigInt>();
+            let denominator = ratio.denominator.parse::<num_bigint::BigInt>();
+            if numerator.is_err() || denominator.is_err() || denominator.unwrap() <= 0.into() {
+                return fail("invalid exact ratio");
+            }
+        }
+        if event.event_type == "health.damage" {
+            let Some(kind) = event.damage_type else {
+                return fail("damage type missing");
+            };
+            if !["physical", "magical", "mixed", "true"].contains(&kind)
+                || event
+                    .tags
+                    .iter()
+                    .filter(|t| t.starts_with("damage."))
+                    .count()
+                    != 1
+                || !event.tags.contains(&damage_tag(kind))
+            {
+                return fail("damage type and tags disagree");
+            }
+            if event.multiplier_quarters.is_some() {
+                let shape = match event.target_shape {
+                    Some("single") => "target.single",
+                    Some("blast") => "target.blast",
+                    Some("aoe") => "target.aoe",
+                    _ => return fail("invalid ability shape"),
+                };
+                let distribution = match event.damage_distribution {
+                    Some("full") => "distribution.full",
+                    Some("distributed") => "distribution.distributed",
+                    _ => return fail("invalid ability distribution"),
+                };
+                if !event.tags.contains(&shape)
+                    || !event.tags.contains(&distribution)
+                    || event.multiplier_quarters == Some(0)
+                {
+                    return fail("ability metadata and tags disagree");
+                }
+                let Some(change) = &event.state_change else {
+                    return fail("ability damage lacks HP change");
+                };
+                if change.before - change.after != *event.amount.get("applied").unwrap_or(&-1)
+                    || change.after < 0
+                    || change.after > change.before
+                {
+                    return fail("HP change disagrees with applied damage");
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 fn json_string(s: &str) -> String {
     let mut out = String::from("\"");
     for c in s.chars() {
@@ -693,6 +863,16 @@ mod tests {
         for seed in 0..10 {
             let (result, events) = detailed_trace(&prep, seed, "trace-test");
             assert_eq!(result, crate::simulate(&prep, seed));
+            validate_trace(&events).unwrap();
+            let mut invalid = events.clone();
+            invalid[0].sequence = 0;
+            assert!(validate_trace(&invalid).is_err());
+            let mut invalid = events.clone();
+            invalid[1].caused_by.push(u64::MAX);
+            assert!(validate_trace(&invalid).is_err());
+            let mut invalid = events.clone();
+            invalid[1].tags.push("unknown.tag");
+            assert!(validate_trace(&invalid).is_err());
             assert!(events
                 .iter()
                 .any(|e| e.event_type == "health.damage" && e.damage_type.is_some()));
