@@ -12,11 +12,11 @@ Dawn increases the team's Skill Point capacity and starting pool, buffs an ally'
 
 | Stat | Value | Allocation |
 |---|---:|---:|
-| HP | 100 | 100 |
-| Attack | 30 | 150 |
-| Physical Defense | 2 | 50 |
-| Magical Defense | 6 | 150 |
-| Speed | 30 | 150 |
+| HP | 64 | 80 |
+| Attack | 32 | 160 |
+| Physical Defense | 3 | 60 |
+| Magical Defense | 7 | 140 |
+| Speed | 32 | 160 |
 | Critical Chance | 0% | 0 |
 | **Total** |  | **600** |
 
@@ -39,7 +39,7 @@ With the default resource values, this gives the team:
 
 **Mechanic ID:** `dawn.basic_attack`
 
-Deals Magical damage to one enemy at a 1.0 multiplier. At Dawn's base Attack of 30, this is 30 damage before Magical Defense.
+Deals Magical damage to one enemy at a 1.0 multiplier. At Dawn's base Attack of 32, this is 32 damage before Magical Defense.
 
 The Basic Attack restores 20 Ultimate energy and grants 1 shared Skill Point. Apply energy and Skill Point limits according to the Skills, Ultimates, and Stun Standard.
 

@@ -941,11 +941,11 @@ mod tests {
         let prep = setup(&[Character::Logan, Character::Lily], &[Character::Dylan]);
         let mut b = Battle::new(&prep, 0, None);
         b.extended_turn(0, true);
-        assert_eq!(b.units[0].hp, 96);
-        assert_eq!(b.units[0].shield, 24);
-        assert_eq!(b.units[1].shield, 24);
+        assert_eq!(b.units[0].hp, 102);
+        assert_eq!(b.units[0].shield, 26);
+        assert_eq!(b.units[1].shield, 26);
         b.siphon(0, 100);
-        assert_eq!(b.units[0].hp, 111);
+        assert_eq!(b.units[0].hp, 117);
         b.character_ultimate(0);
         assert_eq!(b.character_state[2].extra.taunt, 3);
         assert_eq!(b.character_state[0].extra.empowered, 2);

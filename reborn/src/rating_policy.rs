@@ -245,7 +245,7 @@ mod tests {
             };
             let mut characters = team.to_vec();
             characters.extend(vec![Character::Generic; enemies.len()]);
-            let mut prep = Prepared::against_enemies(&team.map(|c| c.spec().unwrap()), enemies, 500)
+            let mut prep = Prepared::against_enemies(&team.map(crate::tests::reference_character_spec), enemies, 500)
                 .unwrap()
                 .with_characters(&characters)
                 .unwrap()
@@ -331,7 +331,7 @@ mod tests {
                 "balanced" => RatingProfile::Balanced,
                 _ => panic!("unknown profile"),
             };
-            let mut prep = Prepared::against_enemies(&team.map(|c| c.spec().unwrap()), &enemy, 500)
+            let mut prep = Prepared::against_enemies(&team.map(crate::tests::reference_character_spec), &enemy, 500)
                 .unwrap()
                 .with_characters(&[
                     team[0],
@@ -398,7 +398,7 @@ mod tests {
                 "balanced" => RatingProfile::Balanced,
                 _ => panic!("unknown profile"),
             };
-            let mut prep = Prepared::against_enemies(&[character.spec().unwrap()], &[enemy], 500)
+            let mut prep = Prepared::against_enemies(&[crate::tests::reference_character_spec(character)], &[enemy], 500)
                 .unwrap()
                 .with_characters(&[character, Character::Generic])
                 .unwrap()

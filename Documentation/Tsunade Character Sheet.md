@@ -4,7 +4,7 @@
 
 | HP | Attack | Critical Chance | Physical Defense | Magical Defense | Speed |
 |---:|---:|---:|---:|---:|---:|
-| 150 | 25 | 10% | 5 | 3 | 5 |
+| 112 | 28 | 10% | 7 | 3 | 4 |
 
 ## Passive — Momentum
 

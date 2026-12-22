@@ -6,13 +6,13 @@ Shared combat rules and code changes still invalidate the wider cache.
 
 CHARACTER_STATS = {
     "soul": (80, 20, 5, 5, 20, 10),
-    "dawn": (80, 30, 3, 8, 30, 0),
+    "dawn": (64, 32, 3, 7, 32, 0),
     "dylan": (40, 35, 3, 3, 35, 10),
     "luna": (60, 20, 4, 4, 35, 10),
-    "logan": (120, 10, 6, 6, 30, 0),
+    "logan": (128, 12, 8, 8, 12, 0),
     "lily": (80, 15, 4, 6, 25, 10),
-    "tsunade": (120, 25, 6, 4, 5, 10),
-    "angel": (100, 20, 4, 4, 25, 10),
+    "tsunade": (112, 28, 7, 3, 4, 10),
+    "angel": (96, 24, 3, 3, 28, 10),
     "aurora": (80, 20, 6, 6, 30, 0),
     "shade": (100, 20, 4, 4, 25, 10),
 }

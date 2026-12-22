@@ -9,11 +9,11 @@ Logan supports the party through Siphon and Shields. Blood Thirst directs enemy 
 
 | Stat | Value | Allocation |
 |---|---:|---:|
-| HP | 150 | 150 |
-| Attack | 10 | 50 |
-| Physical Defense | 5 | 125 |
-| Magical Defense | 5 | 125 |
-| Speed | 30 | 150 |
+| HP | 128 | 160 |
+| Attack | 12 | 60 |
+| Physical Defense | 8 | 160 |
+| Magical Defense | 8 | 160 |
+| Speed | 12 | 60 |
 | Critical Chance | 0% | 0 |
 | **Total** | | **600** |
 
@@ -35,7 +35,7 @@ Deals full Blast Magical Damage at a 0.5× multiplier. Restores 10 energy and gr
 
 Costs 1 Skill Point and drains 20% of Logan's maximum HP. Each ally, including Logan, receives a Shield equal to the HP actually spent. The full value is granted to each recipient.
 
-At 150 maximum HP, Logan spends 30 HP and each ally gains 30 Shield. Drain must leave Logan above zero HP. If he cannot pay, the Skill cannot activate.
+At 128 maximum HP, Logan spends 26 HP and each ally gains 26 Shield. Drain must leave Logan above zero HP. If he cannot pay, the Skill cannot activate.
 
 Shields stack and last until depleted by default.
 

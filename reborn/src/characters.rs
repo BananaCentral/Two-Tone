@@ -67,13 +67,13 @@ impl Character {
     pub fn stat_budget(self) -> Option<[u16; 6]> {
         Some(match self {
             Self::Soul => [100, 100, 100, 100, 100, 100],
-            Self::Dawn => [100, 150, 50, 150, 150, 0],
+            Self::Dawn => [80, 160, 60, 140, 160, 0],
             Self::Dylan => [50, 175, 50, 50, 175, 100],
             Self::Luna => [75, 100, 75, 75, 175, 100],
-            Self::Logan => [150, 50, 125, 125, 150, 0],
+            Self::Logan => [160, 60, 160, 160, 60, 0],
             Self::Lily => [100, 75, 75, 125, 125, 100],
-            Self::Tsunade => [150, 125, 125, 75, 25, 100],
-            Self::Angel => [125, 100, 75, 75, 125, 100],
+            Self::Tsunade => [140, 140, 140, 60, 20, 100],
+            Self::Angel => [120, 120, 60, 60, 140, 100],
             Self::Aurora => [100, 100, 125, 125, 150, 0],
             Self::Shade => [125, 100, 75, 75, 125, 100],
             Self::Generic => return None,

@@ -4,7 +4,7 @@
 
 | HP | Attack | Critical Chance | Physical Defense | Magical Defense | Speed |
 |---:|---:|---:|---:|---:|---:|
-| 125 | 20 | 10% | 3 | 3 | 25 |
+| 96 | 24 | 10% | 3 | 3 | 28 |
 
 ## Passive — Hydration
 

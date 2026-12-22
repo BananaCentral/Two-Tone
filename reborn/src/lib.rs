@@ -30,7 +30,7 @@ use wide_timing::WideTimeline;
 pub const MAX_ALLIES: usize = 4;
 pub const MAX_TEAM: usize = 5;
 pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
-pub const RULES_VERSION: u32 = 16;
+pub const RULES_VERSION: u32 = 17;
 pub const RNG_VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -1836,7 +1836,7 @@ mod tests {
                 let allies: Vec<_> = characters
                     .iter()
                     .map(|character| {
-                        let mut spec = character.spec().unwrap();
+                        let mut spec = reference_character_spec(*character);
                         spec.hp *= 6;
                         spec
                     })
@@ -2126,8 +2126,26 @@ mod tests {
         }
     }
 
+    // Historical Python fixtures retain their original balance values.
+    pub(crate) fn reference_character_spec(character: Character) -> UnitSpec {
+        let mut spec = character.spec().unwrap();
+        let name = format!("{character:?}").to_lowercase();
+        let row = include_str!("../parity/stats.txt")
+            .lines()
+            .find(|line| line.split_whitespace().next() == Some(name.as_str()))
+            .unwrap();
+        let values: Vec<i64> = row.split_whitespace().skip(1).map(|v| v.parse().unwrap()).collect();
+        spec.hp = values[0] as i32;
+        spec.attack = values[1] as i32;
+        spec.physical_defense = values[2] as i32;
+        spec.magical_defense = values[3] as i32;
+        spec.speed = values[4] as i32;
+        spec.crit_quarters = values[5] as u16;
+        spec
+    }
+
     #[test]
-    fn character_stats_match_python_reference() {
+    fn character_stats_match_current_balance() {
         let characters = [
             Character::Soul,
             Character::Dawn,
@@ -2160,6 +2178,14 @@ mod tests {
                 i64::from(spec.crit_quarters),
                 i64::from(spec.ultimate_cost),
             ];
+            let updated: Option<[i64; 7]> = match name.as_str() {
+                "angel" => Some([96, 24, 3, 3, 28, 40, 100]),
+                "dawn" => Some([64, 32, 3, 7, 32, 0, 80]),
+                "logan" => Some([128, 12, 8, 8, 12, 0, 100]),
+                "tsunade" => Some([112, 28, 7, 3, 4, 40, 100]),
+                _ => None,
+            };
+            let expected = updated.map_or(expected, |values| values.to_vec());
             assert_eq!(actual.as_slice(), expected, "{name}");
         }
     }
@@ -2186,7 +2212,7 @@ mod tests {
         for (character, line) in characters.into_iter().zip(rows) {
             let fields: Vec<_> = line.split_whitespace().collect();
             assert_eq!(format!("{character:?}").to_lowercase(), fields[0]);
-            let mut actor = character.spec().unwrap();
+            let mut actor = reference_character_spec(character);
             actor.crit_quarters = 0;
             let target = UnitSpec {
                 hp: 1000,
@@ -2237,7 +2263,7 @@ mod tests {
         for (character, line) in characters.into_iter().zip(rows) {
             let fields: Vec<_> = line.split_whitespace().collect();
             assert_eq!(format!("{character:?}").to_lowercase(), fields[0]);
-            let mut actor = character.spec().unwrap();
+            let mut actor = reference_character_spec(character);
             actor.crit_quarters = 0;
             let target = UnitSpec {
                 hp: 1000,
@@ -2278,7 +2304,7 @@ mod tests {
         for (character, line) in [Character::Soul, Character::Dawn].into_iter().zip(rows) {
             let fields: Vec<_> = line.split_whitespace().collect();
             assert_eq!(format!("{character:?}").to_lowercase(), fields[0]);
-            let mut actor = character.spec().unwrap();
+            let mut actor = reference_character_spec(character);
             actor.crit_quarters = 0;
             let friend = UnitSpec {
                 hp: 100,
@@ -2331,7 +2357,7 @@ mod tests {
         for (character, line) in characters.into_iter().zip(rows) {
             let fields: Vec<_> = line.split_whitespace().collect();
             assert_eq!(format!("{character:?}").to_lowercase(), fields[0]);
-            let mut actor = character.spec().unwrap();
+            let mut actor = reference_character_spec(character);
             actor.crit_quarters = 0;
             let friend = UnitSpec {
                 hp: 100,
