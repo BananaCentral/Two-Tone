@@ -14,13 +14,13 @@ pub enum Enemy {
 impl Enemy {
     /// Combat stats, including Tiger's permanent Swift speed boost.
     pub fn spec(self) -> UnitSpec {
-        let (hp, attack, pd, md, speed, damage, shape, quarters) = match self {
-            Self::Monkey => (100, 20, 4, 4, 20, Damage::Mixed, Shape::Single, 4),
-            Self::Goblin => (100, 30, 4, 2, 20, Damage::Physical, Shape::Single, 4),
-            Self::Slime => (100, 20, 2, 8, 10, Damage::Magical, Shape::Single, 4),
-            Self::Tiger => (200, 60, 6, 6, 60, Damage::Physical, Shape::Blast, 3),
-            Self::Unicorn => (150, 30, 6, 10, 60, Damage::Magical, Shape::Blast, 3),
-            Self::Bear => (450, 75, 9, 9, 45, Damage::Physical, Shape::Single, 4),
+        let (hp, attack, crit, pd, md, speed, damage, shape, quarters) = match self {
+            Self::Monkey => (64, 16, 16, 3, 3, 32, Damage::Mixed, Shape::Single, 4),
+            Self::Goblin => (80, 28, 10, 5, 3, 20, Damage::Physical, Shape::Single, 4),
+            Self::Slime => (144, 16, 0, 4, 11, 8, Damage::Magical, Shape::Single, 4),
+            Self::Tiger => (128, 48, 36, 4, 4, 72, Damage::Physical, Shape::Blast, 3),
+            Self::Unicorn => (192, 32, 0, 10, 14, 64, Damage::Magical, Shape::Blast, 3),
+            Self::Bear => (384, 60, 48, 6, 6, 60, Damage::Physical, Shape::Single, 4),
         };
         let basic = Ability::Strike(Strike {
             damage,
@@ -40,7 +40,7 @@ impl Enemy {
             physical_defense: pd,
             magical_defense: md,
             speed,
-            crit_quarters: 40,
+            crit_quarters: crit * 4,
             basic,
             skill: special,
             ultimate: Ability::Strike(Strike {
@@ -53,6 +53,26 @@ impl Enemy {
             follow_up: None,
             follow_up_charges: 0,
         }
+    }
+    /// Historical stats used only by the frozen Python parity fixtures.
+    #[cfg(test)]
+    pub(super) fn legacy_spec(self) -> UnitSpec {
+        let mut spec = self.spec();
+        let (hp, attack, pd, md, speed) = match self {
+            Self::Monkey => (100, 20, 4, 4, 20),
+            Self::Goblin => (100, 30, 4, 2, 20),
+            Self::Slime => (100, 20, 2, 8, 10),
+            Self::Tiger => (200, 60, 6, 6, 60),
+            Self::Unicorn => (150, 30, 6, 10, 60),
+            Self::Bear => (450, 75, 9, 9, 45),
+        };
+        spec.hp = hp;
+        spec.attack = attack;
+        spec.physical_defense = pd;
+        spec.magical_defense = md;
+        spec.speed = speed;
+        spec.crit_quarters = 40;
+        spec
     }
 }
 
@@ -69,8 +89,19 @@ pub(super) struct Vulnerability {
 pub(super) struct EnemyState {
     tiger_stacks: [u8; super::MAX_UNITS],
     bleed: [u8; super::MAX_UNITS],
+    bleed_turns: [[u8; 2]; super::MAX_UNITS],
     bleed_source: [Option<usize>; super::MAX_UNITS],
     vulnerability: Vec<Vulnerability>,
+}
+
+impl EnemyState {
+    fn add_bleed(&mut self, target: usize) {
+        let turns = &mut self.bleed_turns[target];
+        // Refresh the oldest stack when the two-stack limit is reached.
+        let slot = if turns[0] <= turns[1] { 0 } else { 1 };
+        turns[slot] = 2;
+        self.bleed[target] = turns.iter().filter(|&&turns| turns > 0).count() as u8;
+    }
 }
 
 impl Battle<'_, '_> {
@@ -112,7 +143,11 @@ impl Battle<'_, '_> {
                 transition,
                 before: i64::from(before),
                 after: i64::from(after),
-                remaining: u32::from(after),
+                remaining: if self.prep.legacy_enemy_rules() {
+                    u32::from(after)
+                } else {
+                    u32::from(*state.bleed_turns[target].iter().max().unwrap())
+                },
                 value: 2,
                 tick_at: "turn_start",
             },
@@ -140,12 +175,12 @@ impl Battle<'_, '_> {
                 before: if transition == "status.applied" {
                     0
                 } else {
-                    20
+                    25
                 },
                 after: if transition == "status.expired" {
                     0
                 } else {
-                    20
+                    25
                 },
                 remaining: u32::from(v.remaining),
                 value: 2,
@@ -169,12 +204,17 @@ impl Battle<'_, '_> {
     }
 
     pub(super) fn enemy_vulnerability(&self, target: usize) -> i64 {
+        let value = if self.prep.legacy_enemy_rules() {
+            20
+        } else {
+            25
+        };
         self.enemy_state.as_ref().map_or(0, |s| {
             s.vulnerability
                 .iter()
                 .filter(|v| v.target == target)
                 .count() as i64
-                * 20
+                * value
         })
     }
 
@@ -186,11 +226,26 @@ impl Battle<'_, '_> {
             return;
         }
         let before = state.bleed[actor];
-        state.bleed[actor] -= 1;
-        let remaining = state.bleed[actor];
+        let remaining = if self.prep.legacy_enemy_rules() {
+            state.bleed[actor] -= 1;
+            state.bleed[actor]
+        } else {
+            let turns = &mut state.bleed_turns[actor];
+            for remaining in turns.iter_mut() {
+                *remaining = remaining.saturating_sub(1);
+            }
+            let remaining = turns.iter().filter(|&&turns| turns > 0).count() as u8;
+            state.bleed[actor] = remaining;
+            remaining
+        };
         let source = state.bleed_source[actor].unwrap_or(actor);
         self.trace_bleed(actor, before, remaining, "status.ticked");
-        let amount = rounded(i64::from(self.prep.units[actor].hp) * 2, 100);
+        let stacks = if self.prep.legacy_enemy_rules() {
+            1
+        } else {
+            before
+        };
+        let amount = rounded(i64::from(self.prep.units[actor].hp) * 2, 100) * i64::from(stacks);
         let damage = rounded(amount * (100 + self.vulnerability(actor)), 100);
         let damage = rounded(damage * (100 - self.enemy_fortified(actor)), 100);
         let crit = self.critical_chance(source);
@@ -217,7 +272,7 @@ impl Battle<'_, '_> {
                 absorbed,
                 basis: Some(super::DamageBasis {
                     source_amount: i64::from(self.prep.units[actor].hp),
-                    percent_quarters: 8,
+                    percent_quarters: 8 * u32::from(stacks),
                     pool: amount,
                 }),
             },
@@ -373,9 +428,23 @@ impl Battle<'_, '_> {
                 }
             }
             Enemy::Goblin => {
-                if self.rng.below(100) < 25
+                if self.rng.below(100)
+                    < if self.prep.legacy_enemy_rules() {
+                        25
+                    } else {
+                        20
+                    }
                     && self.units[actor].hp > 0
-                    && self.adjust_progress(actor, 200).is_none()
+                    && self
+                        .adjust_progress(
+                            actor,
+                            if self.prep.legacy_enemy_rules() {
+                                200
+                            } else {
+                                100
+                            },
+                        )
+                        .is_none()
                 {
                     self.timing_error = true;
                 }
@@ -396,7 +465,16 @@ impl Battle<'_, '_> {
                         .vulnerability
                         .push(vulnerability);
                     self.trace_vulnerability(vulnerability, "status.applied");
-                    self.effect(actor, primary, "slime.residue", 20);
+                    self.effect(
+                        actor,
+                        primary,
+                        "slime.residue",
+                        if self.prep.legacy_enemy_rules() {
+                            20
+                        } else {
+                            25
+                        },
+                    );
                 }
             }
             Enemy::Tiger if roll >= 60 && self.units[actor].hp > 0 => {
@@ -428,7 +506,11 @@ impl Battle<'_, '_> {
                     if self.units[target].hp > 0 {
                         if self.trace.is_none() {
                             let state = self.enemy_state.as_mut().unwrap();
-                            state.bleed[target] = (state.bleed[target] + 1).min(2);
+                            if self.prep.legacy_enemy_rules() {
+                                state.bleed[target] = (state.bleed[target] + 1).min(2);
+                            } else {
+                                state.add_bleed(target);
+                            }
                             state.bleed_source[target] = Some(actor);
                             continue;
                         }
@@ -444,11 +526,14 @@ impl Battle<'_, '_> {
                             self.next_trace_status_token()
                         };
                         let state = self.enemy_state.as_mut().unwrap();
-                        let bleed = &mut state.bleed[target];
-                        *bleed = (*bleed + 1).min(2);
+                        if self.prep.legacy_enemy_rules() {
+                            state.bleed[target] = (state.bleed[target] + 1).min(2);
+                        } else {
+                            state.add_bleed(target);
+                        }
                         state.bleed_source[target] = Some(actor);
                         self.trace_tokens.as_mut().unwrap().bleed[target] = token;
-                        let after = *bleed;
+                        let after = state.bleed[target];
                         self.trace_bleed(
                             target,
                             if same { old } else { 0 },
@@ -472,57 +557,154 @@ mod tests {
     use super::*;
     use crate::{simulate, simulate_parallel, trace_battle, Character, Prepared};
     #[test]
-    fn enemy_actions_match_python_reference() {
-        for line in include_str!("../parity/enemies.txt")
-            .lines()
-            .filter(|l| !l.starts_with('#'))
-        {
-            let fields: Vec<_> = line.split_whitespace().collect();
-            let enemy = match fields[0] {
-                "monkey" => Enemy::Monkey,
-                "goblin" => Enemy::Goblin,
-                "slime" => Enemy::Slime,
-                "tiger" => Enemy::Tiger,
-                "unicorn" => Enemy::Unicorn,
-                "bear" => Enemy::Bear,
-                _ => panic!("unknown enemy"),
-            };
-            let roll = match fields[1] {
-                "basic" => 0,
-                "special" => 60,
-                "ultimate" => 90,
-                _ => panic!("unknown action"),
-            };
-            let ally = super::super::UnitSpec {
-                hp: 1000,
-                attack: 20,
-                physical_defense: 4,
-                magical_defense: 6,
-                speed: 20,
-                crit_quarters: 0,
-                ..Character::Soul.spec().unwrap()
-            };
-            let mut prep = Prepared::against_enemies(&[ally], &[enemy], 500).unwrap();
-            prep.units[1].crit_quarters = 0;
-            let mut battle = Battle::new(&prep, 2, None);
-            battle.units[1].hp /= 2;
-            battle.enemy_action(1, enemy, roll);
-            let actual = [
-                battle.units[1].hp,
-                battle.units[0].hp,
-                battle.enemy_vulnerability(0),
-                i64::from(battle.units[0].stunned),
-                i64::from(battle.enemy_state.as_ref().unwrap().bleed[0]),
-                battle.enemy_attack_bonus(1),
-            ];
-            let expected: Vec<i64> = fields[2..].iter().map(|v| v.parse().unwrap()).collect();
-            assert_eq!(actual.as_slice(), expected, "{line}");
+    fn phase_one_enemy_stats_and_actions() {
+        let expected = [
+            (
+                Enemy::Monkey,
+                64,
+                16,
+                16,
+                3,
+                3,
+                32,
+                Damage::Mixed,
+                Shape::Single,
+                4,
+            ),
+            (
+                Enemy::Goblin,
+                80,
+                28,
+                10,
+                5,
+                3,
+                20,
+                Damage::Physical,
+                Shape::Single,
+                4,
+            ),
+            (
+                Enemy::Slime,
+                144,
+                16,
+                0,
+                4,
+                11,
+                8,
+                Damage::Magical,
+                Shape::Single,
+                4,
+            ),
+            (
+                Enemy::Tiger,
+                128,
+                48,
+                36,
+                4,
+                4,
+                72,
+                Damage::Physical,
+                Shape::Blast,
+                3,
+            ),
+            (
+                Enemy::Unicorn,
+                192,
+                32,
+                0,
+                10,
+                14,
+                64,
+                Damage::Magical,
+                Shape::Blast,
+                3,
+            ),
+            (
+                Enemy::Bear,
+                384,
+                60,
+                48,
+                6,
+                6,
+                60,
+                Damage::Physical,
+                Shape::Single,
+                4,
+            ),
+        ];
+        for (enemy, hp, attack, crit, pd, md, speed, damage, shape, quarters) in expected {
+            let spec = enemy.spec();
+            assert_eq!(
+                (
+                    spec.hp,
+                    spec.attack,
+                    spec.crit_quarters,
+                    spec.physical_defense,
+                    spec.magical_defense,
+                    spec.speed
+                ),
+                (hp, attack, crit * 4, pd, md, speed)
+            );
+            assert!(
+                matches!(spec.basic, Ability::Strike(s) if s.damage == damage && s.shape == shape && s.quarters == quarters)
+            );
         }
     }
     #[test]
+    fn grunt_passive_proc_boundaries() {
+        let ally = super::super::UnitSpec {
+            hp: 1000,
+            crit_quarters: 0,
+            ..Character::Soul.spec().unwrap()
+        };
+        for (enemy, roll, triggers) in [
+            (Enemy::Monkey, 14, true),
+            (Enemy::Monkey, 15, false),
+            (Enemy::Goblin, 19, true),
+            (Enemy::Goblin, 20, false),
+        ] {
+            let prep = Prepared::against_enemies(&[ally], &[enemy], 500).unwrap();
+            let mut events = Vec::new();
+            let mut battle = Battle::new(&prep, 0, Some(&mut events));
+            let _roll = crate::tests::FixedRollGuard::new(roll);
+            battle.enemy_action(1, enemy, 0);
+            let triggered =
+                match enemy {
+                    Enemy::Monkey => battle.units[0].stunned > 0,
+                    Enemy::Goblin => battle.trace.as_ref().unwrap().iter().any(|event| {
+                        matches!(event, Event::ProgressAdjusted { quarters: 100, .. })
+                    }),
+                    _ => unreachable!(),
+                };
+            assert_eq!(triggered, triggers, "{enemy:?} roll {roll}");
+        }
+    }
+
+    #[test]
+    fn elite_boss_effects_use_updated_stats() {
+        let ally = super::super::UnitSpec {
+            hp: 1000,
+            crit_quarters: 0,
+            ..Character::Soul.spec().unwrap()
+        };
+        let prep =
+            Prepared::against_enemies(&[ally], &[Enemy::Tiger, Enemy::Unicorn, Enemy::Bear], 500)
+                .unwrap();
+        let mut battle = Battle::new(&prep, 0, None);
+        assert_eq!(battle.current_speed(1), 72);
+        assert_eq!(battle.enemy_fortified(2), 25);
+        for _ in 0..6 {
+            battle.enemy_action(1, Enemy::Tiger, 60);
+        }
+        assert_eq!(battle.enemy_attack_bonus(1), 50);
+        battle.enemy_action(3, Enemy::Bear, 90);
+        assert_eq!(battle.units[3].hp, 346);
+    }
+
+    #[test]
     fn enemy_stats_and_battle_replay() {
-        assert_eq!(Enemy::Tiger.spec().speed, 60);
-        assert_eq!(Enemy::Bear.spec().hp, 450);
+        assert_eq!(Enemy::Tiger.spec().speed, 72);
+        assert_eq!(Enemy::Bear.spec().hp, 384);
         let allies = [
             Character::Soul.spec().unwrap(),
             Character::Dawn.spec().unwrap(),
@@ -568,18 +750,21 @@ mod tests {
             applied_on_turn: 0,
             trace_token: 0,
         });
-        state.bleed[0] = 2;
+        state.add_bleed(0);
+        state.add_bleed(0);
         state.bleed_source[0] = Some(1);
-        assert_eq!(b.vulnerability(0), 20);
+        assert_eq!(b.vulnerability(0), 25);
         let hp = b.units[0].hp;
         b.enemy_start(0);
         assert!(b.units[0].hp < hp);
         b.units[0].turns = 1;
         b.enemy_finish(0);
-        assert_eq!(b.vulnerability(0), 20);
+        assert_eq!(b.vulnerability(0), 25);
         b.units[0].turns = 2;
         b.enemy_finish(0);
         assert_eq!(b.vulnerability(0), 0);
-        assert_eq!(b.enemy_state.as_ref().unwrap().bleed[0], 1);
+        assert_eq!(b.enemy_state.as_ref().unwrap().bleed[0], 2);
+        b.enemy_start(0);
+        assert_eq!(b.enemy_state.as_ref().unwrap().bleed[0], 0);
     }
 }

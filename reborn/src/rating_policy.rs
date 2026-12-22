@@ -251,7 +251,7 @@ mod tests {
                 .unwrap()
                 .with_rating_profile(profile)
                 .unwrap();
-            prep.legacy_timing = true;
+            prep.use_legacy_reference();
             let _guard = crate::tests::FixedRollGuard::new(f[2].parse().unwrap());
             let result = crate::simulate(&prep, 0);
             let outcome = match result.outcome {
@@ -348,7 +348,7 @@ mod tests {
                 .unwrap()
                 .with_rating_profile(profile)
                 .unwrap();
-            prep.legacy_timing = true;
+            prep.use_legacy_reference();
             let _guard = crate::tests::FixedRollGuard::new(f[3].parse().unwrap());
             let result = crate::simulate(&prep, 0);
             let outcome = match result.outcome {
@@ -404,7 +404,7 @@ mod tests {
                 .unwrap()
                 .with_rating_profile(profile)
                 .unwrap();
-            prep.legacy_timing = true;
+            prep.use_legacy_reference();
             let _guard = crate::tests::FixedRollGuard::new(fields[3].parse().unwrap());
             let result = crate::simulate(&prep, 0);
             let outcome = match result.outcome {

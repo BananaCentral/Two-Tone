@@ -1445,11 +1445,17 @@ mod tests {
     #[test]
     fn structured_trace_has_valid_causal_links_and_preserves_results() {
         let chars = [Character::Luna, Character::Soul];
-        let specs = chars.map(|c| c.spec().unwrap());
+        let specs = chars.map(|c| {
+            let mut spec = c.spec().unwrap();
+            spec.hp *= 6;
+            spec
+        });
         let enemies = [Enemy::Bear, Enemy::Tiger];
-        let prep = Prepared::against_enemies(&specs, &enemies, 1000)
-            .unwrap()
-            .with_characters(&[chars[0], chars[1], Character::Generic, Character::Generic])
+        let mut prep = Prepared::against_enemies(&specs, &enemies, 1000).unwrap();
+        for unit in &mut prep.units[2..] {
+            unit.hp *= 6;
+        }
+        let prep = prep.with_characters(&[chars[0], chars[1], Character::Generic, Character::Generic])
             .unwrap()
             .with_rating_profile(RatingProfile::Balanced)
             .unwrap();

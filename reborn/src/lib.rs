@@ -30,7 +30,7 @@ use wide_timing::WideTimeline;
 pub const MAX_ALLIES: usize = 4;
 pub const MAX_TEAM: usize = 5;
 pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
-pub const RULES_VERSION: u32 = 14;
+pub const RULES_VERSION: u32 = 16;
 pub const RNG_VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -187,6 +187,23 @@ impl Prepared {
             #[cfg(test)]
             legacy_timing: false,
         })
+    }
+
+    #[cfg(test)]
+    fn use_legacy_reference(&mut self) {
+        self.legacy_timing = true;
+        for (i, enemy) in self.enemies.iter().enumerate() {
+            if let Some(enemy) = enemy {
+                self.units[i] = enemy.legacy_spec();
+            }
+        }
+    }
+
+    fn legacy_enemy_rules(&self) -> bool {
+        #[cfg(test)]
+        { self.legacy_timing }
+        #[cfg(not(test))]
+        { false }
     }
 
     /// Scheduler rate in units of 1/40 turn per fixed cycle.
@@ -766,14 +783,14 @@ impl<'a, 't> Battle<'a, 't> {
         Some(())
     }
     /// Percentage modifiers apply to the magnitude of the base stat so a
-    /// slow cannot increase a negative Speed. Tiger's Swift uses base 40.
+    /// slow cannot increase a negative Speed. Tiger's Swift uses base 48.
     fn current_speed(&self, target: usize) -> i32 {
         let modifier: i64 = self.speed_effects.iter()
             .filter(|e| e.target == target)
             .map(|e| i64::from(e.percent_quarters))
             .sum();
         let (base, bonus) = if self.prep.enemies[target] == Some(Enemy::Tiger) {
-            (40_i64, 200_i64)
+            (if self.prep.legacy_enemy_rules() { 40_i64 } else { 48_i64 }, 200_i64)
         } else {
             (i64::from(self.prep.units[target].speed), 0)
         };
@@ -1791,6 +1808,7 @@ mod tests {
                     .collect();
                 let count = allies.len();
                 let mut prep = Prepared::against_enemies(&allies, &enemies, 120).unwrap();
+                prep.use_legacy_reference();
                 for unit in &mut prep.units[count..] {
                     unit.hp *= 6;
                 }
@@ -1836,7 +1854,6 @@ mod tests {
                     prep = prep.with_runes(&equipment).unwrap();
                 }
                 // The Python fixture uses the historical timing rules.
-                prep.legacy_timing = true;
                 let mut events = Vec::new();
                 let mut battle = Battle::new(&prep, 0, Some(&mut events));
                 let mut steps = 0;
@@ -2047,7 +2064,7 @@ mod tests {
     }
 
     #[test]
-    fn character_and_enemy_stats_match_python_reference() {
+    fn character_stats_match_python_reference() {
         let characters = [
             Character::Soul,
             Character::Dawn,
@@ -2060,28 +2077,14 @@ mod tests {
             Character::Aurora,
             Character::Shade,
         ];
-        let enemies = [
-            Enemy::Monkey,
-            Enemy::Goblin,
-            Enemy::Slime,
-            Enemy::Tiger,
-            Enemy::Unicorn,
-            Enemy::Bear,
-        ];
-        let specs = characters
-            .into_iter()
-            .map(|c| (format!("{c:?}").to_lowercase(), c.spec().unwrap()))
-            .chain(
-                enemies
-                    .into_iter()
-                    .map(|e| (format!("{e:?}").to_lowercase(), e.spec())),
-            );
+        let specs = characters.into_iter()
+            .map(|c| (format!("{c:?}").to_lowercase(), c.spec().unwrap()));
         let rows: Vec<_> = include_str!("../parity/stats.txt")
             .lines()
             .filter(|l| !l.starts_with('#'))
             .collect();
         assert_eq!(rows.len(), 16);
-        for ((name, spec), line) in specs.zip(rows) {
+        for ((name, spec), line) in specs.zip(rows.into_iter().take(characters.len())) {
             let fields: Vec<_> = line.split_whitespace().collect();
             assert_eq!(name, fields[0]);
             let expected: Vec<i64> = fields[1..].iter().map(|v| v.parse().unwrap()).collect();
