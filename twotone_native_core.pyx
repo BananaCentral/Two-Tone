@@ -24,9 +24,6 @@ cdef struct Unit:
     int64_t hp
     int64_t attack
     int64_t target_attack
-    int64_t armor_n
-    int64_t armor_d
-    int64_t armor_offset
     int64_t physical
     int64_t magical
     int64_t speed
@@ -540,7 +537,7 @@ cdef bint tsunade_attack(vector[Unit]* units, vector[vector[PhysicalShred]]* phy
     cdef int64_t raw, amp = 0, total = 0, pool, share
     cdef size_t count_living = 0
     cdef int64_t effective = rounded(attacker.target_attack * (100 + attacker.field_percent + sum_percent(&attack_boosts[0][actor])), 100)
-    attacker.attack = rounded(attacker.armor_offset + effective * attacker.armor_n, attacker.armor_d)
+    attacker.attack = effective
     if shape == 0:
         amp = basic_amp[0][actor]
         basic_amp[0][actor] = 0
@@ -785,8 +782,7 @@ cdef void set_aurora_field(vector[Unit]* units, int percent) noexcept nogil:
             continue
         units[0][i].field_percent = percent
         effective = rounded(units[0][i].target_attack * (100 + percent), 100)
-        units[0][i].attack = rounded(units[0][i].armor_offset + effective * units[0][i].armor_n,
-                                     units[0][i].armor_d)
+        units[0][i].attack = effective
 
 cdef void aurora_trigger(vector[Unit]* units, size_t source, size_t aurora, int field) noexcept nogil:
     if field and aurora != units.size() and source != aurora and alive(&units[0][aurora]):
@@ -921,7 +917,7 @@ cdef bint dylan_attack(vector[Unit]* units, vector[int]* marks, vector[int]* cri
     cdef int64_t raw, effective, total = 0, pool, share
     cdef size_t count = 0, index = 0
     effective = rounded(attacker.target_attack * (100 + attacker.field_percent), 100)
-    attacker.attack = rounded(attacker.armor_offset + effective * attacker.armor_n, attacker.armor_d)
+    attacker.attack = effective
     attacker.critical_quarters = rounded(attacker.critical_quarters * (100 + crit_boost * crit_stacks[0][actor]), 100)
     if basic:
         amp = basic_amp[0][actor]
@@ -2363,9 +2359,6 @@ def run_lily_enemy_battle(rows, int cycle, seed, int max_turns, profile, tuning,
         u.hp = row["hp"]
         u.attack = row["attack"]
         u.target_attack = row.get("target_attack", u.attack)
-        u.armor_n = row.get("armor_n", 1)
-        u.armor_d = row.get("armor_d", 1)
-        u.armor_offset = row.get("armor_offset", 0)
         u.physical = row["physical"]
         u.magical = row["magical"]
         u.speed = row["speed"]

@@ -363,7 +363,7 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns, snapshot=F
         base = factories[spec.character](spec.unit_id)
         if replace(spec, stats=base.stats, rune_set_strengths=()) != base:
             return None
-        if any(name not in {"sharpness", "armored_assault", "eternal_sun", "dark_matter",
+        if any(name not in {"sharpness", "eternal_sun", "dark_matter",
                             "amplify", "recycle", "unity", "aftermath", "thorns"} or strength not in (50, 100)
                for name, strength in spec.rune_set_strengths):
             return None
@@ -384,17 +384,6 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns, snapshot=F
         sharpness = s.sharpness_strength
         critical = _critical_multiplier_for(sharpness, RUNE_TUNING["sharpness"]["critical_damage"])
         attack = s.stats.attack
-        armor_n, armor_d, armor_offset = 1, 1, 0
-        strength = s.armored_assault_strength
-        if strength in (50, 100):
-            values = RUNE_TUNING["armored_assault"]
-            multiplier = values["defense_multiplier_halves" if strength == 100
-                                else "two_piece_defense_multiplier_halves"]
-            budget = values["budget_per_damage_point"]
-            armor_offset = (s.stats.physical_defense + s.stats.magical_defense) * multiplier * budget
-            armor_n = 2 * values["attack_budget_per_point"]
-            armor_d = 2 * budget
-            attack = round_ratio(armor_offset + attack * armor_n, armor_d)
         strengths = dict(s.rune_set_strengths)
         sun = strengths.get("eternal_sun", 0)
         dark = strengths.get("dark_matter", 0)
@@ -428,7 +417,7 @@ def _try_native_lily_enemies(allies, kinds, profile, seed, max_turns, snapshot=F
         rows.append(dict(**extra, sun_energy=sun_energy, sun_cooldown=RUNE_TUNING["eternal_sun"]["cooldown"],
                          dark_delay=int(delay), kind=7 if s.character == "dawn" else 8 if s.character == "tsunade" else 9 if s.character == "angel" else 10 if s.character == "soul" else 11 if s.character == "dylan" else 12 if s.character == "logan" else 13 if s.character == "luna" else 14 if s.character == "aurora" else 15 if s.character == "shade" else enemy_kinds.get(s.character, 0),
                          hp=s.stats.hp, attack=attack, target_attack=s.stats.attack,
-                         armor_n=armor_n, armor_d=armor_d, armor_offset=armor_offset, physical=s.stats.physical_defense,
+                         physical=s.stats.physical_defense,
                          magical=s.stats.magical_defense,
                          speed=round_ratio(s.stats.speed * (100 + s.starting_speed_boost_percent), 100),
                          base_speed=s.stats.speed, speed_boost=s.starting_speed_boost_percent,

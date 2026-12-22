@@ -24,7 +24,7 @@ rng = random.Random(918)
 digest = hashlib.sha256()
 for seed in range(100):
     team = [factory() for factory in rng.sample(factories, 4)]
-    sets = "amplify recycle aftermath dark_matter eternal_sun thorns sharpness armored_assault".split()
+    sets = "amplify recycle aftermath dark_matter eternal_sun thorns sharpness".split()
     team = [equip_runes(unit, balanced_runes(rng.choices(sets, k=4), seed)).unit
             for unit in team]
     enemies = rng.choice([["tiger", "unicorn", "monkey", "slime"],
@@ -490,7 +490,7 @@ from _twotone_cy_state import run_compact_battle_loop
 
 factories = [getattr(t, n + "_spec") for n in
              "soul dawn dylan luna logan tsunade lily angel aurora shade".split()]
-sets = "amplify recycle aftermath dark_matter eternal_sun thorns sharpness armored_assault unity".split()
+sets = "amplify recycle aftermath dark_matter eternal_sun thorns sharpness unity".split()
 rng = random.Random(817)
 for seed in range(60):
     team = [equip_runes(f(), balanced_runes(rng.choices(sets, k=4), seed)).unit
@@ -658,7 +658,7 @@ from _twotone_cy_state import run_compact_battle_loop
 
 factories = [getattr(t, name + "_spec") for name in
              "soul dawn dylan luna logan tsunade lily angel aurora shade".split()]
-sets = "amplify recycle aftermath dark_matter eternal_sun thorns sharpness armored_assault unity".split()
+sets = "amplify recycle aftermath dark_matter eternal_sun thorns sharpness unity".split()
 rng = random.Random(914)
 for seed in range(200):
     team = [equip_runes(f(), balanced_runes(rng.choices(sets, k=4), seed)).unit

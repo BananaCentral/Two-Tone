@@ -157,7 +157,7 @@ class NativeCoreTests(unittest.TestCase):
             factories = [rng.choice((reference.dawn_spec, reference.lily_spec))
                          for _ in range(rng.randrange(1, 5))]
             allies = [equip_runes(factory(str(i)), [
-                Rune(rng.choice(("sharpness", "armored_assault", "eternal_sun", "dark_matter",
+                Rune(rng.choice(("sharpness", "eternal_sun", "dark_matter",
                                               "amplify", "recycle", "unity", "aftermath", "thorns")),
                      tuple(rng.sample(STAT_NAMES, 3))) for _ in range(4)]).unit
                 for i, factory in enumerate(factories)]
@@ -176,7 +176,7 @@ class NativeCoreTests(unittest.TestCase):
         import rating_runner as runner
         from runes import Rune, equip_runes, STAT_NAMES
         rng = random.Random(913)
-        sets = ("sharpness", "armored_assault", "eternal_sun", "dark_matter",
+        sets = ("sharpness", "eternal_sun", "dark_matter",
                 "amplify", "recycle", "unity", "aftermath", "thorns")
         factories = (reference.tsunade_spec, reference.dawn_spec, reference.lily_spec)
         for seed in range(150):
@@ -199,7 +199,7 @@ class NativeCoreTests(unittest.TestCase):
         import rating_runner as runner
         from runes import Rune, equip_runes, STAT_NAMES
         rng = random.Random(1901)
-        sets = ("sharpness", "armored_assault", "eternal_sun", "dark_matter",
+        sets = ("sharpness", "eternal_sun", "dark_matter",
                 "amplify", "recycle", "unity", "aftermath", "thorns")
         factories = (reference.angel_spec, reference.tsunade_spec,
                      reference.dawn_spec, reference.lily_spec)
@@ -223,7 +223,7 @@ class NativeCoreTests(unittest.TestCase):
         import rating_runner as runner
         from runes import Rune, equip_runes, STAT_NAMES
         rng = random.Random(42)
-        sets = ("sharpness", "armored_assault", "eternal_sun", "dark_matter",
+        sets = ("sharpness", "eternal_sun", "dark_matter",
                 "amplify", "recycle", "unity", "aftermath", "thorns")
         factories = (reference.soul_spec, reference.dylan_spec, reference.angel_spec,
                      reference.tsunade_spec, reference.dawn_spec, reference.lily_spec)
@@ -247,7 +247,7 @@ class NativeCoreTests(unittest.TestCase):
         import rating_runner as runner
         from runes import Rune, equip_runes, STAT_NAMES
         rng = random.Random(44)
-        sets = ("sharpness", "armored_assault", "eternal_sun", "dark_matter",
+        sets = ("sharpness", "eternal_sun", "dark_matter",
                 "amplify", "recycle", "unity", "aftermath", "thorns")
         others = (reference.soul_spec, reference.dylan_spec, reference.angel_spec,
                   reference.tsunade_spec, reference.dawn_spec, reference.lily_spec)
@@ -271,7 +271,7 @@ class NativeCoreTests(unittest.TestCase):
         import rating_runner as runner
         from runes import Rune, equip_runes, STAT_NAMES
         rng = random.Random(42)
-        sets = ("sharpness", "armored_assault", "eternal_sun", "dark_matter",
+        sets = ("sharpness", "eternal_sun", "dark_matter",
                 "amplify", "recycle", "unity", "aftermath", "thorns")
         others = (reference.soul_spec, reference.dylan_spec, reference.logan_spec,
                   reference.angel_spec, reference.tsunade_spec, reference.dawn_spec, reference.lily_spec)
@@ -297,7 +297,7 @@ class NativeCoreTests(unittest.TestCase):
         import rating_runner as runner
         from runes import Rune, equip_runes, STAT_NAMES
         rng = random.Random(42)
-        sets = ("sharpness", "armored_assault", "eternal_sun", "dark_matter",
+        sets = ("sharpness", "eternal_sun", "dark_matter",
                 "amplify", "recycle", "unity", "aftermath", "thorns")
         others = (reference.soul_spec, reference.dylan_spec, reference.logan_spec, reference.luna_spec,
                   reference.angel_spec, reference.tsunade_spec, reference.dawn_spec, reference.lily_spec)
@@ -323,7 +323,7 @@ class NativeCoreTests(unittest.TestCase):
         import rating_runner as runner
         from runes import Rune, equip_runes, STAT_NAMES
         rng = random.Random(42)
-        sets = ("sharpness", "armored_assault", "eternal_sun", "dark_matter",
+        sets = ("sharpness", "eternal_sun", "dark_matter",
                 "amplify", "recycle", "unity", "aftermath", "thorns")
         others = (reference.soul_spec, reference.dylan_spec, reference.logan_spec, reference.luna_spec, reference.aurora_spec,
                   reference.angel_spec, reference.tsunade_spec, reference.dawn_spec, reference.lily_spec)
@@ -352,7 +352,7 @@ class NativeCoreTests(unittest.TestCase):
         factories = (reference.lily_spec, reference.dawn_spec, reference.tsunade_spec,
                      reference.angel_spec, reference.soul_spec, reference.dylan_spec,
                      reference.logan_spec, reference.luna_spec, reference.aurora_spec, reference.shade_spec)
-        sets = ("sharpness", "armored_assault", "eternal_sun", "dark_matter",
+        sets = ("sharpness", "eternal_sun", "dark_matter",
                 "amplify", "recycle", "unity", "aftermath", "thorns")
         exported = 0
         for seed in range(200):
@@ -398,7 +398,7 @@ class NativeCoreTests(unittest.TestCase):
                      reference.logan_spec, reference.luna_spec, reference.aurora_spec,
                      reference.shade_spec)
         sets = ("amplify", "recycle", "aftermath", "dark_matter", "eternal_sun",
-                "thorns", "sharpness", "armored_assault", "unity")
+                "thorns", "sharpness", "unity")
         probe = Phase1Battle([reference.lily_spec()], phase1_enemies(["monkey"]))
         self.assertIsInstance(probe.units["lily"], reference._FastUnitState)
         for seed in range(75):

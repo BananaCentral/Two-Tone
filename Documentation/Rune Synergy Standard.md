@@ -6,12 +6,6 @@ The full benchmark equips every team member with four Runes. Tag affinities shor
 
 Rune trigger compatibility is checked first. Each matching kit or teammate affinity contributes one vote per formation. Scores are summed across the wearer's selected formations. A full set contributes two copies of its affinity score per formation, while a mixed set contributes one score from each set. Distinct matched links across formations break ties, followed by stable Rune IDs. Battle results do not influence the synergy shortlist.
 
-Armored Assault additionally scores the change in damage Attack relative to
-the wearer's base Attack. Its score uses the appropriate two- or four-piece
-Defense multiplier. This estimate guides shortlisting and excludes combat
-buffs and enemy mitigation. Its Rune stat links include both Defenses and Attack. The Rune-linked
-candidate allocates those matching stats on each Armored Assault piece.
-
 ## Rune stat allocation standard
 
 Every Rune has one main stat at 40% and three distinct substats at 20% of the shared baseline in `runes.BASE_VALUES`, independently of the wearer’s base stats. Main stats must be unique across a character's Runes. A stat can appear as one main and three subs at most, granting up to +80 HP, +20 Attack, +5 of either Defense, +20 Speed, or +10 percentage points of Critical Chance. These maxima cannot all be reached together.
@@ -22,10 +16,10 @@ The allocator uses each character's base stats from `CHARACTER_STATS` and applic
 
 - `STAT_SYNERGIES` matches stats to source ability scaling and critical eligibility. Logan's Blood Shield links to source maximum HP.
 - `UNIVERSAL_STAT_LINKS` records general combat effects. Physical and Magical Defense mitigate their respective damage types and mixed damage. HP and Speed also have universal effects.
-- `RUNE_STAT_AFFINITIES` matches active Rune effects to stats and the wearer's abilities. Armored Assault links both Defenses and Attack. Sharpness links Critical Chance and Attack for crit-capable damage.
+- `RUNE_STAT_AFFINITIES` matches active Rune effects to stats and the wearer's abilities. Sharpness links Critical Chance and Attack for crit-capable damage.
 - `TEAM_STAT_AFFINITIES` matches directed team effects to eligible recipients. Ability requirements must match the same ability.
 
-The base-aware candidate compares relative changes to linked stats, effective Attack under Armored Assault and expected critical damage. It uses raw Defense growth as an estimate, since mitigation depends on incoming attacks. This estimate guides candidate generation. Selection battles measure actual performance.
+The base-aware candidate compares relative changes to linked stats, Attack and expected critical damage. It uses raw Defense growth as an estimate, since mitigation depends on incoming attacks. This estimate guides candidate generation. Selection battles measure actual performance.
 
 The allocator also explores Rune-specific links and distinct alternatives within the three-candidate budget. Use `character_stat_synergies` to inspect each character's base stats, per-Rune gains and links.
 

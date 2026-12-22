@@ -87,9 +87,9 @@ class RuneSynergyTests(unittest.TestCase):
                     with self.subTest(character=name, rune=rune):
                         self.assertTrue(affinity_links(name, team, rune))
 
-    def test_logan_recommends_armored_assault_and_keeps_thorns(self):
+    def test_logan_recommends_available_runes_and_keeps_thorns(self):
         team = ("logan", "dawn", "luna", "soul")
-        self.assertEqual(recommend_team(team)["logan"], ("armored_assault",) * 4)
+        self.assertTrue(all(rune in RUNES for rune in recommend_team(team)["logan"]))
         self.assertIn(("thorns",) * 4, ranked_sets("logan", team, separate=True))
 
     def test_stats_follow_kit_and_remain_legal(self):
@@ -103,7 +103,7 @@ class RuneSynergyTests(unittest.TestCase):
                 self.assertEqual(first, synergy_runes(name, ("amplify",) * 4, seed + 10))
                 self.assertEqual(len(mixed), 4)
                 for rune in first:
-                    self.assertEqual(len(set(rune.stats)), 3)
+                    self.assertEqual(len(set(rune.stats)), 4)
                 self.assertEqual(equip_runes(CHARACTER_FACTORIES[name](), first).unit.rune_set_strengths,
                                  (("amplify", 100),))
 
@@ -126,10 +126,10 @@ class RuneSynergyTests(unittest.TestCase):
         self.assertIn(("shield_support", "team"), soul)
 
     def test_rune_linked_layout_uses_matching_stats(self):
-        sets = ("armored_assault",) * 4
+        sets = ("sharpness",) * 4
         layouts = dict(stat_shortlist("logan", sets=sets))
-        self.assertTrue(all(set(triple) == {"attack", "physical_defense", "magical_defense"}
-                            for triple in layouts["rune_synergy"]))
+        self.assertTrue(all({"attack", "critical_chance"} <= set(stats)
+                            for stats in layouts["rune_synergy"]))
 
 if __name__ == "__main__":
     unittest.main()

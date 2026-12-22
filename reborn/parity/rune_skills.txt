@@ -15,5 +15,3 @@ thorns 2 88 914 60 2 0
 thorns 4 120 898 60 2 0
 sharpness 2 88 914 60 2 0
 sharpness 4 120 898 60 2 0
-armored_assault 2 88 966 60 2 0
-armored_assault 4 120 942 60 2 0

@@ -12,10 +12,9 @@ pub enum RuneSet {
     EternalSun,
     Thorns,
     Sharpness,
-    ArmoredAssault,
 }
 
-const COOLDOWN_NAMES: [&str; 9] = [
+const COOLDOWN_NAMES: [&str; 8] = [
     "rune.amplify.cooldown",
     "rune.recycle.cooldown",
     "rune.aftermath.cooldown",
@@ -24,7 +23,6 @@ const COOLDOWN_NAMES: [&str; 9] = [
     "rune.eternal_sun.cooldown",
     "rune.thorns.cooldown",
     "rune.sharpness.cooldown",
-    "rune.armored_assault.cooldown",
 ];
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -67,7 +65,7 @@ impl RuneStat {
 
 #[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
 pub(super) struct Loadout {
-    strength: [u8; 9],
+    strength: [u8; 8],
 }
 
 impl Loadout {
@@ -89,7 +87,7 @@ impl Prepared {
             if runes.len() > 4 {
                 return Err("a unit can equip at most four runes");
             }
-            let mut counts = [0u8; 9];
+            let mut counts = [0u8; 8];
             let mut main_stats = 0u8;
             for rune in runes {
                 let main_bit = 1u8 << rune.stats[0] as usize;
@@ -157,7 +155,7 @@ impl Prepared {
 
 #[derive(Clone, Copy, Default)]
 struct Wearer {
-    ready_at: [u32; 9],
+    ready_at: [u32; 8],
     amplify: u8,
     dark_immunity_turn: Option<u32>,
 }
@@ -216,24 +214,6 @@ impl Battle<'_, '_> {
     }
     pub(super) fn energy_cost(&self, actor: usize) -> u32 {
         u32::from(self.prep.units[actor].ultimate_cost)
-    }
-    pub(super) fn rune_attack_value(&self, actor: usize, attack: i64) -> i64 {
-        let load = self.prep.runes[actor];
-        let halves = match load.get(RuneSet::ArmoredAssault) {
-            100 => 4,
-            50 => 3,
-            _ => return attack,
-        };
-        let unit = self.shredded_defenses(actor);
-        // The equipped Attack stat contributes five budget points per stat point.
-        let numerator =
-            (i64::from(unit.physical_defense) + i64::from(unit.magical_defense)) * halves * 5
-                + attack * 2;
-        if numerator < 0 {
-            -rounded(-numerator, 10)
-        } else {
-            rounded(numerator, 10)
-        }
     }
     pub(super) fn rune_crit_chance(&self, actor: usize, chance: u16) -> u16 {
         let bonus = self.prep.runes[actor].value(RuneSet::Sharpness, 50);
@@ -492,7 +472,6 @@ mod tests {
             "eternal_sun" => RuneSet::EternalSun,
             "thorns" => RuneSet::Thorns,
             "sharpness" => RuneSet::Sharpness,
-            "armored_assault" => RuneSet::ArmoredAssault,
             _ => panic!("unknown set"),
         }
     }
@@ -782,9 +761,6 @@ mod tests {
         let b = Battle::new(&p, 0, None);
         assert_eq!(b.energy_cost(0), 100);
         assert_eq!(b.units[0].energy, 40);
-        let p = prepared(RuneSet::ArmoredAssault, 4);
-        let b = Battle::new(&p, 0, None);
-        assert_eq!(b.rune_attack_value(0, 20), 34);
     }
     #[test]
     fn triggers_and_cooldowns() {
@@ -833,7 +809,6 @@ mod tests {
             RuneSet::EternalSun,
             RuneSet::Thorns,
             RuneSet::Sharpness,
-            RuneSet::ArmoredAssault,
         ] {
             let p = prepared(set, 4);
             let seeds: Vec<_> = (0..100).collect();

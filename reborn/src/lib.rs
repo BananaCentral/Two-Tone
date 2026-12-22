@@ -30,7 +30,7 @@ use wide_timing::WideTimeline;
 pub const MAX_ALLIES: usize = 4;
 pub const MAX_TEAM: usize = 5;
 pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
-pub const RULES_VERSION: u32 = 13;
+pub const RULES_VERSION: u32 = 14;
 pub const RNG_VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -1090,11 +1090,6 @@ impl<'a, 't> Battle<'a, 't> {
     ) -> HitSet {
         let n = targets.len();
         let attack = self.effective_attack(actor);
-        let attack = if self.rune_state.is_some() {
-            self.rune_attack_value(actor, attack).max(0)
-        } else {
-            attack
-        };
         let total = rounded(attack * i64::from(quarters), 4);
         let total = rounded(total * (100 + i64::from(amplification)), 100);
         // Reflection resolves after all direct hits in the reference engine.

@@ -186,10 +186,6 @@ class UnitSpec:
         return dict(self.rune_set_strengths)
 
     @cached_property
-    def armored_assault_strength(self):
-        return self._rune_strengths.get("armored_assault", 0)
-
-    @cached_property
     def sharpness_strength(self):
         return self._rune_strengths.get("sharpness", 0)
 
@@ -403,18 +399,8 @@ class UnitState:
 
     @property
     def damage_attack(self) -> int:
-        """Attack value for damage calculations, including Armored Assault."""
-        strength = self.spec.armored_assault_strength
-        attack = self.effective_attack
-        if strength not in (50, 100) or "rune.armored_assault" in self.spec.disabled_mechanics:
-            return attack
-        tuning = RUNE_TUNING["armored_assault"]
-        physical, magical = self.effective_defenses
-        budget = tuning["budget_per_damage_point"]
-        multiplier = tuning["defense_multiplier_halves" if strength == 100
-                            else "two_piece_defense_multiplier_halves"]
-        return round_ratio((physical + magical) * multiplier * budget
-                           + 2 * attack * tuning["attack_budget_per_point"], 2 * budget)
+        """Attack used by damage calculations."""
+        return self.effective_attack
 
     @property
     def vulnerability_percent(self) -> int:

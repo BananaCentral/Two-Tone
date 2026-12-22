@@ -26,9 +26,6 @@ RUNE_TUNING = {
     "eternal_sun": {"cooldown": 1, "energy": 20},
     "thorns": {"cooldown": 2, "shield": 10, "reflect": 25},
     "sharpness": {"cooldown": 0, "critical_chance": 50, "critical_damage": 50},
-    "armored_assault": {"cooldown": 0, "defense_multiplier_halves": 4,
-                        "two_piece_defense_multiplier_halves": 3,
-                        "attack_budget_per_point": 5, "budget_per_damage_point": 25},
 }
 
 CHARACTER_TUNING = {

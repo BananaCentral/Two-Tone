@@ -4,7 +4,7 @@
 
 The Rust engine supports the six Phase 1 enemy kits through `Prepared::against_enemies`. Enemy actions use tier weights, target selection, passives and their special effects. Enemy formations may repeat a kit.
 
-`Prepared::with_runes` equips up to four runes per unit, validates distinct stats, applies stat bonuses and activates two- and four-piece sets. All nine Phase 1 sets have combat hooks. Cooldowns use wearer turns, including stunned turns. Dark Matter immunity is shared per target.
+`Prepared::with_runes` equips up to four runes per unit, validates distinct stats, applies stat bonuses and activates two- and four-piece sets. All eight active Phase 1 sets have combat hooks. Cooldowns use wearer turns, including stunned turns. Dark Matter immunity is shared per target.
 
 The existing character-only fixtures remain available. The rules version is 5.
 
@@ -20,7 +20,7 @@ Each sample used 600,000 battles on one worker. Percentages represent exclusive 
 
 The enemy profiles use the extended character roster. Grunt, elite and boss fixtures use four grunts, two elites and two grunts, and one boss, one elite and two grunts respectively.
 
-The rune profiles use Soul, Dawn, Dylan and Luna against the boss formation. All four allies equip the same full set with identical HP, Attack and Speed allocations.
+The following historical rune profiles include a retired set. The rune profiles use Soul, Dawn, Dylan and Luna against the boss formation. All four allies equip the same full set with identical HP, Attack and Speed allocations.
 
 | Set | Stacks | `resolve_targets` |
 |---|---:|---:|

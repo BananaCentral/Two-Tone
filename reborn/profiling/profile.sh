@@ -31,7 +31,7 @@ for fixture in "$@"; do
       done
       ;;
     --runes)
-      for set in amplify recycle aftermath unity dark_matter eternal_sun thorns sharpness armored_assault; do
+      for set in amplify recycle aftermath unity dark_matter eternal_sun thorns sharpness; do
         run_profile --characters --enemies boss --rune "$set"
       done
       ;;

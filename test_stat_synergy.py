@@ -13,7 +13,7 @@ class StatSynergyTests(unittest.TestCase):
         self.assertTrue(validate_profiles())
         from rune_synergy import validate_allocation_rules
         self.assertTrue(validate_allocation_rules())
-        rune = Rune("thorns", ("hp", "speed", "critical_chance"))
+        rune = Rune("thorns", ("hp", "speed", "critical_chance", "attack"))
         self.assertLessEqual({"stat.hp", "stat.speed", "stat.critical_chance", "effect.reflect"},
                              rune.content_tags)
         self.assertEqual([p.id for p in find_content("stat", ["stat.critical_chance"])],
@@ -33,13 +33,13 @@ class StatSynergyTests(unittest.TestCase):
         self.assertIn("scaling.magical_defense", STAT_SYNERGIES["magical_defense"])
 
     def test_rune_stat_links_require_matching_allocations_and_abilities(self):
-        rune = Rune("amplify", ("attack", "critical_chance", "speed"))
+        rune = Rune("amplify", ("attack", "critical_chance", "speed", "hp"))
         self.assertEqual(len(rune_stat_links("soul", rune)), 2)
-        thorns = Rune("thorns", ("hp", "attack", "speed"))
+        thorns = Rune("thorns", ("hp", "attack", "speed", "critical_chance"))
         self.assertEqual(rune_stat_links("logan", thorns), (("hp", "action.basic_attack"),))
         self.assertFalse(rune_stat_links("logan", rune) == ())
-        self.assertFalse(rune_stat_links("logan", Rune("thorns", ("attack", "speed", "critical_chance"))))
-        self.assertFalse(rune_stat_links("soul", Rune("thorns", ("attack", "speed", "critical_chance"))))
+        self.assertFalse(rune_stat_links("logan", Rune("thorns", ("attack", "speed", "critical_chance", "physical_defense"))))
+        self.assertFalse(rune_stat_links("soul", Rune("thorns", ("attack", "speed", "critical_chance", "physical_defense"))))
 
     def test_shortlists_are_legal_distinct_and_seed_independent(self):
         from rune_synergy import synergy_runes
@@ -59,18 +59,17 @@ class StatSynergyTests(unittest.TestCase):
         from balance_parameters import CHARACTER_STATS
         from rune_synergy import character_stat_synergies, _base_aware_layout, _layout_totals
         for name in CHARACTERS:
-            profile = character_stat_synergies(name, ("armored_assault",) * 4)
+            profile = character_stat_synergies(name, ("thorns",) * 4)
             self.assertEqual(tuple(profile[s]["base"] for s in STAT_NAMES), CHARACTER_STATS[name])
-            self.assertEqual(profile["hp"]["per_rune"], 25)
-            self.assertIn(("rune", "armored_assault", "physical_defense"),
-                          profile["physical_defense"]["links"])
+            self.assertEqual(profile["hp"]["main"], 32)
+            self.assertIn(("rune", "thorns", "hp"), profile["hp"]["links"])
         logan = character_stat_synergies("logan")
         self.assertIn(("ability", "blood_shield"), logan["hp"]["links"])
-        self.assertEqual(character_stat_synergies("dylan")["physical_defense"]["base"], 2)
+        self.assertEqual(character_stat_synergies("dylan")["physical_defense"]["base"], 3)
         # Holding links constant, different base stats change the allocation.
         links = (1, 1, 1, 1, 1, 1)
-        low_hp = _layout_totals(_base_aware_layout((50, 35, 2, 2, 35, 10), links, 0, 0))
-        high_hp = _layout_totals(_base_aware_layout((150, 35, 2, 2, 35, 10), links, 0, 0))
+        low_hp = _layout_totals(_base_aware_layout((50, 35, 2, 2, 35, 10), links, 0))
+        high_hp = _layout_totals(_base_aware_layout((150, 35, 2, 2, 35, 10), links, 0))
         self.assertGreater(low_hp[0], high_hp[0])
 
     def test_set_team_and_base_stat_inputs(self):
@@ -81,12 +80,12 @@ class StatSynergyTests(unittest.TestCase):
         self.assertIn(("rune", "amplify", "attack"), amplify["attack"])
         support = dict(allocation_synergies("soul", (), ("soul", "dawn")))
         self.assertTrue(any(link[0] == "team" for link in support["attack"]))
-        armored = dict(allocation_synergies("lily", ("armored_assault",) * 4))
-        for stat in ("physical_defense", "magical_defense", "attack"):
-            self.assertIn(("rune", "armored_assault", stat), armored[stat])
-        self.assertIn(("combat", "damage.physical"), armored["physical_defense"])
-        self.assertIn(("combat", "damage.magical"), armored["magical_defense"])
-        self.assertTrue(any(link[0] == "ability" for link in armored["critical_chance"]))
+        lily = dict(allocation_synergies("lily", ("sharpness",) * 4))
+        self.assertIn(("rune", "sharpness", "attack"), lily["attack"])
+        self.assertIn(("rune", "sharpness", "critical_chance"), lily["critical_chance"])
+        self.assertIn(("combat", "damage.physical"), lily["physical_defense"])
+        self.assertIn(("combat", "damage.magical"), lily["magical_defense"])
+        self.assertTrue(any(link[0] == "ability" for link in lily["critical_chance"]))
         with self.assertRaises(ValueError):
             stat_shortlist("soul", sets=("thorns",))
         with self.assertRaises(ValueError):

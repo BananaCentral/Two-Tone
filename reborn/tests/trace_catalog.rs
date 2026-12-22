@@ -14,7 +14,6 @@ fn roster_and_rune_traces_use_registered_mechanics() {
         RuneSet::EternalSun,
         RuneSet::Thorns,
         RuneSet::Sharpness,
-        RuneSet::ArmoredAssault,
     ];
     let teams = [
         [
@@ -101,5 +100,5 @@ fn roster_and_rune_traces_use_registered_mechanics() {
             }
         }
     }
-    assert_eq!(count, 810);
+    assert_eq!(count, teams.len() * sets.len() * enemies.len() * 5);
 }

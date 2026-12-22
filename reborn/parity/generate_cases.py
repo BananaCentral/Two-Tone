@@ -144,7 +144,7 @@ def rotation_cases():
 def rune_skill_cases():
     rows = ["# set pieces actor_hp target_hp energy sp basic_amplification"]
     sets = ("amplify", "recycle", "aftermath", "unity", "dark_matter", "eternal_sun",
-            "thorns", "sharpness", "armored_assault")
+            "thorns", "sharpness")
     for name in sets:
         for pieces in (2, 4):
             spec = legacy.dylan_spec()
@@ -164,7 +164,7 @@ def rune_skill_cases():
 def rune_rotation_cases():
     rows = ["# set pieces actor_hp target_hp shield energy sp amplification"]
     for name in ("amplify", "recycle", "aftermath", "unity", "dark_matter", "eternal_sun",
-                 "thorns", "sharpness", "armored_assault"):
+                 "thorns", "sharpness"):
         for pieces in (2, 4):
             spec = legacy.dylan_spec()
             spec = replace(spec, stats=replace(spec.stats, critical_chance=0))

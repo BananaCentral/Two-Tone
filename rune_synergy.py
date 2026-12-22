@@ -4,11 +4,10 @@ Affinity rules describe useful kit interactions. Each matched rule contributes
 one vote. Combat results remain the measure of actual performance.
 """
 from dataclasses import dataclass
-from fractions import Fraction
 from functools import lru_cache
 from itertools import combinations
 
-from balance_parameters import CHARACTER_STATS, RUNE_TUNING
+from balance_parameters import RUNE_TUNING
 from content_tags import CHARACTERS, RUNES, rune_compatibility
 from runes import BASE_VALUES, Rune, STAT_NAMES
 
@@ -74,9 +73,6 @@ AFFINITIES = {
         rule("attack_scaling", ability="mechanic.can_crit scaling.attack"),
         rule("critical_dps", character="role.dps", ability="mechanic.can_crit"),
     ),
-    "armored_assault": (
-        rule("defense_scaling", ability="scaling.attack"),
-    ),
 }
 
 
@@ -98,21 +94,8 @@ def affinity_links(character, team, rune):
 
 
 def rune_affinity_score(character, team, rune, strength=100):
-    """Score kit links, accounting for Armored Assault's actual stat conversion."""
-    links = affinity_links(character, team, rune)
-    if rune != "armored_assault" or not links:
-        return len(links)
-    _, attack, physical, magical, _, _ = CHARACTER_STATS[character]
-    tuning = RUNE_TUNING[rune]
-    multiplier = Fraction(tuning["defense_multiplier_halves" if strength == 100
-                                 else "two_piece_defense_multiplier_halves"], 2)
-    replacement = ((physical + magical) * multiplier
-                   + Fraction(attack * tuning["attack_budget_per_point"],
-                              tuning["budget_per_damage_point"]))
-    # Four Rune slots provide a scale for the relative gain in damage Attack.
-    gain = (replacement - attack) / max(1, attack)
-    return max(Fraction(0), 1 + 4 * gain)
-
+    """Score matching kit links for a Rune."""
+    return len(affinity_links(character, team, rune))
 
 def ranked_sets(character, team, limit=5, *, separate=False, include_mixed=True):
     """Rank legal builds by affinity, optionally taking `limit` of each kind."""
@@ -198,8 +181,6 @@ STAT_SYNERGIES = {
 # Requirements refer to a single wearer ability. These are indirect benefits
 # where appropriate. Echo and Reflect do not roll a second critical hit.
 RUNE_STAT_AFFINITIES = {
-    "armored_assault": {"physical_defense": "scaling.attack",
-                        "magical_defense": "scaling.attack", "attack": "scaling.attack"},
     "sharpness": {"attack": "mechanic.can_crit scaling.attack",
                   "critical_chance": "mechanic.can_crit"},
     "amplify": {"attack": "action.basic_attack scaling.attack",
@@ -321,7 +302,7 @@ def validate_allocation_rules():
 
 
 @lru_cache(maxsize=4096)
-def _base_aware_layout(base, link_counts, armored_strength, sharpness_strength, excluded=()):
+def _base_aware_layout(base, link_counts, sharpness_strength, excluded=()):
     """Explore relative stat and scaling gains using the wearer's base stats.
 
     These estimates generate a candidate. Combat scoring still decides its value.
@@ -330,14 +311,9 @@ def _base_aware_layout(base, link_counts, armored_strength, sharpness_strength, 
     hp, attack, physical, magical, speed, crit = base
     increments = tuple(BASE_VALUES[stat] / 5 for stat in STAT_NAMES)
     sharpness = RUNE_TUNING["sharpness"]
-    armor = RUNE_TUNING["armored_assault"]
     crit_bonus = sharpness["critical_damage"] * sharpness_strength / 10000
     crit_excess = 1.5 * (1 + crit_bonus) - 1
     old_crit_factor = 1 + min(100, crit) / 100 * crit_excess
-    armor_key = "defense_multiplier_halves" if armored_strength == 100 else "two_piece_defense_multiplier_halves"
-    armored_multiplier = armor[armor_key] / 2
-    attack_conversion = armor["attack_budget_per_point"] / armor["budget_per_damage_point"]
-    old_armored_attack = max(1, armored_multiplier * (physical + magical) + attack_conversion * attack)
 
     def value(counts):
         gains = [count * step for count, step in zip(counts, increments)]
@@ -346,11 +322,7 @@ def _base_aware_layout(base, link_counts, armored_strength, sharpness_strength, 
         bases = (hp, attack, physical, magical, speed)
         relative = sum(log1p(gains[i] / max(1, bases[i])) for i in (0, 2, 3, 4)
                        if link_counts[i])
-        if armored_strength:
-            new_attack = (armored_multiplier * (physical + magical + gains[2] + gains[3])
-                          + attack_conversion * (attack + gains[1]))
-            relative += log1p((new_attack - old_armored_attack) / old_armored_attack)
-        elif link_counts[1]:
+        if link_counts[1]:
             relative += log1p(gains[1] / max(1, attack))
         if link_counts[5]:
             new_crit_factor = 1 + min(100, crit + gains[5]) / 100 * crit_excess
@@ -434,8 +406,7 @@ def stat_shortlist(character, limit=3, *, sets=(), team=()):
     from content_tags import active_rune_sets
     strengths = active_rune_sets(sets) if sets else {}
     base = CHARACTER_STATS[character]
-    first = _base_aware_layout(base, counts, strengths.get("armored_assault", 0),
-                               strengths.get("sharpness", 0))
+    first = _base_aware_layout(base, counts, strengths.get("sharpness", 0))
     result = [("base_stat_synergy", first)]
     seen = {_layout_totals(first)}
     if sets:
@@ -446,8 +417,7 @@ def stat_shortlist(character, limit=3, *, sets=(), team=()):
             seen.add(key)
     # Exclude already selected totals when generating the next candidate.
     while len(result) < limit:
-        alternative = _base_aware_layout(base, counts, strengths.get("armored_assault", 0),
-                                         strengths.get("sharpness", 0), tuple(sorted(seen)))
+        alternative = _base_aware_layout(base, counts, strengths.get("sharpness", 0), tuple(sorted(seen)))
         result.append(("base_stat_alternative", alternative))
         seen.add(_layout_totals(alternative))
     return tuple(result[:limit])

@@ -18,7 +18,6 @@ The following values follow the existing half-strength rule. Cooldown lengths re
 | Eternal Sun | Restore 20 Energy after a Skill | Restore 10 Energy | 1 wearer turn |
 | Thorns | 10% max HP Shield, 25% Shield damage Reflect | 5% Shield, 13% Reflect | 2 wearer turns for Shield grant |
 | Sharpness | +50% relative Critical Chance, +50% relative Critical Damage | +25% Critical Chance, +25% Critical Damage | None |
-| Armored Assault | Twice the sum of both Defenses plus converted Attack | 1.5 times the sum of both Defenses plus converted Attack | None |
 
 Unity's half-strength value is 12.5% before rounding. The [Value Standard](Value%20Standard.md) rounds it to 13%.
 
@@ -102,18 +101,3 @@ For example, 10% Critical Chance becomes 15% at full strength, and the normal
 1.5× critical damage multiplier becomes 2.25×. At half strength these become
 12.5% and 1.875×. Critical Chance is rounded to the nearest quarter percentage
 point using the existing Critical Chance standard. Sharpness has no trigger or cooldown.
-
-## 13. Armored Assault
-
-Armored Assault changes the Attack value used for attack damage calculations.
-The full-strength value is `2 × (Physical Defense + Magical Defense) + converted Attack`.
-The base stat budget is 600 with Critical Chance included. Attack costs 5
-budget points per stat point. Divide that budget value by 25
-to convert it into damage Attack. Two Defenses of 5 and Attack of 10 therefore
-give `2 × (5 + 5) + 50 / 25 = 22`.
-
-The wearer’s actual stats remain unchanged. The calculation uses current
-effective Attack and Defenses. At two-piece strength, the Defense multiplier
-is 1.5 instead of 2. With the same example, `1.5 × (5 + 5) + 50 / 25 = 17`.
-The Rune has no cooldown.
-

@@ -27,7 +27,7 @@ const ENEMIES: [Enemy; 6] = [
     Enemy::Unicorn,
     Enemy::Bear,
 ];
-const RUNES: [RuneSet; 9] = [
+const RUNES: [RuneSet; 8] = [
     RuneSet::Amplify,
     RuneSet::Recycle,
     RuneSet::Aftermath,
@@ -36,7 +36,6 @@ const RUNES: [RuneSet; 9] = [
     RuneSet::EternalSun,
     RuneSet::Thorns,
     RuneSet::Sharpness,
-    RuneSet::ArmoredAssault,
 ];
 const STATS: [RuneStat; 6] = [
     RuneStat::Hp,

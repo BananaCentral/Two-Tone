@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CHARACTERS = ("soul", "dawn", "dylan", "luna", "logan", "lily", "tsunade", "angel", "aurora", "shade")
 ENEMIES = ("monkey", "goblin", "slime", "tiger", "unicorn", "bear")
 SETS = ("amplify", "recycle", "aftermath", "unity", "dark_matter", "eternal_sun",
-        "thorns", "sharpness", "armored_assault")
+        "thorns", "sharpness")
 STATS = ("hp", "attack", "physical_defense", "magical_defense", "speed", "critical_chance")
 PROFILES = ("basic_focused", "skill_focused", "balanced")
 

@@ -37,7 +37,7 @@ cargo run --release --offline --manifest-path reborn/Cargo.toml --example detail
 cargo run --release --offline --manifest-path reborn/Cargo.toml --example profile_trace -- 1000 5
 ```
 
-The catalog test covers 810 battles spanning the roster, rune sets and enemy
+The catalog test covers 720 battles spanning the roster, rune sets and enemy
 types. It compares traced and normal outcomes and validates event records.
 Validation also rejects lifecycle transitions without an earlier application.
 The trace catalog exercises representative combinations. New mechanics still

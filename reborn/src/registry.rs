@@ -184,7 +184,6 @@ const STATUSES: &[&str] = &[
     "rune.eternal_sun.cooldown",
     "rune.thorns.cooldown",
     "rune.sharpness.cooldown",
-    "rune.armored_assault.cooldown",
     "rune.dark_matter.immunity",
     "shade.prison",
     "soul.follow_up_charges",

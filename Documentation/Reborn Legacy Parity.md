@@ -10,7 +10,7 @@ The fixtures in `reborn/parity` are generated from the pure Python engine with n
 
 The scripted battle fixture covers 20 battles and 984 turns across four formations and five fixed rolls. It includes all ten characters and six enemies, with mixed rune effects. Each turn compares the acting unit, SP, HP, shields, energy, stun, vulnerability, exact action progress, and ordered direct damage events. Terminal outcomes are compared as well. The Python script mirrors the Rust action policy for these cases. HP is scaled to extend encounters. Fixed rolls are injected only in Rust tests; production randomness is unchanged. Derived damage event order and all internal status fields are not compared exhaustively.
 
-Additional fixtures compare all six enemies’ available attacks, including special and ultimate effects, and the nine rune sets at two and four pieces. Rune checks cover isolated skills, skill-to-basic rotations, Unity advances, Thorns reflection and Sharpness with critical buffs. Enemy action selection and passive rolls are controlled in these cases.
+Additional fixtures compare all six enemies’ available attacks, including special and ultimate effects, and the eight active rune sets at two and four pieces. Rune checks cover isolated skills, skill-to-basic rotations, Unity advances, Thorns reflection and Sharpness with critical buffs. Enemy action selection and passive rolls are controlled in these cases.
 
 ```sh
 python3 reborn/parity/generate_cases.py --check
@@ -22,7 +22,7 @@ Run the generator without `--check` to refresh fixtures after an intentional Pyt
 ## Corrections
 
 - Bear’s Sharp Claws now applies its defense ignore.
-- Shred rounds remaining defense after combining reductions. Lily’s penetration remains based on original defense. Armored Assault uses shredded defenses.
+- Shred rounds remaining defense after combining reductions. Lily’s penetration remains based on original defense.
 - Aurora’s basic deals true damage.
 - Reflection resolves after all direct hits in an attack.
 - Soul spends at most five SP on Enhance. Logan’s Blood Shield no longer grants energy. Shade’s Eclipse costs one SP outside Desolated Prison.
