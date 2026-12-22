@@ -72,6 +72,25 @@ pub(super) struct EnemyState {
 }
 
 impl Battle<'_, '_> {
+    pub(super) fn enemy_statuses(&self, i: usize, out: &mut super::trace::Statuses) {
+        if let Some(state) = &self.enemy_state {
+            if state.tiger_stacks[i] > 0 {
+                out.insert(
+                    (i, "tiger.attack_boost"),
+                    (i64::from(state.tiger_stacks[i]) * 10, 0),
+                );
+            }
+            if state.bleed[i] > 0 {
+                out.insert((i, "status.bleed"), (i64::from(state.bleed[i]), 0));
+            }
+            for v in state.vulnerability.iter().filter(|v| v.target == i) {
+                let entry = out.entry((i, "status.vulnerability")).or_insert((0, 0));
+                entry.0 += 20;
+                entry.1 = entry.1.max(u32::from(v.remaining));
+            }
+        }
+    }
+
     pub(super) fn enemy_attack_bonus(&self, actor: usize) -> i64 {
         self.enemy_state
             .as_ref()

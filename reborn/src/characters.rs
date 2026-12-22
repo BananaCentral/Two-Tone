@@ -26,6 +26,42 @@ fn strike(damage: Damage, shape: Shape, quarters: u8, distributed: bool) -> Stri
 }
 
 impl Character {
+    pub(super) fn action_name(self, kind: &str) -> &'static str {
+        match (self, kind) {
+            (Self::Soul, "skill") => "soul.enhance",
+            (Self::Soul, "basic") => "soul.basic_attack",
+            (Self::Soul, _) => "soul.lethal_slash",
+            (Self::Dawn, "skill") => "dawn.sponsor",
+            (Self::Dawn, "basic") => "dawn.basic_attack",
+            (Self::Dawn, _) => "dawn.investment_ultimate",
+            (Self::Dylan, "skill") => "dylan.first_strike",
+            (Self::Dylan, "basic") => "dylan.basic_attack",
+            (Self::Dylan, _) => "dylan.ambush",
+            (Self::Luna, "skill") => "luna.exposed",
+            (Self::Luna, "basic") => "luna.basic_attack",
+            (Self::Luna, _) => "luna.meteor_shower",
+            (Self::Logan, "skill") => "logan.blood_shield",
+            (Self::Logan, "basic") => "logan.basic_attack",
+            (Self::Logan, _) => "logan.blood_thirst",
+            (Self::Lily, "skill") => "lily.arcane_acid",
+            (Self::Lily, "basic") => "lily.basic_attack",
+            (Self::Lily, _) => "lily.primordial_energy",
+            (Self::Tsunade, "skill") => "tsunade.body_slam",
+            (Self::Tsunade, "basic") => "tsunade.basic_attack",
+            (Self::Tsunade, _) => "tsunade.thrash",
+            (Self::Angel, "skill") => "angel.tidal_wave",
+            (Self::Angel, "basic") => "angel.basic_attack",
+            (Self::Angel, _) => "angel.monsoon_spring",
+            (Self::Aurora, "skill") => "aurora.radiant_glow",
+            (Self::Aurora, "basic") => "aurora.basic_attack",
+            (Self::Aurora, _) => "aurora.prismatic_field",
+            (Self::Shade, "skill") => "shade.eclipse",
+            (Self::Shade, "basic") => "shade.basic_attack",
+            (Self::Shade, _) => "shade.desolated_prison",
+            _ => "combat.action",
+        }
+    }
+
     /// Base combat stats and ordinary action descriptions. Kit-specific effects are
     /// resolved by the character handlers. Generic has no canonical stats.
     pub fn spec(self) -> Option<UnitSpec> {
@@ -301,15 +337,143 @@ impl Battle<'_, '_> {
                 .any(|i| i != actor && self.units[i].hp > 0)
     }
 
+    pub(super) fn change_energy(&mut self, target: usize, amount: u32, source: usize) {
+        let before = self.units[target].energy;
+        let after = before.saturating_add(amount).min(self.energy_cost(target));
+        self.units[target].energy = after;
+        if before != after {
+            emit(
+                &mut self.trace,
+                Event::ResourceChanged {
+                    source,
+                    target,
+                    resource: "ultimate_energy",
+                    before: i64::from(before),
+                    after: i64::from(after),
+                },
+            );
+        }
+    }
+
     pub(super) fn energy(&mut self, actor: usize, amount: u32) {
-        self.units[actor].energy = (self.units[actor].energy + amount).min(self.energy_cost(actor));
+        self.change_energy(actor, amount, actor);
+    }
+
+    pub(super) fn change_sp(&mut self, side: usize, delta: i64, source: usize) {
+        let before = self.sp[side];
+        let after = (i64::from(before) + delta).clamp(0, i64::from(self.sp_cap[side])) as u32;
+        self.sp[side] = after;
+        if before != after {
+            emit(
+                &mut self.trace,
+                Event::ResourceChanged {
+                    source,
+                    target: source,
+                    resource: "skill_points",
+                    before: i64::from(before),
+                    after: i64::from(after),
+                },
+            );
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn parity_status(&self, i: usize) -> [i64; 13] {
+        let s = &self.character_state[i];
+        let e = self.extended_parity_status(i);
+        [
+            i64::from(self.units[i].charges),
+            i64::from(s.enhance),
+            i64::from(s.amplification + self.rune_basic_amp(i)),
+            i64::from(s.meteor),
+            e[0],
+            e[1],
+            e[2],
+            e[3],
+            e[4],
+            s.exposed.iter().filter(|t| t.active()).count() as i64,
+            s.critical.iter().filter(|t| t.active()).count() as i64,
+            e[5],
+            e[6],
+        ]
+    }
+
+    pub(super) fn character_statuses(&self, i: usize, out: &mut super::trace::Statuses) {
+        let s = &self.character_state[i];
+        for (name, t) in [
+            ("dylan.lethality", s.dylan_mark),
+            ("luna.ricochet", s.ricochet),
+            ("luna.exposed.1", s.exposed[0]),
+            ("luna.exposed.2", s.exposed[1]),
+            ("dylan.critical.1", s.critical[0]),
+            ("dylan.critical.2", s.critical[1]),
+            ("dylan.critical.3", s.critical[2]),
+            ("dylan.critical.4", s.critical[3]),
+        ] {
+            if t.remaining > 0 {
+                out.insert((i, name), (1, u32::from(t.remaining)));
+            }
+        }
+        for (name, t) in [
+            ("luna.exposed.vulnerability.1", s.exposed[0]),
+            ("luna.exposed.vulnerability.2", s.exposed[1]),
+        ] {
+            if t.remaining > 0 {
+                out.insert((i, name), (20, u32::from(t.remaining)));
+            }
+        }
+        if s.amplification > 0 {
+            out.insert((i, "basic.amplification"), (i64::from(s.amplification), 0));
+        }
+        if s.meteor > 0 {
+            out.insert((i, "luna.meteor"), (i64::from(s.meteor), 0));
+        }
+        if self.units[i].charges > 0 {
+            out.insert(
+                (i, "soul.follow_up_charges"),
+                (i64::from(self.units[i].charges), 0),
+            );
+        }
     }
 
     // Rating decisions are made before resolving the selected action.
     pub(super) fn character_turn(&mut self, actor: usize) {
+        let use_skill = self.rating_skill(actor);
+        let character = self.prep.characters[actor];
+        if self.trace.is_some() {
+            self.trace_sync_statuses(actor);
+            let side = self.prep.side(actor);
+            let free = (character == Character::Aurora
+                && self.character_state[actor].extra.veil > 0)
+                || (character == Character::Shade && self.character_state[actor].extra.prison > 0);
+            let eligible = (free || self.sp[side] > 0)
+                && (character != Character::Logan
+                    || self.units[actor].hp
+                        > rounded(i64::from(self.prep.units[actor].hp) * 20, 100))
+                && (character != Character::Dawn
+                    || self
+                        .prep
+                        .range(side)
+                        .any(|i| i != actor && self.units[i].hp > 0));
+            let skill = (use_skill && eligible) || (character == Character::Shade && free);
+            emit(
+                &mut self.trace,
+                Event::ActionStarted {
+                    source: actor,
+                    mechanic: character.action_name(if skill { "skill" } else { "basic" }),
+                },
+            );
+        }
+        self.character_turn_selected(actor, use_skill);
+        if self.trace.is_some() {
+            self.trace_sync_statuses(actor);
+            emit(&mut self.trace, Event::ActionFinished);
+        }
+    }
+
+    fn character_turn_selected(&mut self, actor: usize, use_skill: bool) {
         let side = self.prep.side(actor);
         let character = self.prep.characters[actor];
-        let use_skill = self.rating_skill(actor);
         if character.extended() {
             self.extended_turn(actor, use_skill);
             return;
@@ -320,7 +484,7 @@ impl Battle<'_, '_> {
             } else {
                 0
             };
-            self.sp[side] -= n;
+            self.change_sp(side, -i64::from(n), actor);
             self.character_state[actor].enhance = n;
             if n > 0 {
                 if self.rune_state.is_some() {
@@ -338,7 +502,7 @@ impl Battle<'_, '_> {
             match character {
                 Character::Dawn => {
                     if let Some(target) = self.rating_ally(actor) {
-                        self.sp[side] -= 1;
+                        self.change_sp(side, -1, actor);
                         if self.rune_state.is_some() {
                             self.rune_skill_begin(actor);
                         }
@@ -347,7 +511,7 @@ impl Battle<'_, '_> {
                             .saturating_add(100);
                         self.effect(actor, target, "dawn.sponsor", 100);
                         self.energy(actor, 20);
-                        self.sp[side] = (self.sp[side] + 1).min(self.sp_cap[side]);
+                        self.change_sp(side, 1, actor);
                         if self.rune_state.is_some() {
                             self.rune_unity(actor);
                         }
@@ -355,7 +519,7 @@ impl Battle<'_, '_> {
                     }
                 }
                 Character::Dylan => {
-                    self.sp[side] -= 1;
+                    self.change_sp(side, -1, actor);
                     if self.rune_state.is_some() {
                         self.rune_skill_begin(actor);
                     }
@@ -382,7 +546,7 @@ impl Battle<'_, '_> {
                     return;
                 }
                 Character::Luna => {
-                    self.sp[side] -= 1;
+                    self.change_sp(side, -1, actor);
                     if self.rune_state.is_some() {
                         self.rune_skill_begin(actor);
                     }
@@ -467,7 +631,7 @@ impl Battle<'_, '_> {
             self.effect(actor, actor, "dylan.critical_boost", 5);
         }
         self.energy(actor, if character == Character::Dawn { 20 } else { 10 });
-        self.sp[side] = (self.sp[side] + 1).min(self.sp_cap[side]);
+        self.change_sp(side, 1, actor);
     }
 
     pub(super) fn character_ultimate(&mut self, actor: usize) {
@@ -478,8 +642,8 @@ impl Battle<'_, '_> {
                     if self.adjust_progress(target, 400).is_none() {
                         self.timing_error = true;
                     }
-                    self.energy(target, 20);
-                    self.sp[side] = (self.sp[side] + 3).min(self.sp_cap[side]);
+                    self.change_energy(target, 20, actor);
+                    self.change_sp(side, 3, actor);
                     self.effect(actor, target, "dawn.investment", 20);
                 }
             }
@@ -559,6 +723,14 @@ impl Battle<'_, '_> {
         if self.units[target].hp <= 0 {
             return;
         }
+        self.trace_sync_statuses(source);
+        emit(
+            &mut self.trace,
+            Event::ActionStarted {
+                source,
+                mechanic: effect,
+            },
+        );
         let damage = rounded(amount * (100 + self.vulnerability(target)), 100);
         let damage = if self.enemy_state.is_some() {
             rounded(damage * (100 - self.enemy_fortified(target)), 100)
@@ -582,11 +754,36 @@ impl Battle<'_, '_> {
                 hp_lost: lost,
             },
         );
+        self.trace_sync_statuses(source);
+        emit(&mut self.trace, Event::ActionFinished);
     }
 
     // One source attack resolves as a batch. Reactions use the original hit
     // targets and actual HP loss, and never recursively trigger one another.
     pub(super) fn character_attack(
+        &mut self,
+        actor: usize,
+        strike: Strike,
+        primary: Option<usize>,
+        quarters: u32,
+        amp: u32,
+        reactions: bool,
+    ) -> HitSet {
+        self.trace_sync_statuses(actor);
+        emit(
+            &mut self.trace,
+            Event::ActionStarted {
+                source: actor,
+                mechanic: "attack.resolve",
+            },
+        );
+        let hits = self.character_attack_inner(actor, strike, primary, quarters, amp, reactions);
+        self.trace_sync_statuses(actor);
+        emit(&mut self.trace, Event::ActionFinished);
+        hits
+    }
+
+    fn character_attack_inner(
         &mut self,
         actor: usize,
         strike: Strike,
@@ -630,6 +827,24 @@ impl Battle<'_, '_> {
                 }
             }
         }
+        self.extended_after_attack(actor, hits);
+        if !reactions || hits.is_empty() {
+            if self.rune_state.is_some() {
+                self.rune_echo(actor, hits);
+            }
+            if character == Character::Luna {
+                for &target in &hits.targets[..hits.len] {
+                    if self.units[target].hp > 0 && !self.character_state[target].ricochet.active()
+                    {
+                        let turn = self.units[target].turns;
+                        self.character_state[target].ricochet.set(2, turn);
+                        self.effect(actor, target, "luna.ricochet.mark", 2);
+                    }
+                }
+            }
+            return hits;
+        }
+        self.ricochet_reaction(actor, hits);
         if character == Character::Luna {
             for &target in &hits.targets[..hits.len] {
                 if self.units[target].hp > 0 && !self.character_state[target].ricochet.active() {
@@ -639,14 +854,6 @@ impl Battle<'_, '_> {
                 }
             }
         }
-        self.extended_after_attack(actor, hits);
-        if !reactions || hits.is_empty() {
-            if self.rune_state.is_some() {
-                self.rune_echo(actor, hits);
-            }
-            return hits;
-        }
-        self.ricochet_reaction(actor, hits);
         if self.rune_state.is_some() {
             self.rune_echo(actor, hits);
         }
@@ -690,7 +897,7 @@ impl Battle<'_, '_> {
     fn ricochet_reaction(&mut self, actor: usize, hits: HitSet) {
         let side = self.prep.side(actor);
         for ally in self.prep.range(side) {
-            if ally == actor || self.prep.characters[ally] != Character::Luna {
+            if self.prep.characters[ally] != Character::Luna {
                 continue;
             }
             let mut pool = 0;
@@ -776,6 +983,35 @@ mod tests {
         assert_eq!(b.critical_chance(0), 42);
         b.character_state[0].critical[1].set(2, 0);
         assert_eq!(b.critical_chance(0), 44);
+    }
+
+    #[test]
+    fn luna_triggers_existing_ricochet_without_triggering_new_marks() {
+        let prep = setup(&[Character::Luna], &[Character::Dylan]);
+        let mut events = Vec::new();
+        {
+            let mut battle = Battle::new(&prep, 7, Some(&mut events));
+            battle.units[1].hp = 1000;
+            let attack = strike(Damage::True, Shape::Single, 4, false);
+            battle.character_attack(0, attack, Some(1), 4, 0, true);
+            assert!(!battle.trace.as_ref().unwrap().iter().any(|e| matches!(
+                e,
+                Event::DerivedDamage {
+                    effect: "luna.ricochet",
+                    ..
+                }
+            )));
+            battle.character_attack(0, attack, Some(1), 4, 0, true);
+        }
+        assert!(events.iter().any(|e| matches!(
+            e,
+            Event::DerivedDamage {
+                source: 0,
+                target: 1,
+                effect: "luna.ricochet",
+                ..
+            }
+        )));
     }
 
     #[test]

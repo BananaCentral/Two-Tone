@@ -120,8 +120,19 @@ def sequence_cases():
                         f"{e['amount']['applied']}:{e['amount']['shield_absorbed']}"
                         for e in battle.events[event_start:] if e["event_type"] == "health.damage"
                         and e.get("multiplier_quarters") is not None]
+                statuses = []
+                for unit_id in ids:
+                    unit = battle.units[unit_id]
+                    statuses.extend((unit.follow_up_charges, unit.enhance_stacks,
+                        unit.next_basic_amplification_percent, unit.meteor_shower_charges,
+                        unit.cosmic_veil_stacks, unit.tidal_wave_mode,
+                        unit.empowered_hydration_turns, unit.prismatic_field_turns,
+                        unit.desolated_prison_turns, len(unit.exposed_stacks),
+                        len(unit.timed_critical_boosts), sum(s.percent for s in unit.shred_effects),
+                        max((t.remaining_turns for t in unit.taunts), default=0)))
                 rows.append(" ".join(map(str, (scenario, roll, step, ids.index(uid), battle.skill_points, *values)))
-                            + " | " + " ".join(progress) + " | " + " ".join(hits))
+                            + " | " + " ".join(progress) + " | " + (" ".join(hits) or "-")
+                            + " | " + " ".join(map(str, statuses)))
             outcome = ("ally" if not battle._living_ids("enemy") else
                        "enemy" if not battle._living_ids("ally") else "limit")
             rows.append(f"# end {scenario} {roll} {outcome}")

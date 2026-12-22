@@ -19,6 +19,7 @@ def main():
     parser.add_argument("--batch-size", type=int, help="Maximum battles per worker task")
     parser.add_argument("--engine", choices=("rust", "python"), default="rust")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--cache-path", type=Path, help="Enable persistent battle caching at this SQLite path")
     args = parser.parse_args()
     if args.seeds < 2 or (args.batch_size is not None and args.batch_size < 1):
         parser.error("--seeds must be at least 2 and --batch-size must be positive")
@@ -26,13 +27,14 @@ def main():
     suffix = "" if args.seeds == 10 else f"-{args.seeds}-seeds"
     output = args.output or ROOT / f"Reports/{'reborn' if args.engine == 'rust' else 'python'}-phase1-cold{suffix}.json.gz"
     start = perf_counter()
-    print(f"Starting {args.seeds}-seed cold {args.engine} rating run with {args.workers} workers", flush=True)
+    mode = "cached" if args.cache_path else "uncached"
+    print(f"Starting {args.seeds}-seed {mode} {args.engine} rating run with {args.workers} workers", flush=True)
     report = run_shortlist(seeds=range(args.seeds), workers=args.workers, engine=args.engine,
-                           batch_size=batch_size)
+                           batch_size=batch_size, cache_path=args.cache_path)
     report["elapsed_seconds"] = round(perf_counter() - start, 3)
     report["workers"] = args.workers
     report["batch_size"] = batch_size
-    report["cache"] = "disabled"
+    report["cache"] = "enabled" if args.cache_path else "disabled"
     output.parent.mkdir(parents=True, exist_ok=True)
     content = json.dumps(report, indent=2) + "\n"
     if output.suffix == ".gz":

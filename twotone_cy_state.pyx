@@ -5031,11 +5031,6 @@ cpdef object attack_fast(battle, actor, target_ids, damage_type, multiplier_quar
     for defender, hit_id, hp_lost, shield_absorbed in reflect_hits:
         _dispatch_extra__on_attack_received(battle, typed_unit, defender, hit_id, hp_lost, shield_absorbed)
     _dispatch_extra__siphon(battle, typed_unit, _sum_source_damage(source_damage_applied), action_id)
-    if typed_unit._core.character_code == _CHAR_LUNA:
-        for target_id in affected:
-            target = _map_at(battle.units, target_id)
-            if target.alive and target.spec.side == "enemy":
-                _dispatch_extra__apply_ricochet_mark(battle, typed_unit, target, action_id)
     if next_magical:
         for source in next_magical:
             if source in typed_unit.next_magical_amplification_sources:
@@ -5048,6 +5043,11 @@ cpdef object attack_fast(battle, actor, target_ids, damage_type, multiplier_quar
     if ricochet_trigger:
         _dispatch_extra__resolve_ricochet(battle, typed_unit, source_damage_applied, damage_type, action_id,
                                source_damage_events)
+    if typed_unit._core.character_code == _CHAR_LUNA:
+        for target_id in affected:
+            target = _map_at(battle.units, target_id)
+            if target.alive and target.spec.side == "enemy":
+                _dispatch_extra__apply_ricochet_mark(battle, typed_unit, target, action_id)
     if echo_percent is not None:
         _dispatch_extra_apply_echo(battle, echo_source_id or typed_unit.unit_id, source_damage_events, echo_percent)
     if trigger_follow_up and typed_unit.side == "ally" and typed_unit._core.character_code != _CHAR_SOUL:
@@ -5096,8 +5096,7 @@ def resolve_ricochet_fast(battle, actor, source_damage, damage_type, caused_by, 
     typed_unit = <FastUnitState>actor
     owners = {_map_at(battle.units, uid).ricochet_owner_id for uid, _ in source_damage
               if _map_at(battle.units, uid).marks.get("ricochet", 0) > 0}
-    for owner_id in sorted(owner for owner in owners
-                           if owner is not None and owner != typed_unit.unit_id):
+    for owner_id in sorted(owner for owner in owners if owner is not None):
         _dispatch_extra__resolve_owned_ricochet(battle, _map_at(battle.units, owner_id), source_damage,
                                     damage_type, caused_by, damage_events)
 

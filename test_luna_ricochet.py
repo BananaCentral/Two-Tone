@@ -18,12 +18,15 @@ class RicochetTests(unittest.TestCase):
                 and e["mechanic_id"] == "luna.ricochet"]
         self.assertEqual(hits, [9, 9, 9])
 
-    def test_luna_does_not_trigger_her_own_ricochet(self):
+    def test_luna_triggers_existing_but_not_new_marks(self):
         b = Battle([luna_spec()], [enemy_spec("e", "Enemy", Stats(1000, 20, 0, 0, 20, 0))])
-        b._apply_ricochet_mark(b.units["luna"], b.units["e"], "test")
+        b._attack(b.units["luna"], ["e"], "true", 4, mechanic_id="test.first", distribution="full")
+        def hits():
+            return [e["amount"]["applied"] for e in b.events
+                    if e["mechanic_id"] == "luna.ricochet" and e["event_type"] == "health.damage"]
+        self.assertEqual(hits(), [])
         b._attack(b.units["luna"], ["e"], "true", 4, mechanic_id="test.self", distribution="full")
-        self.assertFalse(any(e["mechanic_id"] == "luna.ricochet"
-                             and e["event_type"] == "health.damage" for e in b.events))
+        self.assertEqual(hits(), [2])
 
 
 if __name__ == "__main__":

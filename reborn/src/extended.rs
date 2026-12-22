@@ -45,6 +45,54 @@ impl Character {
 }
 
 impl Battle<'_, '_> {
+    #[cfg(test)]
+    pub(super) fn extended_parity_status(&self, i: usize) -> [i64; 7] {
+        let s = &self.character_state[i].extra;
+        let shred: i64 = self.shreds.iter().filter(|s| s.target == i).count() as i64 * 25;
+        [
+            i64::from(s.veil),
+            i64::from(s.mode),
+            i64::from(s.hydration),
+            i64::from(s.field),
+            i64::from(s.prison),
+            shred,
+            i64::from(s.taunt),
+        ]
+    }
+
+    pub(super) fn extended_statuses(&self, i: usize, out: &mut super::trace::Statuses) {
+        let s = &self.character_state[i].extra;
+        for (name, value, duration) in [
+            ("aurora.veil", s.veil, 0),
+            ("angel.hydration", s.hydration, u32::from(s.hydration)),
+            ("aurora.field", s.field, u32::from(s.field)),
+            ("logan.siphon", s.empowered, u32::from(s.empowered)),
+            ("lily.magic_amp", s.magic_amp, u32::from(s.magic_amp)),
+            ("lily.magic_next", u8::from(s.magic_next), 0),
+            ("shade.prison", s.prison, u32::from(s.prison)),
+            ("aurora.glow", s.glow, u32::from(s.glow_turns)),
+            ("logan.taunt", s.taunt, u32::from(s.taunt)),
+            ("tsunade.boost.1", s.boost[0], u32::from(s.boost[0])),
+            ("tsunade.boost.2", s.boost[1], u32::from(s.boost[1])),
+        ] {
+            if value > 0 {
+                out.insert((i, name), (i64::from(value), duration));
+            }
+        }
+        for shred in &self.shreds {
+            if shred.target == i {
+                let name = if shred.magical {
+                    "status.magical_shred"
+                } else {
+                    "status.physical_shred"
+                };
+                let entry = out.entry((i, name)).or_insert((0, 0));
+                entry.0 += 25;
+                entry.1 = entry.1.max(u32::from(shred.remaining));
+            }
+        }
+    }
+
     pub(super) fn extended_init(&mut self) {
         for i in 0..self.prep.units.len() {
             match self.prep.characters[i] {
@@ -279,6 +327,13 @@ impl Battle<'_, '_> {
     }
 
     pub(super) fn extended_death(&mut self, target: usize) {
+        self.character_state[target].extra.field = 0;
+        for state in &mut self.character_state {
+            if state.extra.taunt_source == Some(target) {
+                state.extra.taunt = 0;
+                state.extra.taunt_source = None;
+            }
+        }
         let extra = self.character_state[target].extra;
         if extra.glow == 0 {
             return;
@@ -438,14 +493,14 @@ impl Battle<'_, '_> {
                 _ => {}
             }
         }
-        self.sp[side] = (self.sp[side] + 1).min(self.sp_cap[side]);
+        self.change_sp(side, 1, actor);
         self.energy(actor, 10);
     }
 
     pub(super) fn shade_eclipse(&mut self, actor: usize) {
         let side = self.prep.side(actor);
         if self.character_state[actor].extra.prison == 0 {
-            self.sp[side] -= 1;
+            self.change_sp(side, -1, actor);
         }
         if self.rune_state.is_some() {
             self.rune_skill_begin(actor);
@@ -454,7 +509,7 @@ impl Battle<'_, '_> {
         for i in self.prep.range(side) {
             if self.units[i].hp > 0 {
                 self.heal(i, amount);
-                self.energy(i, 5);
+                self.change_energy(i, 5, actor);
             }
         }
         self.energy(actor, 10);
@@ -468,7 +523,7 @@ impl Battle<'_, '_> {
             Character::Logan if use_skill && self.sp[side] > 0 => {
                 let cost = rounded(i64::from(self.prep.units[actor].hp) * 20, 100);
                 if self.units[actor].hp > cost {
-                    self.sp[side] -= 1;
+                    self.change_sp(side, -1, actor);
                     if self.rune_state.is_some() {
                         self.rune_skill_begin(actor);
                     }
@@ -499,7 +554,7 @@ impl Battle<'_, '_> {
             Character::Lily | Character::Tsunade | Character::Angel
                 if use_skill && self.sp[side] > 0 =>
             {
-                self.sp[side] -= 1;
+                self.change_sp(side, -1, actor);
                 if self.rune_state.is_some() {
                     self.rune_skill_begin(actor);
                 }
@@ -552,7 +607,7 @@ impl Battle<'_, '_> {
                 if extra.veil > 0 {
                     self.character_state[actor].extra.veil -= 1;
                 } else {
-                    self.sp[side] -= 1;
+                    self.change_sp(side, -1, actor);
                 }
                 for t in self.prep.range(1 - side) {
                     if self.units[t].hp > 0 {

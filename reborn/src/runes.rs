@@ -41,7 +41,7 @@ impl Loadout {
     fn get(self, set: RuneSet) -> u8 {
         self.strength[set as usize]
     }
-    fn value(self, set: RuneSet, full: u32) -> u32 {
+    pub(super) fn value(self, set: RuneSet, full: u32) -> u32 {
         (full * u32::from(self.get(set)) + 50) / 100
     }
 }
@@ -146,6 +146,35 @@ impl Default for RuneState {
 }
 
 impl Battle<'_, '_> {
+    pub(super) fn rune_statuses(&self, i: usize, out: &mut super::trace::Statuses) {
+        if let Some(state) = &self.rune_state {
+            let wearer = &state.wearers[i];
+            if wearer.amplify > 0 {
+                out.insert((i, "rune.amplify"), (i64::from(wearer.amplify), 0));
+            }
+            if wearer.dark_immunity_turn.is_some() {
+                out.insert((i, "rune.dark_matter.immunity"), (1, 1));
+            }
+            let names = [
+                "rune.amplify.cooldown",
+                "rune.recycle.cooldown",
+                "rune.aftermath.cooldown",
+                "rune.unity.cooldown",
+                "rune.dark_matter.cooldown",
+                "rune.eternal_sun.cooldown",
+                "rune.thorns.cooldown",
+                "rune.sharpness.cooldown",
+                "rune.armored_assault.cooldown",
+            ];
+            for (name, ready) in names.into_iter().zip(wearer.ready_at) {
+                if ready > self.units[i].turns + 1 {
+                    let remaining = ready - self.units[i].turns - 1;
+                    out.insert((i, name), (i64::from(remaining), remaining));
+                }
+            }
+        }
+    }
+
     fn rune_ready(&self, actor: usize, set: RuneSet) -> bool {
         self.prep.runes[actor].get(set) > 0
             && self

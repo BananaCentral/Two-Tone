@@ -45,7 +45,7 @@ def _run_rust_counts(requests):
             for index, job, seeds in requests]
 
 
-def _rust_cold_counts(pool, jobs, batch_size, metrics):
+def _rust_cold_counts(pool, jobs, batch_size, metrics, cache=None):
     """Deduplicate complete configurations and stream bounded batches."""
     from rune_shortlist_benchmark import _equipped_team
     variants, specs, representatives, aliases = {}, {}, {}, {}
@@ -78,27 +78,60 @@ def _rust_cold_counts(pool, jobs, batch_size, metrics):
                 yield batch
 
     counts = [0] * len(jobs)
-    def collect(result):
-        for index, wins, _ in result:
-            counts[index] += wins
+    executed = cached = 0
+    if cache is not None:
+        from reborn.parity.battle_cache import config_digest, seeds_digest
+        configs = {index: config_digest(*job) for group in groups.values() for index, job in group}
+        seed_hashes = {start: seeds_digest(common_seeds[start:start + batch_size])
+                       for start in range(0, len(common_seeds), batch_size)}
+        seed_keys = {common_seeds[start:start + batch_size]: digest
+                     for start, digest in seed_hashes.items()}
 
-    if pool is None:
-        for batch in batches():
-            collect(_run_rust_counts(batch))
-    else:
+    def collect(result, batch, store):
+        for (index, wins, _), (_, _, part) in zip(result, batch):
+            counts[index] += wins
+            if store is not None:
+                store.put(configs[index], seed_keys[part], wins)
+
+    def misses(batch, store):
+        nonlocal executed, cached
+        missing = []
+        for index, job, part in batch:
+            wins = store.get(configs[index], seed_keys[part]) if store is not None else None
+            if wins is None:
+                missing.append((index, job, part))
+                executed += len(part)
+            else:
+                counts[index] += wins
+                cached += len(part)
+        return missing
+
+    with (cache.open() if cache is not None else nullcontext(None)) as store:
         pending = deque()
         for batch in batches():
-            pending.append(pool.submit(_run_rust_counts, batch))
-            if len(pending) >= 32:
-                collect(pending.popleft().result())
+            batch = misses(batch, store)
+            if not batch:
+                continue
+            if pool is None:
+                collect(_run_rust_counts(batch), batch, store)
+            else:
+                pending.append((pool.submit(_run_rust_counts, batch), batch))
+                if len(pending) >= 32:
+                    future, submitted = pending.popleft()
+                    collect(future.result(), submitted, store)
         while pending:
-            collect(pending.popleft().result())
+            future, submitted = pending.popleft()
+            collect(future.result(), submitted, store)
+        if store is not None:
+            store.flush()
     for index, representative in aliases.items():
         counts[index] = counts[representative]
     if metrics is not None:
         requested = len(jobs) * len(common_seeds)
-        executed = len(representatives) * len(common_seeds)
-        metrics.update(requested=requested, executed=executed, shared_results=requested-executed)
+        metrics.update(requested=requested, executed=executed,
+                       shared_results=requested-executed-cached)
+        if cache is not None:
+            metrics["cached"] = cached
     return [(team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), counts[index],
              len(common_seeds))
             for index, (team, loadouts, override, label, _, _, _) in enumerate(jobs)]
@@ -134,11 +167,28 @@ def execute_phase(pool, jobs, cache, *, batch_size=64, engine="python", metrics=
     if engine not in ("python", "rust"):
         raise ValueError("Unknown battle engine")
     if engine == "rust" and cache is not None:
-        raise ValueError("Rust runs require a separate cache namespace; use a cold run")
+        from reborn.parity.battle_cache import RustBattleCache
+        if not isinstance(cache, RustBattleCache):
+            raise ValueError("Rust runs require a RustBattleCache")
     if not jobs:
         return []
-    if engine == "rust" and all(job[5] == jobs[0][5] for job in jobs):
-        return _rust_cold_counts(pool, jobs, batch_size, metrics)
+    if engine == "rust":
+        if all(job[5] == jobs[0][5] for job in jobs):
+            return _rust_cold_counts(pool, jobs, batch_size, metrics, cache)
+        groups = defaultdict(list)
+        for index, job in enumerate(jobs):
+            groups[tuple(job[5])].append((index, job))
+        results, totals = [None] * len(jobs), defaultdict(int)
+        for group in groups.values():
+            partial = {}
+            rows = _rust_cold_counts(pool, [job for _, job in group], batch_size, partial, cache)
+            for (index, _), row in zip(group, rows):
+                results[index] = row
+            for key, value in partial.items():
+                totals[key] += value
+        if metrics is not None:
+            metrics.update(totals)
+        return results
     requests = []
     groups = defaultdict(list)
     cache_keys = []

@@ -1,0 +1,1626 @@
+{
+  "scope": "Fixed mixed loadout; 9 formations. Different RNGs.",
+  "interval_method": "Approximate independent-proportion Wilson difference interval",
+  "rows": [
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "monkeys",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 8.7,
+      "python_mean_turns": 8.74
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "monkeys",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 7.48,
+      "python_mean_turns": 7.85
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "monkeys",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 8.12,
+      "python_mean_turns": 8.2
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "goblins",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 8.49,
+      "python_mean_turns": 8.63
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "goblins",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 7.4,
+      "python_mean_turns": 7.73
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "goblins",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 8.0,
+      "python_mean_turns": 8.1
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "slimes",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 7.82,
+      "python_mean_turns": 7.92
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "slimes",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 6.76,
+      "python_mean_turns": 7.01
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "slimes",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 7.3,
+      "python_mean_turns": 7.39
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "tiger_unicorn_monkey_goblin",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 260,
+      "python_wins": 273,
+      "rust_minus_python_pp": -4.33,
+      "approx_95pct_interval_pp": [
+        -9.44,
+        0.74
+      ],
+      "rust_mean_turns": 15.07,
+      "python_mean_turns": 15.28
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "tiger_unicorn_monkey_goblin",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 298,
+      "python_wins": 298,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.8,
+        1.8
+      ],
+      "rust_mean_turns": 10.45,
+      "python_mean_turns": 11.03
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "tiger_unicorn_monkey_goblin",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 287,
+      "python_wins": 293,
+      "rust_minus_python_pp": -2.0,
+      "approx_95pct_interval_pp": [
+        -5.17,
+        0.99
+      ],
+      "rust_mean_turns": 12.23,
+      "python_mean_turns": 12.38
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "tiger_unicorn_goblin_slime",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 272,
+      "python_wins": 275,
+      "rust_minus_python_pp": -1.0,
+      "approx_95pct_interval_pp": [
+        -5.64,
+        3.62
+      ],
+      "rust_mean_turns": 14.8,
+      "python_mean_turns": 15.24
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "tiger_unicorn_goblin_slime",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 297,
+      "python_wins": 298,
+      "rust_minus_python_pp": -0.33,
+      "approx_95pct_interval_pp": [
+        -2.29,
+        1.52
+      ],
+      "rust_mean_turns": 10.37,
+      "python_mean_turns": 10.88
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "tiger_unicorn_goblin_slime",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 291,
+      "python_wins": 294,
+      "rust_minus_python_pp": -1.0,
+      "approx_95pct_interval_pp": [
+        -3.82,
+        1.69
+      ],
+      "rust_mean_turns": 12.1,
+      "python_mean_turns": 12.24
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "tiger_unicorn_slime_monkey",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 263,
+      "python_wins": 271,
+      "rust_minus_python_pp": -2.67,
+      "approx_95pct_interval_pp": [
+        -7.75,
+        2.39
+      ],
+      "rust_mean_turns": 15.01,
+      "python_mean_turns": 15.28
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "tiger_unicorn_slime_monkey",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 297,
+      "python_wins": 299,
+      "rust_minus_python_pp": -0.67,
+      "approx_95pct_interval_pp": [
+        -2.58,
+        1.0
+      ],
+      "rust_mean_turns": 10.47,
+      "python_mean_turns": 10.99
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "tiger_unicorn_slime_monkey",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 288,
+      "python_wins": 297,
+      "rust_minus_python_pp": -3.0,
+      "approx_95pct_interval_pp": [
+        -5.94,
+        -0.45
+      ],
+      "rust_mean_turns": 12.12,
+      "python_mean_turns": 12.17
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "bear_tiger_monkey_goblin",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 104,
+      "python_wins": 97,
+      "rust_minus_python_pp": 2.33,
+      "approx_95pct_interval_pp": [
+        -5.2,
+        9.83
+      ],
+      "rust_mean_turns": 15.3,
+      "python_mean_turns": 15.66
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "bear_tiger_monkey_goblin",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 217,
+      "python_wins": 217,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -7.14,
+        7.14
+      ],
+      "rust_mean_turns": 12.21,
+      "python_mean_turns": 12.41
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "bear_tiger_monkey_goblin",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 178,
+      "python_wins": 178,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -7.81,
+        7.81
+      ],
+      "rust_mean_turns": 13.38,
+      "python_mean_turns": 13.85
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "bear_unicorn_goblin_slime",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 216,
+      "python_wins": 208,
+      "rust_minus_python_pp": 2.67,
+      "approx_95pct_interval_pp": [
+        -4.61,
+        9.9
+      ],
+      "rust_mean_turns": 17.28,
+      "python_mean_turns": 17.46
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "bear_unicorn_goblin_slime",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 271,
+      "python_wins": 272,
+      "rust_minus_python_pp": -0.33,
+      "approx_95pct_interval_pp": [
+        -5.11,
+        4.44
+      ],
+      "rust_mean_turns": 12.36,
+      "python_mean_turns": 12.49
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "bear_unicorn_goblin_slime",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 256,
+      "python_wins": 248,
+      "rust_minus_python_pp": 2.67,
+      "approx_95pct_interval_pp": [
+        -3.23,
+        8.55
+      ],
+      "rust_mean_turns": 13.8,
+      "python_mean_turns": 14.23
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "bear_tiger_slime_monkey",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 111,
+      "python_wins": 97,
+      "rust_minus_python_pp": 4.67,
+      "approx_95pct_interval_pp": [
+        -2.94,
+        12.2
+      ],
+      "rust_mean_turns": 15.34,
+      "python_mean_turns": 15.63
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "bear_tiger_slime_monkey",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 219,
+      "python_wins": 211,
+      "rust_minus_python_pp": 2.67,
+      "approx_95pct_interval_pp": [
+        -4.54,
+        9.83
+      ],
+      "rust_mean_turns": 12.16,
+      "python_mean_turns": 12.37
+    },
+    {
+      "team": [
+        "soul",
+        "dawn",
+        "dylan",
+        "luna"
+      ],
+      "encounter": "bear_tiger_slime_monkey",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 182,
+      "python_wins": 177,
+      "rust_minus_python_pp": 1.67,
+      "approx_95pct_interval_pp": [
+        -6.15,
+        9.45
+      ],
+      "rust_mean_turns": 13.37,
+      "python_mean_turns": 13.79
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "monkeys",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 15.29,
+      "python_mean_turns": 15.48
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "monkeys",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 12.49,
+      "python_mean_turns": 12.37
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "monkeys",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 13.13,
+      "python_mean_turns": 13.55
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "goblins",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 14.56,
+      "python_mean_turns": 14.63
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "goblins",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 11.93,
+      "python_mean_turns": 11.73
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "goblins",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 12.53,
+      "python_mean_turns": 12.81
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "slimes",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 12.52,
+      "python_mean_turns": 12.44
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "slimes",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 10.29,
+      "python_mean_turns": 10.23
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "slimes",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 10.86,
+      "python_mean_turns": 11.17
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "tiger_unicorn_monkey_goblin",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 290,
+      "python_wins": 289,
+      "rust_minus_python_pp": 0.33,
+      "approx_95pct_interval_pp": [
+        -2.8,
+        3.5
+      ],
+      "rust_mean_turns": 21.41,
+      "python_mean_turns": 21.62
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "tiger_unicorn_monkey_goblin",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 15.65,
+      "python_mean_turns": 15.2
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "tiger_unicorn_monkey_goblin",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 16.57,
+      "python_mean_turns": 16.81
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "tiger_unicorn_goblin_slime",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 287,
+      "python_wins": 289,
+      "rust_minus_python_pp": -0.67,
+      "approx_95pct_interval_pp": [
+        -4.02,
+        2.64
+      ],
+      "rust_mean_turns": 21.19,
+      "python_mean_turns": 21.35
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "tiger_unicorn_goblin_slime",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 15.64,
+      "python_mean_turns": 15.13
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "tiger_unicorn_goblin_slime",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 16.5,
+      "python_mean_turns": 16.61
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "tiger_unicorn_slime_monkey",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 290,
+      "python_wins": 288,
+      "rust_minus_python_pp": 0.67,
+      "approx_95pct_interval_pp": [
+        -2.52,
+        3.9
+      ],
+      "rust_mean_turns": 21.2,
+      "python_mean_turns": 21.68
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "tiger_unicorn_slime_monkey",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 15.69,
+      "python_mean_turns": 15.27
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "tiger_unicorn_slime_monkey",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 16.69,
+      "python_mean_turns": 16.72
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "bear_tiger_monkey_goblin",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 113,
+      "python_wins": 111,
+      "rust_minus_python_pp": 0.67,
+      "approx_95pct_interval_pp": [
+        -7.04,
+        8.36
+      ],
+      "rust_mean_turns": 25.93,
+      "python_mean_turns": 25.96
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "bear_tiger_monkey_goblin",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 248,
+      "python_wins": 246,
+      "rust_minus_python_pp": 0.67,
+      "approx_95pct_interval_pp": [
+        -5.45,
+        6.78
+      ],
+      "rust_mean_turns": 23.92,
+      "python_mean_turns": 23.44
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "bear_tiger_monkey_goblin",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 206,
+      "python_wins": 208,
+      "rust_minus_python_pp": -0.67,
+      "approx_95pct_interval_pp": [
+        -8.03,
+        6.71
+      ],
+      "rust_mean_turns": 24.46,
+      "python_mean_turns": 24.73
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "bear_unicorn_goblin_slime",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 243,
+      "python_wins": 229,
+      "rust_minus_python_pp": 4.67,
+      "approx_95pct_interval_pp": [
+        -1.9,
+        11.19
+      ],
+      "rust_mean_turns": 28.87,
+      "python_mean_turns": 28.53
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "bear_unicorn_goblin_slime",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 293,
+      "python_wins": 290,
+      "rust_minus_python_pp": 1.0,
+      "approx_95pct_interval_pp": [
+        -1.84,
+        3.95
+      ],
+      "rust_mean_turns": 24.07,
+      "python_mean_turns": 23.73
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "bear_unicorn_goblin_slime",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 281,
+      "python_wins": 279,
+      "rust_minus_python_pp": 0.67,
+      "approx_95pct_interval_pp": [
+        -3.44,
+        4.79
+      ],
+      "rust_mean_turns": 25.16,
+      "python_mean_turns": 25.0
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "bear_tiger_slime_monkey",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 109,
+      "python_wins": 109,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -7.66,
+        7.66
+      ],
+      "rust_mean_turns": 26.0,
+      "python_mean_turns": 25.75
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "bear_tiger_slime_monkey",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 248,
+      "python_wins": 248,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -6.08,
+        6.08
+      ],
+      "rust_mean_turns": 23.83,
+      "python_mean_turns": 23.4
+    },
+    {
+      "team": [
+        "logan",
+        "lily",
+        "tsunade",
+        "angel"
+      ],
+      "encounter": "bear_tiger_slime_monkey",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 209,
+      "python_wins": 199,
+      "rust_minus_python_pp": 3.33,
+      "approx_95pct_interval_pp": [
+        -4.12,
+        10.74
+      ],
+      "rust_mean_turns": 24.81,
+      "python_mean_turns": 24.58
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "monkeys",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 7.9,
+      "python_mean_turns": 7.89
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "monkeys",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 10.08,
+      "python_mean_turns": 10.34
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "monkeys",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 9.3,
+      "python_mean_turns": 9.3
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "goblins",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 7.74,
+      "python_mean_turns": 7.74
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "goblins",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 9.86,
+      "python_mean_turns": 10.03
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "goblins",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 9.14,
+      "python_mean_turns": 9.11
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "slimes",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 7.13,
+      "python_mean_turns": 7.18
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "slimes",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 8.13,
+      "python_mean_turns": 8.27
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "slimes",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 300,
+      "python_wins": 300,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -1.26,
+        1.26
+      ],
+      "rust_mean_turns": 7.84,
+      "python_mean_turns": 7.9
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "tiger_unicorn_monkey_goblin",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 263,
+      "python_wins": 270,
+      "rust_minus_python_pp": -2.33,
+      "approx_95pct_interval_pp": [
+        -7.44,
+        2.76
+      ],
+      "rust_mean_turns": 17.27,
+      "python_mean_turns": 17.91
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "tiger_unicorn_monkey_goblin",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 292,
+      "python_wins": 296,
+      "rust_minus_python_pp": -1.33,
+      "approx_95pct_interval_pp": [
+        -3.97,
+        1.09
+      ],
+      "rust_mean_turns": 14.2,
+      "python_mean_turns": 14.33
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "tiger_unicorn_monkey_goblin",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 281,
+      "python_wins": 281,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -4.03,
+        4.03
+      ],
+      "rust_mean_turns": 15.31,
+      "python_mean_turns": 15.51
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "tiger_unicorn_goblin_slime",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 268,
+      "python_wins": 270,
+      "rust_minus_python_pp": -0.67,
+      "approx_95pct_interval_pp": [
+        -5.61,
+        4.27
+      ],
+      "rust_mean_turns": 17.21,
+      "python_mean_turns": 17.72
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "tiger_unicorn_goblin_slime",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 295,
+      "python_wins": 295,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -2.37,
+        2.37
+      ],
+      "rust_mean_turns": 13.93,
+      "python_mean_turns": 14.28
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "tiger_unicorn_goblin_slime",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 288,
+      "python_wins": 284,
+      "rust_minus_python_pp": 1.33,
+      "approx_95pct_interval_pp": [
+        -2.17,
+        4.91
+      ],
+      "rust_mean_turns": 15.09,
+      "python_mean_turns": 15.39
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "tiger_unicorn_slime_monkey",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 270,
+      "python_wins": 275,
+      "rust_minus_python_pp": -1.67,
+      "approx_95pct_interval_pp": [
+        -6.38,
+        3.02
+      ],
+      "rust_mean_turns": 17.17,
+      "python_mean_turns": 17.78
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "tiger_unicorn_slime_monkey",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 294,
+      "python_wins": 294,
+      "rust_minus_python_pp": 0.0,
+      "approx_95pct_interval_pp": [
+        -2.54,
+        2.54
+      ],
+      "rust_mean_turns": 14.11,
+      "python_mean_turns": 14.21
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "tiger_unicorn_slime_monkey",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 290,
+      "python_wins": 286,
+      "rust_minus_python_pp": 1.33,
+      "approx_95pct_interval_pp": [
+        -1.94,
+        4.7
+      ],
+      "rust_mean_turns": 15.07,
+      "python_mean_turns": 15.49
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "bear_tiger_monkey_goblin",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 77,
+      "python_wins": 85,
+      "rust_minus_python_pp": -2.67,
+      "approx_95pct_interval_pp": [
+        -9.73,
+        4.43
+      ],
+      "rust_mean_turns": 17.6,
+      "python_mean_turns": 18.12
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "bear_tiger_monkey_goblin",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 134,
+      "python_wins": 135,
+      "rust_minus_python_pp": -0.33,
+      "approx_95pct_interval_pp": [
+        -8.24,
+        7.58
+      ],
+      "rust_mean_turns": 17.58,
+      "python_mean_turns": 18.11
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "bear_tiger_monkey_goblin",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 128,
+      "python_wins": 131,
+      "rust_minus_python_pp": -1.0,
+      "approx_95pct_interval_pp": [
+        -8.87,
+        6.89
+      ],
+      "rust_mean_turns": 17.32,
+      "python_mean_turns": 17.74
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "bear_unicorn_goblin_slime",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 176,
+      "python_wins": 187,
+      "rust_minus_python_pp": -3.67,
+      "approx_95pct_interval_pp": [
+        -11.41,
+        4.14
+      ],
+      "rust_mean_turns": 20.57,
+      "python_mean_turns": 20.85
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "bear_unicorn_goblin_slime",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 235,
+      "python_wins": 247,
+      "rust_minus_python_pp": -4.0,
+      "approx_95pct_interval_pp": [
+        -10.34,
+        2.37
+      ],
+      "rust_mean_turns": 18.68,
+      "python_mean_turns": 19.21
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "bear_unicorn_goblin_slime",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 221,
+      "python_wins": 224,
+      "rust_minus_python_pp": -1.0,
+      "approx_95pct_interval_pp": [
+        -7.98,
+        5.99
+      ],
+      "rust_mean_turns": 18.91,
+      "python_mean_turns": 19.23
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "bear_tiger_slime_monkey",
+      "profile": "basic_focused",
+      "seeds": 300,
+      "rust_wins": 78,
+      "python_wins": 86,
+      "rust_minus_python_pp": -2.67,
+      "approx_95pct_interval_pp": [
+        -9.76,
+        4.46
+      ],
+      "rust_mean_turns": 17.61,
+      "python_mean_turns": 18.14
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "bear_tiger_slime_monkey",
+      "profile": "skill_focused",
+      "seeds": 300,
+      "rust_wins": 139,
+      "python_wins": 140,
+      "rust_minus_python_pp": -0.33,
+      "approx_95pct_interval_pp": [
+        -8.26,
+        7.6
+      ],
+      "rust_mean_turns": 17.36,
+      "python_mean_turns": 17.94
+    },
+    {
+      "team": [
+        "aurora",
+        "shade",
+        "soul",
+        "luna"
+      ],
+      "encounter": "bear_tiger_slime_monkey",
+      "profile": "balanced",
+      "seeds": 300,
+      "rust_wins": 130,
+      "python_wins": 132,
+      "rust_minus_python_pp": -0.67,
+      "approx_95pct_interval_pp": [
+        -8.55,
+        7.23
+      ],
+      "rust_mean_turns": 17.28,
+      "python_mean_turns": 17.59
+    }
+  ]
+}

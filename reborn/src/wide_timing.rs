@@ -131,6 +131,11 @@ impl WideTimeline {
         clock.update_due();
         i
     }
+    pub(crate) fn progress_at_now(&self, i: usize) -> Rational {
+        let mut clock = self.clocks[i].clone();
+        clock.sync(&self.now);
+        clock.progress
+    }
     pub(crate) fn change_speed(&mut self, i: usize, speed: u32) {
         let clock = &mut self.clocks[i];
         clock.sync(&self.now);

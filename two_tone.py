@@ -3075,11 +3075,6 @@ class _BattleCore(_NativeBattleFields):
         for defender, hit_id, hp_lost, shield_absorbed in reflect_hits:
             self._on_attack_received(actor, defender, hit_id, hp_lost, shield_absorbed)
         self._siphon(actor, sum(value for _, value in source_damage_applied), action_id)
-        if actor.spec.character == "luna":
-            for target_id in affected:
-                target = self.units[target_id]
-                if target.alive and target.spec.side == "enemy":
-                    self._apply_ricochet_mark(actor, target, action_id)
         if next_magical:
             for source in next_magical:
                 if source in actor.next_magical_amplification_sources:
@@ -3092,6 +3087,11 @@ class _BattleCore(_NativeBattleFields):
         if ricochet_trigger:
             self._resolve_ricochet(actor, source_damage_applied, damage_type, action_id,
                                    source_damage_events)
+        if actor.spec.character == "luna":
+            for target_id in affected:
+                target = self.units[target_id]
+                if target.alive and target.spec.side == "enemy":
+                    self._apply_ricochet_mark(actor, target, action_id)
         if echo_percent is not None:
             self.apply_echo(echo_source_id or actor.spec.unit_id, source_damage_events, echo_percent)
         if trigger_follow_up and actor.spec.side == "ally" and actor.spec.character != "soul":
@@ -3159,8 +3159,7 @@ class _BattleCore(_NativeBattleFields):
             return _cy_state.resolve_ricochet_fast(self, actor, source_damage, damage_type, caused_by, damage_events)
         owners = {self.units[uid].ricochet_owner_id for uid, _ in source_damage
                   if self.units[uid].marks.get("ricochet", 0) > 0}
-        for owner_id in sorted(owner for owner in owners
-                               if owner is not None and owner != actor.spec.unit_id):
+        for owner_id in sorted(owner for owner in owners if owner is not None):
             self._resolve_owned_ricochet(self.units[owner_id], source_damage,
                                         damage_type, caused_by, damage_events)
 

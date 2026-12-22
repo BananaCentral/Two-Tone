@@ -254,7 +254,6 @@ impl Timeline {
         }
         Some(false)
     }
-    #[cfg(test)]
     pub(crate) fn progress_at_now(&self, i: usize) -> Option<Ratio> {
         let mut clock = self.clocks[i];
         clock.sync(self.now)?;

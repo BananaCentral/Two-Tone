@@ -149,15 +149,19 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
     workers = default_workers() if workers is None else workers
     if len(seeds) < 2 or len(set(seeds)) != len(seeds) or workers < 1 or batch_size < 1:
         raise ValueError("Provide at least two distinct seeds and a positive worker count")
-    if engine not in ("python", "rust") or (engine == "rust" and cache_path):
-        raise ValueError("Choose a supported engine and use a cold run for Rust")
+    if engine not in ("python", "rust"):
+        raise ValueError("Choose a supported engine")
     split = len(seeds) // 2
     selection_seeds, scoring_seeds = seeds[:split], seeds[split:]
     if not 1 <= stat_count <= 3:
         raise ValueError("Stat shortlist limit must be between 1 and 3")
     validate_allocation_rules()
-    cache = prepare_cache(cache_path) if cache_path else None
-    contexts = cached_formation_contexts(max_formations, cache)
+    context_cache = prepare_cache(cache_path) if cache_path and engine == "python" else None
+    cache = context_cache
+    if cache_path and engine == "rust":
+        from reborn.parity.battle_cache import RustBattleCache
+        cache = RustBattleCache.create(cache_path)
+    contexts = cached_formation_contexts(max_formations, context_cache)
     teams = sorted({team for group in contexts.values() for team in group})
     baseline = {team: recommend_team(team, include_mixed=not full_sets_only) for team in teams}
     shared_builds = {n: shared_ranked_sets(n, group, limit=5, include_mixed=not full_sets_only)
