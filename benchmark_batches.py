@@ -15,9 +15,12 @@ from runes import STAT_NAMES
 _OBSERVED_COSTS = {}
 
 
-def _run_group(requests):
+def _run_group(requests, engine="python"):
     """Run missing seeds for one loadout across encounters in a worker."""
-    from rune_shortlist_benchmark import _battle_values
+    if engine == "rust":
+        from reborn.parity.native_engine import battle_values as _battle_values
+    else:
+        from rune_shortlist_benchmark import _battle_values
 
     results, timings = [], defaultdict(lambda: [0.0, 0])
     for index, job, seeds in requests:
@@ -29,6 +32,10 @@ def _run_group(requests):
         timings[label, profile][1] += len(seeds)
         results.append((index, seeds, values))
     return results, dict(timings)
+
+
+def _run_rust_group(requests):
+    return _run_group(requests, "rust")
 
 
 def _scheduled_groups(groups, max_battles=64):
@@ -54,8 +61,12 @@ def _scheduled_groups(groups, max_battles=64):
     return sorted(batches, key=lambda batch: -estimate(batch))
 
 
-def execute_phase(pool, jobs, cache, *, batch_size=64):
+def execute_phase(pool, jobs, cache, *, batch_size=64, engine="python", metrics=None):
     """Preserve battle identities while batching IPC and SQLite operations."""
+    if engine not in ("python", "rust"):
+        raise ValueError("Unknown battle engine")
+    if engine == "rust" and cache is not None:
+        raise ValueError("Rust runs require a separate cache namespace; use a cold run")
     if not jobs:
         return []
     requests = []
@@ -129,9 +140,15 @@ def execute_phase(pool, jobs, cache, *, batch_size=64):
                     groups[group].append((index, job, tuple(unique)))
 
         values = [dict(found.get(key, {})) if key is not None else {} for key in cache_keys]
+        if metrics is not None:
+            metrics["requested"] = sum(len(seeds) for _, seeds in requests)
+            metrics["executed"] = sum(len(seeds) for group in groups.values()
+                                      for _, _, seeds in group)
+            metrics["shared_results"] = len(aliases)
         scheduled = _scheduled_groups(groups, max_battles=batch_size)
-        batches = (map(_run_group, scheduled) if pool is None or not scheduled
-                   else pool.map(_run_group, scheduled, chunksize=1))
+        run_group = _run_rust_group if engine == "rust" else _run_group
+        batches = (map(run_group, scheduled) if pool is None or not scheduled
+                   else pool.map(run_group, scheduled, chunksize=1))
         writes = []
         timings = defaultdict(lambda: [0.0, 0])
         for batch, measurements in batches:

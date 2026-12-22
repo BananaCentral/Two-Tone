@@ -120,7 +120,7 @@ fn main() {
     let roster_mode = args.iter().any(|a| a == "--roster");
     let enemy_formation = args.iter().position(|a| a == "--enemies").map(|i| {
         match args[i + 1].to_ascii_lowercase().as_str() {
-            "grunt" => vec![Enemy::Monkey, Enemy::Goblin, Enemy::Slime, Enemy::Monkey],
+            "grunt" => vec![Enemy::Monkey; 5],
             "elite" => vec![Enemy::Tiger, Enemy::Unicorn, Enemy::Monkey, Enemy::Slime],
             "boss" => vec![Enemy::Bear, Enemy::Tiger, Enemy::Goblin, Enemy::Slime],
             _ => {

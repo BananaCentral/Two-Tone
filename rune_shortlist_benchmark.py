@@ -144,11 +144,13 @@ def rune_rating_table(configurations):
 
 
 def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_count=3, max_formations=5,
-                  *, full_sets_only=False, batch_size=64):
+                  *, full_sets_only=False, batch_size=64, engine="python"):
     seeds = tuple(seeds)
     workers = default_workers() if workers is None else workers
     if len(seeds) < 2 or len(set(seeds)) != len(seeds) or workers < 1 or batch_size < 1:
         raise ValueError("Provide at least two distinct seeds and a positive worker count")
+    if engine not in ("python", "rust") or (engine == "rust" and cache_path):
+        raise ValueError("Choose a supported engine and use a cold run for Rust")
     split = len(seeds) // 2
     selection_seeds, scoring_seeds = seeds[:split], seeds[split:]
     if not 1 <= stat_count <= 3:
@@ -179,11 +181,16 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
         return [(key[0], variants[key][0], variants[key][1], label, profile, phase_seeds, cache)
                 for key in keys for label in PHASE1_LINEUPS for profile in TEST_PROFILES]
 
+    execution_metrics = []
+
     def run_phase(pool, jobs):
         from benchmark_batches import execute_phase
 
         totals = defaultdict(lambda: defaultdict(lambda: [0, 0]))
-        results = execute_phase(pool, jobs, cache, batch_size=batch_size)
+        measurements = {}
+        results = execute_phase(pool, jobs, cache, batch_size=batch_size, engine=engine,
+                                metrics=measurements)
+        execution_metrics.append(measurements)
         for team, loadouts, override, tier, wins, count in results:
             key = (team, tuple((n, loadouts[n]) for n in team), override)
             row = totals[key][tier]
@@ -266,7 +273,8 @@ def run_shortlist(seeds=FULL_TEST_SEEDS, workers=None, cache_path=None, stat_cou
             teams[team] = sorted(rows, key=lambda row: (
                 row["win_rate"] is None, -(row["win_rate"] or 0),
                 row["selection_rank"]))
-    return {"test_type": "character_performance" if full_sets_only else "unified_balance",
+    return {"engine": engine, "execution_metrics": dict(zip(("selection", "scoring"), execution_metrics)),
+            "test_type": "character_performance" if full_sets_only else "unified_balance",
             "seeds": seeds, "selection_seeds": selection_seeds, "scoring_seeds": scoring_seeds,
             "formations": contexts,
             "stat_shortlists": {n: stat_shortlist(n, stat_count) for n in contexts},

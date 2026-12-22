@@ -30,14 +30,14 @@ LOADOUTS = {
 }
 
 
-def compare(binary, count, loadout="mixed"):
+def compare(binary, count, loadout="mixed", all_formations=False):
     if count < 2:
         raise ValueError("At least two seeds are required")
-    # The first encounter has five enemies and is not supported by Rust yet.
-    encounters = ENCOUNTERS[1:]
+    encounters = tuple(PHASE1_LINEUPS) if all_formations else ENCOUNTERS[1:]
     if loadout not in LOADOUTS:
         raise ValueError("Unknown loadout")
-    output = subprocess.check_output([str(binary), str(count), loadout], text=True)
+    output = subprocess.check_output([str(binary), str(count), loadout,
+                                      "all" if all_formations else "limited"], text=True)
     rust = {}
     for line in output.splitlines():
         team, encounter, profile, seed, outcome, turns = line.split()
@@ -69,7 +69,7 @@ def compare(binary, count, loadout="mixed"):
                                                           round(100 * upper, 2)],
                              "rust_mean_turns": round(mean(t for _, t in results.values()), 2),
                              "python_mean_turns": round(mean(t for _, t in py), 2)})
-    return {"scope": f"Fixed {loadout} loadout; two four-enemy formations. Different RNGs.",
+    return {"scope": f"Fixed {loadout} loadout; {len(encounters)} formations. Different RNGs.",
             "interval_method": "Approximate independent-proportion Wilson difference interval",
             "rows": rows}
 
@@ -79,5 +79,6 @@ if __name__ == "__main__":
     parser.add_argument("--binary", type=Path, default=ROOT / "reborn/target/release/examples/rating_probe")
     parser.add_argument("--seeds", type=int, default=100)
     parser.add_argument("--loadout", choices=LOADOUTS, default="mixed")
+    parser.add_argument("--all-formations", action="store_true")
     args = parser.parse_args()
-    print(json.dumps(compare(args.binary.resolve(), args.seeds, args.loadout), indent=2))
+    print(json.dumps(compare(args.binary.resolve(), args.seeds, args.loadout, args.all_formations), indent=2))

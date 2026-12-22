@@ -31,7 +31,7 @@ pub(crate) struct WideTimeline {
     pub(crate) now: Rational,
 }
 impl WideTimeline {
-    pub(crate) fn advance_to_ready(&mut self, alive: &[bool; 8]) -> bool {
+    pub(crate) fn advance_to_ready(&mut self, alive: &[bool; super::MAX_UNITS]) -> bool {
         let due = self
             .clocks
             .iter()
@@ -49,13 +49,18 @@ impl WideTimeline {
             false
         }
     }
-    pub(crate) fn has_ready(&self, alive: &[bool; 8]) -> bool {
+    pub(crate) fn has_ready(&self, alive: &[bool; super::MAX_UNITS]) -> bool {
         self.clocks
             .iter()
             .enumerate()
             .any(|(i, c)| alive[i] && c.due.as_ref().is_some_and(|d| d <= &self.now))
     }
-    pub(crate) fn from_turns(speeds: &[u16], turns: &[u32; 8], n: u32, d: u16) -> Self {
+    pub(crate) fn from_turns(
+        speeds: &[u16],
+        turns: &[u32; super::MAX_UNITS],
+        n: u32,
+        d: u16,
+    ) -> Self {
         let now = Rational::new(n.into(), d.into());
         let clocks = speeds
             .iter()
@@ -73,12 +78,12 @@ impl WideTimeline {
             .collect();
         Self { clocks, now }
     }
-    pub(crate) fn take_next(&mut self, alive: &[bool; 8]) -> Option<usize> {
+    pub(crate) fn take_next(&mut self, alive: &[bool; super::MAX_UNITS]) -> Option<usize> {
         self.take_next_with_ties(alive, None)
     }
     pub(crate) fn take_next_with_ties(
         &mut self,
-        alive: &[bool; 8],
+        alive: &[bool; super::MAX_UNITS],
         rng: Option<&mut crate::Random>,
     ) -> Option<usize> {
         if let Some(rng) = rng {
@@ -90,7 +95,7 @@ impl WideTimeline {
                 .map(|(_, c)| c.due.as_ref().unwrap())
                 .min()?
                 .clone();
-            let mut ties = [0; 8];
+            let mut ties = [0; super::MAX_UNITS];
             let mut count = 0;
             for (i, clock) in self.clocks.iter().enumerate() {
                 if alive[i] && clock.due.as_ref() == Some(&due) {

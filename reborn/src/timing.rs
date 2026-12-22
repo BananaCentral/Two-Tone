@@ -215,12 +215,12 @@ impl Clock {
 }
 
 pub(crate) struct Timeline {
-    clocks: [Clock; 8],
+    clocks: [Clock; crate::MAX_UNITS],
     len: usize,
     pub(crate) now: Ratio,
 }
 impl Timeline {
-    pub(crate) fn advance_to_ready(&mut self, alive: &[bool; 8]) -> Option<bool> {
+    pub(crate) fn advance_to_ready(&mut self, alive: &[bool; crate::MAX_UNITS]) -> Option<bool> {
         let mut earliest: Option<Ratio> = None;
         for (i, clock) in self.clocks[..self.len].iter().enumerate() {
             if !alive[i] {
@@ -240,7 +240,7 @@ impl Timeline {
         }
         Some(true)
     }
-    pub(crate) fn has_ready(&self, alive: &[bool; 8]) -> Option<bool> {
+    pub(crate) fn has_ready(&self, alive: &[bool; crate::MAX_UNITS]) -> Option<bool> {
         for (i, clock) in self.clocks[..self.len].iter().enumerate() {
             if alive[i] {
                 if let Some(due) = clock.due {
@@ -259,14 +259,18 @@ impl Timeline {
         Some(clock.progress)
     }
     /// Convert the fixed-speed fast path at the instant of the last turn.
-    pub(crate) fn from_turns(speeds: &[u16], turns: &[u32; 8], now: Ratio) -> Option<Self> {
+    pub(crate) fn from_turns(
+        speeds: &[u16],
+        turns: &[u32; crate::MAX_UNITS],
+        now: Ratio,
+    ) -> Option<Self> {
         let empty = Clock {
             speed: 0,
             progress: Ratio::ZERO,
             at: now,
             due: None,
         };
-        let mut clocks = [empty; 8];
+        let mut clocks = [empty; crate::MAX_UNITS];
         for (i, &speed) in speeds.iter().enumerate() {
             let progress = now
                 .scale(i128::from(speed))?
@@ -286,16 +290,16 @@ impl Timeline {
         })
     }
     /// Returns None on arithmetic overflow, Some(None) when nobody can act.
-    pub(crate) fn take_next(&mut self, alive: &[bool; 8]) -> Option<Option<usize>> {
+    pub(crate) fn take_next(&mut self, alive: &[bool; crate::MAX_UNITS]) -> Option<Option<usize>> {
         self.take_next_with_ties(alive, None)
     }
     pub(crate) fn take_next_with_ties(
         &mut self,
-        alive: &[bool; 8],
+        alive: &[bool; crate::MAX_UNITS],
         mut rng: Option<&mut crate::Random>,
     ) -> Option<Option<usize>> {
         let mut best: Option<(usize, Ratio)> = None;
-        let mut ties = [0; 8];
+        let mut ties = [0; crate::MAX_UNITS];
         let mut count = 0;
         for (i, clock) in self.clocks[..self.len].iter().enumerate() {
             if !alive[i] {
@@ -401,10 +405,10 @@ mod tests {
     #[test]
     fn narrow_timeline_reports_arithmetic_overflow() {
         let now = Ratio::new(i128::MAX, 1).unwrap();
-        assert!(Timeline::from_turns(&[2], &[0; 8], now).is_none());
+        assert!(Timeline::from_turns(&[2], &[0; crate::MAX_UNITS], now).is_none());
     }
-    fn alive() -> [bool; 8] {
-        [true; 8]
+    fn alive() -> [bool; crate::MAX_UNITS] {
+        [true; crate::MAX_UNITS]
     }
     // The original synchronization path provides an independent scheduling
     // reference for the deadline-shift fast path.
@@ -414,7 +418,7 @@ mod tests {
         clock.progress = clock.progress.add(Ratio::new(i128::from(quarters), 400)?)?;
         clock.update_due()
     }
-    fn reference_turn(t: &mut Timeline, alive: &[bool; 8]) -> Option<Option<usize>> {
+    fn reference_turn(t: &mut Timeline, alive: &[bool; crate::MAX_UNITS]) -> Option<Option<usize>> {
         let mut best: Option<(usize, Ratio)> = None;
         for (i, clock) in t.clocks[..t.len].iter().enumerate() {
             if !alive[i] {
@@ -445,8 +449,10 @@ mod tests {
         let speeds = [5, 20, 25, 30, 35, 15, 10, 40];
         let mut random = 123456789u64;
         for _ in 0..200 {
-            let mut fast = Timeline::from_turns(&speeds, &[0; 8], Ratio::ZERO).unwrap();
-            let mut reference = Timeline::from_turns(&speeds, &[0; 8], Ratio::ZERO).unwrap();
+            let mut fast =
+                Timeline::from_turns(&speeds, &[0; crate::MAX_UNITS], Ratio::ZERO).unwrap();
+            let mut reference =
+                Timeline::from_turns(&speeds, &[0; crate::MAX_UNITS], Ratio::ZERO).unwrap();
             for _ in 0..35 {
                 random = random.wrapping_mul(6364136223846793005).wrapping_add(1);
                 let i = ((random >> 32) % 8) as usize;
@@ -478,7 +484,7 @@ mod tests {
     }
     #[test]
     fn speed_change_retains_progress() {
-        let mut t = Timeline::from_turns(&[20, 10], &[0; 8], Ratio::ZERO).unwrap();
+        let mut t = Timeline::from_turns(&[20, 10], &[0; crate::MAX_UNITS], Ratio::ZERO).unwrap();
         assert_eq!(t.take_next(&alive()), Some(Some(0))); // time 1/20
         t.change_speed(1, 20).unwrap(); // half a turn already accrued
         assert_eq!(t.take_next(&alive()), Some(Some(1)));
@@ -486,7 +492,7 @@ mod tests {
     }
     #[test]
     fn advance_delay_and_zero_speed() {
-        let mut t = Timeline::from_turns(&[20, 10], &[0; 8], Ratio::ZERO).unwrap();
+        let mut t = Timeline::from_turns(&[20, 10], &[0; crate::MAX_UNITS], Ratio::ZERO).unwrap();
         t.adjust(1, 400).unwrap(); // immediately ready
         assert_eq!(t.take_next(&alive()), Some(Some(1)));
         t.adjust(1, -400).unwrap(); // negative progress
@@ -500,7 +506,7 @@ mod tests {
     }
     #[test]
     fn multiple_advanced_turns_keep_the_remainder() {
-        let mut t = Timeline::from_turns(&[20, 10], &[0; 8], Ratio::ZERO).unwrap();
+        let mut t = Timeline::from_turns(&[20, 10], &[0; crate::MAX_UNITS], Ratio::ZERO).unwrap();
         t.adjust(1, 850).unwrap();
         assert_eq!(t.take_next(&alive()), Some(Some(1)));
         assert_eq!(t.now, Ratio::ZERO);

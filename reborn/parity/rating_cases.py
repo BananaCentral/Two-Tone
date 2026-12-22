@@ -64,11 +64,29 @@ def team_cases():
     return "\n".join(lines) + "\n"
 
 
+def formation_cases():
+    lines = ["# formation profile roll outcome turns"]
+    allies = [CHARACTER_FACTORIES[n]() for n in TEAMS[0]]
+    for label, lineup in PHASE1_LINEUPS.items():
+        for profile, weights in rating_runner.TEST_PROFILES.items():
+            for roll in (0, 24, 25, 39, 40, 49, 50, 74, 75, 89, 99, 399):
+                battle = enemy_controller.Phase1Battle(
+                    allies, enemy_controller.phase1_enemies(lineup), seed=0,
+                    compact_events=True, minimal_events=True)
+                battle.rng = battle.critical_rng = battle.mechanic_rng = FixedRoll(roll)
+                battle.action_rng = battle.target_rng = battle.tie_rng = FixedRoll(roll)
+                turns = rating_runner._run_battle_loop(battle, weights, 500, "highest_attack")
+                outcome = {"ally_victory": "win", "enemy_victory": "loss"}.get(battle.outcome, "limit")
+                lines.append(f"{label} {profile} {roll} {outcome} {turns}")
+    return "\n".join(lines) + "\n"
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    for filename, content in (("rating_cases.txt", cases()), ("rating_team_cases.txt", team_cases())):
+    for filename, content in (("rating_cases.txt", cases()), ("rating_team_cases.txt", team_cases()),
+                              ("rating_formation_cases.txt", formation_cases())):
         path = Path(__file__).with_name(filename)
         if args.check:
             if path.read_text() != content:

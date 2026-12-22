@@ -7,6 +7,7 @@ use std::thread;
 mod characters;
 mod enemies;
 mod extended;
+mod ffi;
 mod rating_policy;
 mod runes;
 mod timing;
@@ -19,8 +20,9 @@ pub use runes::{Rune, RuneSet, RuneStat};
 use timing::{Ratio, Timeline};
 use wide_timing::WideTimeline;
 
-pub const MAX_UNITS: usize = 8;
-pub const MAX_TEAM: usize = 4;
+pub const MAX_ALLIES: usize = 4;
+pub const MAX_TEAM: usize = 5;
+pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
 pub const RULES_VERSION: u32 = 8;
 pub const RNG_VERSION: u32 = 1;
 
@@ -110,10 +112,10 @@ impl Prepared {
     ) -> Result<Self, &'static str> {
         if allies.is_empty()
             || enemies.is_empty()
-            || allies.len() > MAX_TEAM
+            || allies.len() > MAX_ALLIES
             || enemies.len() > MAX_TEAM
         {
-            return Err("each team must contain 1 to 4 units");
+            return Err("allies must contain 1 to 4 units and enemies 1 to 5");
         }
         if turn_limit == 0 {
             return Err("turn limit must be positive");

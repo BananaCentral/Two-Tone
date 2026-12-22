@@ -46,11 +46,25 @@ fn main() {
             Character::Luna,
         ],
     ];
-    let encounters = [
-        [Enemy::Tiger, Enemy::Unicorn, Enemy::Goblin, Enemy::Slime],
-        [Enemy::Bear, Enemy::Unicorn, Enemy::Goblin, Enemy::Slime],
-    ];
-    let equipment: Vec<Vec<Rune>> = (0..4)
+    let encounters = if std::env::args().nth(3).as_deref() == Some("all") {
+        vec![
+            vec![Enemy::Monkey; 5],
+            vec![Enemy::Goblin; 5],
+            vec![Enemy::Slime; 5],
+            vec![Enemy::Tiger, Enemy::Unicorn, Enemy::Monkey, Enemy::Goblin],
+            vec![Enemy::Tiger, Enemy::Unicorn, Enemy::Goblin, Enemy::Slime],
+            vec![Enemy::Tiger, Enemy::Unicorn, Enemy::Slime, Enemy::Monkey],
+            vec![Enemy::Bear, Enemy::Tiger, Enemy::Monkey, Enemy::Goblin],
+            vec![Enemy::Bear, Enemy::Unicorn, Enemy::Goblin, Enemy::Slime],
+            vec![Enemy::Bear, Enemy::Tiger, Enemy::Slime, Enemy::Monkey],
+        ]
+    } else {
+        vec![
+            vec![Enemy::Tiger, Enemy::Unicorn, Enemy::Goblin, Enemy::Slime],
+            vec![Enemy::Bear, Enemy::Unicorn, Enemy::Goblin, Enemy::Slime],
+        ]
+    };
+    let ally_equipment: Vec<Vec<Rune>> = (0..4)
         .map(|_| {
             sets.map(|set| Rune {
                 set,
@@ -58,7 +72,6 @@ fn main() {
             })
             .to_vec()
         })
-        .chain((0..4).map(|_| Vec::new()))
         .collect();
     for (team_index, team) in teams.iter().enumerate() {
         let specs = team.map(|c| c.spec().unwrap());
@@ -68,18 +81,13 @@ fn main() {
                 ("skill_focused", RatingProfile::SkillFocused),
                 ("balanced", RatingProfile::Balanced),
             ] {
+                let mut characters = team.to_vec();
+                characters.extend(vec![Character::Generic; enemies.len()]);
+                let mut equipment = ally_equipment.clone();
+                equipment.extend(vec![Vec::new(); enemies.len()]);
                 let prep = Prepared::against_enemies(&specs, enemies, 10_000)
                     .unwrap()
-                    .with_characters(&[
-                        team[0],
-                        team[1],
-                        team[2],
-                        team[3],
-                        Character::Generic,
-                        Character::Generic,
-                        Character::Generic,
-                        Character::Generic,
-                    ])
+                    .with_characters(&characters)
                     .unwrap()
                     .with_runes(&equipment)
                     .unwrap()

@@ -1,0 +1,79 @@
+{
+  "rust_seconds": 13.422,
+  "python_seconds": 77.85,
+  "speedup": 5.8,
+  "mean_absolute_character_difference_pp": 1.82,
+  "characters": {
+    "dawn": {
+      "rust_win_rate": 87.53,
+      "python_win_rate": 86.91,
+      "difference_pp": 0.62,
+      "matching_selected_builds": 2,
+      "team_contexts": 6
+    },
+    "logan": {
+      "rust_win_rate": 86.07,
+      "python_win_rate": 89.78,
+      "difference_pp": -3.71,
+      "matching_selected_builds": 0,
+      "team_contexts": 5
+    },
+    "tsunade": {
+      "rust_win_rate": 84.89,
+      "python_win_rate": 84.59,
+      "difference_pp": 0.3,
+      "matching_selected_builds": 0,
+      "team_contexts": 5
+    },
+    "angel": {
+      "rust_win_rate": 83.7,
+      "python_win_rate": 84.3,
+      "difference_pp": -0.6,
+      "matching_selected_builds": 1,
+      "team_contexts": 5
+    },
+    "luna": {
+      "rust_win_rate": 83.58,
+      "python_win_rate": 82.47,
+      "difference_pp": 1.11,
+      "matching_selected_builds": 0,
+      "team_contexts": 6
+    },
+    "soul": {
+      "rust_win_rate": 82.81,
+      "python_win_rate": 86.81,
+      "difference_pp": -4.0,
+      "matching_selected_builds": 1,
+      "team_contexts": 5
+    },
+    "dylan": {
+      "rust_win_rate": 82.07,
+      "python_win_rate": 85.19,
+      "difference_pp": -3.12,
+      "matching_selected_builds": 1,
+      "team_contexts": 5
+    },
+    "shade": {
+      "rust_win_rate": 81.78,
+      "python_win_rate": 81.93,
+      "difference_pp": -0.15,
+      "matching_selected_builds": 1,
+      "team_contexts": 5
+    },
+    "aurora": {
+      "rust_win_rate": 80.15,
+      "python_win_rate": 84.15,
+      "difference_pp": -4.0,
+      "matching_selected_builds": 1,
+      "team_contexts": 5
+    },
+    "lily": {
+      "rust_win_rate": 80.0,
+      "python_win_rate": 80.59,
+      "difference_pp": -0.59,
+      "matching_selected_builds": 1,
+      "team_contexts": 5
+    }
+  },
+  "note": "Independent RNG implementations and five scoring seeds can change selections. This comparison does not establish statistical equivalence."
+}

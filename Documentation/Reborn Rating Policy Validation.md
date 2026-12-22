@@ -112,16 +112,53 @@ python3 reborn/parity/compare_rating.py --seeds 500 --loadout mixed
 python3 reborn/parity/compare_solo_rating.py --seeds 500
 ```
 
-## Remaining integration
+## Full formation and shortlist integration
 
-1. Investigate the remaining distribution gaps with targeted combat and policy
-   comparisons.
-2. Support the five-enemy grunt lineups in the Rust scheduler and hit storage.
-   The current engine supports up to four enemies.
-3. Run distribution comparisons using the actual Rust engine and legacy engine
-   on matched loadouts, profiles and encounters. Compare win rates and turn
-   counts with uncertainty intervals over independent seeds.
-4. Connect the rating runner to the existing team, Rune and stat shortlist
-   selection rules. Use 10 seeds split into selection and scoring, all nine
-   encounters and three profiles, with independent scoring for each selected
-   allocation. Validate coverage and complete outcomes before publishing.
+The scheduler and hit storage now support four allies and five enemies.
+The new formation fixture checks 324 fixed-roll cases across all nine
+formations and three profiles. A 100-seed distribution probe covers 81 cells
+across three teams. Its mean Rust-minus-Python difference was −0.11 percentage
+points. Per-cell results are in `reborn/parity/rating_all_formations_100.json`.
+This sample does not establish equivalence.
+
+The Rust combat adapter runs under the existing Python team, Rune and stat
+selection rules. The full cold run uses all nine formations and all three
+profiles, with five selection seeds and five independent scoring seeds.
+The shared team pool contains 13 teams and 52 character appearances.
+Two characters appear six times to complete the pool.
+
+## Cold benchmark
+
+One run per engine used eight workers on this workspace. The Python reference
+used its pure Python combat engine. Times include selection and report preparation.
+
+| Engine | Seconds | Executed battles |
+|---|---:|---:|
+| Rust | 13.422 | 274,860 |
+| Python | 77.850 | 274,995 |
+
+Rust was 5.80 times faster in this run. Both requested 280,800 candidate
+battles. Identical configurations share results within a run. Different
+selected allocations account for the small difference in executed counts.
+The Rust one-worker run produced identical ratings and candidate results to
+the eight-worker run.
+
+The mean absolute character rating difference was 1.82 percentage points,
+with a maximum of 4.00 points. Selected builds often differed. Five scoring
+seeds and different random generators limit the precision of this comparison.
+These ratings remain provisional for cross-engine balance decisions.
+
+Reports are in `Reports/reborn-phase1-cold.json.gz`,
+`Reports/python-phase1-cold.json.gz` and `Reports/reborn-phase1-comparison.json`.
+
+```sh
+cargo build --release --offline --manifest-path reborn/Cargo.toml --lib --examples
+python3 -m unittest reborn.parity.test_native_engine
+python3 reborn/parity/compare_rating.py --seeds 100 --all-formations
+python3 reborn/run_rating.py --workers 8
+python3 reborn/run_rating.py --engine python --workers 8
+python3 reborn/compare_reports.py Reports/reborn-phase1-cold.json.gz Reports/python-phase1-cold.json.gz
+```
+
+The Rust adapter currently requires a cold run. Persistent caching needs a
+separate engine-specific cache namespace before it can be enabled safely.
