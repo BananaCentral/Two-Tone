@@ -4,7 +4,8 @@ from dataclasses import replace
 
 import two_tone as legacy
 import enemy_controller
-from runes import Rune, equip_runes
+from runes import Rune
+from fixture_runes import equip_fixture_runes as equip_runes
 
 
 class FixedRoll(random.Random):

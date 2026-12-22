@@ -87,9 +87,9 @@ pub unsafe extern "C" fn reborn_prepare(
         ]
         .get(profile as usize)?;
         let mut equipment_by_unit = Vec::new();
-        for chunk in slice::from_raw_parts(equipment, allies * 20).chunks_exact(20) {
+        for chunk in slice::from_raw_parts(equipment, allies * 20).as_chunks::<20>().0 {
             let mut runes = Vec::new();
-            for r in chunk.chunks_exact(5) {
+            for r in chunk.as_chunks::<5>().0 {
                 runes.push(Rune {
                     set: *RUNES.get(r[0] as usize)?,
                     stats: [

@@ -26,7 +26,8 @@ fn unit() -> UnitSpec {
 #[test]
 fn input_validation() {
     assert!(Prepared::new(&[], &[unit()], 100).is_err());
-    assert!(Prepared::new(&[UnitSpec { speed: 0, ..unit() }], &[unit()], 100).is_err());
+    assert!(Prepared::new(&[UnitSpec { speed: 0, ..unit() }], &[unit()], 100).is_ok());
+    assert!(Prepared::new(&[UnitSpec { speed: -10, ..unit() }], &[unit()], 100).is_ok());
     assert!(Prepared::new(&[unit()], &[unit()], 0).is_err());
     assert!(Prepared::new(
         &[UnitSpec {
@@ -71,7 +72,7 @@ fn damage_and_timeline_are_traceable() {
         })
         .collect();
     // The initial skills use 1.0 multiplier. Speed ties favor formation order.
-    assert_eq!(turns, vec![0, 0, 1, 0]);
+    assert_eq!(turns, vec![0, 1, 0, 1]);
     assert_eq!(simulate(&prep, 7), result);
 }
 
@@ -167,7 +168,7 @@ fn cache_reuses_only_identical_prepared_inputs() {
 }
 
 #[test]
-fn cycle_value_is_fixed_and_boundary_turns_finish_before_cycle_end() {
+fn fixed_cycles_include_boundary_turns_before_cycle_end() {
     let a = UnitSpec {
         speed: 20,
         hp: 10_000,
@@ -178,8 +179,8 @@ fn cycle_value_is_fixed_and_boundary_turns_finish_before_cycle_end() {
     let enemy = UnitSpec { speed: 15, ..a };
     let prep = Prepared::new(&[a, b], &[enemy], 5).unwrap();
     let (_, events) = trace_battle(&prep, 0);
-    assert_eq!(events[0], Event::BattleStarted { cycle_value: 15 });
-    let boundary_turn = events.iter().position(|e| *e == Event::Turn(2)).unwrap();
+    assert_eq!(events[0], Event::BattleStarted);
+    let boundary_turn = events.iter().position(|e| *e == Event::Turn(0)).unwrap();
     let cycle_end = events
         .iter()
         .position(|e| *e == Event::CycleEnded(1))

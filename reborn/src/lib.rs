@@ -1906,8 +1906,8 @@ mod tests {
                         .collect();
                     assert_eq!(actual_statuses.len(), expected_statuses.len());
                     for (i, (actual, expected)) in actual_statuses
-                        .chunks_exact(13)
-                        .zip(expected_statuses.chunks_exact(13))
+                        .as_chunks::<13>().0.iter()
+                        .zip(expected_statuses.as_chunks::<13>().0.iter())
                         .enumerate()
                     {
                         assert_eq!(

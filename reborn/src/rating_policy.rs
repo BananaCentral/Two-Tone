@@ -245,12 +245,13 @@ mod tests {
             };
             let mut characters = team.to_vec();
             characters.extend(vec![Character::Generic; enemies.len()]);
-            let prep = Prepared::against_enemies(&team.map(|c| c.spec().unwrap()), enemies, 500)
+            let mut prep = Prepared::against_enemies(&team.map(|c| c.spec().unwrap()), enemies, 500)
                 .unwrap()
                 .with_characters(&characters)
                 .unwrap()
                 .with_rating_profile(profile)
                 .unwrap();
+            prep.legacy_timing = true;
             let _guard = crate::tests::FixedRollGuard::new(f[2].parse().unwrap());
             let result = crate::simulate(&prep, 0);
             let outcome = match result.outcome {
@@ -330,7 +331,7 @@ mod tests {
                 "balanced" => RatingProfile::Balanced,
                 _ => panic!("unknown profile"),
             };
-            let prep = Prepared::against_enemies(&team.map(|c| c.spec().unwrap()), &enemy, 500)
+            let mut prep = Prepared::against_enemies(&team.map(|c| c.spec().unwrap()), &enemy, 500)
                 .unwrap()
                 .with_characters(&[
                     team[0],
@@ -347,6 +348,7 @@ mod tests {
                 .unwrap()
                 .with_rating_profile(profile)
                 .unwrap();
+            prep.legacy_timing = true;
             let _guard = crate::tests::FixedRollGuard::new(f[3].parse().unwrap());
             let result = crate::simulate(&prep, 0);
             let outcome = match result.outcome {
@@ -396,12 +398,13 @@ mod tests {
                 "balanced" => RatingProfile::Balanced,
                 _ => panic!("unknown profile"),
             };
-            let prep = Prepared::against_enemies(&[character.spec().unwrap()], &[enemy], 500)
+            let mut prep = Prepared::against_enemies(&[character.spec().unwrap()], &[enemy], 500)
                 .unwrap()
                 .with_characters(&[character, Character::Generic])
                 .unwrap()
                 .with_rating_profile(profile)
                 .unwrap();
+            prep.legacy_timing = true;
             let _guard = crate::tests::FixedRollGuard::new(fields[3].parse().unwrap());
             let result = crate::simulate(&prep, 0);
             let outcome = match result.outcome {

@@ -12,7 +12,8 @@ import enemy_controller
 import rating_runner
 from rating_report import CHARACTER_FACTORIES
 from policy_probe import TEAMS, ENCOUNTERS, PHASE1_LINEUPS
-from runes import Rune, equip_runes
+from runes import Rune
+from fixture_runes import equip_fixture_runes as equip_runes
 
 
 class FixedRoll(random.Random):

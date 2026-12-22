@@ -14,6 +14,23 @@ The prototype supports turn ordering with Speed changes, Action Advance and Dela
 
 The runner executes independent seeds on scoped threads and returns results in seed order. The bounded in-memory result cache compares complete prepared inputs and seeds. Changed inputs invalidate matching entries automatically. When full, the cache clears on a request with missing results. The cache is process-local. Bump the rules or RNG version when their behavior changes. Persistent cache identities will also need an engine version.
 
+## Toolchain setup
+
+Install Rust and Cargo using [rustup](https://rustup.rs/). The current
+implementation uses Rust 1.88 or newer. Ensure `cargo --version` and
+`rustc --version` both succeed in the shell running the checks. Rustup
+normally adds `~/.cargo/bin` to PATH on Unix. Restart the shell or source
+`~/.cargo/env` if necessary. On Windows, reopen the terminal after setup.
+
+The repository vendors its Rust dependencies. Run checks from the repository
+root so Cargo reads `.cargo/config.toml` and can build offline. A missing
+toolchain is a workspace setup issue. `reborn/check_change.py` checks for it
+before starting the test suite.
+
+The parity fixtures use the historical Python timing model. Rust tests select
+that model explicitly for those comparisons. Speed Efficiency has separate
+boundary, modifier, trace and scheduler tests.
+
 ## Run
 
 From the repository root

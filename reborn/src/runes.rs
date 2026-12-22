@@ -184,8 +184,8 @@ impl Battle<'_, '_> {
             if wearer.amplify > 0 {
                 out.insert((i, "rune.amplify"), (i64::from(wearer.amplify), 0));
             }
-            if wearer.dark_immunity_turn.is_some() {
-                let elapsed = self.units[i].turns.saturating_sub(wearer.dark_immunity_turn.unwrap());
+            if let Some(immunity_turn) = wearer.dark_immunity_turn {
+                let elapsed = self.units[i].turns.saturating_sub(immunity_turn);
                 let remaining = 2u32.saturating_sub(elapsed);
                 out.insert((i, "rune.dark_matter.immunity"), (i64::from(remaining), remaining));
             }

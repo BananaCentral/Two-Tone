@@ -2,6 +2,7 @@
 import argparse
 from pathlib import Path
 import subprocess
+import shutil
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,8 +40,20 @@ def main():
     if baseline and not baseline.is_file():
         parser.error("--baseline-library must be an existing file")
 
+    missing = [name for name in ("cargo", "rustc") if shutil.which(name) is None]
+    if missing:
+        parser.error(
+            f"Missing {', '.join(missing)}. Install Rust with rustup, then add "
+            "the Cargo bin directory to PATH and run rustup default stable."
+        )
+    for executable in ("cargo", "rustc"):
+        probe = subprocess.run([executable, "--version"], capture_output=True, text=True)
+        if probe.returncode:
+            parser.error(f"{executable} is unavailable: {probe.stderr.strip()}")
+
     run("cargo", "test", "--release", "--offline", "--manifest-path", MANIFEST)
     run(sys.executable, "reborn/parity/generate_cases.py", "--check")
+    run(sys.executable, "reborn/parity/rating_cases.py", "--check")
 
     if args.full or baseline:
         run("cargo", "build", "--release", "--offline", "--manifest-path", MANIFEST, "--lib")

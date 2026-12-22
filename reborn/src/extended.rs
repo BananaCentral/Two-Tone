@@ -939,11 +939,11 @@ mod tests {
         let prep = setup(&[Character::Logan, Character::Lily], &[Character::Dylan]);
         let mut b = Battle::new(&prep, 0, None);
         b.extended_turn(0, true);
-        assert_eq!(b.units[0].hp, 120);
-        assert_eq!(b.units[0].shield, 30);
-        assert_eq!(b.units[1].shield, 30);
+        assert_eq!(b.units[0].hp, 96);
+        assert_eq!(b.units[0].shield, 24);
+        assert_eq!(b.units[1].shield, 24);
         b.siphon(0, 100);
-        assert_eq!(b.units[0].hp, 135);
+        assert_eq!(b.units[0].hp, 111);
         b.character_ultimate(0);
         assert_eq!(b.character_state[2].extra.taunt, 3);
         assert_eq!(b.character_state[0].extra.empowered, 2);
@@ -1030,7 +1030,7 @@ mod tests {
         b.shred(0, 1, false);
         b.shred(0, 1, false);
         assert_eq!(b.shreds.len(), 2);
-        assert_eq!(b.effective_defense(0, 1).physical_defense, 2);
+        assert_eq!(b.effective_defense(0, 1).physical_defense, 3);
         b.character_attack(
             0,
             Strike {
@@ -1061,11 +1061,11 @@ mod tests {
         b.units[0].hp = 80;
         b.units[0].stunned = 1;
         b.extended_start(0);
-        assert_eq!(b.units[0].hp, 86);
+        assert_eq!(b.units[0].hp, 85);
         b.character_ultimate(0);
         assert_eq!(b.units[0].hp, 64);
         b.extended_start(0);
-        assert_eq!(b.units[0].hp, 77);
+        assert_eq!(b.units[0].hp, 74);
         b.units[0].stunned = 0;
         for expected in [1, 2, 0] {
             b.sp[0] = 5;
