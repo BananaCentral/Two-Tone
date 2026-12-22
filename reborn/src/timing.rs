@@ -1,5 +1,5 @@
 //! Exact, lazy action clocks. Time is measured in units where Speed 1
-//! accumulates one turn per unit of time. Cycle boundaries are k / Cycle Value.
+//! accumulates one turn per unit of time. One cycle is 40 rate-time units.
 use std::cmp::Ordering;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -179,8 +179,8 @@ impl Ratio {
                 .cmp(&other.n.checked_mul(self.d / g)?),
         )
     }
-    pub(crate) fn cycle(self, cycle_value: u32) -> Option<u64> {
-        let x = self.scale(i128::from(cycle_value))?;
+    pub(crate) fn cycle(self, rate_units_per_cycle: u32) -> Option<u64> {
+        let x = self.scale(i128::from(rate_units_per_cycle))?;
         if x.n < 0 {
             return None;
         }
@@ -261,7 +261,7 @@ impl Timeline {
     }
     /// Convert the fixed-speed fast path at the instant of the last turn.
     pub(crate) fn from_turns(
-        speeds: &[u16],
+        speeds: &[u32],
         turns: &[u32; crate::MAX_UNITS],
         now: Ratio,
     ) -> Option<Self> {
@@ -277,7 +277,7 @@ impl Timeline {
                 .scale(i128::from(speed))?
                 .sub(Ratio::new(i128::from(turns[i]), 1)?)?;
             clocks[i] = Clock {
-                speed: u32::from(speed),
+                speed,
                 progress,
                 at: now,
                 due: None,

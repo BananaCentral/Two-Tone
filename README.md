@@ -221,3 +221,10 @@ cargo run --release --manifest-path reborn/Cargo.toml --offline --bin reborn-ben
 ### Reborn development checks
 
 For new mechanics and features, follow the [Feature Optimization Standard](Documentation/Reborn%20Feature%20Optimization%20Standard.md). Run `python3 reborn/check_change.py` for release tests and reference fixture validation.
+
+### Reborn Speed Efficiency
+
+Reborn uses fixed-duration cycles and independent Speed Efficiency for each
+unit. See the [Speed Efficiency Standard](Documentation/Speed%20Efficiency%20Standard.md)
+for the formula, Rune values, modifiers and timing rules. The Python legacy
+engine retains its historical timing.

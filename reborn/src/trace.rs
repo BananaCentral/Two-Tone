@@ -33,7 +33,6 @@ pub struct DetailedEvent {
     pub turn_id: u64,
     pub cycle_number: u64,
     pub cycle_id: u64,
-    pub cycle_value: u32,
     pub effect_instance_id: Option<u64>,
     pub rotation_value: Option<ExactRatio>,
     pub action_progress: Option<ExactRatio>,
@@ -248,19 +247,11 @@ impl Battle<'_, '_> {
     }
 
     pub(super) fn emit_turn_timing(&mut self, actor: usize) {
-        let modifier: i64 = self
-            .speed_effects
-            .iter()
-            .filter(|e| e.target == actor)
-            .map(|e| i64::from(e.percent_quarters))
-            .sum();
-        let (base, bonus) = if self.prep.enemies[actor] == Some(super::Enemy::Tiger) {
-            (40, 200)
-        } else {
-            (i64::from(self.prep.units[actor].speed), 0)
-        };
-        let speed = ((base * (400 + bonus + modifier).max(0) + 200) / 400) as u32;
-        let ratio = super::Ratio::new(i128::from(speed), i128::from(self.cycle_value)).unwrap();
+        let speed = self.current_speed(actor);
+        let ratio = super::Ratio::new(
+            i128::from(super::speed_rate(speed)),
+            i128::from(super::RATE_UNITS_PER_CYCLE),
+        ).unwrap();
         let progress = if let Some(timeline) = self.wide_timeline.as_ref() {
             let p = timeline.progress_at_now(actor);
             (p.numer().to_string(), p.denom().to_string())
@@ -337,7 +328,7 @@ pub fn detailed_trace(
     let mut duration_values = BTreeMap::<u64, u32>::new();
     let mut last_damage = BTreeMap::<usize, u64>::new();
     let mut last_status_tick = BTreeMap::<(usize, &'static str), u64>::new();
-    let (mut turn, mut cycle, mut cycle_value) = (0, 1, 0);
+    let (mut turn, mut cycle) = (0, 1);
     for event in events {
         if let Event::ActionFinished = event {
             if let Some(id) = stack.pop() {
@@ -374,14 +365,13 @@ pub fn detailed_trace(
             continue;
         }
         let mut row = DetailedEvent {
-            schema_version: 1,
+            schema_version: 2,
             battle_id: battle_id.to_owned(),
             event_id: out.len() as u64 + 1,
             sequence: out.len() as u64 + 1,
             turn_id: turn,
             cycle_number: cycle,
             cycle_id: cycle,
-            cycle_value,
             effect_instance_id: None,
             rotation_value: None,
             action_progress: None,
@@ -405,9 +395,7 @@ pub fn detailed_trace(
         };
         let mut begin = false;
         match event {
-            Event::BattleStarted { cycle_value: value } => {
-                cycle_value = value;
-                row.cycle_value = value;
+            Event::BattleStarted => {
                 row.event_type = "battle.started";
                 row.tags.push("domain.battle");
             }
@@ -1147,8 +1135,8 @@ pub fn validate_trace(events: &[DetailedEvent]) -> Result<(), String> {
     let Some(first) = events.first() else {
         return Err("empty trace".into());
     };
-    if first.event_type != "battle.started" || first.cycle_value == 0 {
-        return Err("trace must start with a positive cycle value".into());
+    if first.event_type != "battle.started" {
+        return Err("trace must start with battle.started".into());
     }
     if events.last().map(|e| e.event_type) != Some("battle.finished") {
         return Err("trace must end with battle.finished".into());
@@ -1156,11 +1144,11 @@ pub fn validate_trace(events: &[DetailedEvent]) -> Result<(), String> {
     for (index, event) in events.iter().enumerate() {
         let fail = |message: &str| Err(format!("event {}: {message}", index + 1));
         let id = index as u64 + 1;
-        if event.schema_version != 1 || event.event_id != id || event.sequence != id {
+        if event.schema_version != 2 || event.event_id != id || event.sequence != id {
             return fail("invalid schema version or sequence");
         }
-        if event.battle_id != first.battle_id || event.cycle_value != first.cycle_value {
-            return fail("battle identity or cycle value changed");
+        if event.battle_id != first.battle_id {
+            return fail("battle identity changed");
         }
         if !matches!(
             event.event_type,
@@ -1430,7 +1418,7 @@ impl DetailedEvent {
             .unwrap_or_else(|| "null".into());
         format!(concat!(
             "{{\"schema_version\":{},\"battle_id\":{},\"event_id\":{},\"sequence\":{},",
-            "\"turn_id\":{},\"cycle_id\":{},\"cycle_number\":{},\"cycle_value\":{},",
+            "\"turn_id\":{},\"cycle_id\":{},\"cycle_number\":{},",
             "\"event_type\":{},\"mechanic_id\":{},\"actor_id\":{},\"credit_source_id\":{},\"target_id\":{},",
             "\"outcome\":{},",
             "\"tags\":[{}],\"caused_by\":[{}],\"amount\":{{{}}},\"state_change\":{},\"duration\":{},",
@@ -1438,7 +1426,7 @@ impl DetailedEvent {
             "\"progress_before\":{},\"progress_after\":{},",
             "\"damage_type\":{},\"target_shape\":{},\"damage_distribution\":{},\"multiplier_quarters\":{}}}"),
             self.schema_version, json_string(&self.battle_id), self.event_id, self.sequence,
-            self.turn_id, self.cycle_id, self.cycle_number, self.cycle_value,
+            self.turn_id, self.cycle_id, self.cycle_number,
             json_string(self.event_type), json_string(self.mechanic_id), optional_number(self.actor_id),
             optional_number(self.credit_source_id), optional_number(self.target_id), optional_string(self.outcome), tags, causes, amount,
             change, duration, self.effect_instance_id.map(|n| n.to_string()).unwrap_or_else(|| "null".into()),

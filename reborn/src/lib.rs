@@ -30,7 +30,7 @@ use wide_timing::WideTimeline;
 pub const MAX_ALLIES: usize = 4;
 pub const MAX_TEAM: usize = 5;
 pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
-pub const RULES_VERSION: u32 = 12;
+pub const RULES_VERSION: u32 = 13;
 pub const RNG_VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -80,7 +80,8 @@ pub struct UnitSpec {
     pub attack: i32,
     pub physical_defense: i32,
     pub magical_defense: i32,
-    pub speed: u16,
+    /// Signed, whole-number Speed. Values below -10 are clamped at preparation.
+    pub speed: i32,
     /// Percent in quarter points. 40 means 10%.
     pub crit_quarters: u16,
     pub basic: Ability,
@@ -96,7 +97,6 @@ pub struct UnitSpec {
 pub struct Prepared {
     units: Vec<UnitSpec>,
     split: usize,
-    cycle_value: u32,
     turn_limit: u32,
     rules_version: u32,
     rng_version: u32,
@@ -109,6 +109,15 @@ pub struct Prepared {
     has_runes: bool,
     rune_equipped: bool,
     rating_profile: Option<RatingProfile>,
+    #[cfg(test)]
+    legacy_timing: bool,
+}
+
+const RATE_UNITS_PER_CYCLE: u32 = 40;
+
+/// A Speed of 20 earns 40 rate units, or one turn, per cycle.
+fn speed_rate(speed: i32) -> u32 {
+    (i64::from(speed.max(-10)) + 20) as u32
 }
 
 impl Prepared {
@@ -132,7 +141,6 @@ impl Prepared {
                 || !(0..=1_000_000).contains(&u.attack)
                 || !(-1_000_000..=1_000_000).contains(&u.physical_defense)
                 || !(-1_000_000..=1_000_000).contains(&u.magical_defense)
-                || u.speed == 0
                 || u.crit_quarters > 400
                 || u.ultimate_cost == 0
             {
@@ -158,12 +166,12 @@ impl Prepared {
                 return Err("follow-up multiplier must be positive");
             }
         }
-        let speed_sum: u32 = allies.iter().map(|u| u32::from(u.speed)).sum();
-        let cycle_value = (speed_sum + allies.len() as u32 / 2) / allies.len() as u32;
         Ok(Self {
-            units: allies.iter().chain(enemies).copied().collect(),
+            units: allies.iter().chain(enemies).copied().map(|mut u| {
+                u.speed = u.speed.max(-10);
+                u
+            }).collect(),
             split: allies.len(),
-            cycle_value,
             turn_limit,
             rules_version: RULES_VERSION,
             rng_version: RNG_VERSION,
@@ -176,7 +184,18 @@ impl Prepared {
             has_runes: false,
             rune_equipped: false,
             rating_profile: None,
+            #[cfg(test)]
+            legacy_timing: false,
         })
+    }
+
+    /// Scheduler rate in units of 1/40 turn per fixed cycle.
+    fn rate(&self, i: usize) -> u32 {
+        #[cfg(test)]
+        if self.legacy_timing {
+            return self.units[i].speed as u32;
+        }
+        speed_rate(self.units[i].speed)
     }
 
     /// Prepare a Phase 1 enemy formation, including its kit behavior.
@@ -413,9 +432,7 @@ pub enum Event {
         amplification: u32,
         critical_multiplier_percent: u32,
     },
-    BattleStarted {
-        cycle_value: u32,
-    },
+    BattleStarted,
     BattleFinished {
         outcome: Outcome,
         turns: u32,
@@ -443,7 +460,7 @@ pub enum Event {
     },
     SpeedChanged {
         target: usize,
-        speed: u32,
+        speed: i32,
     },
     Ultimate(usize),
     Damage {
@@ -561,7 +578,6 @@ struct Battle<'a, 't> {
     trace: Option<&'t mut Vec<Event>>,
     trace_status_serial: u64,
     trace_tokens: Option<Box<trace::TraceTokens>>,
-    cycle_value: u32,
     cycle: u64,
     last_actor: Option<usize>,
     timeline: Option<Timeline>,
@@ -600,7 +616,6 @@ impl<'a, 't> Battle<'a, 't> {
                 ..Unit::default()
             };
         }
-        let cycle_value = prep.cycle_value;
         let trace_tokens = trace.as_ref().map(|_| Box::<trace::TraceTokens>::default());
         let mut battle = Self {
             prep,
@@ -613,7 +628,6 @@ impl<'a, 't> Battle<'a, 't> {
             trace,
             trace_status_serial: 0,
             trace_tokens,
-            cycle_value,
             cycle: 1,
             last_actor: None,
             timeline: None,
@@ -649,7 +663,7 @@ impl<'a, 't> Battle<'a, 't> {
                 battle.timing_error = true;
             }
         }
-        emit(&mut battle.trace, Event::BattleStarted { cycle_value });
+        emit(&mut battle.trace, Event::BattleStarted);
         emit(&mut battle.trace, Event::CycleStarted(1));
         if battle.trace.is_some() {
             for i in 0..prep.units.len() {
@@ -680,11 +694,11 @@ impl<'a, 't> Battle<'a, 't> {
         }
         let (n, d) = self
             .last_actor
-            .map_or((0, 1), |i| (self.units[i].turns, self.prep.units[i].speed));
-        let mut speeds = [0u16; MAX_UNITS];
+            .map_or((0, 1), |i| (self.units[i].turns, self.prep.rate(i)));
+        let mut speeds = [0u32; MAX_UNITS];
         let mut turns = [0u32; MAX_UNITS];
         for i in 0..self.prep.units.len() {
-            speeds[i] = self.prep.units[i].speed;
+            speeds[i] = self.prep.rate(i);
             turns[i] = self.units[i].turns;
         }
         self.wide_timeline = Some(WideTimeline::from_turns(
@@ -701,15 +715,15 @@ impl<'a, 't> Battle<'a, 't> {
         let now = if let Some(i) = self.last_actor {
             Ratio::new(
                 i128::from(self.units[i].turns),
-                i128::from(self.prep.units[i].speed),
+                i128::from(self.prep.rate(i)),
             )?
         } else {
             Ratio::ZERO
         };
-        let mut speeds = [0u16; MAX_UNITS];
+        let mut speeds = [0u32; MAX_UNITS];
         let mut turns = [0u32; MAX_UNITS];
         for i in 0..self.prep.units.len() {
-            speeds[i] = self.prep.units[i].speed;
+            speeds[i] = self.prep.rate(i);
             turns[i] = self.units[i].turns;
         }
         self.timeline = Some(Timeline::from_turns(
@@ -751,31 +765,40 @@ impl<'a, 't> Battle<'a, 't> {
         );
         Some(())
     }
+    /// Percentage modifiers apply to the magnitude of the base stat so a
+    /// slow cannot increase a negative Speed. Tiger's Swift uses base 40.
+    fn current_speed(&self, target: usize) -> i32 {
+        let modifier: i64 = self.speed_effects.iter()
+            .filter(|e| e.target == target)
+            .map(|e| i64::from(e.percent_quarters))
+            .sum();
+        let (base, bonus) = if self.prep.enemies[target] == Some(Enemy::Tiger) {
+            (40_i64, 200_i64)
+        } else {
+            (i64::from(self.prep.units[target].speed), 0)
+        };
+        #[cfg(test)]
+        if self.prep.legacy_timing {
+            return ((base * (400 + bonus + modifier).max(0) + 200) / 400) as i32;
+        }
+        let scaled = base * 400 + base.abs() * (bonus + modifier);
+        let rounded = if scaled >= 0 { (scaled + 200) / 400 } else { -((-scaled + 200) / 400) };
+        rounded.clamp(-10, i64::from(i32::MAX)) as i32
+    }
+
     fn update_speed(&mut self, target: usize) -> Option<()> {
         if !self.wide_mode {
             self.ensure_timeline()?;
         }
-        let modifier: i64 = self
-            .speed_effects
-            .iter()
-            .filter(|e| e.target == target)
-            .map(|e| i64::from(e.percent_quarters))
-            .sum();
-        // Tiger's permanent Swift bonus and slows are additive against its
-        // unboosted speed, as in the reference engine.
-        let (base, starting_bonus) = if self.prep.enemies[target] == Some(Enemy::Tiger) {
-            (40, 200)
-        } else {
-            (i64::from(self.prep.units[target].speed), 0)
-        };
-        let factor = (400 + starting_bonus + modifier).max(0);
-        let speed = (base.checked_mul(factor)? + 200) / 400;
-        let speed = u32::try_from(speed).ok()?;
+        let speed = self.current_speed(target);
+        let rate = speed_rate(speed);
+        #[cfg(test)]
+        let rate = if self.prep.legacy_timing { speed.max(0) as u32 } else { rate };
         if self.wide_mode {
             self.ensure_wide_timeline();
-            self.wide_timeline.as_mut()?.change_speed(target, speed);
+            self.wide_timeline.as_mut()?.change_speed(target, rate);
         } else {
-            self.timeline.as_mut()?.change_speed(target, speed)?;
+            self.timeline.as_mut()?.change_speed(target, rate)?;
         }
         emit(&mut self.trace, Event::SpeedChanged { target, speed });
         Some(())
@@ -925,11 +948,11 @@ impl<'a, 't> Battle<'a, 't> {
             if self.prep.rating_profile.is_some() {
                 let mut ties = [0; MAX_UNITS];
                 let mut count = 0;
-                for (i, spec) in self.prep.units.iter().enumerate() {
+                for (i, _) in self.prep.units.iter().enumerate() {
                     if self.units[i].hp > 0
                         && (u64::from(self.units[i].turns) + 1)
-                            * u64::from(self.prep.units[first].speed)
-                            == (u64::from(self.units[first].turns) + 1) * u64::from(spec.speed)
+                            * u64::from(self.prep.rate(first))
+                            == (u64::from(self.units[first].turns) + 1) * u64::from(self.prep.rate(i))
                     {
                         ties[count] = i;
                         count += 1;
@@ -957,17 +980,17 @@ impl<'a, 't> Battle<'a, 't> {
         self.last_actor = Some(actor);
         if self.trace.is_some() {
             let cycle = if let Some(timeline) = self.wide_timeline.as_ref() {
-                timeline.cycle(self.cycle_value)?
+                timeline.cycle(RATE_UNITS_PER_CYCLE)?
             } else {
                 let now = if let Some(timeline) = self.timeline.as_ref() {
                     timeline.now
                 } else {
                     Ratio::new(
                         i128::from(self.units[actor].turns),
-                        i128::from(self.prep.units[actor].speed),
+                        i128::from(self.prep.rate(actor)),
                     )?
                 };
-                now.cycle(self.cycle_value)?
+                now.cycle(RATE_UNITS_PER_CYCLE)?
             };
             while self.cycle < cycle {
                 emit(&mut self.trace, Event::CycleEnded(self.cycle));
@@ -985,9 +1008,9 @@ impl<'a, 't> Battle<'a, 't> {
             .iter()
             .enumerate()
             .filter(|(i, _)| self.units[*i].hp > 0)
-            .min_by(|(a, sa), (b, sb)| {
-                let left = (u64::from(self.units[*a].turns) + 1) * u64::from(sb.speed);
-                let right = (u64::from(self.units[*b].turns) + 1) * u64::from(sa.speed);
+            .min_by(|(a, _), (b, _)| {
+                let left = (u64::from(self.units[*a].turns) + 1) * u64::from(self.prep.rate(*b));
+                let right = (u64::from(self.units[*b].turns) + 1) * u64::from(self.prep.rate(*a));
                 left.cmp(&right).then(a.cmp(b))
             })
             .map(|(i, _)| i)
@@ -1726,7 +1749,7 @@ mod tests {
     }
 
     #[test]
-    fn scripted_battles_match_python_turn_by_turn() {
+    fn legacy_scripted_battles_match_python_turn_by_turn() {
         let fixture = include_str!("../parity/battles.txt");
         let rows: Vec<_> = fixture
             .lines()
@@ -1817,6 +1840,8 @@ mod tests {
                     }
                     prep = prep.with_runes(&equipment).unwrap();
                 }
+                // The Python fixture uses the historical timing rules.
+                prep.legacy_timing = true;
                 let mut events = Vec::new();
                 let mut battle = Battle::new(&prep, 0, Some(&mut events));
                 let mut steps = 0;
@@ -1899,9 +1924,9 @@ mod tests {
                         } else {
                             let last = battle.last_actor.unwrap();
                             let n = i128::from(battle.units[last].turns);
-                            let d = i128::from(prep.units[last].speed);
+                            let d = i128::from(prep.rate(last));
                             Ratio::new(
-                                n * i128::from(prep.units[i].speed)
+                                n * i128::from(prep.rate(i))
                                     - i128::from(battle.units[i].turns) * d,
                                 d,
                             )
@@ -2342,7 +2367,7 @@ mod tests {
     #[test]
     fn timed_speed_expires_after_target_turns() {
         let a = target();
-        let prep = Prepared::new(&[a], &[UnitSpec { speed: 10, ..a }], 20).unwrap();
+        let prep = Prepared::new(&[a], &[UnitSpec { speed: 0, ..a }], 20).unwrap();
         let mut battle = Battle::new(&prep, 0, None);
         assert_eq!(battle.take_turn(), Some(0));
         battle.speed_effect(0, 0, 400, 1).unwrap();
@@ -2350,13 +2375,13 @@ mod tests {
         assert_eq!(battle.take_turn(), Some(0));
         assert_eq!(
             battle.timeline.as_ref().unwrap().now,
-            Ratio::new(3, 40).unwrap()
+            Ratio::new(1, 24).unwrap()
         );
         battle.finish_turn(0).unwrap(); // expires after the next target turn
         assert_eq!(battle.take_turn(), Some(1));
         assert_eq!(
             battle.timeline.as_ref().unwrap().now,
-            Ratio::new(1, 10).unwrap()
+            Ratio::new(1, 20).unwrap()
         );
         assert!(battle.speed_effects.is_empty());
     }
@@ -2395,7 +2420,62 @@ mod tests {
     }
 
     #[test]
-    fn zero_speed_stall_is_reported() {
+    fn speed_efficiency_matches_design_examples() {
+        for (speed, rate) in [(-100, 10), (-10, 10), (0, 20), (10, 30),
+                              (20, 40), (28, 48), (30, 50), (40, 60), (60, 80)] {
+            assert_eq!(speed_rate(speed), rate);
+            let unit = UnitSpec { speed, ..target() };
+            let prep = Prepared::new(&[unit], &[unit], 100).unwrap();
+            assert_eq!(prep.units[0].speed, speed.max(-10));
+            let mut battle = Battle::new(&prep, 0, None);
+            // Forty fixed cycles contain exactly rate turns per side.
+            let turns_per_side = rate;
+            for _ in 0..turns_per_side * 2 {
+                assert!(battle.take_turn().is_some());
+            }
+            assert_eq!(battle.units[0].turns, turns_per_side);
+            assert_eq!(battle.units[1].turns, turns_per_side);
+        }
+    }
+
+    #[test]
+    fn other_units_do_not_change_a_units_speed() {
+        let unit = UnitSpec { speed: 30, ..target() };
+        let slow = UnitSpec { speed: -10, ..target() };
+        let fast = UnitSpec { speed: 100, ..target() };
+        for teammate in [slow, fast] {
+            let prep = Prepared::new(&[unit, teammate], &[slow], 100).unwrap();
+            assert_eq!(prep.rate(0), 50);
+            let mut battle = Battle::new(&prep, 0, None);
+            while battle.units[0].turns < 5 {
+                battle.take_turn().unwrap();
+            }
+            assert_eq!(battle.units[0].turns, 5);
+            // The enemy is tied at the fifth turn boundary and acts afterward.
+            assert_eq!(battle.units[2].turns, 0);
+        }
+    }
+
+    #[test]
+    fn signed_speed_modifiers_round_and_preserve_progress() {
+        let slow = UnitSpec { speed: -5, ..target() };
+        let prep = Prepared::new(&[target()], &[slow], 100).unwrap();
+        let mut battle = Battle::new(&prep, 0, None);
+        assert_eq!(battle.take_turn(), Some(0));
+        battle.speed_effect(0, 1, -100, 2).unwrap();
+        // -25% of the magnitude of -5 rounds to -1, giving -6.
+        assert_eq!(battle.current_speed(1), -6);
+        battle.speed_effect(0, 1, -4000, 2).unwrap();
+        assert_eq!(battle.current_speed(1), -10);
+        assert_eq!(battle.take_turn(), Some(0));
+        // At t=1/40, the slow unit had 15/40 progress. The next
+        // speed change keeps that progress and earns the rest at 10 units.
+        let progress = battle.timeline.as_ref().unwrap().progress_at_now(1).unwrap();
+        assert_eq!(progress, Ratio::new(5, 8).unwrap());
+    }
+
+    #[test]
+    fn minimum_speed_keeps_turns_moving() {
         let a = UnitSpec {
             skill: Ability::SpeedSelf {
                 percent_quarters: -400,
@@ -2411,7 +2491,10 @@ mod tests {
         let mut battle = Battle::new(&prep, 0, None);
         battle.speed_effect(0, 0, -400, 1).unwrap();
         battle.speed_effect(1, 1, -400, 1).unwrap();
-        assert_eq!(battle.take_turn(), None);
-        assert!(battle.stalled);
+        assert_eq!(battle.current_speed(0), 0);
+        assert!(battle.take_turn().is_some());
+        battle.speed_effect(0, 0, -2000, 1).unwrap();
+        assert_eq!(battle.current_speed(0), -10);
+        assert!(!battle.stalled);
     }
 }

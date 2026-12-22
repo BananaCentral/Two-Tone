@@ -54,3 +54,10 @@ Three release trials of 100,000 uncached battles, excluding compilation and prep
 Both worker counts produced 97,922 ally wins, 3,109,316 turns, zero limits and zero errors. Four workers were about 3.30 times as fast by median on this host. The heavily asymmetric fixture cannot establish character balance or a speedup over the legacy full rating pipeline.
 
 A separate Linux SIGPROF sample taken before the wide fallback was added attributed roughly 18.5% of executable frames to damage resolution, 15.7% to ratio addition, 10.1% to timeline selection and 9.2% to clock readiness updates. Inlining and sampling overhead limit precision. Timing-heavy real kits warrant further measurement as enemy and Rune effects are added.
+
+## Speed Efficiency
+
+Reborn uses fixed-duration cycles and independent Speed Efficiency. See the
+[Speed Efficiency Standard](Speed%20Efficiency%20Standard.md) for the
+formula, signed Speed, rounding, modifiers and trace schema changes. Historical
+Python parity fixtures retain their original timing in the test harness.

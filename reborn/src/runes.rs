@@ -125,7 +125,7 @@ impl Prepared {
                                 .ok_or("rune defense overflow")?
                         }
                         RuneStat::Speed => {
-                            unit.speed = unit.speed.checked_add(bonus).ok_or("rune speed overflow")?
+                            unit.speed = unit.speed.checked_add(i32::from(bonus)).ok_or("rune speed overflow")?
                         }
                         RuneStat::CriticalChance => {
                             unit.crit_quarters = unit.crit_quarters.saturating_add(bonus).min(400)
@@ -150,11 +150,6 @@ impl Prepared {
         }) {
             return Err("equipped stats exceed supported limits");
         }
-        let sum: u32 = self.units[..self.split]
-            .iter()
-            .map(|u| u32::from(u.speed))
-            .sum();
-        self.cycle_value = (sum + self.split as u32 / 2) / self.split as u32;
         self.has_runes = self.runes.iter().any(|r| r.strength.iter().any(|&v| v > 0));
         Ok(self)
     }

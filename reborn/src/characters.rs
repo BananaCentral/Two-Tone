@@ -168,7 +168,7 @@ impl Character {
             attack,
             physical_defense: pd,
             magical_defense: md,
-            speed,
+            speed: i32::from(speed),
             crit_quarters: crit,
             basic: Ability::Strike(basic),
             // Non-damaging character actions are handled by the kit.

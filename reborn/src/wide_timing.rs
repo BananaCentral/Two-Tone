@@ -56,10 +56,10 @@ impl WideTimeline {
             .any(|(i, c)| alive[i] && c.due.as_ref().is_some_and(|d| d <= &self.now))
     }
     pub(crate) fn from_turns(
-        speeds: &[u16],
+        speeds: &[u32],
         turns: &[u32; super::MAX_UNITS],
         n: u32,
-        d: u16,
+        d: u32,
     ) -> Self {
         let now = Rational::new(n.into(), d.into());
         let clocks = speeds
@@ -67,7 +67,7 @@ impl WideTimeline {
             .enumerate()
             .map(|(i, &speed)| {
                 let mut clock = Clock {
-                    speed: u32::from(speed),
+                    speed,
                     progress: &now * BigInt::from(speed) - Rational::from_integer(turns[i].into()),
                     at: now.clone(),
                     due: None,
