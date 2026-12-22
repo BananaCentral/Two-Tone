@@ -111,7 +111,7 @@ class RuneCombatMixin:
 
     def _expire_dark_matter_immunity(self, unit_id):
         applied = self.dark_matter_immunity.get(unit_id)
-        if applied is not None and self.rune_turns[unit_id] > applied:
+        if applied is not None and self.rune_turns[unit_id] >= applied + RUNE_TUNING["dark_matter"]["immunity_turns"]:
             del self.dark_matter_immunity[unit_id]
             self._emit("status.expired", "rune.dark_matter.immunity", unit_id, unit_id,
                        ["domain.status", "trigger.turn_end"],
@@ -347,8 +347,9 @@ class RuneCombatMixin:
                 self.dark_matter_immunity[uid] = self.rune_turns[uid]
                 self._emit("status.applied", "rune.dark_matter.immunity",
                            actor.spec.unit_id, uid, ["domain.status", "effect.dark_matter_immunity"],
-                           amount={"turns": 1},
-                           duration={"value": 1, "unit": "target_turns", "remaining": 1},
+                           amount={"turns": RUNE_TUNING["dark_matter"]["immunity_turns"]},
+                           duration={"value": RUNE_TUNING["dark_matter"]["immunity_turns"], "unit": "target_turns",
+                                     "remaining": RUNE_TUNING["dark_matter"]["immunity_turns"]},
                            caused_by=[event])
         return result
 

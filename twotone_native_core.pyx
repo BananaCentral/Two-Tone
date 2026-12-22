@@ -1148,7 +1148,7 @@ cdef void dark_matter(vector[Unit]* units, vector[int]* delay,
             continue
         p = units[0][i].progress
         units[0][i].progress = reduced(p.n * 100 - p.d * delay[0][actor], p.d * 100)
-        immunity[0][i] = 1
+        immunity[0][i] = 2
 
 
 cdef void eternal_sun(vector[int64_t]* energy, vector[int64_t]* costs,
@@ -1623,7 +1623,8 @@ cdef int run_lily_enemies(vector[Unit]* units, vector[int]* kinds, vector[int]* 
             marks[0][actor] -= 1
         if luna != units.size() and luna_expiry[actor] and turns[0][actor] >= luna_expiry[actor]:
             luna_expiry[actor] = 0
-        immunity[0][actor] = 0
+        if immunity[0][actor]:
+            immunity[0][actor] -= 1
         j = 0
         while j < physical_shred[0][actor].size():
             physical_shred[0][actor][j].turns -= 1

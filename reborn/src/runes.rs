@@ -165,7 +165,9 @@ impl Battle<'_, '_> {
                 out.insert((i, "rune.amplify"), (i64::from(wearer.amplify), 0));
             }
             if wearer.dark_immunity_turn.is_some() {
-                out.insert((i, "rune.dark_matter.immunity"), (1, 1));
+                let elapsed = self.units[i].turns.saturating_sub(wearer.dark_immunity_turn.unwrap());
+                let remaining = 2u32.saturating_sub(elapsed);
+                out.insert((i, "rune.dark_matter.immunity"), (i64::from(remaining), remaining));
             }
             for (name, ready) in COOLDOWN_NAMES.into_iter().zip(wearer.ready_at) {
                 if ready > self.units[i].turns + 1 {
@@ -398,7 +400,7 @@ impl Battle<'_, '_> {
         if !self.rune_ready(actor, RuneSet::DarkMatter) {
             return;
         }
-        let percent = self.prep.runes[actor].value(RuneSet::DarkMatter, 100);
+        let percent = self.prep.runes[actor].value(RuneSet::DarkMatter, 80);
         for i in self.prep.range(1 - self.prep.side(actor)) {
             if self.units[i].hp <= 0
                 || self.rune_state.as_ref().unwrap().wearers[i]
@@ -421,7 +423,7 @@ impl Battle<'_, '_> {
         if self.rune_state.as_ref().is_some_and(|state| {
             state.wearers[actor]
                 .dark_immunity_turn
-                .is_some_and(|t| t < self.units[actor].turns)
+                .is_some_and(|t| self.units[actor].turns.saturating_sub(t) >= 2)
         }) {
             self.status_edit(actor, actor, "status.expired", None, |b| {
                 b.rune_state.as_mut().unwrap().wearers[actor].dark_immunity_turn = None
@@ -818,6 +820,11 @@ mod tests {
         b.rune_finish(1);
         assert!(b.rune_state.as_ref().unwrap().wearers[1]
             .dark_immunity_turn
+            .is_some());
+        b.units[1].turns += 1;
+        b.rune_finish(1);
+        assert!(b.rune_state.as_ref().unwrap().wearers[1]
+            .dark_immunity_turn
             .is_none());
 
         let p = prepared(RuneSet::EternalSun, 4);
@@ -826,5 +833,9 @@ mod tests {
         b.rune_skill_end(0);
         assert_eq!(b.units[0].energy, 50);
         assert!(!b.rune_ready(0, RuneSet::EternalSun));
+        b.units[0].turns = 1;
+        assert!(!b.rune_ready(0, RuneSet::EternalSun));
+        b.units[0].turns = 2;
+        assert!(b.rune_ready(0, RuneSet::EternalSun));
     }
 }

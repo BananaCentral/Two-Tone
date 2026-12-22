@@ -14,7 +14,7 @@ The following values follow the existing half-strength rule. Cooldown lengths re
 | Recycle | Restore 2 shared Skill Points | Restore 1 | 2 turns |
 | Aftermath | 50% Echo | 25% Echo | 1 turn |
 | Unity | 25% Action Advance | 13% Action Advance | 2 turns |
-| Dark Matter | 100% Action Delay on Ultimate | 50% Action Delay | 1 target turn immunity |
+| Dark Matter | 80% Action Delay on Ultimate | 40% Action Delay | 2 target turns of immunity |
 | Eternal Sun | Reduce Ultimate cost by 10, restore 10 Energy after a Skill | Reduce cost by 5, restore 5 Energy | 1 wearer turn |
 | Thorns | 10% max HP Shield, 25% Shield damage Reflect | 5% Shield, 13% Reflect | 2 wearer turns for Shield grant |
 | Sharpness | +50% relative Critical Chance, +50% relative Critical Damage | +25% Critical Chance, +25% Critical Damage | None |
@@ -46,7 +46,7 @@ When the wearer targets another ally with a Skill, Action Advance all living all
 
 ## 6. Dark Matter
 
-When the wearer uses an Ultimate, Action Delay all eligible living enemies by 100% at full strength or 50% at half strength. Each affected entity gains immunity to Dark Matter for one turn. Immunity is shared across wearers and expires after the target completes its next turn, including a stunned turn. Other enemies remain eligible. The wearer has no additional cooldown.
+When the wearer uses an Ultimate, Action Delay all eligible living enemies by 80% at full strength or 40% at half strength. Each affected entity gains immunity to Dark Matter for two turns. Immunity is shared across wearers and expires after the target completes two turns, including stunned turns. Other enemies remain eligible. The wearer has no additional cooldown.
 
 ## 7. Eternal Sun
 

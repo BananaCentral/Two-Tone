@@ -1,4 +1,5 @@
 import unittest
+from fractions import Fraction
 from two_tone import Battle, Stats, dawn_spec, dylan_spec, enemy_spec, luna_spec, soul_spec
 from runes import Rune, equip_runes
 
@@ -118,8 +119,8 @@ class RuneCombatTests(unittest.TestCase):
         b = battle_with(equipped(dawn_spec(), "dark_matter"), soul_spec())
         b.units["dawn"].energy = 100
         b.act("dawn", "investment_ultimate", "soul")
-        self.assertEqual(b.units["e1"].action_progress, -1)
-        self.assertEqual(b.units["e2"].action_progress, -1)
+        self.assertEqual(b.units["e1"].action_progress, Fraction(-4, 5))
+        self.assertEqual(b.units["e2"].action_progress, Fraction(-4, 5))
         self.assertTrue(b._rune_ready(b.units["dawn"], "dark_matter"))
         self.assertEqual(set(b.dark_matter_immunity), {"e1", "e2"})
 

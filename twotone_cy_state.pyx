@@ -1621,7 +1621,7 @@ cdef object _dispatch_extra__fraction_text(object battle, object value):
 cdef object _dispatch_extra__expire_dark_matter_immunity(object battle, object unit_id):
     if _dispatch_enabled(battle):
         applied = battle.dark_matter_immunity.get(unit_id)
-        if applied is not None and battle.rune_turns[unit_id] > applied:
+        if applied is not None and battle.rune_turns[unit_id] >= applied + rune_module.RUNE_TUNING["dark_matter"]["immunity_turns"]:
             del battle.dark_matter_immunity[unit_id]
             _emit_native(battle, "status.expired", "rune.dark_matter.immunity", unit_id, unit_id,
                          ["domain.status", "trigger.turn_end"], amount={"reason": "duration_elapsed"})
@@ -6630,8 +6630,9 @@ def rune_ultimate_fast(battle, actor, target_id):
             battle.dark_matter_immunity[uid] = battle.rune_turns[uid]
             _emit_native(battle, "status.applied", "rune.dark_matter.immunity",
                        typed_unit.unit_id, uid, ["domain.status", "effect.dark_matter_immunity"],
-                       amount={"turns": 1},
-                       duration={"value": 1, "unit": "target_turns", "remaining": 1},
+                       amount={"turns": rune_module.RUNE_TUNING["dark_matter"]["immunity_turns"]},
+                       duration={"value": rune_module.RUNE_TUNING["dark_matter"]["immunity_turns"], "unit": "target_turns",
+                                 "remaining": rune_module.RUNE_TUNING["dark_matter"]["immunity_turns"]},
                        caused_by=[event])
     return result
 

@@ -22,7 +22,7 @@ RUNE_TUNING = {
     "recycle": {"cooldown": 2, "skill_points": 2},
     "aftermath": {"cooldown": 1, "echo": 50},
     "unity": {"cooldown": 2, "advance": 25},
-    "dark_matter": {"cooldown": 0, "delay": 100},
+    "dark_matter": {"cooldown": 0, "delay": 80, "immunity_turns": 2},
     "eternal_sun": {"cooldown": 1, "energy": 10},
     "thorns": {"cooldown": 2, "shield": 10, "reflect": 25},
     "sharpness": {"cooldown": 0, "critical_chance": 50, "critical_damage": 50},

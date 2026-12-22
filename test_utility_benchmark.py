@@ -1,5 +1,6 @@
 import unittest
 from dataclasses import replace
+from fractions import Fraction
 
 from two_tone import Battle, Stats, dawn_spec, soul_spec, enemy_spec
 from utility_benchmark import equipped_team, run_utility_benchmark
@@ -23,7 +24,7 @@ class UtilityBenchmarkTests(unittest.TestCase):
         self.assertEqual(normal[0].stats, disabled[0].stats)
         self.assertEqual(normal[0].rune_set_strengths, disabled[0].rune_set_strengths)
         enemy = enemy_spec("enemy", "Enemy", Stats(1000, 20, 4, 4, 20))
-        for units, expected in ((normal, -1), (disabled, 0)):
+        for units, expected in ((normal, Fraction(-4, 5)), (disabled, 0)):
             battle = Battle(units, [enemy])
             battle.units["luna"].energy = 100
             battle.act("luna", "meteor_shower")

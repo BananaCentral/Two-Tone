@@ -39,9 +39,13 @@ class EternalSunTests(unittest.TestCase):
         self.assertEqual(soul.energy, 80)  # 50 + 20 Enhance + 10 Eternal Sun
         self.assertEqual(b.rune_state("soul")["eternal_sun"]["cooldown"], 1)
         b.end_turn()
+        for _ in range(1):
+            self.begin(b)
+            self.assertFalse(b._rune_ready(soul, "eternal_sun"))
+            b.act("soul", "enhance")
+            b.end_turn()
         self.begin(b)
-        b.act("soul", "basic", "enemy")
-        self.assertEqual(soul.energy, 90)
+        self.assertTrue(b._rune_ready(soul, "eternal_sun"))
 
     def test_skill_and_free_repeated_skill(self):
         b = self.battle(pieces=2)

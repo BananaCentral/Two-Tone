@@ -1,4 +1,5 @@
 import unittest
+from fractions import Fraction
 
 from runes import Rune, equip_runes
 from two_tone import Battle, Stats, dawn_spec, enemy_spec, lily_spec, soul_spec
@@ -17,10 +18,15 @@ class DarkMatterImmunityTests(unittest.TestCase):
         b = self.battle()
         b.units["dawn"].energy = 100
         b.act("dawn", "investment_ultimate", "soul")
-        self.assertEqual(b.units["e1"].action_progress, -1)
+        self.assertEqual(b.units["e1"].action_progress, Fraction(-4, 5))
         b.units["lily"].energy = 100
         b.act("lily", "primordial_energy")
-        self.assertEqual(b.units["e1"].action_progress, -1)
+        self.assertEqual(b.units["e1"].action_progress, Fraction(-4, 5))
+        b.units["e1"].action_progress = 1
+        self.assertTrue(b.start_turn("e1"))
+        b.end_turn()
+        self.assertIn("e1", b.dark_matter_immunity)
+        self.assertIn("e2", b.dark_matter_immunity)
         b.units["e1"].action_progress = 1
         self.assertTrue(b.start_turn("e1"))
         b.end_turn()
@@ -28,14 +34,18 @@ class DarkMatterImmunityTests(unittest.TestCase):
         self.assertIn("e2", b.dark_matter_immunity)
         b.units["dawn"].energy = 100
         b.act("dawn", "investment_ultimate", "soul")
-        self.assertEqual(b.units["e1"].action_progress, -1)
-        self.assertEqual(b.units["e2"].action_progress, -1)
+        self.assertEqual(b.units["e1"].action_progress, Fraction(-4, 5))
+        self.assertEqual(b.units["e2"].action_progress, Fraction(-4, 5))
 
     def test_half_strength_and_stunned_turn_expiry(self):
         b = self.battle(2)
         b.units["dawn"].energy = 100
         b.act("dawn", "investment_ultimate", "soul")
-        self.assertEqual(b.units["e1"].action_progress, -0.5)
+        self.assertEqual(b.units["e1"].action_progress, Fraction(-2, 5))
+        b.units["e1"].stunned_turns = 1
+        b.units["e1"].action_progress = 1
+        self.assertFalse(b.start_turn("e1"))
+        self.assertIn("e1", b.dark_matter_immunity)
         b.units["e1"].stunned_turns = 1
         b.units["e1"].action_progress = 1
         self.assertFalse(b.start_turn("e1"))
