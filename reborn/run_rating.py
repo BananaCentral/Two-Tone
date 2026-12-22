@@ -15,15 +15,23 @@ from rune_shortlist_benchmark import run_shortlist
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workers", type=int, default=default_workers())
+    parser.add_argument("--seeds", type=int, default=10, help="Total seeds split between selection and scoring")
+    parser.add_argument("--batch-size", type=int, help="Maximum battles per worker task")
     parser.add_argument("--engine", choices=("rust", "python"), default="rust")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    output = args.output or ROOT / f"Reports/{'reborn' if args.engine == 'rust' else 'python'}-phase1-cold.json.gz"
+    if args.seeds < 2 or (args.batch_size is not None and args.batch_size < 1):
+        parser.error("--seeds must be at least 2 and --batch-size must be positive")
+    batch_size = args.batch_size or (1024 if args.seeds >= 50 else 256)
+    suffix = "" if args.seeds == 10 else f"-{args.seeds}-seeds"
+    output = args.output or ROOT / f"Reports/{'reborn' if args.engine == 'rust' else 'python'}-phase1-cold{suffix}.json.gz"
     start = perf_counter()
-    print(f"Starting 10-seed cold {args.engine} rating run with {args.workers} workers", flush=True)
-    report = run_shortlist(workers=args.workers, engine=args.engine)
+    print(f"Starting {args.seeds}-seed cold {args.engine} rating run with {args.workers} workers", flush=True)
+    report = run_shortlist(seeds=range(args.seeds), workers=args.workers, engine=args.engine,
+                           batch_size=batch_size)
     report["elapsed_seconds"] = round(perf_counter() - start, 3)
     report["workers"] = args.workers
+    report["batch_size"] = batch_size
     report["cache"] = "disabled"
     output.parent.mkdir(parents=True, exist_ok=True)
     content = json.dumps(report, indent=2) + "\n"

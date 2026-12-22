@@ -162,3 +162,43 @@ python3 reborn/compare_reports.py Reports/reborn-phase1-cold.json.gz Reports/pyt
 
 The Rust adapter currently requires a cold run. Persistent caching needs a
 separate engine-specific cache namespace before it can be enabled safely.
+
+## Further profiling and seed scaling
+
+Worker profiling identified repeated `stat_shortlist` calls through
+`synergy_runes` as the main avoidable preparation cost. The adapter now
+reuses immutable equipment and preparations across seeds. The selected
+layouts and baseline synergy layouts are seed-independent under the current
+rules. A regression test checks that assumption. The CLI also batches larger
+seed counts into larger worker tasks.
+
+Fresh processes with eight workers produced the following cold measurements
+on this workspace. Each entry is one run and may vary with system load.
+
+| Seeds | Batch size | Seconds | Executed battles |
+|---:|---:|---:|---:|
+| 10, before reuse | 64 | 13.437 | 274,860 |
+| 10, after reuse | 64 | 3.492 | 274,860 |
+| 10, after reuse | 256 | 2.823 | 274,860 |
+| 100 | 64 | 12.721 | 2,747,250 |
+| 100 | 256 | 12.202 | 2,747,250 |
+| 100 | 1,024 | 10.603 | 2,747,250 |
+
+The 10-seed ratings and candidate results matched the original implementation
+exactly. The different batch sizes also produced identical results at each
+seed count. The 100-seed run uses 50 selection and 50 scoring seeds, with
+2,808,000 requested battles. Its report is
+`Reports/reborn-phase1-cold-100-seeds.json.gz`.
+
+An instruction-pointer sample of a serial 50-seed run placed approximately
+31% of sampled Rust instructions in ratio arithmetic and timeline scheduling,
+and 12% in target resolution. These are sampling estimates for the Rust
+portion of that run. Further scheduler changes need parity regression tests.
+
+```sh
+python3 reborn/run_rating.py --seeds 100 --workers 8
+python3 reborn/profile_rating.py --seeds 10 --workers 8 --output-dir /tmp/reborn-profile-new
+```
+
+The profiler saves parent and worker profiles. Its timings include profiling
+overhead, so use the unprofiled CLI for performance comparisons.

@@ -125,7 +125,8 @@ def execute_phase(pool, jobs, cache, *, batch_size=64, engine="python", metrics=
                 group = (tuple(team), loadout_key, override)
                 unique = []
                 for seed in missing:
-                    rotation = seed % len(STAT_NAMES)
+                    # Rust's selected and baseline layouts are fixed across seeds.
+                    rotation = 0 if engine == "rust" else seed % len(STAT_NAMES)
                     variant = (*group, rotation)
                     if variant not in variant_ids:
                         specs = _equipped_team(*group, rotation)

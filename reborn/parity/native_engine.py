@@ -66,28 +66,31 @@ class Prepared:
 
 
 @lru_cache(maxsize=8192)
-def prepared(team, loadout_key, override, rotation, label, profile):
-    from rating_report import PHASE1_LINEUPS
+def baseline_runes(name, sets, team):
     from rune_synergy import synergy_runes
+    return tuple(synergy_runes(name, sets, 0, team=team))
+
+
+@lru_cache(maxsize=8192)
+def equipment(team, loadout_key, override):
     from runes import Rune
     loadouts = dict(loadout_key)
     gear = []
     for name in team:
         if override and name == override[0]:
-            gear.append([Rune(s, triple) for s, triple in zip(loadouts[name], override[1])])
+            gear.append(tuple(Rune(s, triple) for s, triple in zip(loadouts[name], override[1])))
         else:
-            gear.append(synergy_runes(name, loadouts[name], rotation, team=team))
-    return Prepared(team, gear, PHASE1_LINEUPS[label], profile)
+            gear.append(baseline_runes(name, loadouts[name], team))
+    return tuple(gear)
+
+
+@lru_cache(maxsize=8192)
+def prepared(team, loadout_key, override, label, profile):
+    from rating_report import PHASE1_LINEUPS
+    return Prepared(team, equipment(team, loadout_key, override), PHASE1_LINEUPS[label], profile)
 
 
 def battle_values(team, loadouts, override, label, profile, seeds):
     key = tuple((n, tuple(loadouts[n])) for n in team)
-    groups = {}
-    for i, seed in enumerate(seeds):
-        groups.setdefault(seed % len(STATS), []).append((i, seed))
-    result = [False] * len(seeds)
-    for rotation, entries in groups.items():
-        values = prepared(tuple(team), key, override, rotation, label, profile).run(s for _, s in entries)
-        for (i, _), value in zip(entries, values):
-            result[i] = value
-    return result
+    # Both selected layouts and synergy_runes are seed-independent.
+    return prepared(tuple(team), key, override, label, profile).run(seeds)

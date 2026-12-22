@@ -2,7 +2,7 @@
 import subprocess
 import unittest
 
-from reborn.parity.native_engine import Prepared, ROOT, library
+from reborn.parity.native_engine import Prepared, ROOT, battle_values, library
 from reborn.parity.policy_probe import TEAMS
 from rating_report import PHASE1_LINEUPS
 from runes import Rune
@@ -39,6 +39,25 @@ class NativeEngineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Prepared(("soul",), [[Rune("amplify", ("hp", "attack", "speed"))]],
                      ("monkey",), "balanced")
+
+    def test_seed_independent_layout_reuse(self):
+        from rune_synergy import recommend_team, synergy_runes, stat_shortlist
+        team = TEAMS[0]
+        loadouts = recommend_team(team)
+        name = team[0]
+        layout = stat_shortlist(name, 1, sets=loadouts[name], team=team)[0][1]
+        override = (name, layout)
+        seeds = tuple(range(12))
+        for character in team:
+            expected = synergy_runes(character, loadouts[character], 0, team=team)
+            for seed in seeds:
+                self.assertEqual(expected, synergy_runes(character, loadouts[character], seed, team=team))
+        gear = [[Rune(s, triple) for s, triple in zip(loadouts[name], layout)]]
+        gear.extend(synergy_runes(n, loadouts[n], 0, team=team) for n in team[1:])
+        enemies = PHASE1_LINEUPS["bear_unicorn_goblin_slime"]
+        expected = Prepared(team, gear, enemies, "balanced").run(seeds)
+        self.assertEqual(expected, battle_values(team, loadouts, override,
+                         "bear_unicorn_goblin_slime", "balanced", seeds))
 
 
 if __name__ == "__main__":
