@@ -9,6 +9,7 @@ mod enemies;
 mod extended;
 mod ffi;
 mod rating_policy;
+mod registry;
 mod runes;
 mod timing;
 mod trace;
@@ -17,9 +18,13 @@ pub use characters::Character;
 use characters::{CharacterState, HitSet};
 pub use enemies::Enemy;
 pub use rating_policy::RatingProfile;
+pub use registry::{mechanic_definition, MechanicDefinition};
 pub use runes::{Rune, RuneSet, RuneStat};
 use timing::{Ratio, Timeline};
-pub use trace::{detailed_trace, validate_trace, DetailedEvent, Duration, ExactRatio, StateChange};
+pub use trace::{
+    detailed_trace, summarize_trace, validate_trace, DetailedEvent, Duration, ExactRatio,
+    StateChange, TraceSummary, UnitTraceTotals,
+};
 use wide_timing::WideTimeline;
 
 pub const MAX_ALLIES: usize = 4;
@@ -313,6 +318,8 @@ struct SpeedEffect {
     percent_quarters: i32,
     remaining: u8,
     applied_on_turn: u32,
+    trace_token: u64,
+    duration: u8,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
@@ -326,6 +333,12 @@ pub enum Outcome {
 pub struct ResultData {
     pub outcome: Outcome,
     pub turns: u32,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DamageBasis {
+    pub source_amount: i64,
+    pub percent_quarters: u32,
+    pub pool: i64,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
@@ -352,6 +365,34 @@ pub enum Event {
         before: i64,
         after: i64,
         remaining: u32,
+        previous_remaining: u32,
+    },
+    TimedStatus {
+        actor: usize,
+        source: usize,
+        target: usize,
+        mechanic: &'static str,
+        parent: Option<&'static str>,
+        tag: &'static str,
+        transition: &'static str,
+        before: i64,
+        after: i64,
+        remaining: u32,
+        tick_at: &'static str,
+    },
+    StackStatus {
+        token: u64,
+        actor: usize,
+        source: usize,
+        target: usize,
+        mechanic: &'static str,
+        tag: &'static str,
+        transition: &'static str,
+        before: i64,
+        after: i64,
+        remaining: u32,
+        value: u32,
+        tick_at: &'static str,
     },
     HitResolved {
         source: usize,
@@ -375,6 +416,10 @@ pub enum Event {
     BattleStarted {
         cycle_value: u32,
     },
+    BattleFinished {
+        outcome: Outcome,
+        turns: u32,
+    },
     CycleStarted(u64),
     CycleEnded(u64),
     Turn(usize),
@@ -393,6 +438,8 @@ pub enum Event {
     ProgressAdjusted {
         target: usize,
         quarters: i32,
+        before: Option<(String, String)>,
+        after: Option<(String, String)>,
     },
     SpeedChanged {
         target: usize,
@@ -406,12 +453,27 @@ pub enum Event {
         absorbed: i64,
     },
     Heal {
+        source: usize,
         target: usize,
+        requested: i64,
         amount: i64,
+        before: i64,
     },
     Shield {
         target: usize,
         amount: i64,
+    },
+    ShieldChanged {
+        source: usize,
+        target: usize,
+        before: i64,
+        after: i64,
+    },
+    Knockout {
+        source: usize,
+        target: usize,
+        execute: bool,
+        hp_before: i64,
     },
     FollowUp(usize),
     CharacterEffect {
@@ -425,8 +487,13 @@ pub enum Event {
         target: usize,
         effect: &'static str,
         hp_lost: i64,
+        hp_before: i64,
+        final_damage: i64,
+        absorbed: i64,
+        basis: Option<DamageBasis>,
     },
 }
+#[inline(always)]
 fn emit(trace: &mut Option<&mut Vec<Event>>, event: Event) {
     if let Some(events) = trace.as_mut() {
         events.push(event);
@@ -493,6 +560,8 @@ struct Battle<'a, 't> {
     tie_rng: Random,
     trace: Option<&'t mut Vec<Event>>,
     trace_status_baseline: Option<trace::Statuses>,
+    trace_status_serial: u64,
+    trace_tokens: Option<Box<trace::TraceTokens>>,
     cycle_value: u32,
     cycle: u64,
     last_actor: Option<usize>,
@@ -533,6 +602,7 @@ impl<'a, 't> Battle<'a, 't> {
             };
         }
         let cycle_value = prep.cycle_value;
+        let trace_tokens = trace.as_ref().map(|_| Box::<trace::TraceTokens>::default());
         let mut battle = Self {
             prep,
             units,
@@ -543,6 +613,8 @@ impl<'a, 't> Battle<'a, 't> {
             tie_rng: Random(seed.wrapping_add(3_000_091)),
             trace,
             trace_status_baseline: None,
+            trace_status_serial: 0,
+            trace_tokens,
             cycle_value,
             cycle: 1,
             last_actor: None,
@@ -638,18 +710,32 @@ impl<'a, 't> Battle<'a, 't> {
     fn adjust_progress(&mut self, target: usize, quarters: i32) -> Option<()> {
         if self.wide_mode {
             self.ensure_wide_timeline();
+            let before = self.trace_progress(target);
             self.wide_timeline.as_mut()?.adjust(target, quarters);
+            let after = self.trace_progress(target);
             emit(
                 &mut self.trace,
-                Event::ProgressAdjusted { target, quarters },
+                Event::ProgressAdjusted {
+                    target,
+                    quarters,
+                    before,
+                    after,
+                },
             );
             return Some(());
         }
         self.ensure_timeline()?;
+        let before = self.trace_progress(target);
         self.timeline.as_mut()?.adjust(target, quarters)?;
+        let after = self.trace_progress(target);
         emit(
             &mut self.trace,
-            Event::ProgressAdjusted { target, quarters },
+            Event::ProgressAdjusted {
+                target,
+                quarters,
+                before,
+                after,
+            },
         );
         Some(())
     }
@@ -690,27 +776,79 @@ impl<'a, 't> Battle<'a, 't> {
         turns: u8,
     ) -> Option<()> {
         // Reapplying the same source to the same target refreshes its contribution.
+        let index = self
+            .speed_effects
+            .iter()
+            .position(|e| e.source == source && e.target == target);
+        let previous = index.map(|i| self.speed_effects[i]);
+        let same_kind =
+            previous.is_some_and(|e| (e.percent_quarters < 0) == (percent_quarters < 0));
+        if let Some(old) = previous.filter(|_| !same_kind) {
+            self.trace_speed_status(old, "status.removed", old.percent_quarters);
+        }
+        let token = if same_kind {
+            previous.unwrap().trace_token
+        } else {
+            self.next_trace_status_token()
+        };
         let effect = SpeedEffect {
             source,
             target,
             percent_quarters,
             remaining: turns,
             applied_on_turn: self.units[target].turns,
+            trace_token: token,
+            duration: turns,
         };
-        if let Some(existing) = self
-            .speed_effects
-            .iter_mut()
-            .find(|e| e.source == source && e.target == target)
-        {
-            *existing = effect;
+        if let Some(i) = index {
+            self.speed_effects[i] = effect;
         } else {
             self.speed_effects.push(effect);
         }
+        self.trace_speed_status(
+            effect,
+            if same_kind {
+                "status.refreshed"
+            } else {
+                "status.applied"
+            },
+            if same_kind {
+                previous.unwrap().percent_quarters
+            } else {
+                0
+            },
+        );
         self.update_speed(target)
     }
     fn finish_turn(&mut self, actor: usize) -> Option<()> {
         let mut expired = false;
         let turn = self.units[actor].turns;
+        if self.trace.is_some() {
+            for i in 0..self.speed_effects.len() {
+                let e = &mut self.speed_effects[i];
+                if e.target == actor && e.applied_on_turn < turn {
+                    e.remaining -= 1;
+                    let copy = *e;
+                    if copy.remaining == 0 {
+                        expired = true;
+                    }
+                    self.trace_speed_status(
+                        copy,
+                        if copy.remaining == 0 {
+                            "status.expired"
+                        } else {
+                            "status.ticked"
+                        },
+                        copy.percent_quarters,
+                    );
+                }
+            }
+            self.speed_effects.retain(|e| e.remaining > 0);
+            if expired {
+                self.update_speed(actor)?;
+            }
+            return Some(());
+        }
         self.speed_effects.retain_mut(|e| {
             if e.target == actor && e.applied_on_turn < turn {
                 e.remaining -= 1;
@@ -957,6 +1095,7 @@ impl<'a, 't> Battle<'a, 't> {
                 };
             }
             let absorbed = self.units[target].shield.min(damage);
+            let shield_before = self.units[target].shield;
             self.units[target].shield -= absorbed;
             let hp_before = self.units[target].hp;
             let lost = self.units[target].hp.min(damage - absorbed);
@@ -995,6 +1134,18 @@ impl<'a, 't> Battle<'a, 't> {
                     critical_multiplier_percent,
                 },
             );
+            self.trace_shield_change(actor, target, shield_before, self.units[target].shield);
+            if hp_before > 0 && self.units[target].hp == 0 {
+                emit(
+                    &mut self.trace,
+                    Event::Knockout {
+                        source: actor,
+                        target,
+                        execute: false,
+                        hp_before,
+                    },
+                );
+            }
             // A hit grants ally energy even when defense or shield absorbs all damage.
             if target < self.prep.split || self.prep.characters[target] != Character::Generic {
                 self.change_energy(target, 5, actor);
@@ -1135,16 +1286,7 @@ impl<'a, 't> Battle<'a, 't> {
                     if self.units[i].hp <= 0 {
                         continue;
                     }
-                    let applied =
-                        amount.min((i64::from(self.prep.units[i].hp) - self.units[i].hp).max(0));
-                    self.units[i].hp += applied;
-                    emit(
-                        &mut self.trace,
-                        Event::Heal {
-                            target: i,
-                            amount: applied,
-                        },
-                    );
+                    self.heal(actor, i, amount);
                 }
             }
             Ability::ShieldTeam(percent) => {
@@ -1154,7 +1296,9 @@ impl<'a, 't> Battle<'a, 't> {
                 );
                 for i in self.prep.range(side) {
                     if self.units[i].hp > 0 {
-                        self.units[i].shield = self.units[i].shield.saturating_add(amount);
+                        let before = self.units[i].shield;
+                        self.units[i].shield = before.saturating_add(amount);
+                        self.trace_shield_change(actor, i, before, self.units[i].shield);
                         emit(&mut self.trace, Event::Shield { target: i, amount });
                     }
                 }

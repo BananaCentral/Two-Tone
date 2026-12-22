@@ -15,6 +15,18 @@ pub enum RuneSet {
     ArmoredAssault,
 }
 
+const COOLDOWN_NAMES: [&str; 9] = [
+    "rune.amplify.cooldown",
+    "rune.recycle.cooldown",
+    "rune.aftermath.cooldown",
+    "rune.unity.cooldown",
+    "rune.dark_matter.cooldown",
+    "rune.eternal_sun.cooldown",
+    "rune.thorns.cooldown",
+    "rune.sharpness.cooldown",
+    "rune.armored_assault.cooldown",
+];
+
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 #[repr(usize)]
 pub enum RuneStat {
@@ -155,18 +167,7 @@ impl Battle<'_, '_> {
             if wearer.dark_immunity_turn.is_some() {
                 out.insert((i, "rune.dark_matter.immunity"), (1, 1));
             }
-            let names = [
-                "rune.amplify.cooldown",
-                "rune.recycle.cooldown",
-                "rune.aftermath.cooldown",
-                "rune.unity.cooldown",
-                "rune.dark_matter.cooldown",
-                "rune.eternal_sun.cooldown",
-                "rune.thorns.cooldown",
-                "rune.sharpness.cooldown",
-                "rune.armored_assault.cooldown",
-            ];
-            for (name, ready) in names.into_iter().zip(wearer.ready_at) {
+            for (name, ready) in COOLDOWN_NAMES.into_iter().zip(wearer.ready_at) {
                 if ready > self.units[i].turns + 1 {
                     let remaining = ready - self.units[i].turns - 1;
                     out.insert((i, name), (i64::from(remaining), remaining));
@@ -183,9 +184,11 @@ impl Battle<'_, '_> {
                 .is_some_and(|s| self.units[actor].turns >= s.wearers[actor].ready_at[set as usize])
     }
     fn rune_cooldown(&mut self, actor: usize, set: RuneSet, turns: u32) {
-        if let Some(state) = self.rune_state.as_mut() {
-            state.wearers[actor].ready_at[set as usize] =
-                self.units[actor].turns.saturating_add(turns + 1);
+        if self.rune_state.is_some() {
+            self.status_grant(actor, actor, COOLDOWN_NAMES[set as usize], |b| {
+                b.rune_state.as_mut().unwrap().wearers[actor].ready_at[set as usize] =
+                    b.units[actor].turns.saturating_add(turns + 1);
+            });
             self.effect(actor, actor, "rune.cooldown", i64::from(turns));
         }
     }
@@ -256,8 +259,10 @@ impl Battle<'_, '_> {
         let count = state.skill_count;
         state.skill_count = 0;
         if self.rune_ready(actor, RuneSet::Amplify) {
-            let w = &mut self.rune_state.as_mut().unwrap().wearers[actor];
-            w.amplify = w.amplify.saturating_add(count).min(3);
+            self.status_grant(actor, actor, "rune.amplify", |b| {
+                let w = &mut b.rune_state.as_mut().unwrap().wearers[actor];
+                w.amplify = w.amplify.saturating_add(count).min(3);
+            });
             self.effect(actor, actor, "rune.amplify", i64::from(count));
         }
         if self.rune_ready(actor, RuneSet::EternalSun) {
@@ -286,7 +291,9 @@ impl Battle<'_, '_> {
                     * i64::from(self.prep.runes[actor].value(RuneSet::Thorns, 10)),
                 100,
             );
+            let before = self.units[actor].shield;
             self.units[actor].shield += amount;
+            self.trace_shield_change(actor, actor, before, self.units[actor].shield);
             emit(
                 &mut self.trace,
                 Event::Shield {
@@ -306,7 +313,17 @@ impl Battle<'_, '_> {
         if strength > 0 && self.units[attacker].hp > 0 {
             let amount = rounded(absorbed * 25 * i64::from(strength), 10_000);
             if amount > 0 {
-                self.derived_damage(target, attacker, amount, "rune.thorns");
+                self.derived_damage(
+                    target,
+                    attacker,
+                    amount,
+                    "rune.thorns",
+                    super::DamageBasis {
+                        source_amount: absorbed,
+                        percent_quarters: u32::from(strength),
+                        pool: amount,
+                    },
+                );
             }
         }
     }
@@ -320,10 +337,8 @@ impl Battle<'_, '_> {
             return;
         }
         let percent = self.prep.runes[actor].value(RuneSet::Aftermath, 50);
-        let pool = rounded(
-            hits.lost[..hits.len].iter().sum::<i64>() * i64::from(percent),
-            100,
-        );
+        let source_amount = hits.lost[..hits.len].iter().sum::<i64>();
+        let pool = rounded(source_amount * i64::from(percent), 100);
         let side = 1 - self.prep.side(actor);
         let mut targets = [0; super::MAX_TEAM];
         let mut n = 0;
@@ -338,7 +353,17 @@ impl Battle<'_, '_> {
         }
         for (pos, &target) in targets[..n].iter().enumerate() {
             let share = pool / n as i64 + i64::from((pos as i64) < pool % n as i64);
-            self.derived_damage(actor, target, share, "rune.aftermath");
+            self.derived_damage(
+                actor,
+                target,
+                share,
+                "rune.aftermath",
+                super::DamageBasis {
+                    source_amount,
+                    percent_quarters: percent * 4,
+                    pool,
+                },
+            );
         }
         self.effect(actor, actor, "rune.aftermath", pool);
         self.rune_cooldown(actor, RuneSet::Aftermath, 1);
@@ -553,7 +578,9 @@ mod tests {
             let advances: Vec<_> = events
                 .iter()
                 .filter_map(|event| match event {
-                    Event::ProgressAdjusted { target, quarters } => Some((*target, *quarters)),
+                    Event::ProgressAdjusted {
+                        target, quarters, ..
+                    } => Some((*target, *quarters)),
                     _ => None,
                 })
                 .collect();

@@ -33,6 +33,7 @@ pub(super) struct Shred {
     source: usize,
     magical: bool,
     remaining: u8,
+    trace_token: u64,
 }
 
 impl Character {
@@ -45,6 +46,81 @@ impl Character {
 }
 
 impl Battle<'_, '_> {
+    #[inline]
+    fn trace_glow(&mut self, target: usize, old: Extra, new: Extra, transition: &'static str) {
+        let status = if matches!(transition, "status.expired" | "status.removed") {
+            old
+        } else {
+            new
+        };
+        let token = self.trace_tokens.as_ref().map_or(0, |t| t.glow[target]);
+        if token == 0 {
+            return;
+        }
+        emit(
+            &mut self.trace,
+            Event::StackStatus {
+                token,
+                actor: if matches!(transition, "status.ticked" | "status.expired") {
+                    target
+                } else {
+                    status.glow_source.unwrap_or(target)
+                },
+                source: status.glow_source.unwrap_or(target),
+                target,
+                mechanic: "aurora.glow",
+                tag: "effect.dot",
+                transition,
+                before: i64::from(old.glow),
+                after: i64::from(new.glow),
+                remaining: u32::from(new.glow_turns),
+                value: 2,
+                tick_at: "turn_start",
+            },
+        );
+    }
+
+    fn apply_glow(&mut self, target: usize, source: Option<usize>, stacks: u8, turns: u8) {
+        if self.trace.is_none() {
+            let dest = &mut self.character_state[target].extra;
+            dest.glow = stacks;
+            dest.glow_turns = turns;
+            dest.glow_source = source;
+            return;
+        }
+        let old = self.character_state[target].extra;
+        let token = if old.glow > 0 && old.glow_source == source {
+            self.trace_tokens.as_ref().unwrap().glow[target]
+        } else {
+            self.next_trace_status_token()
+        };
+        if old.glow > 0 && old.glow_source != source {
+            let mut cleared = old;
+            cleared.glow = 0;
+            cleared.glow_turns = 0;
+            self.trace_glow(target, old, cleared, "status.removed");
+        }
+        let dest = &mut self.character_state[target].extra;
+        dest.glow = stacks;
+        dest.glow_turns = turns;
+        dest.glow_source = source;
+        self.trace_tokens.as_mut().unwrap().glow[target] = token;
+        let new = *dest;
+        let mut before = old;
+        if old.glow_source != source {
+            before.glow = 0;
+        }
+        self.trace_glow(
+            target,
+            before,
+            new,
+            if before.glow == 0 {
+                "status.applied"
+            } else {
+                "status.refreshed"
+            },
+        );
+    }
     #[cfg(test)]
     pub(super) fn extended_parity_status(&self, i: usize) -> [i64; 7] {
         let s = &self.character_state[i].extra;
@@ -70,7 +146,6 @@ impl Battle<'_, '_> {
             ("lily.magic_amp", s.magic_amp, u32::from(s.magic_amp)),
             ("lily.magic_next", u8::from(s.magic_next), 0),
             ("shade.prison", s.prison, u32::from(s.prison)),
-            ("aurora.glow", s.glow, u32::from(s.glow_turns)),
             ("logan.taunt", s.taunt, u32::from(s.taunt)),
             ("tsunade.boost.1", s.boost[0], u32::from(s.boost[0])),
             ("tsunade.boost.2", s.boost[1], u32::from(s.boost[1])),
@@ -79,24 +154,14 @@ impl Battle<'_, '_> {
                 out.insert((i, name), (i64::from(value), duration));
             }
         }
-        for shred in &self.shreds {
-            if shred.target == i {
-                let name = if shred.magical {
-                    "status.magical_shred"
-                } else {
-                    "status.physical_shred"
-                };
-                let entry = out.entry((i, name)).or_insert((0, 0));
-                entry.0 += 25;
-                entry.1 = entry.1.max(u32::from(shred.remaining));
-            }
-        }
     }
 
     pub(super) fn extended_init(&mut self) {
         for i in 0..self.prep.units.len() {
             match self.prep.characters[i] {
-                Character::Aurora => self.character_state[i].extra.veil = 3,
+                Character::Aurora => self.status_grant(i, i, "aurora.veil", |b| {
+                    b.character_state[i].extra.veil = 3;
+                }),
                 Character::Tsunade if self.adjust_progress(i, 100).is_none() => {
                     self.timing_error = true;
                 }
@@ -175,6 +240,45 @@ impl Battle<'_, '_> {
         spec
     }
 
+    fn trace_shred(&mut self, shred: Shred, transition: &'static str) {
+        if shred.trace_token == 0 {
+            return;
+        }
+        emit(
+            &mut self.trace,
+            Event::StackStatus {
+                token: shred.trace_token,
+                actor: if transition == "status.applied" || transition == "status.refreshed" {
+                    shred.source
+                } else {
+                    shred.target
+                },
+                source: shred.source,
+                target: shred.target,
+                mechanic: if shred.magical {
+                    "status.magical_shred"
+                } else {
+                    "status.physical_shred"
+                },
+                tag: "effect.debuff",
+                transition,
+                before: if transition == "status.applied" {
+                    0
+                } else {
+                    25
+                },
+                after: if transition == "status.expired" {
+                    0
+                } else {
+                    25
+                },
+                remaining: u32::from(shred.remaining),
+                value: 2,
+                tick_at: "turn_start",
+            },
+        );
+    }
+
     fn shred(&mut self, source: usize, target: usize, magical: bool) {
         if self.units[target].hp <= 0 {
             return;
@@ -186,20 +290,26 @@ impl Battle<'_, '_> {
                 .filter(|s| s.source == source && s.target == target && !s.magical)
                 .count();
             if count >= 2 {
-                for s in &mut self.shreds {
+                for i in 0..self.shreds.len() {
+                    let s = &mut self.shreds[i];
                     if s.source == source && s.target == target && !s.magical {
                         s.remaining = 2;
+                        let copy = *s;
+                        self.trace_shred(copy, "status.refreshed");
                     }
                 }
                 return;
             }
         }
-        self.shreds.push(Shred {
+        let shred = Shred {
             target,
             source,
             magical,
             remaining: 2,
-        });
+            trace_token: self.next_trace_status_token(),
+        };
+        self.shreds.push(shred);
+        self.trace_shred(shred, "status.applied");
         self.effect(
             source,
             target,
@@ -256,18 +366,22 @@ impl Battle<'_, '_> {
         amp
     }
 
-    pub(super) fn heal(&mut self, target: usize, amount: i64) {
+    pub(super) fn heal(&mut self, source: usize, target: usize, amount: i64) {
         if self.units[target].hp <= 0 {
             return;
         }
         let actual =
             amount.min((i64::from(self.prep.units[target].hp) - self.units[target].hp).max(0));
+        let before = self.units[target].hp;
         self.units[target].hp += actual;
         emit(
             &mut self.trace,
             Event::Heal {
+                source,
                 target,
+                requested: amount,
                 amount: actual,
+                before,
             },
         );
     }
@@ -283,15 +397,33 @@ impl Battle<'_, '_> {
                 } else {
                     15
                 };
-                self.heal(actor, rounded(lost * percent, 100));
+                self.heal(i, actor, rounded(lost * percent, 100));
             }
         }
     }
 
     pub(super) fn extended_start(&mut self, actor: usize) {
-        for s in &mut self.shreds {
-            if s.target == actor && s.remaining > 0 {
-                s.remaining -= 1;
+        if self.trace.is_none() {
+            for s in &mut self.shreds {
+                if s.target == actor && s.remaining > 0 {
+                    s.remaining -= 1;
+                }
+            }
+        } else {
+            for i in 0..self.shreds.len() {
+                let s = &mut self.shreds[i];
+                if s.target == actor && s.remaining > 0 {
+                    s.remaining -= 1;
+                    let copy = *s;
+                    self.trace_shred(
+                        copy,
+                        if copy.remaining == 0 {
+                            "status.expired"
+                        } else {
+                            "status.ticked"
+                        },
+                    );
+                }
             }
         }
         self.shreds.retain(|s| s.remaining > 0);
@@ -299,17 +431,34 @@ impl Battle<'_, '_> {
         let glow = extra.glow;
         let source = extra.glow_source;
         if glow > 0 && extra.glow_turns > 0 {
+            if self.trace.is_some() {
+                let snapshot = *extra;
+                self.trace_glow(actor, snapshot, snapshot, "status.ticked");
+            }
             let damage = rounded(i64::from(self.prep.units[actor].hp) * i64::from(glow), 100);
             if let Some(source) = source {
-                self.derived_damage(source, actor, damage, "aurora.radiant_glow");
+                self.derived_damage(
+                    source,
+                    actor,
+                    damage,
+                    "aurora.radiant_glow",
+                    super::DamageBasis {
+                        source_amount: i64::from(self.prep.units[actor].hp),
+                        percent_quarters: u32::from(glow) * 4,
+                        pool: damage,
+                    },
+                );
             }
             if self.units[actor].hp == 0 {
                 return;
             }
             self.character_state[actor].extra.glow_turns -= 1;
             if self.character_state[actor].extra.glow_turns == 0 {
+                let old = self.character_state[actor].extra;
                 self.character_state[actor].extra.glow = 0;
                 self.character_state[actor].extra.glow_source = None;
+                let new = self.character_state[actor].extra;
+                self.trace_glow(actor, old, new, "status.expired");
             }
         }
         if self.prep.characters[actor] == Character::Angel {
@@ -320,6 +469,7 @@ impl Battle<'_, '_> {
                 5
             };
             self.heal(
+                actor,
                 actor,
                 rounded(i64::from(self.prep.units[actor].hp) * percent, 100),
             );
@@ -341,6 +491,8 @@ impl Battle<'_, '_> {
         self.character_state[target].extra.glow = 0;
         self.character_state[target].extra.glow_turns = 0;
         self.character_state[target].extra.glow_source = None;
+        let cleared = self.character_state[target].extra;
+        self.trace_glow(target, extra, cleared, "status.removed");
         let side = self.prep.side(target);
         let range = self.prep.range(side);
         let count = range.len();
@@ -348,10 +500,13 @@ impl Battle<'_, '_> {
         for offset in 1..count {
             let next = range.start + (start + offset) % count;
             if self.units[next].hp > 0 {
-                let dest = &mut self.character_state[next].extra;
-                dest.glow = (dest.glow + extra.glow.div_ceil(2)).min(10);
-                dest.glow_turns = dest.glow_turns.max(extra.glow_turns);
-                dest.glow_source = extra.glow_source;
+                let dest = self.character_state[next].extra;
+                self.apply_glow(
+                    next,
+                    extra.glow_source,
+                    (dest.glow + extra.glow.div_ceil(2)).min(10),
+                    dest.glow_turns.max(extra.glow_turns),
+                );
                 break;
             }
         }
@@ -508,7 +663,7 @@ impl Battle<'_, '_> {
         let amount = rounded(i64::from(self.prep.units[actor].hp) * 10, 100);
         for i in self.prep.range(side) {
             if self.units[i].hp > 0 {
-                self.heal(i, amount);
+                self.heal(actor, i, amount);
                 self.change_energy(i, 5, actor);
             }
         }
@@ -530,7 +685,9 @@ impl Battle<'_, '_> {
                     self.units[actor].hp -= cost;
                     for i in self.prep.range(side) {
                         if self.units[i].hp > 0 {
+                            let before = self.units[i].shield;
                             self.units[i].shield += cost;
+                            self.trace_shield_change(actor, i, before, self.units[i].shield);
                             emit(
                                 &mut self.trace,
                                 Event::Shield {
@@ -611,10 +768,8 @@ impl Battle<'_, '_> {
                 }
                 for t in self.prep.range(1 - side) {
                     if self.units[t].hp > 0 {
-                        let glow = &mut self.character_state[t].extra;
-                        glow.glow = (glow.glow + 1).min(10);
-                        glow.glow_turns = 2;
-                        glow.glow_source = Some(actor);
+                        let stacks = (self.character_state[t].extra.glow + 1).min(10);
+                        self.apply_glow(t, Some(actor), stacks, 2);
                     }
                 }
                 self.energy(actor, 20);
@@ -649,8 +804,10 @@ impl Battle<'_, '_> {
                 if character == Character::Logan {
                     for ally in self.prep.range(side) {
                         if self.units[ally].hp > 0 {
-                            self.character_state[ally].extra.empowered = 2;
-                            self.character_state[ally].extra.empower_turn = self.units[ally].turns;
+                            self.status_grant(actor, ally, "logan.siphon", |b| {
+                                b.character_state[ally].extra.empowered = 2;
+                                b.character_state[ally].extra.empower_turn = b.units[ally].turns;
+                            });
                         }
                     }
                 }
@@ -661,34 +818,56 @@ impl Battle<'_, '_> {
                     Character::Logan => {
                         for t in self.prep.range(1 - side) {
                             if self.units[t].hp > 0 {
-                                self.character_state[t].extra.taunt = 3;
-                                self.character_state[t].extra.taunt_turn = self.units[t].turns;
-                                self.character_state[t].extra.taunt_source = Some(actor);
+                                self.status_grant(actor, t, "logan.taunt", |b| {
+                                    b.character_state[t].extra.taunt = 3;
+                                    b.character_state[t].extra.taunt_turn = b.units[t].turns;
+                                    b.character_state[t].extra.taunt_source = Some(actor);
+                                });
                             }
                         }
                     }
                     Character::Lily => {
-                        let turn = self.units[actor].turns;
-                        self.character_state[actor].extra.magic_amp = 2;
-                        self.character_state[actor].extra.magic_turn = turn;
+                        self.status_grant(actor, actor, "lily.magic_amp", |b| {
+                            b.character_state[actor].extra.magic_amp = 2;
+                            b.character_state[actor].extra.magic_turn = b.units[actor].turns;
+                        });
                         for i in self.prep.range(side) {
                             if i != actor && self.units[i].hp > 0 {
-                                self.character_state[i].extra.magic_next = true;
+                                self.status_grant(actor, i, "lily.magic_next", |b| {
+                                    b.character_state[i].extra.magic_next = true;
+                                });
                             }
                         }
                     }
                     Character::Tsunade if self.proc_roll(actor, 40) => {
-                        let turn = self.units[actor].turns;
-                        let extra = &mut self.character_state[actor].extra;
-                        for i in 0..2 {
-                            if extra.boost[i] > 0 {
-                                extra.boost_turn[i] = turn;
-                                extra.boost[i] = 2;
+                        for (i, name) in ["tsunade.boost.1", "tsunade.boost.2"]
+                            .into_iter()
+                            .enumerate()
+                        {
+                            if self.character_state[actor].extra.boost[i] > 0 {
+                                self.status_grant(actor, actor, name, |b| {
+                                    let extra = &mut b.character_state[actor].extra;
+                                    extra.boost_turn[i] = b.units[actor].turns;
+                                    extra.boost[i] = 2;
+                                });
                             }
                         }
-                        if let Some(i) = extra.boost.iter().position(|&n| n == 0) {
-                            extra.boost[i] = 2;
-                            extra.boost_turn[i] = turn;
+                        if let Some(i) = self.character_state[actor]
+                            .extra
+                            .boost
+                            .iter()
+                            .position(|&n| n == 0)
+                        {
+                            self.status_grant(
+                                actor,
+                                actor,
+                                ["tsunade.boost.1", "tsunade.boost.2"][i],
+                                |b| {
+                                    b.character_state[actor].extra.boost[i] = 2;
+                                    b.character_state[actor].extra.boost_turn[i] =
+                                        b.units[actor].turns;
+                                },
+                            );
                         }
                     }
                     _ => {}
@@ -699,22 +878,30 @@ impl Battle<'_, '_> {
                 self.units[actor].hp -= cost;
                 for i in self.prep.range(side) {
                     if i != actor {
-                        self.heal(i, cost);
+                        self.heal(actor, i, cost);
                     }
                 }
-                self.character_state[actor].extra.hydration = 2;
+                self.status_grant(actor, actor, "angel.hydration", |b| {
+                    b.character_state[actor].extra.hydration = 2;
+                });
             }
             Character::Aurora => {
-                self.character_state[actor].extra.veil = 3;
-                self.character_state[actor].extra.field = 3;
-                self.character_state[actor].extra.field_turn = self.units[actor].turns;
+                self.status_grant(actor, actor, "aurora.veil", |b| {
+                    b.character_state[actor].extra.veil = 3;
+                });
+                self.status_grant(actor, actor, "aurora.field", |b| {
+                    b.character_state[actor].extra.field = 3;
+                    b.character_state[actor].extra.field_turn = b.units[actor].turns;
+                });
                 if self.adjust_progress(actor, 100).is_none() {
                     self.timing_error = true;
                 }
             }
             Character::Shade => {
-                self.character_state[actor].extra.prison = 2;
-                self.character_state[actor].extra.prison_turn = self.units[actor].turns;
+                self.status_grant(actor, actor, "shade.prison", |b| {
+                    b.character_state[actor].extra.prison = 2;
+                    b.character_state[actor].extra.prison_turn = b.units[actor].turns;
+                });
             }
             _ => unreachable!(),
         }
@@ -788,6 +975,7 @@ mod tests {
                         source: 0,
                         magical,
                         remaining: 2,
+                        trace_token: 0,
                     });
                 }
             }

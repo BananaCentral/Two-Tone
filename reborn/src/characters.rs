@@ -220,6 +220,53 @@ impl Character {
 pub(super) struct Timed {
     remaining: u8,
     applied_on_turn: u32,
+    source: u8,
+}
+
+#[derive(Clone, Copy)]
+enum TimedKind {
+    DylanMark,
+    Ricochet,
+    Exposed(usize),
+    Critical(usize),
+}
+
+impl TimedKind {
+    fn names(
+        self,
+    ) -> (
+        &'static str,
+        Option<&'static str>,
+        &'static str,
+        &'static str,
+    ) {
+        match self {
+            Self::DylanMark => ("dylan.lethality", None, "effect.mark", "turn_start"),
+            Self::Ricochet => ("luna.ricochet", None, "effect.mark", "turn_start"),
+            Self::Exposed(i) => (
+                ["luna.exposed.1", "luna.exposed.2"][i],
+                Some(
+                    [
+                        "luna.exposed.vulnerability.1",
+                        "luna.exposed.vulnerability.2",
+                    ][i],
+                ),
+                "effect.mark",
+                "turn_start",
+            ),
+            Self::Critical(i) => (
+                [
+                    "dylan.critical.1",
+                    "dylan.critical.2",
+                    "dylan.critical.3",
+                    "dylan.critical.4",
+                ][i],
+                None,
+                "effect.buff",
+                "turn_end",
+            ),
+        }
+    }
 }
 impl Timed {
     fn set(&mut self, turns: u8, current: u32) {
@@ -280,6 +327,111 @@ impl HitSet {
 }
 
 impl Battle<'_, '_> {
+    #[inline]
+    fn timed_slot(&mut self, target: usize, kind: TimedKind) -> &mut Timed {
+        let state = &mut self.character_state[target];
+        match kind {
+            TimedKind::DylanMark => &mut state.dylan_mark,
+            TimedKind::Ricochet => &mut state.ricochet,
+            TimedKind::Exposed(i) => &mut state.exposed[i],
+            TimedKind::Critical(i) => &mut state.critical[i],
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn record_timed(
+        &mut self,
+        actor: usize,
+        target: usize,
+        kind: TimedKind,
+        old: Timed,
+        new: Timed,
+        transition: &'static str,
+    ) {
+        let (mechanic, linked, tag, tick_at) = kind.names();
+        let event = Event::TimedStatus {
+            actor,
+            source: usize::from(new.source),
+            target,
+            mechanic,
+            parent: None,
+            tag,
+            transition,
+            before: i64::from(old.remaining > 0),
+            after: i64::from(new.remaining > 0),
+            remaining: u32::from(new.remaining),
+            tick_at,
+        };
+        emit(&mut self.trace, event);
+        if let Some(mechanic) = linked {
+            emit(
+                &mut self.trace,
+                Event::TimedStatus {
+                    actor,
+                    source: usize::from(new.source),
+                    target,
+                    mechanic,
+                    parent: Some(kind.names().0),
+                    tag: "effect.debuff",
+                    transition,
+                    before: i64::from(old.remaining > 0) * 20,
+                    after: i64::from(new.remaining > 0) * 20,
+                    remaining: u32::from(new.remaining),
+                    tick_at,
+                },
+            );
+        }
+    }
+
+    #[inline]
+    fn set_timed(&mut self, source: usize, target: usize, kind: TimedKind) {
+        let turn = self.units[target].turns;
+        if self.trace.is_none() {
+            self.timed_slot(target, kind).set(2, turn);
+            return;
+        }
+        let slot = self.timed_slot(target, kind);
+        let old = *slot;
+        slot.set(2, turn);
+        slot.source = source as u8;
+        let new = *slot;
+        self.record_timed(
+            source,
+            target,
+            kind,
+            old,
+            new,
+            if old.active() {
+                "status.refreshed"
+            } else {
+                "status.applied"
+            },
+        );
+    }
+
+    #[inline]
+    fn tick_timed(&mut self, target: usize, kind: TimedKind) {
+        let turn = self.units[target].turns;
+        let slot = self.timed_slot(target, kind);
+        let old = *slot;
+        slot.tick(turn);
+        let new = *slot;
+        if old.remaining != new.remaining {
+            self.record_timed(
+                target,
+                target,
+                kind,
+                old,
+                new,
+                if new.active() {
+                    "status.ticked"
+                } else {
+                    "status.expired"
+                },
+            );
+        }
+    }
     pub(super) fn effect(
         &mut self,
         source: usize,
@@ -400,28 +552,6 @@ impl Battle<'_, '_> {
 
     pub(super) fn character_statuses(&self, i: usize, out: &mut super::trace::Statuses) {
         let s = &self.character_state[i];
-        for (name, t) in [
-            ("dylan.lethality", s.dylan_mark),
-            ("luna.ricochet", s.ricochet),
-            ("luna.exposed.1", s.exposed[0]),
-            ("luna.exposed.2", s.exposed[1]),
-            ("dylan.critical.1", s.critical[0]),
-            ("dylan.critical.2", s.critical[1]),
-            ("dylan.critical.3", s.critical[2]),
-            ("dylan.critical.4", s.critical[3]),
-        ] {
-            if t.remaining > 0 {
-                out.insert((i, name), (1, u32::from(t.remaining)));
-            }
-        }
-        for (name, t) in [
-            ("luna.exposed.vulnerability.1", s.exposed[0]),
-            ("luna.exposed.vulnerability.2", s.exposed[1]),
-        ] {
-            if t.remaining > 0 {
-                out.insert((i, name), (20, u32::from(t.remaining)));
-            }
-        }
         if s.amplification > 0 {
             out.insert((i, "basic.amplification"), (i64::from(s.amplification), 0));
         }
@@ -506,9 +636,10 @@ impl Battle<'_, '_> {
                         if self.rune_state.is_some() {
                             self.rune_skill_begin(actor);
                         }
-                        self.character_state[target].amplification = self.character_state[target]
-                            .amplification
-                            .saturating_add(100);
+                        self.status_grant(actor, target, "basic.amplification", |b| {
+                            b.character_state[target].amplification =
+                                b.character_state[target].amplification.saturating_add(100);
+                        });
                         self.effect(actor, target, "dawn.sponsor", 100);
                         self.energy(actor, 20);
                         self.change_sp(side, 1, actor);
@@ -557,13 +688,12 @@ impl Battle<'_, '_> {
                             if self.units[target].hp <= 0 {
                                 continue;
                             }
-                            let turn = self.units[target].turns;
-                            let stacks = &mut self.character_state[target].exposed;
-                            if let Some(slot) = stacks.iter_mut().find(|t| !t.active()) {
-                                slot.set(2, turn);
+                            let stacks = self.character_state[target].exposed;
+                            if let Some(i) = stacks.iter().position(|t| !t.active()) {
+                                self.set_timed(actor, target, TimedKind::Exposed(i));
                             } else {
-                                for stack in stacks {
-                                    stack.set(2, turn);
+                                for i in 0..stacks.len() {
+                                    self.set_timed(actor, target, TimedKind::Exposed(i));
                                 }
                             }
                             self.effect(actor, target, "luna.exposed", 20);
@@ -618,15 +748,16 @@ impl Battle<'_, '_> {
             self.rune_basic_end(actor, hits);
         }
         if character == Character::Dylan {
-            let turn = self.units[actor].turns;
-            let stacks = &mut self.character_state[actor].critical;
-            for stack in stacks.iter_mut().filter(|t| t.active()) {
-                stack.set(2, turn);
+            let stacks = self.character_state[actor].critical;
+            for (i, stack) in stacks.iter().enumerate().filter(|(_, t)| t.active()) {
+                let _ = stack;
+                self.set_timed(actor, actor, TimedKind::Critical(i));
             }
-            if let Some(slot) = stacks.iter_mut().find(|t| !t.active()) {
-                slot.set(2, turn);
-            } else if let Some(slot) = stacks.iter_mut().min_by_key(|t| t.remaining) {
-                slot.set(2, turn);
+            if let Some(i) = stacks.iter().position(|t| !t.active()) {
+                self.set_timed(actor, actor, TimedKind::Critical(i));
+            } else if let Some((i, _)) = stacks.iter().enumerate().min_by_key(|(_, t)| t.remaining)
+            {
+                self.set_timed(actor, actor, TimedKind::Critical(i));
             }
             self.effect(actor, actor, "dylan.critical_boost", 5);
         }
@@ -651,7 +782,9 @@ impl Battle<'_, '_> {
                 if let Ability::Strike(s) = self.prep.units[actor].ultimate {
                     self.character_attack(actor, s, None, u32::from(s.quarters), 0, true);
                 }
-                self.units[actor].charges = 5;
+                self.status_grant(actor, actor, "soul.follow_up_charges", |b| {
+                    b.units[actor].charges = 5;
+                });
                 self.effect(actor, actor, "soul.follow_up.refill", 5);
             }
             Character::Dylan => {
@@ -663,7 +796,9 @@ impl Battle<'_, '_> {
                 }
             }
             Character::Luna => {
-                self.character_state[actor].meteor = 3;
+                self.status_grant(actor, actor, "luna.meteor", |b| {
+                    b.character_state[actor].meteor = 3;
+                });
                 self.meteor_launch(actor);
             }
             c if c.extended() => self.extended_ultimate(actor),
@@ -694,21 +829,38 @@ impl Battle<'_, '_> {
     }
 
     pub(super) fn character_start_statuses(&mut self, actor: usize) {
-        let turn = self.units[actor].turns;
-        let state = &mut self.character_state[actor];
+        if self.trace.is_none() {
+            let turn = self.units[actor].turns;
+            let state = &mut self.character_state[actor];
+            for effect in std::iter::once(&mut state.dylan_mark)
+                .chain(std::iter::once(&mut state.ricochet))
+                .chain(state.exposed.iter_mut())
+            {
+                effect.tick(turn);
+            }
+            return;
+        }
         // Marks tick at the start of the target's turns.
-        for effect in std::iter::once(&mut state.dylan_mark)
-            .chain(std::iter::once(&mut state.ricochet))
-            .chain(state.exposed.iter_mut())
-        {
-            effect.tick(turn);
+        for kind in [
+            TimedKind::DylanMark,
+            TimedKind::Ricochet,
+            TimedKind::Exposed(0),
+            TimedKind::Exposed(1),
+        ] {
+            self.tick_timed(actor, kind);
         }
     }
 
     pub(super) fn character_finish_turn(&mut self, actor: usize) {
-        let turn = self.units[actor].turns;
-        for effect in &mut self.character_state[actor].critical {
-            effect.tick(turn);
+        if self.trace.is_none() {
+            let turn = self.units[actor].turns;
+            for effect in &mut self.character_state[actor].critical {
+                effect.tick(turn);
+            }
+        } else {
+            for i in 0..4 {
+                self.tick_timed(actor, TimedKind::Critical(i));
+            }
         }
         self.extended_finish(actor);
     }
@@ -719,6 +871,7 @@ impl Battle<'_, '_> {
         target: usize,
         amount: i64,
         effect: &'static str,
+        basis: super::DamageBasis,
     ) {
         if self.units[target].hp <= 0 {
             return;
@@ -738,6 +891,8 @@ impl Battle<'_, '_> {
             damage
         };
         let absorbed = self.units[target].shield.min(damage);
+        let shield_before = self.units[target].shield;
+        let hp_before = self.units[target].hp;
         self.units[target].shield -= absorbed;
         let lost = self.units[target].hp.min(damage - absorbed);
         self.units[target].hp -= lost;
@@ -752,8 +907,24 @@ impl Battle<'_, '_> {
                 target,
                 effect,
                 hp_lost: lost,
+                hp_before,
+                final_damage: damage,
+                absorbed,
+                basis: Some(basis),
             },
         );
+        self.trace_shield_change(source, target, shield_before, self.units[target].shield);
+        if hp_before > 0 && self.units[target].hp == 0 {
+            emit(
+                &mut self.trace,
+                Event::Knockout {
+                    source,
+                    target,
+                    execute: false,
+                    hp_before,
+                },
+            );
+        }
         self.trace_sync_statuses(source);
         emit(&mut self.trace, Event::ActionFinished);
     }
@@ -812,17 +983,16 @@ impl Battle<'_, '_> {
                         self.extended_death(target);
                         emit(
                             &mut self.trace,
-                            Event::DerivedDamage {
+                            Event::Knockout {
                                 source: actor,
                                 target,
-                                effect: "dylan.lethality.execute",
-                                hp_lost: lost,
+                                execute: true,
+                                hp_before: lost,
                             },
                         );
                     }
                 } else {
-                    let turn = self.units[target].turns;
-                    self.character_state[target].dylan_mark.set(2, turn);
+                    self.set_timed(actor, target, TimedKind::DylanMark);
                     self.effect(actor, target, "dylan.lethality.mark", 2);
                 }
             }
@@ -836,8 +1006,7 @@ impl Battle<'_, '_> {
                 for &target in &hits.targets[..hits.len] {
                     if self.units[target].hp > 0 && !self.character_state[target].ricochet.active()
                     {
-                        let turn = self.units[target].turns;
-                        self.character_state[target].ricochet.set(2, turn);
+                        self.set_timed(actor, target, TimedKind::Ricochet);
                         self.effect(actor, target, "luna.ricochet.mark", 2);
                     }
                 }
@@ -848,8 +1017,7 @@ impl Battle<'_, '_> {
         if character == Character::Luna {
             for &target in &hits.targets[..hits.len] {
                 if self.units[target].hp > 0 && !self.character_state[target].ricochet.active() {
-                    let turn = self.units[target].turns;
-                    self.character_state[target].ricochet.set(2, turn);
+                    self.set_timed(actor, target, TimedKind::Ricochet);
                     self.effect(actor, target, "luna.ricochet.mark", 2);
                 }
             }
@@ -908,9 +1076,24 @@ impl Battle<'_, '_> {
                 pool += rounded(hits.lost[k] * 10, 100);
             }
             if marked_hit && pool > 0 {
+                let source_amount = if self.trace.is_some() {
+                    hits.lost[..hits.len].iter().sum()
+                } else {
+                    0
+                };
                 for target in self.prep.range(1 - side) {
                     if self.units[target].hp > 0 && self.character_state[target].ricochet.active() {
-                        self.derived_damage(ally, target, pool, "luna.ricochet");
+                        self.derived_damage(
+                            ally,
+                            target,
+                            pool,
+                            "luna.ricochet",
+                            super::DamageBasis {
+                                source_amount,
+                                percent_quarters: 40,
+                                pool,
+                            },
+                        );
                     }
                 }
             }

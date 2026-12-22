@@ -59,8 +59,10 @@ impl Enemy {
 #[derive(Clone, Copy)]
 pub(super) struct Vulnerability {
     target: usize,
+    source: usize,
     remaining: u8,
     applied_on_turn: u32,
+    trace_token: u64,
 }
 
 #[derive(Default)]
@@ -80,15 +82,76 @@ impl Battle<'_, '_> {
                     (i64::from(state.tiger_stacks[i]) * 10, 0),
                 );
             }
-            if state.bleed[i] > 0 {
-                out.insert((i, "status.bleed"), (i64::from(state.bleed[i]), 0));
-            }
-            for v in state.vulnerability.iter().filter(|v| v.target == i) {
-                let entry = out.entry((i, "status.vulnerability")).or_insert((0, 0));
-                entry.0 += 20;
-                entry.1 = entry.1.max(u32::from(v.remaining));
-            }
         }
+    }
+
+    #[inline]
+    fn trace_bleed(&mut self, target: usize, before: u8, after: u8, transition: &'static str) {
+        let Some(tokens) = self.trace_tokens.as_ref() else {
+            return;
+        };
+        let state = self.enemy_state.as_ref().unwrap();
+        let token = tokens.bleed[target];
+        if token == 0 {
+            return;
+        }
+        let source = state.bleed_source[target].unwrap_or(target);
+        emit(
+            &mut self.trace,
+            Event::StackStatus {
+                token,
+                actor: if transition == "status.applied" || transition == "status.refreshed" {
+                    source
+                } else {
+                    target
+                },
+                source,
+                target,
+                mechanic: "status.bleed",
+                tag: "effect.dot",
+                transition,
+                before: i64::from(before),
+                after: i64::from(after),
+                remaining: u32::from(after),
+                value: 2,
+                tick_at: "turn_start",
+            },
+        );
+    }
+
+    fn trace_vulnerability(&mut self, v: Vulnerability, transition: &'static str) {
+        if v.trace_token == 0 {
+            return;
+        }
+        emit(
+            &mut self.trace,
+            Event::StackStatus {
+                token: v.trace_token,
+                actor: if transition == "status.applied" {
+                    v.source
+                } else {
+                    v.target
+                },
+                source: v.source,
+                target: v.target,
+                mechanic: "status.vulnerability",
+                tag: "effect.debuff",
+                transition,
+                before: if transition == "status.applied" {
+                    0
+                } else {
+                    20
+                },
+                after: if transition == "status.expired" {
+                    0
+                } else {
+                    20
+                },
+                remaining: u32::from(v.remaining),
+                value: 2,
+                tick_at: "turn_end",
+            },
+        );
     }
 
     pub(super) fn enemy_attack_bonus(&self, actor: usize) -> i64 {
@@ -122,8 +185,11 @@ impl Battle<'_, '_> {
         if state.bleed[actor] == 0 || self.units[actor].hp <= 0 {
             return;
         }
+        let before = state.bleed[actor];
         state.bleed[actor] -= 1;
+        let remaining = state.bleed[actor];
         let source = state.bleed_source[actor].unwrap_or(actor);
+        self.trace_bleed(actor, before, remaining, "status.ticked");
         let amount = rounded(i64::from(self.prep.units[actor].hp) * 2, 100);
         let damage = rounded(amount * (100 + self.vulnerability(actor)), 100);
         let damage = rounded(damage * (100 - self.enemy_fortified(actor)), 100);
@@ -134,6 +200,8 @@ impl Battle<'_, '_> {
             damage
         };
         let absorbed = self.units[actor].shield.min(damage);
+        let shield_before = self.units[actor].shield;
+        let hp_before = self.units[actor].hp;
         self.units[actor].shield -= absorbed;
         let lost = self.units[actor].hp.min(damage - absorbed);
         self.units[actor].hp -= lost;
@@ -144,24 +212,74 @@ impl Battle<'_, '_> {
                 target: actor,
                 effect: "bleed",
                 hp_lost: lost,
+                hp_before,
+                final_damage: damage,
+                absorbed,
+                basis: Some(super::DamageBasis {
+                    source_amount: i64::from(self.prep.units[actor].hp),
+                    percent_quarters: 8,
+                    pool: amount,
+                }),
             },
         );
+        self.trace_shield_change(source, actor, shield_before, self.units[actor].shield);
+        if hp_before > 0 && self.units[actor].hp == 0 {
+            emit(
+                &mut self.trace,
+                Event::Knockout {
+                    source,
+                    target: actor,
+                    execute: false,
+                    hp_before,
+                },
+            );
+        }
+        if remaining == 0 {
+            self.trace_bleed(actor, 0, 0, "status.expired");
+        }
         if self.units[actor].hp == 0 {
             self.extended_death(actor);
         }
     }
 
     pub(super) fn enemy_finish(&mut self, actor: usize) {
-        let Some(state) = self.enemy_state.as_mut() else {
+        if self.trace.is_none() {
+            if let Some(state) = self.enemy_state.as_mut() {
+                let turn = self.units[actor].turns;
+                for v in &mut state.vulnerability {
+                    if v.target == actor && v.applied_on_turn < turn {
+                        v.remaining = v.remaining.saturating_sub(1);
+                    }
+                }
+                state.vulnerability.retain(|v| v.remaining > 0);
+            }
+            return;
+        }
+        let Some(state) = self.enemy_state.as_ref() else {
             return;
         };
         let turn = self.units[actor].turns;
-        for v in &mut state.vulnerability {
+        let count = state.vulnerability.len();
+        for i in 0..count {
+            let v = &mut self.enemy_state.as_mut().unwrap().vulnerability[i];
             if v.target == actor && v.applied_on_turn < turn {
                 v.remaining = v.remaining.saturating_sub(1);
+                let copy = *v;
+                self.trace_vulnerability(
+                    copy,
+                    if copy.remaining == 0 {
+                        "status.expired"
+                    } else {
+                        "status.ticked"
+                    },
+                );
             }
         }
-        state.vulnerability.retain(|v| v.remaining > 0);
+        self.enemy_state
+            .as_mut()
+            .unwrap()
+            .vulnerability
+            .retain(|v| v.remaining > 0);
     }
 
     fn enemy_primary(&mut self, actor: usize, shape: Shape) -> Option<usize> {
@@ -265,15 +383,19 @@ impl Battle<'_, '_> {
             Enemy::Slime => {
                 if self.units[primary].hp > 0 {
                     let turn = self.units[primary].turns;
+                    let vulnerability = Vulnerability {
+                        target: primary,
+                        source: actor,
+                        remaining: 2,
+                        applied_on_turn: turn,
+                        trace_token: self.next_trace_status_token(),
+                    };
                     self.enemy_state
                         .as_mut()
                         .unwrap()
                         .vulnerability
-                        .push(Vulnerability {
-                            target: primary,
-                            remaining: 2,
-                            applied_on_turn: turn,
-                        });
+                        .push(vulnerability);
+                    self.trace_vulnerability(vulnerability, "status.applied");
                     self.effect(actor, primary, "slime.residue", 20);
                 }
             }
@@ -283,19 +405,58 @@ impl Battle<'_, '_> {
             }
             Enemy::Unicorn if roll >= 60 => {
                 let lost: i64 = hits.lost[..hits.len].iter().sum();
-                self.heal(actor, rounded(lost * 20, 100));
+                self.heal(actor, actor, rounded(lost * 20, 100));
             }
             Enemy::Bear if roll >= 90 => {
                 let recoil = rounded(i64::from(spec.hp) * 10, 100);
-                self.derived_damage(actor, actor, recoil, "bear.recoil");
+                self.derived_damage(
+                    actor,
+                    actor,
+                    recoil,
+                    "bear.recoil",
+                    super::DamageBasis {
+                        source_amount: i64::from(spec.hp),
+                        percent_quarters: 40,
+                        pool: recoil,
+                    },
+                );
             }
             Enemy::Bear if roll >= 60 => {
                 for &target in &hits.targets[..hits.len] {
                     if self.units[target].hp > 0 {
+                        if self.trace.is_none() {
+                            let state = self.enemy_state.as_mut().unwrap();
+                            state.bleed[target] = (state.bleed[target] + 1).min(2);
+                            state.bleed_source[target] = Some(actor);
+                            continue;
+                        }
+                        let old = self.enemy_state.as_ref().unwrap().bleed[target];
+                        let old_source = self.enemy_state.as_ref().unwrap().bleed_source[target];
+                        let same = old > 0 && old_source == Some(actor);
+                        if old > 0 && !same {
+                            self.trace_bleed(target, old, 0, "status.removed");
+                        }
+                        let token = if same {
+                            self.trace_tokens.as_ref().unwrap().bleed[target]
+                        } else {
+                            self.next_trace_status_token()
+                        };
                         let state = self.enemy_state.as_mut().unwrap();
                         let bleed = &mut state.bleed[target];
                         *bleed = (*bleed + 1).min(2);
                         state.bleed_source[target] = Some(actor);
+                        self.trace_tokens.as_mut().unwrap().bleed[target] = token;
+                        let after = *bleed;
+                        self.trace_bleed(
+                            target,
+                            if same { old } else { 0 },
+                            after,
+                            if same {
+                                "status.refreshed"
+                            } else {
+                                "status.applied"
+                            },
+                        );
                     }
                 }
             }
@@ -400,8 +561,10 @@ mod tests {
         let state = b.enemy_state.as_mut().unwrap();
         state.vulnerability.push(Vulnerability {
             target: 0,
+            source: 1,
             remaining: 2,
             applied_on_turn: 0,
+            trace_token: 0,
         });
         state.bleed[0] = 2;
         state.bleed_source[0] = Some(1);
