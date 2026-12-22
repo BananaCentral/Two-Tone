@@ -25,8 +25,11 @@ class NativeEngineTests(unittest.TestCase):
         for line in output.splitlines():
             team, formation, profile, seed, outcome, _ = line.split()
             expected[int(team), int(formation), profile, int(seed)] = outcome == "win"
-        runes = [Rune(s, ("hp", "attack", "speed"))
-                 for s in ("sharpness", "sharpness", "thorns", "thorns")]
+        runes = []
+        for index, rune_set in enumerate(("sharpness", "sharpness", "thorns", "thorns")):
+            stats = ["hp", "attack", "speed", "physical_defense"]
+            stats[0], stats[index] = stats[index], stats[0]
+            runes.append(Rune(rune_set, tuple(stats)))
         for ti, team in enumerate(TEAMS):
             for fi, enemies in enumerate(PHASE1_LINEUPS.values()):
                 for profile in ("basic_focused", "skill_focused", "balanced"):
