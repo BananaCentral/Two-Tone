@@ -217,3 +217,7 @@ Run the broader combat fixture with
 ```sh
 cargo run --release --manifest-path reborn/Cargo.toml --offline --bin reborn-bench -- --roster --battles 100000 --workers 4
 ```
+
+### Reborn development checks
+
+For new mechanics and features, follow the [Feature Optimization Standard](Documentation/Reborn%20Feature%20Optimization%20Standard.md). Run `python3 reborn/check_change.py` for release tests and reference fixture validation.

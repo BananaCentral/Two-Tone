@@ -79,3 +79,7 @@ A balance edit should trigger fresh simulations for affected configurations. Reu
 ### Example
 
 If Logan's shield changes, rerun configurations containing Logan and any newly selected configurations. Reuse unaffected battles with matching identities. Recompute the final rankings across the complete requested coverage. If the shared shield formula changes, invalidate every configuration that may use shields.
+
+## 8. Feature optimization standard
+
+Use the [Feature Optimization Standard](Reborn%20Feature%20Optimization%20Standard.md) when adding mechanics or features. It defines the verification and measurement workflow and the repeatable change check.
