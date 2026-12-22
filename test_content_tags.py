@@ -26,7 +26,7 @@ class ContentTagTests(unittest.TestCase):
         self.assertIn("buff.basic_attack", dict(dawn.abilities)["sponsor"])
         self.assertEqual([p.id for p in find_content("rune", ["effect.action_delay"])],
                          ["dark_matter"])
-        self.assertIn("effect.action_delay", Rune("Dark Matter", ("hp", "attack", "speed")).content_tags)
+        self.assertIn("effect.action_delay", Rune("Dark Matter", ("hp", "attack", "speed", "critical_chance")).content_tags)
         with self.assertRaises(ValueError):
             find_content("character", ["role.typo"])
 
@@ -93,6 +93,24 @@ class ContentTagTests(unittest.TestCase):
         self.assertTrue(any(r["threat"] == "effect.stun" and not r["responses"] for r in rows))
         self.assertTrue(any(r["enemy"] == "tiger" and "dawn:dark_matter" in r["responses"]
                             for r in rows))
+
+    def test_updated_enemy_and_rune_tags(self):
+        from content_tags import rune_enemy_synergies, rune_compatibility
+        from rune_synergy import enemy_stat_affinities
+        self.assertLessEqual({"effect.bleed", "effect.recoil", "effect.defense_ignore",
+                              "action.special_attack", "action.ultimate", "scaling.target_max_hp"},
+                             ENEMIES["bear"].tags)
+        self.assertIn("mechanic.chance_proc", ENEMIES["goblin"].tags)
+        self.assertIn("mechanic.can_crit", ENEMIES["tiger"].tags)
+        self.assertNotIn("mechanic.can_crit", ENEMIES["unicorn"].tags)
+        self.assertIn("effect.vulnerability", dict(rune_enemy_synergies("thorns", "slime")))
+        self.assertIn("effect.speed_boost", dict(rune_enemy_synergies("dark_matter", "tiger")))
+        self.assertFalse(rune_enemy_synergies("sharpness", "bear"))
+        self.assertEqual(enemy_stat_affinities("bear")["hp"], ("ultimate",))
+        self.assertEqual(enemy_stat_affinities("tiger")["speed"], ("swift",))
+        self.assertEqual(enemy_stat_affinities("unicorn")["critical_chance"], ())
+        with self.assertRaises(ValueError):
+            rune_compatibility("tiger", ["thorns"] * 4)
 
     def test_attack_triggers_and_shred_match_eligible_allies(self):
         from content_tags import synergy_links

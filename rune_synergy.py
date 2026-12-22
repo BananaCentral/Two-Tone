@@ -174,7 +174,7 @@ STAT_SYNERGIES = {
     "attack": frozenset({"scaling.attack"}),
     "physical_defense": frozenset({"scaling.physical_defense"}),
     "magical_defense": frozenset({"scaling.magical_defense"}),
-    "speed": frozenset({"mechanic.turn_frequency"}),
+    "speed": frozenset({"mechanic.turn_frequency", "scaling.speed"}),
     "critical_chance": frozenset({"mechanic.can_crit"}),
 }
 
@@ -209,6 +209,14 @@ TEAM_STAT_AFFINITIES = {
 def stat_affinities(character):
     """Return ability-scoped stat links; universal benefits are separate."""
     profile = CHARACTERS[character]
+    return {stat: tuple(name for name, tags in profile.abilities if tags & required)
+            for stat, required in STAT_SYNERGIES.items()}
+
+
+def enemy_stat_affinities(enemy):
+    """Inspect enemy stat scaling without assigning equipment to enemies."""
+    from content_tags import ENEMIES
+    profile = ENEMIES[enemy]
     return {stat: tuple(name for name, tags in profile.abilities if tags & required)
             for stat, required in STAT_SYNERGIES.items()}
 

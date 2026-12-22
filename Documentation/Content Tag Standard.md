@@ -102,3 +102,21 @@ Search the stat catalog with `python content_tags.py stat` and inspect critical-
 ## Allocation metadata
 
 Character ability tags in `CHARACTER_SCALING` identify source Attack, source HP, target HP and critical eligibility. The stat registry and Rune instance tags describe allocated stats. Rune and directed team stat affinities are defined in `rune_synergy.py`. Follow the [Rune Synergy Standard](Rune%20Synergy%20Standard.md) when adding content.
+
+## Enemy and Rune responses
+
+Enemies have base stats and intrinsic abilities. They cannot equip Runes. Enemy
+Special Attacks use `action.special_attack` and do not spend party Skill Points.
+Enemy stat tags identify available stats, including zero-valued stats.
+Ability tags identify Attack scaling, critical eligibility, and effects such as
+Bear's Bleed and Recoil. Tiger's Speed tag includes its permanent Swift ability.
+
+`rune_enemy_synergies(rune, enemy)` lists conditional responses from player
+Runes to enemy capabilities. Dark Matter can delay eligible enemies, and Thorns
+can absorb attacks and reflect Shield absorption. Bleed can be absorbed by a
+Shield without triggering attack Reflect. Other sets have no specific response
+in this catalog. `encounter_coverage` includes only active, compatible sets on
+the player team. These links do not change benchmark rankings or imply immunity.
+
+`enemy_stat_affinities` in `rune_synergy.py` exposes intrinsic ability scaling
+for inspection. It does not assign equipment to enemies.

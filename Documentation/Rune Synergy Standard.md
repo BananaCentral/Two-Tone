@@ -69,3 +69,16 @@ retain their previous appearance behavior for report comparisons.
 The 100-seed uncached Rust run with eight workers took 11.72 seconds on the
 test host. It requested 5,140,800 battles and executed 5,027,400 after sharing
 identical results. See `Reports/reborn-phase1-7x7-100-seeds.json.gz`.
+
+## Enemy responses
+
+Only playable characters equip Runes. Enemy stats and abilities provide
+information about incoming threats. Use `rune_enemy_synergies` in
+`content_tags.py` to inspect conditional player Rune responses and
+`encounter_coverage` to inspect active compatible player loadouts.
+`enemy_stat_affinities` describes intrinsic enemy ability scaling.
+
+These responses are informational. The benchmark continues to score actual
+battles across the same fixed enemy formations. Dark Matter delays eligible
+enemies after an Ultimate. Thorns can absorb incoming damage and reflect
+attack damage absorbed by Shields.

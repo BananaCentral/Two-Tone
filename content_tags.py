@@ -2,7 +2,7 @@
 
 These describe kit capabilities. Battle event tags remain a separate schema.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import combinations
 
 # Descriptions are also the validation catalog. Add new tags here before use.
@@ -13,6 +13,9 @@ CATALOG = {
     "stat.magical_defense": "Magical Defense stat",
     "stat.speed": "Speed stat",
     "stat.critical_chance": "Critical Chance stat",
+    "scaling.speed": "Effect magnitude scales with the source’s Speed",
+    "scaling.damage_dealt": "Effect magnitude depends on damage dealt",
+    "scaling.shield_damage": "Effect magnitude depends on damage absorbed by Shields",
     "scaling.attack": "Ability damage scales with the source's Attack",
     "scaling.physical_defense": "Effect scales with the source's Physical Defense",
     "scaling.magical_defense": "Effect scales with the source's Magical Defense",
@@ -38,12 +41,15 @@ CATALOG = {
     "trigger.ally_attack": "Benefits when another ally attacks, subject to ability conditions",
     "action.basic_attack": "Can use a Basic Attack",
     "action.skill": "Can use a Skill",
+    "action.special_attack": "Enemy can use a Special Attack",
     "action.skill_attack": "Can deal damage with a Skill",
     "action.skill_ally": "Can use a Skill on another ally",
     "action.ultimate": "Can use an Ultimate",
     "support.vulnerability": "Applies Vulnerability to enemies for the party",
 
     "support.debuffer": "Weakens enemies or increases damage taken",
+    "buff.critical_chance": "Increases the wearer's Critical Chance",
+    "buff.critical_damage": "Increases the wearer's Critical Damage",
     "buff.attack": "Increases an ally’s Attack stat",
     "buff.basic_attack": "Amplifies the next Basic Attack",
     "buff.magical_attack": "Amplifies an ally's next Magical attack",
@@ -79,6 +85,8 @@ CATALOG = {
     "effect.physical_shred": "Reduces Physical Defense",
     "effect.magical_shred": "Reduces Magical Defense",
     "effect.attack_boost": "Increases Attack",
+    "effect.bleed": "Applies Bleed damage over time",
+    "effect.recoil": "Deals recoil damage to the user",
     "effect.dot": "Deals damage over time",
     "effect.siphon": "Restores HP from damage dealt",
     "effect.reflect": "Returns a portion of incoming attack damage to the attacker",
@@ -104,7 +112,7 @@ CATALOG = {
     "rune.ultimate": "Rune triggers on or modifies Ultimates",
     "rune.ally_target": "Rune triggers when targeting another ally",
 }
-TAG_SCHEMA_VERSION = 6
+TAG_SCHEMA_VERSION = 7
 
 
 def _tags(text):
@@ -216,7 +224,6 @@ CHARACTER_SCALING = {
 
 
 def _with_ability_tags(profile, additions):
-    from dataclasses import replace
     if set(additions) - set(dict(profile.abilities)):
         raise ValueError(f"Unknown ability in scaling tags: {profile.id}")
     return replace(profile, abilities=tuple(
@@ -240,42 +247,73 @@ STATS["critical_chance"] = _with_ability_tags(
     STATS["critical_chance"], {"value": "stat.critical_chance mechanic.can_crit"})
 
 
+# Enemy Special Attacks use their own action category and do not spend party SP.
 ENEMIES = {
     "monkey": _profile("enemy", "monkey", "tier.grunt",
-        basic="effect.damage damage.mixed target.single", banana_peel="effect.stun"),
+        basic="effect.damage damage.mixed target.single action.basic_attack",
+        banana_peel="effect.stun mechanic.chance_proc target.enemy"),
     "goblin": _profile("enemy", "goblin", "tier.grunt",
-        basic="effect.damage damage.physical target.single", pursuit="effect.action_advance"),
+        basic="effect.damage damage.physical target.single action.basic_attack",
+        pursuit="effect.action_advance mechanic.chance_proc target.self"),
     "slime": _profile("enemy", "slime", "tier.grunt",
-        basic="effect.damage damage.magical target.single", residue="effect.debuff effect.vulnerability"),
+        basic="effect.damage damage.magical target.single action.basic_attack",
+        residue="effect.debuff effect.vulnerability target.enemy"),
     "tiger": _profile("enemy", "tiger", "tier.elite",
-        swift="effect.speed_boost", basic="effect.damage damage.physical target.blast",
-        special="effect.damage damage.physical target.blast effect.attack_boost"),
+        swift="effect.speed_boost stat.speed scaling.speed target.self",
+        basic="effect.damage damage.physical target.blast action.basic_attack",
+        special="effect.damage damage.physical target.blast action.special_attack effect.attack_boost target.self"),
     "unicorn": _profile("enemy", "unicorn", "tier.elite",
-        force_field="effect.fortified", basic="effect.damage damage.magical target.blast",
-        special="effect.damage damage.magical target.blast effect.heal"),
+        force_field="effect.fortified target.self",
+        basic="effect.damage damage.magical target.blast action.basic_attack",
+        special="effect.damage damage.magical target.blast action.special_attack effect.heal scaling.damage_dealt target.self"),
     "bear": _profile("enemy", "bear", "tier.boss",
-        sharp_claws="effect.defense_ignore", basic="effect.damage damage.physical target.single",
-        special="effect.damage damage.physical target.blast effect.dot",
-        ultimate="effect.damage damage.physical target.aoe"),
+        sharp_claws="effect.defense_ignore target.self",
+        basic="effect.damage damage.physical target.single action.basic_attack",
+        special="effect.damage damage.physical target.blast action.special_attack effect.dot effect.bleed damage.true scaling.target_max_hp",
+        ultimate="effect.damage damage.physical target.aoe action.ultimate effect.recoil scaling.max_hp target.self"),
+}
+
+# Attack scaling and critical eligibility belong to each original attack.
+# Bleed and recoil have their own scaling and are not Attack-scaled.
+ENEMY_ATTACKS = {
+    "monkey": ("basic",), "goblin": ("basic",), "slime": ("basic",),
+    "tiger": ("basic", "special"), "unicorn": ("basic", "special"),
+    "bear": ("basic", "special", "ultimate"),
+}
+ENEMY_CRIT_ENABLED = frozenset({"monkey", "goblin", "tiger", "bear"})
+
+
+def _enemy_attack_tags(name, profile):
+    additions = {ability: "scaling.attack" + (" mechanic.can_crit" if name in ENEMY_CRIT_ENABLED else "")
+                 for ability in ENEMY_ATTACKS[name]}
+    return _with_ability_tags(profile, additions)
+
+
+ENEMIES = {
+    name: replace(_enemy_attack_tags(name, profile),
+                  classification=profile.classification | frozenset(STAT_TAGS.values())
+                  | {"mechanic.turn_frequency"})
+    for name, profile in ENEMIES.items()
 }
 
 RUNES = {
-    "amplify": _profile("rune", "amplify", "rune.skill buff.basic_attack",
-        amplification="effect.amplification"),
+    "amplify": _profile("rune", "amplify", "rune.skill",
+        amplification="effect.amplification target.self action.basic_attack"),
     "recycle": _profile("rune", "recycle", "rune.skill resource.sp",
-        restoration="resource.sp"),
+        restoration="resource.sp target.team"),
     "aftermath": _profile("rune", "aftermath", "rune.skill",
-        echo="effect.damage damage.true"),
+        echo="effect.damage damage.true scaling.damage_dealt target.enemy"),
     "unity": _profile("rune", "unity", "rune.skill rune.ally_target",
         advance="effect.action_advance target.team"),
     "dark_matter": _profile("rune", "dark_matter", "rune.ultimate",
-        delay="effect.action_delay effect.dark_matter_immunity target.team"),
+        delay="effect.action_delay effect.dark_matter_immunity target.team target.enemy"),
     "eternal_sun": _profile("rune", "eternal_sun", "rune.skill resource.energy",
-        action_energy="resource.energy"),
+        action_energy="resource.energy target.self"),
     "thorns": _profile("rune", "thorns", "rune.basic_attack",
-        shield="effect.shield scaling.max_hp", reflect="effect.reflect damage.true"),
+        shield="effect.shield scaling.max_hp target.self",
+        reflect="effect.reflect damage.true scaling.shield_damage target.enemy"),
     "sharpness": _profile("rune", "sharpness", "",
-        critical="stat.critical_chance mechanic.can_crit effect.critical"),
+        critical="stat.critical_chance buff.critical_chance buff.critical_damage target.self"),
 }
 
 @dataclass(frozen=True)
@@ -315,6 +353,8 @@ def rune_compatibility(character, set_ids):
 
     Compatibility is a capability check, not a prediction of activation frequency.
     """
+    if character not in CHARACTERS:
+        raise ValueError("Only playable characters can equip Runes")
     profile = CHARACTERS[character]
     active = active_rune_sets(set_ids)
     return {key: strength for key, strength in active.items()
@@ -414,6 +454,10 @@ def validate_profiles(registries=None, rules=None):
     registries = REGISTRIES if registries is None else registries
     for threat, responses in ENEMY_RESPONSES.items():
         _tags(" ".join((threat, *responses)))
+    if set(RUNE_ENEMY_RESPONSES) != set(RUNES):
+        raise ValueError("Every Rune requires enemy response metadata")
+    for responses in RUNE_ENEMY_RESPONSES.values():
+        _tags(" ".join(responses))
     if "rune" in registries:
         if set(registries["rune"]) != set(RUNE_ACTIVATION):
             raise ValueError("Every Rune requires activation metadata")
@@ -442,38 +486,80 @@ def validate_profiles(registries=None, rules=None):
     return True
 
 
-# Potential responses to observed enemy capabilities. These do not imply immunity.
+# Potential responses to enemy capabilities. A response may mitigate a threat
+# without removing it. Empty entries identify threats with no direct response.
 ENEMY_RESPONSES = {
-    "effect.damage": ("effect.shield", "effect.heal", "effect.siphon"),
+    "effect.damage": ("effect.shield", "effect.heal", "effect.siphon", "effect.action_delay"),
+    "damage.physical": ("stat.physical_defense", "effect.shield"),
+    "damage.magical": ("stat.magical_defense", "effect.shield"),
+    "damage.mixed": ("stat.physical_defense", "stat.magical_defense", "effect.shield"),
     "effect.dot": ("effect.shield", "effect.heal"),
     "effect.speed_boost": ("effect.action_delay",),
     "effect.action_advance": ("effect.action_delay",),
-    "effect.attack_boost": ("effect.shield", "effect.heal"),
+    "effect.attack_boost": ("effect.shield", "effect.heal", "effect.action_delay"),
     "target.aoe": ("effect.shield", "effect.heal"),
     "effect.vulnerability": ("effect.shield", "effect.heal"),
+    "effect.defense_ignore": ("effect.shield", "effect.heal"),
     "effect.fortified": ("effect.vulnerability",),
     "effect.stun": (),
     "effect.heal": (),
 }
 
+# Rune-specific responses require an active, compatible set. These describe
+# potential effects, including their conditions, without granting immunity.
+RUNE_ENEMY_RESPONSES = {
+    "amplify": {},
+    "recycle": {},
+    "aftermath": {},
+    "unity": {},
+    "dark_matter": {
+        "effect.damage": "Delays future enemy actions when the wearer uses an Ultimate.",
+        "effect.speed_boost": "Delays the fast enemy's action progress.",
+        "effect.action_advance": "Delays action progress when the enemy is eligible.",
+        "effect.attack_boost": "Can delay later attacks while the boost remains active.",
+    },
+    "eternal_sun": {},
+    "thorns": {
+        "effect.damage": "Grants a Shield on Basic Attack; reflects absorbed attack damage while shielded.",
+        "damage.physical": "Shield absorption can trigger Reflect against an attack.",
+        "damage.magical": "Shield absorption can trigger Reflect against an attack.",
+        "damage.mixed": "Shield absorption can trigger Reflect against an attack.",
+        "effect.dot": "A Shield can absorb Bleed damage; Bleed does not trigger attack Reflect.",
+        "effect.vulnerability": "A Shield can absorb amplified damage.",
+        "effect.defense_ignore": "Shields can absorb damage that ignores Defense.",
+        "target.aoe": "A Shield can absorb an area attack on the wearer.",
+    },
+    "sharpness": {},
+}
+
+
+def rune_enemy_synergies(rune, enemy):
+    """List conditional Rune responses to an enemy's tagged capabilities."""
+    return tuple((threat, explanation)
+                 for threat, explanation in RUNE_ENEMY_RESPONSES[rune].items()
+                 if threat in ENEMIES[enemy].tags)
+
 
 def encounter_coverage(team, enemies, loadouts=None):
-    """Describe possible responses to enemy threats, including active Rune sets."""
+    """Describe potential responses to tagged enemy threats, including active Runes."""
     sources = {name: CHARACTERS[name].tags for name in team}
+    active = {}
     if loadouts:
         for name, sets in loadouts.items():
             if name not in sources:
                 raise ValueError("Rune wearer must be in the team")
             for key in rune_compatibility(name, sets):
-                sources[f"{name}:{key}"] = RUNES[key].tags
+                active[f"{name}:{key}"] = key
     result = []
     for enemy in sorted(set(enemies)):
         tags = ENEMIES[enemy].tags
         for threat, responses in ENEMY_RESPONSES.items():
             if threat in tags:
-                result.append({"enemy": enemy, "threat": threat,
-                               "responses": sorted(name for name, provided in sources.items()
-                                                   if provided.intersection(responses))})
+                allies = {name for name, provided in sources.items()
+                          if provided.intersection(responses)}
+                allies.update(name for name, rune in active.items()
+                              if threat in dict(rune_enemy_synergies(rune, enemy)))
+                result.append({"enemy": enemy, "threat": threat, "responses": sorted(allies)})
     return result
 
 
