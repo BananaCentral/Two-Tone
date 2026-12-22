@@ -538,12 +538,45 @@ fn rounded(n: i64, d: i64) -> i64 {
     (n + d / 2) / d
 }
 
-fn defended(raw: i64, attack: i64, target: UnitSpec, damage: Damage) -> i64 {
+#[derive(Clone, Copy)]
+struct Defenses {
+    physical_defense: i32,
+    magical_defense: i32,
+}
+
+impl From<UnitSpec> for Defenses {
+    #[inline]
+    fn from(spec: UnitSpec) -> Self {
+        Self {
+            physical_defense: spec.physical_defense,
+            magical_defense: spec.magical_defense,
+        }
+    }
+}
+
+#[inline]
+fn defended(raw: i64, attack: i64, target: impl Into<Defenses>, damage: Damage) -> i64 {
     if attack == 0 {
         return raw;
     }
     if damage == Damage::True {
         return raw;
+    }
+    let target = target.into();
+    // A 1.0x hit cancels the Attack factor in the defense fraction.
+    // This avoids a variable-width division for the common Basic Attack.
+    if raw == attack {
+        return match damage {
+            Damage::Physical => (attack - i64::from(target.physical_defense)).max(0),
+            Damage::Magical => (attack - i64::from(target.magical_defense)).max(0),
+            Damage::Mixed => rounded(
+                (2 * attack - i64::from(target.physical_defense)
+                    - i64::from(target.magical_defense)).max(0), 2),
+            Damage::MixedTrue => rounded(
+                (2 * attack - i64::from(target.physical_defense)
+                    - i64::from(target.magical_defense)).max(0) + 2 * attack, 4),
+            Damage::True => raw,
+        };
     }
     if damage == Damage::MixedTrue {
         let defense_twice = i64::from(target.physical_defense) + i64::from(target.magical_defense);
@@ -563,10 +596,12 @@ fn defended(raw: i64, attack: i64, target: UnitSpec, damage: Damage) -> i64 {
 
 // Penetration from Sharp Claws scales Defense as a rational value. Keep
 // that fraction until damage is rounded, as in the reference engine.
-fn defended_ignoring(raw: i64, attack: i64, target: UnitSpec, damage: Damage, ignore: i64) -> i64 {
+#[inline]
+fn defended_ignoring(raw: i64, attack: i64, target: impl Into<Defenses>, damage: Damage, ignore: i64) -> i64 {
     if ignore == 0 || attack == 0 || damage == Damage::True {
         return defended(raw, attack, target, damage);
     }
+    let target = target.into();
     let twice = match damage {
         Damage::Physical => 2 * i64::from(target.physical_defense),
         Damage::Magical => 2 * i64::from(target.magical_defense),
@@ -2032,6 +2067,34 @@ mod tests {
     fn random_stream_is_versioned() {
         let mut rng = Random(0);
         assert_eq!(rng.next(), 0xe220a8397b1dcdaf);
+    }
+
+    #[test]
+    fn unit_multiplier_defense_matches_fraction_formula() {
+        for attack in [1_i64, 2, 7, 20, 100, 1_000_000] {
+            for physical in [-1_000_000, -3, 0, 1, 4, 100, 1_000_000] {
+                for magical in [-1_000_000, -2, 0, 3, 9, 100, 1_000_000] {
+                    let defenses = Defenses {
+                        physical_defense: physical,
+                        magical_defense: magical,
+                    };
+                    for damage in [Damage::Physical, Damage::Magical, Damage::Mixed, Damage::MixedTrue] {
+                        let twice = match damage {
+                            Damage::Physical => 2 * i64::from(physical),
+                            Damage::Magical => 2 * i64::from(magical),
+                            _ => i64::from(physical) + i64::from(magical),
+                        };
+                        let remaining = (2 * attack - twice).max(0);
+                        let expected = if damage == Damage::MixedTrue {
+                            rounded(attack * (remaining + 2 * attack), 4 * attack)
+                        } else {
+                            rounded(attack * remaining, 2 * attack)
+                        };
+                        assert_eq!(defended(attack, attack, defenses, damage), expected);
+                    }
+                }
+            }
+        }
     }
 
     #[test]

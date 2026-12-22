@@ -422,7 +422,8 @@ impl Battle<'_, '_> {
             .filter(|t| t.active())
             .count() as i64
             * 20;
-        if self.enemy_state.is_some() {
+        // Residue is only applied by Phase 1 enemies to the allied side.
+        if self.enemy_state.is_some() && target < self.prep.split {
             exposed + self.enemy_vulnerability(target)
         } else {
             exposed

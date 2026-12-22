@@ -43,7 +43,26 @@ impl Ratio {
     fn small(self) -> Option<(i64, i64)> {
         Some((i64::try_from(self.n).ok()?, i64::try_from(self.d).ok()?))
     }
+    #[inline]
     fn add(self, other: Self) -> Option<Self> {
+        // Combat clocks usually contain small, nonnegative reduced ratios.
+        // Two products of 31-bit values and their sum fit in signed 64 bits.
+        let combined = self.n | self.d | other.n | other.d;
+        if (0..=i128::from(i32::MAX)).contains(&combined) {
+            let (n, d, m, e) = (self.n as u64, self.d as u64, other.n as u64, other.d as u64);
+            let g = gcd64(d, e);
+            let num = n * (e / g) + m * (d / g);
+            let reduce = if g == 1 { 1 } else { gcd64(num, g) };
+            return Some(Self {
+                n: i128::from(num / reduce),
+                d: i128::from((d / g) * (e / reduce)),
+            });
+        }
+        self.add_large(other)
+    }
+    #[cold]
+    #[inline(never)]
+    fn add_large(self, other: Self) -> Option<Self> {
         if self.n == 0 {
             return Some(other);
         }

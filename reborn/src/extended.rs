@@ -196,8 +196,9 @@ impl Battle<'_, '_> {
         )
     }
 
-    pub(super) fn shredded_defenses(&self, target: usize) -> super::UnitSpec {
-        let mut spec = self.prep.units[target];
+    #[inline]
+    pub(super) fn shredded_defenses(&self, target: usize) -> super::Defenses {
+        let mut spec = super::Defenses::from(self.prep.units[target]);
         if self.shreds.is_empty() {
             return spec;
         }
@@ -226,7 +227,8 @@ impl Battle<'_, '_> {
         spec
     }
 
-    pub(super) fn effective_defense(&self, actor: usize, target: usize) -> super::UnitSpec {
+    #[inline]
+    pub(super) fn effective_defense(&self, actor: usize, target: usize) -> super::Defenses {
         let mut spec = self.shredded_defenses(target);
         if self.prep.characters[actor] == Character::Lily {
             let n = i64::from(self.prep.units[target].magical_defense) * 25;
