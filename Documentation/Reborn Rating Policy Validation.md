@@ -202,3 +202,45 @@ python3 reborn/profile_rating.py --seeds 10 --workers 8 --output-dir /tmp/reborn
 
 The profiler saves parent and worker profiles. Its timings include profiling
 overhead, so use the unprofiled CLI for performance comparisons.
+
+### Native scheduler sample
+
+A serial 100-seed cold run sampled Linux CPU instruction pointers every 2 ms.
+Of 6,263 samples in the Rust library, 2,184 (34.9%) resolved to timing
+functions. Target resolution accounted for 12.0%. The largest individual
+timing functions were ratio comparison (9.7%), selecting the next turn
+(8.2%), ratio addition (6.6%) and advancing to readiness (5.0%).
+These percentages describe sampled Rust instructions, not total wall time.
+The sampled run took 34.90 seconds with profiling enabled.
+
+The next optimization target is exact timeline arithmetic and readiness
+selection. Preserve the existing wide-ratio fallback and fixed-roll parity
+tests when changing these paths.
+
+The sample is recorded in `Reports/reborn-native-profile-100.json`.
+On Linux x86-64, reproduce it with
+
+```sh
+python3 reborn/profiling/profile_native.py --seeds 100 --output /tmp/reborn-native-profile.json
+```
+
+### Scheduler optimization
+
+The narrow scheduler now plans the next instant and tied actors in one pass.
+When no ultimate fires, it consumes that plan without rescanning the clocks.
+An ultimate invalidates the plan. Small nonnegative ratios use exact 64-bit
+cross products for comparison, with the existing wide arithmetic as fallback.
+
+Five alternating native CPU-time rounds, each with 405,000 battles, gave
+median times of 3.661 seconds before and 3.218 seconds after. Outcome hashes
+matched. Three alternating 100-seed cold runs with eight workers gave median
+wall times of 10.470 seconds before and 9.688 seconds after, about 7.5% less
+time. All character, Rune and candidate results matched. These measurements
+are specific to this workspace.
+
+The Rust tests include narrow-versus-wide rating traces with five enemies.
+To compare two release libraries directly, use
+
+```sh
+python3 reborn/profiling/compare_native.py /path/to/baseline.so /path/to/candidate.so
+```

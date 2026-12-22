@@ -1,0 +1,173 @@
+{
+  "samples": 8827,
+  "rust_samples": 6263,
+  "timing_samples": 2184,
+  "functions": [
+    {
+      "name": "twotone_reborn::Battle::resolve_targets",
+      "samples": 751,
+      "rust_percent": 11.99
+    },
+    {
+      "name": "twotone_reborn::timing::Ratio::cmp",
+      "samples": 609,
+      "rust_percent": 9.72
+    },
+    {
+      "name": "twotone_reborn::timing::Timeline::take_next_with_ties",
+      "samples": 516,
+      "rust_percent": 8.24
+    },
+    {
+      "name": "twotone_reborn::Battle::run",
+      "samples": 508,
+      "rust_percent": 8.11
+    },
+    {
+      "name": "twotone_reborn::timing::Ratio::add",
+      "samples": 410,
+      "rust_percent": 6.55
+    },
+    {
+      "name": "twotone_reborn::Battle::ultimates",
+      "samples": 361,
+      "rust_percent": 5.76
+    },
+    {
+      "name": "twotone_reborn::timing::Timeline::advance_to_ready",
+      "samples": 311,
+      "rust_percent": 4.97
+    },
+    {
+      "name": "twotone_reborn::characters::<impl twotone_reborn::Battle>::character_attack",
+      "samples": 282,
+      "rust_percent": 4.5
+    },
+    {
+      "name": "twotone_reborn::extended::<impl twotone_reborn::Battle>::extended_reactions",
+      "samples": 231,
+      "rust_percent": 3.69
+    },
+    {
+      "name": "twotone_reborn::characters::<impl twotone_reborn::Battle>::ricochet_reaction",
+      "samples": 215,
+      "rust_percent": 3.43
+    },
+    {
+      "name": "twotone_reborn::enemies::<impl twotone_reborn::Battle>::enemy_turn",
+      "samples": 181,
+      "rust_percent": 2.89
+    },
+    {
+      "name": "twotone_reborn::rating_policy::<impl twotone_reborn::Battle>::rating_target",
+      "samples": 173,
+      "rust_percent": 2.76
+    },
+    {
+      "name": "twotone_reborn::characters::<impl twotone_reborn::Battle>::character_turn",
+      "samples": 166,
+      "rust_percent": 2.65
+    },
+    {
+      "name": "twotone_reborn::Battle::new_with_mode",
+      "samples": 131,
+      "rust_percent": 2.09
+    },
+    {
+      "name": "twotone_reborn::Battle::strike_hits",
+      "samples": 118,
+      "rust_percent": 1.88
+    },
+    {
+      "name": "twotone_reborn::defended",
+      "samples": 96,
+      "rust_percent": 1.53
+    },
+    {
+      "name": "twotone_reborn::timing::Timeline::adjust",
+      "samples": 95,
+      "rust_percent": 1.52
+    },
+    {
+      "name": "twotone_reborn::characters::<impl twotone_reborn::Battle>::critical_chance",
+      "samples": 93,
+      "rust_percent": 1.48
+    },
+    {
+      "name": "twotone_reborn::extended::<impl twotone_reborn::Battle>::siphon",
+      "samples": 89,
+      "rust_percent": 1.42
+    },
+    {
+      "name": "twotone_reborn::timing::Timeline::has_ready",
+      "samples": 83,
+      "rust_percent": 1.33
+    },
+    {
+      "name": "twotone_reborn::characters::<impl twotone_reborn::Battle>::derived_damage",
+      "samples": 79,
+      "rust_percent": 1.26
+    },
+    {
+      "name": "twotone_reborn::extended::<impl twotone_reborn::Battle>::shredded_defenses",
+      "samples": 73,
+      "rust_percent": 1.17
+    },
+    {
+      "name": "twotone_reborn::timing::Clock::update_due",
+      "samples": 67,
+      "rust_percent": 1.07
+    },
+    {
+      "name": "twotone_reborn::characters::<impl twotone_reborn::Battle>::energy",
+      "samples": 53,
+      "rust_percent": 0.85
+    },
+    {
+      "name": "twotone_reborn::timing::Timeline::from_turns",
+      "samples": 47,
+      "rust_percent": 0.75
+    },
+    {
+      "name": "twotone_reborn::runes::<impl twotone_reborn::Battle>::rune_echo",
+      "samples": 40,
+      "rust_percent": 0.64
+    },
+    {
+      "name": "twotone_reborn::Battle::ensure_timeline",
+      "samples": 34,
+      "rust_percent": 0.54
+    },
+    {
+      "name": "twotone_reborn::extended::<impl twotone_reborn::Battle>::extended_basic",
+      "samples": 34,
+      "rust_percent": 0.54
+    },
+    {
+      "name": "twotone_reborn::characters::<impl twotone_reborn::Battle>::vulnerability",
+      "samples": 33,
+      "rust_percent": 0.53
+    },
+    {
+      "name": "twotone_reborn::rating_policy::<impl twotone_reborn::Battle>::rating_ally",
+      "samples": 30,
+      "rust_percent": 0.48
+    }
+  ],
+  "seeds": 100,
+  "workers": 1,
+  "sampled_wall_seconds": 34.896,
+  "execution_metrics": {
+    "selection": {
+      "requested": 2106000,
+      "executed": 2070900,
+      "shared_results": 35100
+    },
+    "scoring": {
+      "requested": 702000,
+      "executed": 676350,
+      "shared_results": 25650
+    }
+  },
+  "method": "Linux ITIMER_PROF instruction-pointer samples at 2 ms; nearest text symbol"
+}

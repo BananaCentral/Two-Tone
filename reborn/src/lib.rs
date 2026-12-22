@@ -747,6 +747,9 @@ impl<'a, 't> Battle<'a, 't> {
                 first
             }
         };
+        self.record_turn(actor)
+    }
+    fn record_turn(&mut self, actor: usize) -> Option<usize> {
         self.units[actor].turns += 1;
         self.last_actor = Some(actor);
         if self.trace.is_some() {
@@ -1075,7 +1078,8 @@ impl<'a, 't> Battle<'a, 't> {
             }
         }
     }
-    fn ultimates(&mut self) {
+    fn ultimates(&mut self) -> bool {
+        let mut used = false;
         for i in 0..self.prep.units.len() {
             if self.timing_error {
                 break;
@@ -1095,6 +1099,7 @@ impl<'a, 't> Battle<'a, 't> {
                 if self.prep.characters[i] != Character::Generic && !self.rating_ultimate() {
                     continue;
                 }
+                used = true;
                 self.units[i].energy -= cost;
                 if self.prep.characters[i] == Character::Generic {
                     self.units[i].charges = spec.follow_up_charges;
@@ -1110,8 +1115,10 @@ impl<'a, 't> Battle<'a, 't> {
                 }
             }
         }
+        used
     }
     fn step(&mut self) -> bool {
+        let mut planned = None;
         if self.prep.rating_profile.is_some() {
             // The rating runner advances the clock, checks ultimates, then
             // selects among the units still ready at that instant.
@@ -1128,21 +1135,27 @@ impl<'a, 't> Battle<'a, 't> {
                         self.timing_error = true;
                         return false;
                     };
-                    let Some(ready) = self.timeline.as_mut().unwrap().advance_to_ready(&alive)
-                    else {
+                    let Some(plan) = self.timeline.as_mut().unwrap().plan_next(&alive) else {
                         self.timing_error = true;
                         return false;
                     };
-                    ready
+                    planned = plan;
+                    plan.is_some()
                 };
                 if !ready {
                     self.stalled = true;
                     return false;
                 }
-                self.ultimates();
+                let used = self.ultimates();
                 if !self.alive(0) || !self.alive(1) || self.timing_error {
                     return false;
                 }
+                if !used && !self.wide_mode {
+                    // No combat state changed. Reuse the selected instant and
+                    // ties without scanning all clocks a second time.
+                    break;
+                }
+                planned = None;
                 let alive = self.units.map(|u| u.hp > 0);
                 let ready = if self.wide_mode {
                     self.wide_timeline.as_ref().unwrap().has_ready(&alive)
@@ -1164,7 +1177,17 @@ impl<'a, 't> Battle<'a, 't> {
             return false;
         }
         self.opportunity += 1;
-        let Some(actor) = self.take_turn() else {
+        let actor = if let Some(plan) = planned {
+            let next = self
+                .timeline
+                .as_mut()
+                .unwrap()
+                .consume_plan(plan, Some(&mut self.tie_rng));
+            next.and_then(|i| self.record_turn(i))
+        } else {
+            self.take_turn()
+        };
+        let Some(actor) = actor else {
             if !self.stalled {
                 self.timing_error = true;
             }

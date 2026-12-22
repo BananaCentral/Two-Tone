@@ -156,6 +156,46 @@ mod tests {
     use crate::{Enemy, Prepared};
 
     #[test]
+    fn rating_plans_match_wide_scheduler_with_five_enemies() {
+        let team = [
+            Character::Soul,
+            Character::Dawn,
+            Character::Dylan,
+            Character::Luna,
+        ];
+        let mut characters = team.to_vec();
+        characters.extend([Character::Generic; 5]);
+        let prep = Prepared::against_enemies(
+            &team.map(|c| c.spec().unwrap()),
+            &[
+                Enemy::Tiger,
+                Enemy::Unicorn,
+                Enemy::Monkey,
+                Enemy::Goblin,
+                Enemy::Slime,
+            ],
+            500,
+        )
+        .unwrap()
+        .with_characters(&characters)
+        .unwrap();
+        for profile in [
+            RatingProfile::BasicFocused,
+            RatingProfile::SkillFocused,
+            RatingProfile::Balanced,
+        ] {
+            let prep = prep.clone().with_rating_profile(profile).unwrap();
+            for seed in 0..100 {
+                let (mut narrow_trace, mut wide_trace) = (Vec::new(), Vec::new());
+                let narrow = Battle::new(&prep, seed, Some(&mut narrow_trace)).run();
+                let wide = Battle::new_with_mode(&prep, seed, Some(&mut wide_trace), true).run();
+                assert_eq!(narrow, wide, "seed {seed}");
+                assert_eq!(narrow_trace, wide_trace, "seed {seed}");
+            }
+        }
+    }
+
+    #[test]
     fn all_formations_match_fixed_roll_reference() {
         use Enemy::*;
         let lineups = [

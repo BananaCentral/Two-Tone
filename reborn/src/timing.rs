@@ -142,10 +142,24 @@ impl Ratio {
         let g = gcd(self.n.unsigned_abs(), u128::from(n)) as i128;
         Self::new(self.n / g, self.d.checked_mul(i128::from(n) / g)?)
     }
+    #[inline]
     fn cmp(self, other: Self) -> Option<Ordering> {
         if self.d == other.d {
             return Some(self.n.cmp(&other.n));
         }
+        // Most combat deadlines have small, nonnegative numerators and
+        // denominators. Their cross products fit in signed 64-bit integers.
+        let combined = self.n | self.d | other.n | other.d;
+        if (0..=i128::from(i32::MAX)).contains(&combined) {
+            return Some(
+                ((self.n as i64) * (other.d as i64)).cmp(&((other.n as i64) * (self.d as i64))),
+            );
+        }
+        self.cmp_large(other)
+    }
+    #[cold]
+    #[inline(never)]
+    fn cmp_large(self, other: Self) -> Option<Ordering> {
         // Two signed 64-bit operands always have an exact i128 product.
         // This also covers cross products too large for the narrow path.
         if let (Some((n, d)), Some((m, e))) = (self.small(), other.small()) {
@@ -219,27 +233,15 @@ pub(crate) struct Timeline {
     len: usize,
     pub(crate) now: Ratio,
 }
+/// A selection made from the current clocks. Discard it if combat changes
+/// health, speed or progress before the turn is consumed.
+#[derive(Clone, Copy)]
+pub(crate) struct TurnPlan {
+    due: Ratio,
+    ties: [usize; crate::MAX_UNITS],
+    count: usize,
+}
 impl Timeline {
-    pub(crate) fn advance_to_ready(&mut self, alive: &[bool; crate::MAX_UNITS]) -> Option<bool> {
-        let mut earliest: Option<Ratio> = None;
-        for (i, clock) in self.clocks[..self.len].iter().enumerate() {
-            if !alive[i] {
-                continue;
-            }
-            if let Some(due) = clock.due {
-                if earliest.is_none() || due.cmp(earliest?)? == Ordering::Less {
-                    earliest = Some(due);
-                }
-            }
-        }
-        let Some(due) = earliest else {
-            return Some(false);
-        };
-        if due.cmp(self.now)? == Ordering::Greater {
-            self.now = due;
-        }
-        Some(true)
-    }
     pub(crate) fn has_ready(&self, alive: &[bool; crate::MAX_UNITS]) -> Option<bool> {
         for (i, clock) in self.clocks[..self.len].iter().enumerate() {
             if alive[i] {
@@ -296,8 +298,20 @@ impl Timeline {
     pub(crate) fn take_next_with_ties(
         &mut self,
         alive: &[bool; crate::MAX_UNITS],
-        mut rng: Option<&mut crate::Random>,
+        rng: Option<&mut crate::Random>,
     ) -> Option<Option<usize>> {
+        let Some(plan) = self.plan_next(alive)? else {
+            return Some(None);
+        };
+        self.consume_plan(plan, rng).map(Some)
+    }
+
+    /// Find the next instant and all ties in one pass. No randomness is
+    /// consumed until the caller commits to this plan.
+    pub(crate) fn plan_next(
+        &mut self,
+        alive: &[bool; crate::MAX_UNITS],
+    ) -> Option<Option<TurnPlan>> {
         let mut best: Option<(usize, Ratio)> = None;
         let mut ties = [0; crate::MAX_UNITS];
         let mut count = 0;
@@ -330,11 +344,25 @@ impl Timeline {
         let Some((first, due)) = best else {
             return Some(None);
         };
+        debug_assert_eq!(ties[0], first);
+        if due.cmp(self.now)? == Ordering::Greater {
+            self.now = due;
+        }
+        Some(Some(TurnPlan { due, ties, count }))
+    }
+
+    /// Consume only a plan whose clocks have not changed since planning.
+    pub(crate) fn consume_plan(
+        &mut self,
+        plan: TurnPlan,
+        mut rng: Option<&mut crate::Random>,
+    ) -> Option<usize> {
+        let TurnPlan { due, ties, count } = plan;
         let i = if count > 1 {
             rng.as_mut()
-                .map_or(first, |r| ties[r.below(count as u64) as usize])
+                .map_or(ties[0], |r| ties[r.below(count as u64) as usize])
         } else {
-            first
+            ties[0]
         };
         self.now = due;
         let clock = &mut self.clocks[i];
@@ -355,7 +383,7 @@ impl Timeline {
                 d: i128::from(clock.speed),
             })?);
         }
-        Some(Some(i))
+        Some(i)
     }
     pub(crate) fn change_speed(&mut self, i: usize, speed: u32) -> Option<()> {
         let clock = &mut self.clocks[i];
