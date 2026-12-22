@@ -1,6 +1,6 @@
 """Bulk scheduling and cache access for the Phase 1 shortlist benchmark."""
 
-from collections import defaultdict
+from collections import defaultdict, deque
 from contextlib import closing, nullcontext
 import hashlib
 import json
@@ -38,6 +38,72 @@ def _run_rust_group(requests):
     return _run_group(requests, "rust")
 
 
+def _run_rust_counts(requests):
+    """Return counts only. The cold shortlist never needs individual outcomes."""
+    from reborn.parity.native_engine import battle_values
+    return [(index, sum(battle_values(*job, seeds)), len(seeds))
+            for index, job, seeds in requests]
+
+
+def _rust_cold_counts(pool, jobs, batch_size, metrics):
+    """Deduplicate complete configurations and stream bounded batches."""
+    from rune_shortlist_benchmark import _equipped_team
+    variants, specs, representatives, aliases = {}, {}, {}, {}
+    groups = defaultdict(list)
+    common_seeds = tuple(jobs[0][5])
+    for index, (team, loadouts, override, label, profile, _, _) in enumerate(jobs):
+        group = (tuple(team), tuple((n, tuple(loadouts[n])) for n in team), override)
+        if group not in variants:
+            equipped = _equipped_team(*group, 0)
+            variants[group] = specs.setdefault(equipped, len(specs))
+        identity = (variants[group], label, profile)
+        if identity in representatives:
+            aliases[index] = representatives[identity]
+        else:
+            representatives[identity] = index
+            groups[group].append((index, (team, loadouts, override, label, profile)))
+
+    def batches():
+        for requests in groups.values():
+            batch, size = [], 0
+            for index, job in requests:
+                for start in range(0, len(common_seeds), batch_size):
+                    part = common_seeds[start:start + batch_size]
+                    if batch and size + len(part) > batch_size:
+                        yield batch
+                        batch, size = [], 0
+                    batch.append((index, job, part))
+                    size += len(part)
+            if batch:
+                yield batch
+
+    counts = [0] * len(jobs)
+    def collect(result):
+        for index, wins, _ in result:
+            counts[index] += wins
+
+    if pool is None:
+        for batch in batches():
+            collect(_run_rust_counts(batch))
+    else:
+        pending = deque()
+        for batch in batches():
+            pending.append(pool.submit(_run_rust_counts, batch))
+            if len(pending) >= 32:
+                collect(pending.popleft().result())
+        while pending:
+            collect(pending.popleft().result())
+    for index, representative in aliases.items():
+        counts[index] = counts[representative]
+    if metrics is not None:
+        requested = len(jobs) * len(common_seeds)
+        executed = len(representatives) * len(common_seeds)
+        metrics.update(requested=requested, executed=executed, shared_results=requested-executed)
+    return [(team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), counts[index],
+             len(common_seeds))
+            for index, (team, loadouts, override, label, _, _, _) in enumerate(jobs)]
+
+
 def _scheduled_groups(groups, max_battles=64):
     """Bound worker batches to reduce the tail while keeping loadouts together."""
     batches = []
@@ -63,12 +129,16 @@ def _scheduled_groups(groups, max_battles=64):
 
 def execute_phase(pool, jobs, cache, *, batch_size=64, engine="python", metrics=None):
     """Preserve battle identities while batching IPC and SQLite operations."""
+    if batch_size < 1:
+        raise ValueError("Batch size must be positive")
     if engine not in ("python", "rust"):
         raise ValueError("Unknown battle engine")
     if engine == "rust" and cache is not None:
         raise ValueError("Rust runs require a separate cache namespace; use a cold run")
     if not jobs:
         return []
+    if engine == "rust" and all(job[5] == jobs[0][5] for job in jobs):
+        return _rust_cold_counts(pool, jobs, batch_size, metrics)
     requests = []
     groups = defaultdict(list)
     cache_keys = []

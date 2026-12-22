@@ -1,0 +1,18 @@
+{
+  "command": [
+    "python3",
+    "reborn/run_rating.py",
+    "--workers",
+    "8",
+    "--seeds",
+    "1000",
+    "--output",
+    "Reports/reborn-phase1-cold-1000-seeds.json.gz"
+  ],
+  "exit_code": 0,
+  "wall_seconds": 43.559,
+  "peak_summed_rss_mib": 776.14,
+  "sample_interval_seconds": 0.2,
+  "samples": 217,
+  "memory_method": "Sampled sum of process-tree RSS; shared pages may be counted multiple times."
+}

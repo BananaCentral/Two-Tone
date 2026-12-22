@@ -1,0 +1,50 @@
+{
+  "baseline": "Reborn at 70a3ec9",
+  "retained": false,
+  "method": "Alternating serial release runs; CPU seconds, preparation excluded. Each pair lists baseline then candidate.",
+  "defense_values_only": {
+    "battles_per_round": 405000,
+    "cpu_seconds": [
+      [
+        3.0328,
+        3.0468,
+        3.0822,
+        3.0805,
+        3.1279
+      ],
+      [
+        3.1718,
+        3.3862,
+        3.1885,
+        3.1513,
+        3.1341
+      ]
+    ],
+    "median_seconds": [
+      3.0805,
+      3.1718
+    ],
+    "outcomes_sha256": "aeddff8407aef49bcbbada3a007d45dd5c8ef00c5399156aa3d899c789b7dc70"
+  },
+  "defense_values_and_skipped_rounding": {
+    "battles_per_round": 405000,
+    "cpu_seconds": [
+      [
+        3.3116,
+        3.058,
+        3.1667
+      ],
+      [
+        3.5675,
+        3.3418,
+        3.6033
+      ]
+    ],
+    "median_seconds": [
+      3.1667,
+      3.5675
+    ],
+    "outcomes_sha256": "aeddff8407aef49bcbbada3a007d45dd5c8ef00c5399156aa3d899c789b7dc70"
+  },
+  "decision": "Neither candidate improved median CPU time. Original damage path retained."
+}
