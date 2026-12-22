@@ -558,9 +558,19 @@ impl Battle<'_, '_> {
         if s.meteor > 0 {
             out.insert((i, "luna.meteor"), (i64::from(s.meteor), 0));
         }
+        if s.enhance > 0 {
+            out.insert((i, "soul.enhance_stacks"), (i64::from(s.enhance), 0));
+        }
         if self.units[i].charges > 0 {
             out.insert(
-                (i, "soul.follow_up_charges"),
+                (
+                    i,
+                    if self.prep.characters[i] == Character::Soul {
+                        "soul.follow_up_charges"
+                    } else {
+                        "combat.follow_up_charges"
+                    },
+                ),
                 (i64::from(self.units[i].charges), 0),
             );
         }
@@ -571,7 +581,6 @@ impl Battle<'_, '_> {
         let use_skill = self.rating_skill(actor);
         let character = self.prep.characters[actor];
         if self.trace.is_some() {
-            self.trace_sync_statuses(actor);
             let side = self.prep.side(actor);
             let free = (character == Character::Aurora
                 && self.character_state[actor].extra.veil > 0)
@@ -596,7 +605,6 @@ impl Battle<'_, '_> {
         }
         self.character_turn_selected(actor, use_skill);
         if self.trace.is_some() {
-            self.trace_sync_statuses(actor);
             emit(&mut self.trace, Event::ActionFinished);
         }
     }
@@ -615,7 +623,9 @@ impl Battle<'_, '_> {
                 0
             };
             self.change_sp(side, -i64::from(n), actor);
-            self.character_state[actor].enhance = n;
+            self.status_grant(actor, actor, "soul.enhance_stacks", |b| {
+                b.character_state[actor].enhance = n
+            });
             if n > 0 {
                 if self.rune_state.is_some() {
                     for _ in 0..n {
@@ -720,13 +730,19 @@ impl Battle<'_, '_> {
             } else {
                 Shape::Aoe
             };
-            self.character_state[actor].enhance = 0;
+            self.status_edit(actor, actor, "status.removed", None, |b| {
+                b.character_state[actor].enhance = 0
+            });
             let amp = self.character_state[actor].amplification;
-            self.character_state[actor].amplification = 0;
+            self.status_edit(actor, actor, "status.removed", None, |b| {
+                b.character_state[actor].amplification = 0
+            });
             amp
         } else {
             let amp = self.character_state[actor].amplification;
-            self.character_state[actor].amplification = 0;
+            self.status_edit(actor, actor, "status.removed", None, |b| {
+                b.character_state[actor].amplification = 0
+            });
             amp
         };
         let amp = amp
@@ -810,7 +826,9 @@ impl Battle<'_, '_> {
         if self.character_state[actor].meteor == 0 {
             return;
         }
-        self.character_state[actor].meteor -= 1;
+        self.status_edit(actor, actor, "status.removed", None, |b| {
+            b.character_state[actor].meteor -= 1
+        });
         self.effect(
             actor,
             actor,
@@ -876,7 +894,6 @@ impl Battle<'_, '_> {
         if self.units[target].hp <= 0 {
             return;
         }
-        self.trace_sync_statuses(source);
         emit(
             &mut self.trace,
             Event::ActionStarted {
@@ -925,7 +942,6 @@ impl Battle<'_, '_> {
                 },
             );
         }
-        self.trace_sync_statuses(source);
         emit(&mut self.trace, Event::ActionFinished);
     }
 
@@ -940,7 +956,6 @@ impl Battle<'_, '_> {
         amp: u32,
         reactions: bool,
     ) -> HitSet {
-        self.trace_sync_statuses(actor);
         emit(
             &mut self.trace,
             Event::ActionStarted {
@@ -949,7 +964,6 @@ impl Battle<'_, '_> {
             },
         );
         let hits = self.character_attack_inner(actor, strike, primary, quarters, amp, reactions);
-        self.trace_sync_statuses(actor);
         emit(&mut self.trace, Event::ActionFinished);
         hits
     }
@@ -1041,7 +1055,9 @@ impl Battle<'_, '_> {
                 if count == 0 {
                     continue;
                 }
-                self.units[ally].charges -= 1;
+                self.status_edit(ally, ally, "status.removed", None, |b| {
+                    b.units[ally].charges -= 1
+                });
                 emit(&mut self.trace, Event::FollowUp(ally));
                 let follow = self::strike(
                     Damage::True,

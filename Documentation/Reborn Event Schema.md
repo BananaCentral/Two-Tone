@@ -10,8 +10,10 @@
 - `summarize_trace` derives outcome, turns, damage, healing and knockouts
   from validated events.
 
-Normal rating runs continue to use the simulation result and do not retain
-events. The detailed trace includes a `battle.finished` event for summaries.
+Normal rating runs derive outcome and turn count from the same typed
+`battle.finished` event used by the detailed trace. The normal path reduces
+that terminal event immediately and does not retain a full event history.
+Ratings use win rate only. Damage and healing totals require a detailed trace.
 
 ## Lifecycle coverage
 
@@ -21,10 +23,10 @@ and shield changes have explicit lifecycle recording. Source-derived damage
 records its source amount, percentage in quarter units and pool. Progress
 changes include exact before and after ratios.
 
-Other kit and rune statuses use a snapshot projection with explicit grant
-hooks for several refreshes. These can still miss intermediate changes or
-misattribute consumption when multiple effects change between snapshots.
-Shield tracking represents the engine's combined shield pool.
+Other kit and rune statuses record changes at their mutation sites, including
+grants, refreshes, consumption and turn ticks. The trace keeps source attribution
+for each tracked instance. Aggregated buffs and shields still reflect the
+engine's combined pools where the game does not maintain separate instances.
 
 ## Checks
 
@@ -37,16 +39,13 @@ cargo run --release --offline --manifest-path reborn/Cargo.toml --example profil
 
 The catalog test covers 810 battles spanning the roster, rune sets and enemy
 types. It compares traced and normal outcomes and validates event records.
-The Event and Tag Standard still requires a complete audit of remaining
-snapshot-based effects and event-derived production ratings before claiming
-full compliance.
+Validation also rejects lifecycle transitions without an earlier application.
+The trace catalog exercises representative combinations. New mechanics still
+require their own lifecycle and attribution tests.
 
 ## Performance
 
-The final optimized normal 1,000-seed cold rating run took 42.673 seconds
-with eight workers. All character, rune and candidate results matched the
-previous report. A separate alternating serial comparison over 30,000 battles
-per round, seven rounds, measured medians of 0.299 seconds for the previous
-build and 0.307 seconds for the new build. Host variation affects these timings.
-The earlier unoptimized implementation was slower and was revised to keep
-trace work out of the normal status-ticking paths.
+The 1,000-seed cold rating run after the lifecycle changes took 45.429 seconds
+with eight workers. All report fields except elapsed time matched the validated
+reference. The previous schema run took 42.673 seconds. These were separate
+runs and host load can affect the comparison.

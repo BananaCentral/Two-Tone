@@ -91,6 +91,66 @@ impl Battle<'_, '_> {
         }
     }
 
+    fn status_values(&self, target: usize) -> Statuses {
+        let mut out = Statuses::new();
+        self.character_statuses(target, &mut out);
+        self.extended_statuses(target, &mut out);
+        self.enemy_statuses(target, &mut out);
+        self.rune_statuses(target, &mut out);
+        out
+    }
+
+    // Capture changes at the mutation site so unrelated effects cannot inherit
+    // the current action's source. The ordinary simulation takes the fast path.
+    #[inline]
+    pub(super) fn status_edit<T>(
+        &mut self,
+        source: usize,
+        target: usize,
+        transition: &'static str,
+        refresh: Option<&'static str>,
+        apply: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        if self.trace.is_none() {
+            return apply(self);
+        }
+        let before = self.status_values(target);
+        let result = apply(self);
+        let after = self.status_values(target);
+        for key in before
+            .keys()
+            .chain(after.keys())
+            .collect::<std::collections::BTreeSet<_>>()
+        {
+            let old = before.get(key).copied().unwrap_or((0, 0));
+            let new = after.get(key).copied().unwrap_or((0, 0));
+            if old == new && (old.0 == 0 || refresh != Some(key.1)) {
+                continue;
+            }
+            let kind = if old.0 == 0 {
+                "status.applied"
+            } else if new.0 == 0 {
+                if transition == "status.ticked" {
+                    "status.expired"
+                } else {
+                    "status.removed"
+                }
+            } else {
+                transition
+            };
+            self.trace.as_mut().unwrap().push(Event::StatusChanged {
+                source,
+                target,
+                mechanic: key.1,
+                before: old.0,
+                after: new.0,
+                remaining: new.1,
+                transition: kind,
+            });
+        }
+        result
+    }
+
     #[inline]
     pub(super) fn status_grant<T>(
         &mut self,
@@ -99,37 +159,7 @@ impl Battle<'_, '_> {
         mechanic: &'static str,
         apply: impl FnOnce(&mut Self) -> T,
     ) -> T {
-        if self.trace.is_none() {
-            return apply(self);
-        }
-        self.trace_sync_statuses(source);
-        let key = (target, mechanic);
-        let before = self
-            .trace_status_baseline
-            .as_ref()
-            .and_then(|s| s.get(&key))
-            .copied();
-        let result = apply(self);
-        self.trace_sync_statuses(source);
-        let after = self
-            .trace_status_baseline
-            .as_ref()
-            .and_then(|s| s.get(&key))
-            .copied();
-        if let (Some(old), Some(new)) = (before, after) {
-            if old == new {
-                self.trace.as_mut().unwrap().push(Event::StatusChanged {
-                    source,
-                    target,
-                    mechanic,
-                    before: old.0,
-                    after: new.0,
-                    remaining: new.1,
-                    previous_remaining: old.1,
-                });
-            }
-        }
-        result
+        self.status_edit(source, target, "status.refreshed", Some(mechanic), apply)
     }
 
     #[inline]
@@ -248,46 +278,6 @@ impl Battle<'_, '_> {
         });
     }
 
-    pub(super) fn trace_statuses(&self) -> Statuses {
-        let mut out = Statuses::new();
-        for i in 0..self.prep.units.len() {
-            self.character_statuses(i, &mut out);
-            self.extended_statuses(i, &mut out);
-            self.enemy_statuses(i, &mut out);
-            self.rune_statuses(i, &mut out);
-        }
-        out
-    }
-
-    pub(super) fn trace_sync_statuses(&mut self, source: usize) {
-        if self.trace.is_none() {
-            return;
-        }
-        let after = self.trace_statuses();
-        let initializing = self.trace_status_baseline.is_none();
-        let before = self.trace_status_baseline.take().unwrap_or_default();
-        for key in before
-            .keys()
-            .chain(after.keys())
-            .collect::<std::collections::BTreeSet<_>>()
-        {
-            let old = before.get(key).copied().unwrap_or((0, 0));
-            let new = after.get(key).copied().unwrap_or((0, 0));
-            if old != new {
-                self.trace.as_mut().unwrap().push(Event::StatusChanged {
-                    source: if initializing { key.0 } else { source },
-                    target: key.0,
-                    mechanic: key.1,
-                    before: old.0,
-                    after: new.0,
-                    remaining: new.1,
-                    previous_remaining: old.1,
-                });
-            }
-        }
-        self.trace_status_baseline = Some(after);
-    }
-
     pub(super) fn traced_action<T>(
         &mut self,
         source: usize,
@@ -297,13 +287,11 @@ impl Battle<'_, '_> {
         if self.trace.is_none() {
             return run(self);
         }
-        self.trace_sync_statuses(source);
         self.trace
             .as_mut()
             .unwrap()
             .push(Event::ActionStarted { source, mechanic });
         let result = run(self);
-        self.trace_sync_statuses(source);
         self.trace.as_mut().unwrap().push(Event::ActionFinished);
         result
     }
@@ -340,11 +328,7 @@ pub fn detailed_trace(
     seed: u64,
     battle_id: &str,
 ) -> (super::ResultData, Vec<DetailedEvent>) {
-    let (result, mut events) = super::trace_battle(prep, seed);
-    events.push(Event::BattleFinished {
-        outcome: result.outcome,
-        turns: result.turns,
-    });
+    let (result, events) = super::trace_battle(prep, seed);
     let mut out: Vec<DetailedEvent> = Vec::new();
     let mut stack = Vec::<u64>::new();
     let mut stack_hits = Vec::<bool>::new();
@@ -594,24 +578,12 @@ pub fn detailed_trace(
                 before,
                 after,
                 remaining,
-                previous_remaining,
+                transition,
             } => {
                 row.actor_id = Some(source);
                 row.target_id = Some(target);
                 row.mechanic_id = mechanic;
-                row.event_type = if after == 0 {
-                    if previous_remaining == 1 {
-                        "status.expired"
-                    } else {
-                        "status.removed"
-                    }
-                } else if before == 0 {
-                    "status.applied"
-                } else if remaining > 0 && remaining < previous_remaining {
-                    "status.ticked"
-                } else {
-                    "status.refreshed"
-                };
+                row.event_type = transition;
                 let key = (target, mechanic);
                 let instance = if before == 0 {
                     let id = row.event_id;
@@ -636,13 +608,25 @@ pub fn detailed_trace(
                     before,
                     after,
                 });
-                if remaining > 0 {
+                if after != 0 {
+                    let policy = super::mechanic_definition(mechanic)
+                        .and_then(|d| d.duration_policy)
+                        .unwrap_or("until_consumed");
                     let value = *duration_values.entry(instance).or_insert(remaining);
+                    let tick_at = match policy {
+                        "target_turn_start" => "turn_start",
+                        "target_turn_end" | "owner_turn" => "turn_end",
+                        _ => "none",
+                    };
                     row.duration = Some(Duration {
                         remaining,
-                        unit: "target_turns",
+                        unit: if remaining > 0 {
+                            "target_turns"
+                        } else {
+                            policy
+                        },
                         value,
-                        tick_at: "unspecified",
+                        tick_at,
                     });
                 }
             }
@@ -1108,10 +1092,8 @@ pub fn detailed_trace(
     (result, out)
 }
 
-/// Check structural invariants of the current trace projection.
-///
-/// This does not certify mechanic registration or complete status lifecycle
-/// coverage. Validation is separate from simulation and is never run by ratings.
+/// Check registry, causal links, status origins, timing and damage invariants.
+/// Validation is separate from simulation and is never run by ratings.
 pub fn validate_trace(events: &[DetailedEvent]) -> Result<(), String> {
     // The projection also uses action, battle and cooldown domain tags.
     const TAGS: &[&str] = &[
@@ -1232,6 +1214,12 @@ pub fn validate_trace(events: &[DetailedEvent]) -> Result<(), String> {
             if instance == 0 || instance > id {
                 return fail("invalid status instance");
             }
+            if event.event_type != "status.applied" && instance == id {
+                return fail("status transition lacks an earlier application");
+            }
+            if event.event_type == "status.applied" && instance != id {
+                return fail("status application must start its own instance");
+            }
             if instance != id {
                 let origin = &events[instance as usize - 1];
                 if origin.event_type != "status.applied"
@@ -1326,8 +1314,8 @@ pub fn validate_trace(events: &[DetailedEvent]) -> Result<(), String> {
     Ok(())
 }
 
-/// Derive analysis totals from a validated trace. Bulk ratings can continue
-/// using the simulation outcome without retaining event records.
+/// Derive analysis totals from a validated trace. Bulk ratings reduce the
+/// same terminal event without retaining the full event history.
 pub fn summarize_trace(events: &[DetailedEvent]) -> Result<TraceSummary, String> {
     validate_trace(events)?;
     let end = events.last().unwrap();

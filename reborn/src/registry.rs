@@ -59,12 +59,14 @@ fn status_duration(id: &str) -> &'static str {
         "aurora.glow" | "status.bleed" | "angel.hydration" => "target_turn_start",
         "aurora.field" | "logan.siphon" | "logan.taunt" | "lily.magic_amp" | "shade.prison"
         | "tsunade.boost.1" | "tsunade.boost.2" => "target_turn_end",
-        "aurora.veil"
+        "soul.enhance_stacks"
+        | "aurora.veil"
         | "basic.amplification"
         | "lily.magic_next"
         | "luna.meteor"
         | "rune.amplify"
-        | "soul.follow_up_charges" => "until_consumed",
+        | "soul.follow_up_charges"
+        | "combat.follow_up_charges" => "until_consumed",
         "tiger.attack_boost" => "permanent",
         "rune.dark_matter.immunity" => "owner_turn",
         _ if id.ends_with(".cooldown") => "owner_turn",
@@ -152,6 +154,8 @@ const ULTIMATE: &[&str] = &[
     "shade.desolated_prison",
 ];
 const STATUSES: &[&str] = &[
+    "soul.enhance_stacks",
+    "combat.follow_up_charges",
     "angel.hydration",
     "aurora.field",
     "aurora.glow",

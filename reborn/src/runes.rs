@@ -282,7 +282,9 @@ impl Battle<'_, '_> {
             return;
         }
         if hits.landed && self.rune_state.as_ref().unwrap().wearers[actor].amplify > 0 {
-            self.rune_state.as_mut().unwrap().wearers[actor].amplify = 0;
+            self.status_edit(actor, actor, "status.removed", None, |b| {
+                b.rune_state.as_mut().unwrap().wearers[actor].amplify = 0
+            });
             self.rune_cooldown(actor, RuneSet::Amplify, 1);
         }
         if self.units[actor].hp > 0 && self.rune_ready(actor, RuneSet::Thorns) {
@@ -408,19 +410,22 @@ impl Battle<'_, '_> {
             if self.adjust_progress(i, -(percent as i32 * 4)).is_none() {
                 self.timing_error = true;
             }
-            self.rune_state.as_mut().unwrap().wearers[i].dark_immunity_turn =
-                Some(self.units[i].turns);
+            self.status_grant(actor, i, "rune.dark_matter.immunity", |b| {
+                b.rune_state.as_mut().unwrap().wearers[i].dark_immunity_turn =
+                    Some(b.units[i].turns);
+            });
             self.effect(actor, i, "rune.dark_matter", i64::from(percent));
         }
     }
     pub(super) fn rune_finish(&mut self, actor: usize) {
-        if let Some(state) = self.rune_state.as_mut() {
-            let w = &mut state.wearers[actor];
-            if w.dark_immunity_turn
+        if self.rune_state.as_ref().is_some_and(|state| {
+            state.wearers[actor]
+                .dark_immunity_turn
                 .is_some_and(|t| t < self.units[actor].turns)
-            {
-                w.dark_immunity_turn = None;
-            }
+        }) {
+            self.status_edit(actor, actor, "status.expired", None, |b| {
+                b.rune_state.as_mut().unwrap().wearers[actor].dark_immunity_turn = None
+            });
         }
     }
 }

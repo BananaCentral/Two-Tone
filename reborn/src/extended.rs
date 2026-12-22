@@ -354,14 +354,13 @@ impl Battle<'_, '_> {
         if damage != Damage::Magical {
             return 0;
         }
-        let extra = &mut self.character_state[actor].extra;
-        let mut amp = 0;
-        if extra.magic_amp > 0 {
-            amp += 25;
-        }
+        let extra = self.character_state[actor].extra;
+        let mut amp = if extra.magic_amp > 0 { 25 } else { 0 };
         if extra.magic_next {
             amp += 25;
-            extra.magic_next = false;
+            self.status_edit(actor, actor, "status.removed", None, |b| {
+                b.character_state[actor].extra.magic_next = false
+            });
         }
         amp
     }
@@ -463,7 +462,9 @@ impl Battle<'_, '_> {
         }
         if self.prep.characters[actor] == Character::Angel {
             let percent = if self.character_state[actor].extra.hydration > 0 {
-                self.character_state[actor].extra.hydration -= 1;
+                self.status_edit(actor, actor, "status.ticked", None, |b| {
+                    b.character_state[actor].extra.hydration -= 1
+                });
                 10
             } else {
                 5
@@ -477,11 +478,15 @@ impl Battle<'_, '_> {
     }
 
     pub(super) fn extended_death(&mut self, target: usize) {
-        self.character_state[target].extra.field = 0;
-        for state in &mut self.character_state {
-            if state.extra.taunt_source == Some(target) {
-                state.extra.taunt = 0;
-                state.extra.taunt_source = None;
+        self.status_edit(target, target, "status.removed", None, |b| {
+            b.character_state[target].extra.field = 0
+        });
+        for i in 0..self.prep.units.len() {
+            if self.character_state[i].extra.taunt_source == Some(target) {
+                self.status_edit(target, i, "status.removed", None, |b| {
+                    b.character_state[i].extra.taunt = 0;
+                    b.character_state[i].extra.taunt_source = None;
+                });
             }
         }
         let extra = self.character_state[target].extra;
@@ -513,31 +518,33 @@ impl Battle<'_, '_> {
     }
 
     pub(super) fn extended_finish(&mut self, actor: usize) {
-        let turn = self.units[actor].turns;
-        let extra = &mut self.character_state[actor].extra;
-        if extra.field_turn < turn {
-            extra.field = extra.field.saturating_sub(1);
-        }
-        if extra.magic_turn < turn {
-            extra.magic_amp = extra.magic_amp.saturating_sub(1);
-        }
-        if extra.prison_turn < turn {
-            extra.prison = extra.prison.saturating_sub(1);
-        }
-        if extra.empower_turn < turn {
-            extra.empowered = extra.empowered.saturating_sub(1);
-        }
-        if extra.taunt_turn < turn {
-            extra.taunt = extra.taunt.saturating_sub(1);
-        }
-        if extra.taunt == 0 {
-            extra.taunt_source = None;
-        }
-        for i in 0..2 {
-            if extra.boost_turn[i] < turn {
-                extra.boost[i] = extra.boost[i].saturating_sub(1);
+        self.status_edit(actor, actor, "status.ticked", None, |b| {
+            let turn = b.units[actor].turns;
+            let extra = &mut b.character_state[actor].extra;
+            if extra.field_turn < turn {
+                extra.field = extra.field.saturating_sub(1);
             }
-        }
+            if extra.magic_turn < turn {
+                extra.magic_amp = extra.magic_amp.saturating_sub(1);
+            }
+            if extra.prison_turn < turn {
+                extra.prison = extra.prison.saturating_sub(1);
+            }
+            if extra.empower_turn < turn {
+                extra.empowered = extra.empowered.saturating_sub(1);
+            }
+            if extra.taunt_turn < turn {
+                extra.taunt = extra.taunt.saturating_sub(1);
+            }
+            if extra.taunt == 0 {
+                extra.taunt_source = None;
+            }
+            for i in 0..2 {
+                if extra.boost_turn[i] < turn {
+                    extra.boost[i] = extra.boost[i].saturating_sub(1);
+                }
+            }
+        });
     }
 
     pub(super) fn extended_after_attack(&mut self, actor: usize, hits: HitSet) {
@@ -607,7 +614,9 @@ impl Battle<'_, '_> {
                 } else {
                     0
                 };
-            self.character_state[actor].amplification = 0;
+            self.status_edit(actor, actor, "status.removed", None, |b| {
+                b.character_state[actor].amplification = 0
+            });
             let target = self.rating_target(actor, s.shape);
             let hits = self.character_attack(actor, s, target, u32::from(s.quarters), amp, true);
             if self.rune_state.is_some() {
@@ -762,7 +771,9 @@ impl Battle<'_, '_> {
                     self.rune_skill_begin(actor);
                 }
                 if extra.veil > 0 {
-                    self.character_state[actor].extra.veil -= 1;
+                    self.status_edit(actor, actor, "status.removed", None, |b| {
+                        b.character_state[actor].extra.veil -= 1
+                    });
                 } else {
                     self.change_sp(side, -1, actor);
                 }

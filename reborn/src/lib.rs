@@ -365,7 +365,7 @@ pub enum Event {
         before: i64,
         after: i64,
         remaining: u32,
-        previous_remaining: u32,
+        transition: &'static str,
     },
     TimedStatus {
         actor: usize,
@@ -559,7 +559,6 @@ struct Battle<'a, 't> {
     target_rng: Random,
     tie_rng: Random,
     trace: Option<&'t mut Vec<Event>>,
-    trace_status_baseline: Option<trace::Statuses>,
     trace_status_serial: u64,
     trace_tokens: Option<Box<trace::TraceTokens>>,
     cycle_value: u32,
@@ -612,7 +611,6 @@ impl<'a, 't> Battle<'a, 't> {
             target_rng: Random(seed.wrapping_add(2_000_033)),
             tie_rng: Random(seed.wrapping_add(3_000_091)),
             trace,
-            trace_status_baseline: None,
             trace_status_serial: 0,
             trace_tokens,
             cycle_value,
@@ -653,6 +651,20 @@ impl<'a, 't> Battle<'a, 't> {
         }
         emit(&mut battle.trace, Event::BattleStarted { cycle_value });
         emit(&mut battle.trace, Event::CycleStarted(1));
+        if battle.trace.is_some() {
+            for i in 0..prep.units.len() {
+                let charges = battle.units[i].charges;
+                if charges > 0 {
+                    battle.units[i].charges = 0;
+                    let mechanic = if prep.characters[i] == Character::Soul {
+                        "soul.follow_up_charges"
+                    } else {
+                        "combat.follow_up_charges"
+                    };
+                    battle.status_grant(i, i, mechanic, |b| b.units[i].charges = charges);
+                }
+            }
+        }
         if prep.has_characters {
             battle.extended_init();
         }
@@ -935,7 +947,13 @@ impl<'a, 't> Battle<'a, 't> {
         self.record_turn(actor)
     }
     fn record_turn(&mut self, actor: usize) -> Option<usize> {
-        self.units[actor].turns += 1;
+        if self.trace.is_some() && self.rune_state.is_some() {
+            self.status_edit(actor, actor, "status.ticked", None, |b| {
+                b.units[actor].turns += 1
+            });
+        } else {
+            self.units[actor].turns += 1;
+        }
         self.last_actor = Some(actor);
         if self.trace.is_some() {
             let cycle = if let Some(timeline) = self.wide_timeline.as_ref() {
@@ -1207,7 +1225,9 @@ impl<'a, 't> Battle<'a, 't> {
                             if !self.alive(1 - side) {
                                 break;
                             }
-                            self.units[ally].charges -= 1;
+                            self.status_edit(ally, ally, "status.removed", None, |b| {
+                                b.units[ally].charges -= 1
+                            });
                             emit(&mut self.trace, Event::FollowUp(ally));
                             self.strike(ally, follow);
                         }
@@ -1343,7 +1363,9 @@ impl<'a, 't> Battle<'a, 't> {
                         },
                     );
                     if battle.prep.characters[i] == Character::Generic {
-                        battle.units[i].charges = spec.follow_up_charges;
+                        battle.status_grant(i, i, "combat.follow_up_charges", |b| {
+                            b.units[i].charges = spec.follow_up_charges
+                        });
                     }
                     emit(&mut battle.trace, Event::Ultimate(i));
                     if battle.prep.characters[i] == Character::Generic {
@@ -1489,7 +1511,9 @@ impl<'a, 't> Battle<'a, 't> {
             } else {
                 self.change_sp(side, 1, actor);
                 let amp = self.character_state[actor].amplification;
-                self.character_state[actor].amplification = 0;
+                self.status_edit(actor, actor, "status.removed", None, |b| {
+                    b.character_state[actor].amplification = 0
+                });
                 (spec.basic, 10, amp)
             };
             if self.rune_state.is_some() && energy == 20 {
@@ -1551,7 +1575,14 @@ impl<'a, 't> Battle<'a, 't> {
         } else {
             Outcome::Limit
         };
-        ResultData { outcome, turns }
+        // The terminal event is the common source for both ratings and traces.
+        let finished = Event::BattleFinished { outcome, turns };
+        let result = match finished {
+            Event::BattleFinished { outcome, turns } => ResultData { outcome, turns },
+            _ => unreachable!(),
+        };
+        emit(&mut self.trace, finished);
+        result
     }
 }
 

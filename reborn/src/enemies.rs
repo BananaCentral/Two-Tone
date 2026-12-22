@@ -400,8 +400,10 @@ impl Battle<'_, '_> {
                 }
             }
             Enemy::Tiger if roll >= 60 && self.units[actor].hp > 0 => {
-                let stacks = &mut self.enemy_state.as_mut().unwrap().tiger_stacks[actor];
-                *stacks = (*stacks + 1).min(5);
+                self.status_grant(actor, actor, "tiger.attack_boost", |b| {
+                    let stacks = &mut b.enemy_state.as_mut().unwrap().tiger_stacks[actor];
+                    *stacks = (*stacks + 1).min(5);
+                });
             }
             Enemy::Unicorn if roll >= 60 => {
                 let lost: i64 = hits.lost[..hits.len].iter().sum();
