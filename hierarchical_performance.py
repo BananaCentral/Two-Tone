@@ -19,7 +19,7 @@ from reborn.native_engine import CHARACTERS, PROFILES, SETS, STATS, Prepared, li
 from runes import BASE_VALUES, Rune
 
 ROOT = Path(__file__).resolve().parent
-METHOD_VERSION = 11
+METHOD_VERSION = 12
 DISCOVERY_BATTLES = 20
 TIEBREAK_BATTLES = 5
 REFERENCE_FORMATIONS = {
@@ -335,7 +335,7 @@ class Hierarchy:
         return manifest
 
     def discovery_stage(self, kind, name, dependencies, candidates, limit=TOP, baseline=None,
-                        rotate_allies=False):
+                        rotate_allies=False, reference_team=None):
         candidates = list(candidates)
         initial = self.stage(kind + "_initial", name, dependencies, candidates,
                              schedule(DISCOVERY_BATTLES, 0, reference=True), rotate_allies)
@@ -354,6 +354,8 @@ class Hierarchy:
         manifest = {"kind": kind, "character": name, "versions": self.version,
                     "dependencies": {"initial": initial["key"]}, "top": limit,
                     "tiebreak_battles": TIEBREAK_BATTLES}
+        if reference_team is not None:
+            manifest["reference_team"] = reference_team
         key = digest(manifest)
         saved = self.store.manifest(key)
         if saved:
@@ -392,96 +394,31 @@ class Hierarchy:
         manifest.update(key=key, candidate_count=len(rows), top=rows[:limit])
         if baseline:
             manifest["reference"] = baseline
+        manifest = json.loads(encode(manifest))
         with self.store.db:
             self.store.db.executemany("INSERT INTO plans VALUES (?,?,?)",
                                       ((key, i, encode(row)) for i, row in enumerate(rows)))
             self.store.db.execute("INSERT INTO stages VALUES (?,?)", (key, encode(manifest)))
         return manifest
 
-    def contextual_discovery(self, kind, name, candidates, configure, limit):
-        """Compare each candidate on the same discovered teams, with fixed weights."""
-        teammates = self.discover("teammates", name)
-        teams = [tuple(row["candidate"]) for row in teammates["top"]]
-        candidates = list(candidates)
-        initial = []
-        for team in teams:
-            stage = self.stage(kind + "_team_initial", name,
-                {"teammates": teammates["key"], "team": team, "reference_layout": reference_layout()},
-                ((label, configure(team, value)) for label, value in candidates),
-                schedule(DISCOVERY_BATTLES, 0, reference=True))
-            initial.append(stage["key"])
-
-        rows = {}
-        for team, key in zip(teams, initial):
-            for result in self.store.rows(key, len(candidates)):
-                label = result["candidate"]
-                row = rows.setdefault(encode(label), {"candidate": label, "wins": 0, "battles": 0,
-                                                       "context_results": []})
-                row["wins"] += result["wins"]
-                row["battles"] += result["battles"]
-                row["context_results"].append({"team": team, "wins": result["wins"],
-                                               "battles": result["battles"]})
-        ordered = sorted(rows.values(), key=lambda r: (-r["wins"], encode(r["candidate"])))
-        groups = defaultdict(list)
-        for row in ordered:
-            groups[row["wins"]].append(row)
-        selected = set()
-        for row in ordered[:limit]:
-            if len(groups[row["wins"]]) > 1:
-                selected.update(encode(r["candidate"]) for r in groups[row["wins"]])
-        for row in ordered:
-            row.update(initial_wins=row["wins"], initial_battles=row["battles"],
-                       tiebreak_wins=0, tiebreak_battles=0)
-
-        manifest = {"kind": kind, "character": name, "versions": self.version,
-                    "dependencies": {"teammates": teammates["key"], "initial": initial},
-                    "top": limit, "tiebreak_battles": TIEBREAK_BATTLES}
-        if selected:
-            matches = schedule(DISCOVERY_BATTLES + TIEBREAK_BATTLES, 0, reference=True)[DISCOVERY_BATTLES:]
-            tie_keys = []
-            for team in teams:
-                stage = self.stage(kind + "_team_tiebreak", name,
-                    {"teammates": teammates["key"], "team": team, "initial": initial},
-                    ((label, configure(team, value)) for label, value in candidates if encode(label) in selected),
-                    matches)
-                tie_keys.append(stage["key"])
-                for result in self.store.rows(stage["key"], len(selected)):
-                    row = rows[encode(result["candidate"])]
-                    context = row["context_results"][teams.index(team)]
-                    row["wins"] += result["wins"]
-                    row["battles"] += result["battles"]
-                    row["tiebreak_wins"] += result["wins"]
-                    row["tiebreak_battles"] += result["battles"]
-                    context["wins"] += result["wins"]
-                    context["battles"] += result["battles"]
-            manifest["dependencies"]["tiebreak"] = tie_keys
-        key = digest(manifest)
-        saved = self.store.manifest(key)
-        if saved:
-            self.store.stage_hits += 1
-            return saved
-        # All members of a tied group receive the same additional sample.
-        # Keep the initial ordering between groups, as in teammate discovery.
-        for row in ordered:
-            row["win_rate"] = round(100 * row["wins"] / row["battles"], 2)
-        ordered.sort(key=lambda r: (-r["initial_wins"], -r["wins"], encode(r["candidate"])))
-        manifest.update(key=key, candidate_count=len(ordered), top=ordered[:limit], teams=teams,
-                        ranking_method="equal-weight team wins; initial score then tie-break score")
-        manifest = json.loads(encode(manifest))
-        with self.store.db:
-            self.store.db.executemany("INSERT INTO plans VALUES (?,?,?)",
-                                      ((key, i, encode(row)) for i, row in enumerate(ordered)))
-            self.store.db.execute("INSERT INTO stages VALUES (?,?)", (key, encode(manifest)))
-        return manifest
+    def reference_discovery(self, kind, name, candidates, configure, limit):
+        """Compare builds with three fixed generic allies, independent of named teams."""
+        team = (name, "generic", "generic", "generic")
+        dependencies = {"reference_team": team, "formation_order": "subject_first",
+                        "ally_baseline": "shared reference unit"}
+        return self.discovery_stage(
+            kind, name, dependencies,
+            ((label, configure(team, value)) for label, value in candidates), limit=limit,
+            reference_team=team)
 
     def discover(self, kind, name):
         if name not in ROSTER:
             raise ValueError("Unknown character")
         if kind == "stats":
-            return self.contextual_discovery("stats", name, stat_allocations(),
+            return self.reference_discovery("stats", name, stat_allocations(),
                 lambda team, layout: reference_configuration(team, name, layout=layout), STAT_TOP)
         if kind == "runes":
-            return self.contextual_discovery("runes", name, ((s, s) for s in builds()),
+            return self.reference_discovery("runes", name, ((s, s) for s in builds()),
                 lambda team, sets: reference_configuration(team, name, sets=sets), TOP)
         if kind != "teammates":
             raise ValueError("Unknown discovery test")

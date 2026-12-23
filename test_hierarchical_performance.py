@@ -122,58 +122,35 @@ class HierarchyTests(unittest.TestCase):
         finally:
             store.close()
 
-    def test_contextual_discovery_averages_matched_teams_and_reuses(self):
+    def test_rune_and_stat_discovery_are_independent_of_teammates(self):
         store = h.Store(None)
-        teams = [("angel", "shade", "soul", "tsunade"),
-                 ("dawn", "shade", "soul", "tsunade")]
-        teammates = {"key": "teams", "top": [{"candidate": t} for t in teams]}
-        def configure(team, value):
-            return ((team[0], (value,), ()),)
+        seen = []
         def fake(job):
             config, matches = job
-            first, (value,), _ = config[0]
-            return {("angel", "a"): 10, ("angel", "b"): 0,
-                    ("dawn", "a"): 0, ("dawn", "b"): 8}[first, value] * len(matches) // 10
+            seen.append(config)
+            self.assertEqual(config[0][0], "shade")
+            self.assertEqual([row[0] for row in config[1:]], ["generic"] * 3)
+            self.assertTrue(all(not row[1] and not row[2] for row in config[1:]))
+            return len(matches) // 2
         try:
-            with patch.object(h, "simulate_job", side_effect=fake) as run:
-                with h.Hierarchy(store, version={"test": 1}) as runner:
-                    with patch.object(runner, "discover", return_value=teammates):
-                        first = runner.contextual_discovery("test", "shade",
-                            [("a", "a"), ("b", "b")], configure, 2)
-                        calls = run.call_count
-                        second = runner.contextual_discovery("test", "shade",
-                            [("a", "a"), ("b", "b")], configure, 2)
-            self.assertEqual(first, second)
-            self.assertEqual(run.call_count, calls)
-            self.assertEqual(first["top"][0]["candidate"], "a")
-            self.assertEqual(first["top"][0]["win_rate"], 50)
-            self.assertEqual(first["top"][1]["win_rate"], 40)
-            self.assertEqual(len(first["top"][0]["context_results"]), 2)
-        finally:
-            store.close()
-
-    def test_contextual_tiebreak_extends_every_team(self):
-        store = h.Store(None)
-        teams = [("angel", "shade", "soul", "tsunade"),
-                 ("dawn", "shade", "soul", "tsunade")]
-        def configure(team, value):
-            return ((team[0], (value,), ()),)
-        def fake(job):
-            config, matches = job
-            value = config[0][1][0]
-            return 3 if matches[0][0] == 0 else (4 if value == "b" else 1)
-        try:
+            allocations = list(h.islice(h.stat_allocations(), 4))
             with (patch.object(h, "simulate_job", side_effect=fake),
-                  h.Hierarchy(store, version={"test": 1}) as runner,
-                  patch.object(runner, "discover", return_value={
-                      "key": "teams", "top": [{"candidate": t} for t in teams]})):
-                result = runner.contextual_discovery("test", "shade",
-                    [("a", "a"), ("b", "b")], configure, 1)
-            best = result["top"][0]
-            self.assertEqual(best["candidate"], "b")
-            self.assertEqual((best["wins"], best["battles"]), (14, 50))
-            self.assertEqual([(r["wins"], r["battles"]) for r in best["context_results"]],
-                             [(7, 25), (7, 25)])
+                  patch.object(h, "stat_allocations", side_effect=lambda: iter(allocations)),
+                  h.Hierarchy(store, version={"test": 1}) as runner):
+                discover = runner.discover
+                with patch.object(runner, "discover", side_effect=AssertionError("Unexpected dependency")):
+                    runes = discover("runes", "shade")
+                    stats = discover("stats", "shade")
+                    executed = store.executed_battles
+                    self.assertEqual(discover("runes", "shade"), runes)
+                    self.assertEqual(discover("stats", "shade"), stats)
+            self.assertTrue(seen)
+            self.assertGreater(executed, 0)
+            for result in (runes, stats):
+                self.assertEqual(result["reference_team"],
+                                 ["shade", "generic", "generic", "generic"])
+                self.assertNotIn("teammates", result["dependencies"])
+                self.assertTrue(all(r["battles"] == 25 for r in result["top"]))
         finally:
             store.close()
 

@@ -16,8 +16,8 @@ exclude legal candidates from discovery.
 | --- | --- | --- |
 | 1 | Complete performance | Resolve both priority 2 tests and their dependencies. Publish one consolidated report and a reuse summary. |
 | 2 | Character performance | Read the three priority 3 result lists. Test the selected configurations and rank every character by independently measured team win rate. |
-| 2 | Rune performance | Read ideal Rune sets and character stat results, plus teammate results for context. Compare full and mixed builds on matched users and encounters. Publish Rune and build rankings. |
-| 4 | Ideal teammates | Test every legal three-teammate combination for each character. Publish the top five teams and their measured results. |
+| 2 | Rune performance | Read ideal Rune sets, stat allocations and teammate results for validation contexts. Compare full and mixed builds on matched users and encounters. Publish Rune and build rankings. |
+| 3 | Ideal teammates | Test every legal three-teammate combination for each character. Publish the top five teams and their measured results. |
 | 3 | Ideal Rune sets | Test every legal four-piece and two-plus-two build for each character. Publish ranked builds, including mixed sets. |
 | 3 | Ideal Rune stat allocation | Battle-test complete legal stat allocations without Rune set effects. Rank the top three by measured results. |
 
@@ -107,16 +107,16 @@ generic allies in the reference benchmark as well.
 
 Enumerate all legal four-piece sets and two-piece plus two-piece combinations.
 Eight sets give eight full and 28 mixed candidates before legality checks.
-Use the character's top five discovered teams and the fixed reference stat
-layout for comparisons. Each candidate is tested on every selected team.
-Record the actual contexts used so the list can be reproduced. Keep full and
+Use the subject and three generic baseline allies with the fixed reference stat
+layout for comparisons. Keep the allies unequipped. Record the reference
+context so the list can be reproduced. Keep full and
 mixed results available separately as well as in a combined ranking.
 
 ### Ideal Rune stat allocation
 
 Stat discovery is per character and independent of Rune set effects.
-The same complete allocations are tested across the character's top five
-discovered teams. The test does not repeat the search for each Rune set.
+Complete allocations are tested with the subject and three unequipped generic
+baseline allies. The test does not repeat the search for each Rune set.
 
 Enumerate distinct legal totals across HP, Attack, both defenses, Speed and
 Critical Chance. Each substat contributes one 20% unit and each main stat
@@ -125,19 +125,20 @@ main stats and distinct stats on each piece. Construct one legal layout per
 total, so interchangeable layouts do not repeat the same battle.
 
 Equip all bonuses in each allocation simultaneously. Disable Rune set effects
-and keep teammates unequipped. Start with twenty matched battles per allocation
-per selected team. Give tied candidates affecting the top three five additional
-battles per team. Rank using equally weighted team wins and publish the three
-highest ranked allocations with per-team results. Remaining ties use
+and keep generic allies unequipped. Start with twenty matched battles per allocation.
+Give tied candidates affecting the top three five additional battles.
+Rank by measured wins and publish the three highest ranked allocations. Remaining ties use
 deterministic ordering.
 
 ## Reproducible reference contexts
 
-Ideal teammate discovery runs first with unequipped teams. Stat and Rune
-discovery reuse its top five results or run it when results are unavailable.
-These stages have no dependency on character performance. For Rune discovery,
-hold the rotating reference stat layout fixed across competing sets. Reference
-teammates remain unequipped in both discovery tests.
+Ideal teammate, Rune set and stat allocation discovery have equal priority.
+Each runs independently of the other two. Rune and stat discovery use the
+subject in the first slot with three generic baseline allies. The generic allies
+remain unequipped. For Rune discovery, hold the rotating reference stat layout
+fixed across competing sets. Both tests use the generic enemy scales and
+action policies above. Character and Rune performance validation can still
+use the discovered named teams.
 
 The initial discovery lists describe performance under these conditions.
 Character performance takes the top five teammates and Rune sets and the
