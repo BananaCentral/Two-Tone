@@ -48,7 +48,7 @@ const STATS: [RuneStat; 6] = [
 
 #[no_mangle]
 pub extern "C" fn reborn_abi_version() -> u32 {
-    4
+    8
 }
 
 fn add_bonus(unit: &mut crate::UnitSpec, stat: RuneStat, bonus: u16) {
@@ -62,33 +62,6 @@ fn add_bonus(unit: &mut crate::UnitSpec, stat: RuneStat, bonus: u16) {
             unit.crit_quarters = unit.crit_quarters.saturating_add(bonus).min(400)
         }
     }
-}
-
-/// Add an isolated stat probe to an unequipped ally before running battles.
-/// The handle must be live and exclusively owned during this call.
-#[no_mangle]
-pub unsafe extern "C" fn reborn_add_stat_units(
-    handle: *mut Prepared,
-    ally: usize,
-    stat: u8,
-    units: u8,
-) -> i32 {
-    if handle.is_null() || units > 5 {
-        return -1;
-    }
-    let Some(&stat) = STATS.get(stat as usize) else {
-        return -1;
-    };
-    let prep = &mut *handle;
-    if ally >= prep.split {
-        return -1;
-    }
-    add_bonus(
-        &mut prep.units[ally],
-        stat,
-        stat.rune_bonus(false) * u16::from(units),
-    );
-    0
 }
 
 /// Input arrays contain valid pointers for their indicated lengths. Each ally has
@@ -114,10 +87,31 @@ pub unsafe extern "C" fn reborn_prepare(
     catch_unwind(AssertUnwindSafe(|| {
         let chars = slice::from_raw_parts(characters, allies)
             .iter()
-            .map(|&i| CHARACTERS.get(i as usize).copied())
+            .map(|&i| {
+                if i == 255 {
+                    Some(Character::Generic)
+                } else {
+                    CHARACTERS.get(i as usize).copied()
+                }
+            })
             .collect::<Option<Vec<_>>>()?;
-        let foes = slice::from_raw_parts(enemies, foes)
+        let foe_ids = slice::from_raw_parts(enemies, foes);
+        // 255, 254 and 253 encode generic 1x, 1.25x and 1.5x respectively.
+        let reference = foe_ids.iter().all(|&i| i >= 253);
+        let reference_foes = if reference {
+            Some(foe_ids.iter().map(|&i| match i {
+                255 => crate::reference_enemy(4),
+                254 => crate::reference_enemy(5),
+                253 => crate::reference_enemy(6),
+                _ => None,
+            })
+                .collect::<Option<Vec<_>>>()?)
+        } else {
+            None
+        };
+        let foes = foe_ids
             .iter()
+            .filter(|_| !reference)
             .map(|&i| ENEMIES.get(i as usize).copied())
             .collect::<Option<Vec<_>>>()?;
         let profile = *[
@@ -127,7 +121,16 @@ pub unsafe extern "C" fn reborn_prepare(
         ]
         .get(profile as usize)?;
         let mut equipment_by_unit = Vec::new();
-        let mut specs = chars.iter().map(|c| c.spec()).collect::<Option<Vec<_>>>()?;
+        let mut specs = chars
+            .iter()
+            .map(|c| {
+                if *c == Character::Generic {
+                    Some(crate::reference_unit())
+                } else {
+                    c.spec()
+                }
+            })
+            .collect::<Option<Vec<_>>>()?;
         for chunk in slice::from_raw_parts(equipment, allies * 20)
             .as_chunks::<20>()
             .0
@@ -170,16 +173,28 @@ pub unsafe extern "C" fn reborn_prepare(
             equipment_by_unit.push(runes);
         }
         let mut all_chars = chars;
-        all_chars.extend(vec![Character::Generic; foes.len()]);
-        equipment_by_unit.extend(vec![Vec::new(); foes.len()]);
-        let prep = Prepared::against_enemies(&specs, &foes, 10_000)
-            .ok()?
-            .with_characters(&all_chars)
-            .ok()?
-            .with_runes(&equipment_by_unit)
-            .ok()?
-            .with_rating_profile(profile)
-            .ok()?;
+        all_chars.extend(vec![Character::Generic; foe_ids.len()]);
+        equipment_by_unit.extend(vec![Vec::new(); foe_ids.len()]);
+        let prep = if reference {
+            Prepared::new(
+                &specs,
+                reference_foes.as_ref().unwrap(),
+                10_000,
+            )
+        } else {
+            Prepared::against_enemies(&specs, &foes, 10_000)
+        }
+        .ok()?
+        .with_characters(&all_chars)
+        .ok()?
+        .with_runes(&equipment_by_unit)
+        .ok()?;
+        let prep = if reference {
+            prep.with_reference_benchmark(profile)
+        } else {
+            prep.with_rating_profile(profile)
+        }
+        .ok()?;
         Some(Box::into_raw(Box::new(prep)))
     }))
     .ok()
@@ -225,34 +240,6 @@ pub unsafe extern "C" fn reborn_free(handle: *mut Prepared) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn isolated_stat_units_match_rune_bonuses() {
-        let chars = [0];
-        let foes = [0];
-        let gear = [255u8; 20];
-        unsafe {
-            for (index, stat) in STATS.iter().copied().enumerate() {
-                for units in 0..=5 {
-                    let handle =
-                        reborn_prepare(chars.as_ptr(), 1, foes.as_ptr(), 1, gear.as_ptr(), 2);
-                    assert!(!handle.is_null());
-                    let mut expected = Character::Soul.spec().unwrap();
-                    add_bonus(
-                        &mut expected,
-                        stat,
-                        stat.rune_bonus(false) * u16::from(units),
-                    );
-                    assert_eq!(reborn_add_stat_units(handle, 0, index as u8, units), 0);
-                    assert_eq!((&(*handle).units)[0], expected);
-                    assert_eq!(reborn_add_stat_units(handle, 1, 0, 1), -1);
-                    assert_eq!(reborn_add_stat_units(handle, 0, 6, 1), -1);
-                    assert_eq!(reborn_add_stat_units(handle, 0, 0, 6), -1);
-                    reborn_free(handle);
-                }
-            }
-        }
-    }
 
     #[test]
     fn neutral_and_empty_equipment_preserve_stats_without_set_effects() {

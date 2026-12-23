@@ -19,10 +19,16 @@ from reborn.native_engine import CHARACTERS, PROFILES, SETS, STATS, Prepared, li
 from runes import BASE_VALUES, Rune
 
 ROOT = Path(__file__).resolve().parent
-METHOD_VERSION = 4
-DISCOVERY_BATTLES = 5
+METHOD_VERSION = 10
+DISCOVERY_BATTLES = 20
 TIEBREAK_BATTLES = 5
+REFERENCE_FORMATIONS = {
+    "generic_1x": ("generic",) * 4,
+    "generic_1_25x": ("generic_1_25",) * 4,
+    "generic_1_5x": ("generic_1_5",) * 4,
+}
 TOP = 5
+STAT_TOP = 3
 ROSTER = tuple(sorted(CHARACTERS))
 
 
@@ -121,40 +127,20 @@ def layout_for_amounts(amounts):
     return None
 
 
-def recommend_allocations(measurements):
-    """Rank legal totals using independent stat results as an additive estimate."""
-    # Normalize to the same ten-battle scale when some probes needed a tiebreak.
-    wins = {(r["candidate"]["stat"], r["candidate"]["units"]):
-            r["wins"] * (DISCOVERY_BATTLES + TIEBREAK_BATTLES) // r["battles"]
-            for r in measurements}
-    # Keep only the best TOP partial allocations for each remaining budget.
-    # No complete allocation is simulated during this calculation.
-    states = {0: [(0, 0, ())]}
-    for stat in STATS:
-        next_states = defaultdict(list)
-        for used, entries in states.items():
-            for score, balance, amounts in entries:
-                for n in range(min(5, 20 - used) + 1):
-                    next_states[used + n].append(
-                        (score - (wins[stat, n] - wins[stat, 0]), balance + n*n, (*amounts, n)))
-        states = {used: sorted(entries)[:TOP] for used, entries in next_states.items()}
-    plans = []
-    for negative_score, _, amounts in states.get(20, ()):
+def stat_allocations():
+    """One legal Rune layout per distinct complete stat allocation."""
+    for amounts in product(range(6), repeat=len(STATS)):
+        if sum(amounts) != 20:
+            continue
         layout = layout_for_amounts(amounts)
         if layout is not None:
-            plans.append({"candidate": {"layout": layout, "units": dict(zip(STATS, amounts)),
-                                         "bonuses": {s: stat_bonus(s, n) for s, n in zip(STATS, amounts)}},
-                          "estimated_score": -negative_score})
-            if len(plans) == TOP:
-                break
-    return plans
+            yield {"layout": layout, "units": dict(zip(STATS, amounts)),
+                   "bonuses": {s: stat_bonus(s, n) for s, n in zip(STATS, amounts)}}, layout
 
 
 def unit(name, sets=None, layout=None):
     if sets is None and layout is None:
         return name, (), ()
-    if sets and sets[0] == "probe":
-        return name, tuple(sets), ()
     return (name, tuple(sets or ("neutral",) * 4), tuple(layout or reference_layout()))
 
 
@@ -169,14 +155,27 @@ def configuration(team, subject=None, sets=None, layout=None, equipment=None):
     return tuple(units)
 
 
+def reference_configuration(team, subject, sets=None, layout=None):
+    """Keep the subject in the same position in every discovery battle."""
+    units = configuration(team, subject, sets, layout)
+    return tuple(sorted(units, key=lambda unit: (unit[0] != subject, unit[0])))
+
+
 def freeze_layout(layout):
     return tuple(tuple(piece) for piece in layout)
 
 
-def schedule(count, start):
+def schedule(count, start, reference=False):
     """Matched seeds, encounters and policies for every candidate in a stage."""
     if count < 1 or start < 0 or start + count > 2**64:
         raise ValueError("Invalid seed schedule")
+    if reference:
+        # Cover every scale/policy pairing in nine battles. Rotate evenly
+        # across scales and policies as the sample grows.
+        formations = tuple(REFERENCE_FORMATIONS)
+        return tuple((start + i, formations[(start + i) % 3],
+                      PROFILES[((start + i) + (start + i) // 3) % 3])
+                     for i in range(count))
     contexts = list(product(sorted(PHASE1_LINEUPS), PROFILES))
     random.Random(5719).shuffle(contexts)
     return tuple((start + i, *contexts[i % len(contexts)]) for i in range(count))
@@ -185,8 +184,6 @@ def schedule(count, start):
 def simulate_job(job):
     config, matches = job
     team = tuple(row[0] for row in config)
-    probe = next(((i, sets[1], int(sets[2])) for i, (_, sets, _) in enumerate(config)
-                  if sets and sets[0] == "probe"), None)
     gear = tuple(tuple(Rune(s, tuple(stats)) for s, stats in zip(sets, layout))
                  for _, sets, layout in config)
     groups = defaultdict(list)
@@ -194,7 +191,9 @@ def simulate_job(job):
         groups[encounter, profile].append(seed)
     wins = 0
     for (encounter, profile), seeds in groups.items():
-        battle = Prepared(team, gear, PHASE1_LINEUPS[encounter], profile, probe=probe)
+        enemies = (REFERENCE_FORMATIONS[encounter] if encounter in REFERENCE_FORMATIONS
+                   else PHASE1_LINEUPS[encounter])
+        battle = Prepared(team, gear, enemies, profile)
         try:
             wins += sum(battle.run(seeds))
         finally:
@@ -311,26 +310,24 @@ class Hierarchy:
             db.execute("INSERT INTO stages VALUES (?,?)", (key, encode(manifest)))
         return manifest
 
-    def discovery_stage(self, kind, name, dependencies, candidates, stat_probes=False):
+    def discovery_stage(self, kind, name, dependencies, candidates, limit=TOP, baseline=None):
         candidates = list(candidates)
-        initial = self.stage(kind + "_initial", name, dependencies, candidates, schedule(DISCOVERY_BATTLES, 0))
+        initial = self.stage(kind + "_initial", name, dependencies, candidates,
+                             schedule(DISCOVERY_BATTLES, 0, reference=True))
         rows = self.store.rows(initial["key"], len(candidates))
         groups = defaultdict(list)
         for row in rows:
-            group = row["candidate"]["stat"] if stat_probes else None
-            groups[group, row["wins"]].append(row)
-        # Stats need all amounts for each stat. Other stages need ties that
-        # affect the top-five shortlist or its ordering.
-        positions = defaultdict(int)
+            groups[row["wins"]].append(row)
+        # Extend every tied group that affects shortlist positions.
+        position = 0
         selected = set()
         for row in rows:
-            group = row["candidate"]["stat"] if stat_probes else None
-            tied = groups[group, row["wins"]]
-            if len(tied) > 1 and (stat_probes or positions[group] < TOP):
+            tied = groups[row["wins"]]
+            if len(tied) > 1 and position < limit:
                 selected.update(encode(r["candidate"]) for r in tied)
-            positions[group] += 1
+            position += 1
         manifest = {"kind": kind, "character": name, "versions": self.version,
-                    "dependencies": {"initial": initial["key"]}, "top": TOP,
+                    "dependencies": {"initial": initial["key"]}, "top": limit,
                     "tiebreak_battles": TIEBREAK_BATTLES}
         key = digest(manifest)
         saved = self.store.manifest(key)
@@ -345,7 +342,7 @@ class Hierarchy:
             return saved
         extra = {}
         if selected:
-            matches = schedule(DISCOVERY_BATTLES + TIEBREAK_BATTLES, 0)[DISCOVERY_BATTLES:]
+            matches = schedule(DISCOVERY_BATTLES + TIEBREAK_BATTLES, 0, reference=True)[DISCOVERY_BATTLES:]
             tie = self.stage(kind + "_tiebreak", name, {"initial": initial["key"]},
                              ((label, config) for label, config in candidates if encode(label) in selected),
                              matches)
@@ -360,75 +357,126 @@ class Hierarchy:
                 row["wins"] += tie["wins"]
                 row["battles"] += tie["battles"]
                 row["win_rate"] = round(100 * row["wins"] / row["battles"], 2)
+            if baseline:
+                reference = baseline["initial_wins"] + (baseline["tiebreak_wins"] if tie else 0)
+                row["reference_wins"] = reference
+                row["win_rate_delta"] = round(100 * (row["wins"] - reference) / row["battles"], 2)
         # Preserve the initial ranking across groups and resolve each tie
         # with the additional matched battles.
         rows.sort(key=lambda r: (-r["initial_wins"], -r["wins"], encode(r["candidate"])))
-        manifest.update(key=key, candidate_count=len(rows), top=rows[:TOP])
+        manifest.update(key=key, candidate_count=len(rows), top=rows[:limit])
+        if baseline:
+            manifest["reference"] = baseline
         with self.store.db:
             self.store.db.executemany("INSERT INTO plans VALUES (?,?,?)",
                                       ((key, i, encode(row)) for i, row in enumerate(rows)))
             self.store.db.execute("INSERT INTO stages VALUES (?,?)", (key, encode(manifest)))
         return manifest
 
-    def stat_discovery(self, name, team):
-        def probes():
-            for stat in STATS:
-                for units in range(6):
-                    label = {"stat": stat, "units": units, "bonus": stat_bonus(stat, units)}
-                    config = (configuration(team, name, ("probe", stat, str(units)))
-                              if units else configuration(team))
-                    yield label, config
+    def contextual_discovery(self, kind, name, candidates, configure, limit):
+        """Compare each candidate on the same discovered teams, with fixed weights."""
+        teammates = self.discover("teammates", name)
+        teams = [tuple(row["candidate"]) for row in teammates["top"]]
+        candidates = list(candidates)
+        initial = []
+        for team in teams:
+            stage = self.stage(kind + "_team_initial", name,
+                {"teammates": teammates["key"], "team": team, "reference_layout": reference_layout()},
+                ((label, configure(team, value)) for label, value in candidates),
+                schedule(DISCOVERY_BATTLES, 0, reference=True))
+            initial.append(stage["key"])
 
-        probe = self.discovery_stage("stat_amounts", name, {"reference_team": team, "equipment": "none"},
-                                     probes(), stat_probes=True)
-        manifest = {"kind": "stats", "character": name, "versions": self.version,
-                    "dependencies": {"stat_amounts": probe["key"]}, "top": TOP}
+        rows = {}
+        for team, key in zip(teams, initial):
+            for result in self.store.rows(key, len(candidates)):
+                label = result["candidate"]
+                row = rows.setdefault(encode(label), {"candidate": label, "wins": 0, "battles": 0,
+                                                       "context_results": []})
+                row["wins"] += result["wins"]
+                row["battles"] += result["battles"]
+                row["context_results"].append({"team": team, "wins": result["wins"],
+                                               "battles": result["battles"]})
+        ordered = sorted(rows.values(), key=lambda r: (-r["wins"], encode(r["candidate"])))
+        groups = defaultdict(list)
+        for row in ordered:
+            groups[row["wins"]].append(row)
+        selected = set()
+        for row in ordered[:limit]:
+            if len(groups[row["wins"]]) > 1:
+                selected.update(encode(r["candidate"]) for r in groups[row["wins"]])
+        for row in ordered:
+            row.update(initial_wins=row["wins"], initial_battles=row["battles"],
+                       tiebreak_wins=0, tiebreak_battles=0)
+
+        manifest = {"kind": kind, "character": name, "versions": self.version,
+                    "dependencies": {"teammates": teammates["key"], "initial": initial},
+                    "top": limit, "tiebreak_battles": TIEBREAK_BATTLES}
+        if selected:
+            matches = schedule(DISCOVERY_BATTLES + TIEBREAK_BATTLES, 0, reference=True)[DISCOVERY_BATTLES:]
+            tie_keys = []
+            for team in teams:
+                stage = self.stage(kind + "_team_tiebreak", name,
+                    {"teammates": teammates["key"], "team": team, "initial": initial},
+                    ((label, configure(team, value)) for label, value in candidates if encode(label) in selected),
+                    matches)
+                tie_keys.append(stage["key"])
+                for result in self.store.rows(stage["key"], len(selected)):
+                    row = rows[encode(result["candidate"])]
+                    context = row["context_results"][teams.index(team)]
+                    row["wins"] += result["wins"]
+                    row["battles"] += result["battles"]
+                    row["tiebreak_wins"] += result["wins"]
+                    row["tiebreak_battles"] += result["battles"]
+                    context["wins"] += result["wins"]
+                    context["battles"] += result["battles"]
+            manifest["dependencies"]["tiebreak"] = tie_keys
         key = digest(manifest)
         saved = self.store.manifest(key)
         if saved:
             self.store.stage_hits += 1
             return saved
-        measurements = self.store.rows(probe["key"], len(STATS) * 6)
-        plans = recommend_allocations(measurements)
-        stat_recommendations = {}
-        for stat in STATS:
-            rows = [r for r in measurements if r["candidate"]["stat"] == stat]
-            best_rate = max(r["wins"] / r["battles"] for r in rows)
-            best_rows = [r for r in rows if r["wins"] / r["battles"] == best_rate]
-            best = best_rows[0]
-            stat_recommendations[stat] = {
-                "best_units": sorted(r["candidate"]["units"] for r in best_rows),
-                "wins": best["wins"], "battles": best["battles"], "win_rate": best["win_rate"],
-            }
-        manifest.update(key=key, candidate_count=len(plans), top=plans,
-                        stat_amount_results=measurements,
-                        stat_recommendations=stat_recommendations,
-                        ranking_method="sum of isolated win-count differences from zero; ties favor balanced totals",
-                        validation="Combined allocations are estimated here and tested in character performance.")
+        # All members of a tied group receive the same additional sample.
+        # Keep the initial ordering between groups, as in teammate discovery.
+        for row in ordered:
+            row["win_rate"] = round(100 * row["wins"] / row["battles"], 2)
+        ordered.sort(key=lambda r: (-r["initial_wins"], -r["wins"], encode(r["candidate"])))
+        manifest.update(key=key, candidate_count=len(ordered), top=ordered[:limit], teams=teams,
+                        ranking_method="equal-weight team wins; initial score then tie-break score")
+        manifest = json.loads(encode(manifest))
         with self.store.db:
             self.store.db.executemany("INSERT INTO plans VALUES (?,?,?)",
-                                      ((key, i, encode(plan)) for i, plan in enumerate(plans)))
+                                      ((key, i, encode(row)) for i, row in enumerate(ordered)))
             self.store.db.execute("INSERT INTO stages VALUES (?,?)", (key, encode(manifest)))
         return manifest
 
     def discover(self, kind, name):
         if name not in ROSTER:
             raise ValueError("Unknown character")
-        team = reference_team(name)
         if kind == "stats":
-            return self.stat_discovery(name, team)
+            return self.contextual_discovery("stats", name, stat_allocations(),
+                lambda team, layout: reference_configuration(team, name, layout=layout), STAT_TOP)
+        if kind == "runes":
+            return self.contextual_discovery("runes", name, ((s, s) for s in builds()),
+                lambda team, sets: reference_configuration(team, name, sets=sets), TOP)
+        if kind != "teammates":
+            raise ValueError("Unknown discovery test")
+        reference_config = reference_configuration((name, "generic", "generic", "generic"), name)
+        reference_dependencies = {"unit": "shared baseline", "team": "subject plus three generic allies",
+                                  "formations": REFERENCE_FORMATIONS}
+        initial = self.stage("teammates_reference_initial", name, reference_dependencies,
+                             [("reference", reference_config)], schedule(DISCOVERY_BATTLES, 0, reference=True))
+        extra = self.stage("teammates_reference_tiebreak", name, {"initial": initial["key"]},
+                           [("reference", reference_config)],
+                           schedule(DISCOVERY_BATTLES + TIEBREAK_BATTLES, 0, reference=True)[DISCOVERY_BATTLES:])
+        baseline = {"initial_wins": initial["top"][0]["wins"], "initial_battles": DISCOVERY_BATTLES,
+                    "tiebreak_wins": extra["top"][0]["wins"], "tiebreak_battles": TIEBREAK_BATTLES,
+                    "keys": [initial["key"], extra["key"]]}
         def candidates():
-            if kind == "teammates":
-                for others in combinations((n for n in ROSTER if n != name), 3):
-                    t = tuple(sorted((name, *others)))
-                    yield t, configuration(t)
-            elif kind == "runes":
-                for sets in builds():
-                    yield sets, configuration(team, name, sets=sets)
-            else:
-                raise ValueError("Unknown discovery test")
-        return self.discovery_stage(kind, name, {"reference_team": team, "reference_layout": reference_layout(),
-                                      "set_bonuses": "disabled except subject in rune discovery"}, candidates())
+            for others in combinations((n for n in ROSTER if n != name), 3):
+                t = tuple(sorted((name, *others)))
+                yield t, reference_configuration(t, name)
+        return self.discovery_stage(kind, name, {"equipment": "none", "reference": baseline["keys"]},
+                                    candidates(), baseline=baseline)
 
     def discovery_lists(self, names=ROSTER):
         return {name: {kind: self.discover(kind, name)

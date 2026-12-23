@@ -8,6 +8,22 @@ import hierarchical_performance as h
 
 
 class HierarchyTests(unittest.TestCase):
+    def test_reference_schedule_covers_all_policies_and_keeps_subject_first(self):
+        schedule = h.schedule(h.DISCOVERY_BATTLES, 0, reference=True)
+        self.assertEqual({p: sum(row[2] == p for row in schedule) for p in h.PROFILES},
+                         dict(zip(h.PROFILES, (7, 7, 6))))
+        self.assertEqual({row[1] for row in schedule}, set(h.REFERENCE_FORMATIONS))
+        extended = h.schedule(h.DISCOVERY_BATTLES + h.TIEBREAK_BATTLES, 0, reference=True)
+        for formation in h.REFERENCE_FORMATIONS:
+            self.assertIn(sum(row[1] == formation for row in extended), (8, 9))
+        for profile in h.PROFILES:
+            self.assertIn(sum(row[2] == profile for row in extended), (8, 9))
+        self.assertEqual(len({row[1:] for row in extended[:9]}), 9)
+        self.assertEqual(extended[h.DISCOVERY_BATTLES:],
+                         h.schedule(h.TIEBREAK_BATTLES, h.DISCOVERY_BATTLES, reference=True))
+        units = h.reference_configuration(("angel", "shade", "soul", "tsunade"), "shade")
+        self.assertEqual(units[0][0], "shade")
+
     def test_builds_and_constructed_allocations_are_legal(self):
         self.assertEqual(len(list(h.builds())), 36)
         for amounts in h.product(range(6), repeat=6):
@@ -21,43 +37,36 @@ class HierarchyTests(unittest.TestCase):
                              for s, n in zip(h.STATS, amounts))
             self.assertEqual(h.layout_totals(layout), expected)
 
-    def test_reference_is_unequipped_and_stat_discovery_is_neutral(self):
+    def test_complete_stat_allocations_are_battled_without_set_bonuses(self):
         store = h.Store(None)
         seen = []
         def fake(job):
             config, matches = job
             seen.append(config)
-            self.assertEqual(len(matches), 5)
-            return 4
+            self.assertIn(len(matches), (h.DISCOVERY_BATTLES, h.TIEBREAK_BATTLES))
+            # Prefer allocations with more HP, based on their actual layout.
+            shade = next(row for row in config if row[0] == "logan")
+            return h.layout_totals(shade[2])[0] // 16 % 5
         try:
-            with patch.object(h, "simulate_job", side_effect=fake):
+            candidates = list(h.islice(h.stat_allocations(), 8))
+            with (patch.object(h, "stat_allocations", return_value=iter(candidates)),
+                  patch.object(h, "simulate_job", side_effect=fake)):
                 with h.Hierarchy(store, version={"test": 1}) as runner:
                     result = runner.discover("stats", "logan")
-            self.assertEqual(result["candidate_count"], 5)
-            self.assertEqual(len(result["stat_amount_results"]), 36)
-            self.assertEqual(result["stat_recommendations"]["hp"]["best_units"], list(range(6)))
-            self.assertEqual(len(seen), 62)
-            self.assertTrue(all(r["battles"] == 10 for r in result["stat_amount_results"]))
+            self.assertEqual(result["candidate_count"], 8)
+            self.assertEqual(len(result["top"]), 3)
+            self.assertTrue(all("win_rate" in r for r in result["top"]))
             for config in seen:
                 for name, sets, layout in config:
-                    self.assertFalse(layout)
-                    if sets:
-                        self.assertEqual(name, "logan")
-                        self.assertEqual(sets[0], "probe")
-            self.assertEqual(len(store.rows(result["key"], 5)), 5)
+                    if name == "logan" and sets:
+                        self.assertEqual(sets, ("neutral",) * 4)
+                        self.assertEqual(len(layout), 4)
+                    else:
+                        self.assertFalse(sets)
+                        self.assertFalse(layout)
+            self.assertEqual(len(store.rows(result["key"], 8)), 8)
         finally:
             store.close()
-
-    def test_allocation_ranking_uses_isolated_results_and_budget(self):
-        rows = [{"candidate": {"stat": stat, "units": n},
-                 "wins": n if stat == "hp" else 0, "battles": 5}
-                for stat in h.STATS for n in range(6)]
-        plans = h.recommend_allocations(rows)
-        self.assertEqual(plans[0]["candidate"]["units"]["hp"], 5)
-        self.assertEqual(plans[0]["estimated_score"], 10)
-        for plan in plans:
-            self.assertEqual(sum(plan["candidate"]["units"].values()), 20)
-            self.assertNotIn("win_rate", plan)
 
     def test_tiebreak_extends_entire_cutoff_group_only(self):
         store = h.Store(None)
@@ -74,10 +83,10 @@ class HierarchyTests(unittest.TestCase):
                 with h.Hierarchy(store, version={"test": 1}) as runner:
                     result = runner.discovery_stage("test", names[0], {},
                         [(n, ((n, (), ()),)) for n in names])
-            self.assertEqual({i for i, start in calls if start == 5}, set(range(1, 6)))
+            self.assertEqual({i for i, start in calls if start == h.DISCOVERY_BATTLES}, set(range(1, 6)))
             self.assertEqual(result["top"][0]["candidate"], names[0])
-            self.assertEqual(result["top"][0]["battles"], 5)
-            self.assertEqual(result["top"][1]["battles"], 10)
+            self.assertEqual(result["top"][0]["battles"], h.DISCOVERY_BATTLES)
+            self.assertEqual(result["top"][1]["battles"], h.DISCOVERY_BATTLES + h.TIEBREAK_BATTLES)
             self.assertEqual(result["top"][1]["candidate"], names[4])
         finally:
             store.close()
@@ -92,20 +101,78 @@ class HierarchyTests(unittest.TestCase):
         finally:
             store.close()
 
+    def test_contextual_discovery_averages_matched_teams_and_reuses(self):
+        store = h.Store(None)
+        teams = [("angel", "shade", "soul", "tsunade"),
+                 ("dawn", "shade", "soul", "tsunade")]
+        teammates = {"key": "teams", "top": [{"candidate": t} for t in teams]}
+        def configure(team, value):
+            return ((team[0], (value,), ()),)
+        def fake(job):
+            config, matches = job
+            first, (value,), _ = config[0]
+            return {("angel", "a"): 10, ("angel", "b"): 0,
+                    ("dawn", "a"): 0, ("dawn", "b"): 8}[first, value] * len(matches) // 10
+        try:
+            with patch.object(h, "simulate_job", side_effect=fake) as run:
+                with h.Hierarchy(store, version={"test": 1}) as runner:
+                    with patch.object(runner, "discover", return_value=teammates):
+                        first = runner.contextual_discovery("test", "shade",
+                            [("a", "a"), ("b", "b")], configure, 2)
+                        calls = run.call_count
+                        second = runner.contextual_discovery("test", "shade",
+                            [("a", "a"), ("b", "b")], configure, 2)
+            self.assertEqual(first, second)
+            self.assertEqual(run.call_count, calls)
+            self.assertEqual(first["top"][0]["candidate"], "a")
+            self.assertEqual(first["top"][0]["win_rate"], 50)
+            self.assertEqual(first["top"][1]["win_rate"], 40)
+            self.assertEqual(len(first["top"][0]["context_results"]), 2)
+        finally:
+            store.close()
+
+    def test_contextual_tiebreak_extends_every_team(self):
+        store = h.Store(None)
+        teams = [("angel", "shade", "soul", "tsunade"),
+                 ("dawn", "shade", "soul", "tsunade")]
+        def configure(team, value):
+            return ((team[0], (value,), ()),)
+        def fake(job):
+            config, matches = job
+            value = config[0][1][0]
+            return 3 if matches[0][0] == 0 else (4 if value == "b" else 1)
+        try:
+            with (patch.object(h, "simulate_job", side_effect=fake),
+                  h.Hierarchy(store, version={"test": 1}) as runner,
+                  patch.object(runner, "discover", return_value={
+                      "key": "teams", "top": [{"candidate": t} for t in teams]})):
+                result = runner.contextual_discovery("test", "shade",
+                    [("a", "a"), ("b", "b")], configure, 1)
+            best = result["top"][0]
+            self.assertEqual(best["candidate"], "b")
+            self.assertEqual((best["wins"], best["battles"]), (14, 50))
+            self.assertEqual([(r["wins"], r["battles"]) for r in best["context_results"]],
+                             [(7, 25), (7, 25)])
+        finally:
+            store.close()
+
     def test_reuse_and_version_invalidation(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "results.sqlite3"
-            with patch.object(h, "simulate_job", return_value=3) as run:
-                for version, expected_hits in ((1, 0), (1, 3), (2, 0)):
+            with patch.object(h, "simulate_job", side_effect=lambda job: len(job[1]) * 3 // 5) as run:
+                calls = []
+                for version in (1, 1, 2):
                     store = h.Store(path)
                     try:
                         with h.Hierarchy(store, version={"test": version}) as runner:
                             result = runner.discover("runes", "soul")
-                        self.assertEqual(store.stage_hits, expected_hits)
+                        calls.append(run.call_count)
+                        self.assertEqual(store.stage_hits > 0, len(calls) == 2)
                         self.assertEqual(result["top"][0]["win_rate"], 60)
                     finally:
                         store.close()
-                self.assertEqual(run.call_count, 144)
+                self.assertEqual(calls[0], calls[1])
+                self.assertEqual(calls[2], 2 * calls[0])
 
     def test_top_five_cross_product_and_matched_rune_contexts(self):
         store = h.Store(None)
@@ -115,7 +182,7 @@ class HierarchyTests(unittest.TestCase):
         teams = [[subject, *others] for others in list(h.combinations(names[1:], 3))[:5]]
         sets = list(h.builds())[:5]
         layouts = [h.layout_for_amounts(a) for a in
-                   list(a for a in h.product(range(6), repeat=6) if sum(a) == 20)[:5]]
+                   list(a for a in h.product(range(6), repeat=6) if sum(a) == 20)[:h.STAT_TOP]]
         lists = {n: {"teammates": {"key": n+"t", "top": [{"candidate": t} for t in teams]},
                      "runes": {"key": n+"r", "top": [{"candidate": s} for s in sets]},
                      "stats": {"key": n+"s", "top": [{"candidate": {"layout": l}} for l in layouts]}}
@@ -125,9 +192,9 @@ class HierarchyTests(unittest.TestCase):
                 with h.Hierarchy(store, validation_battles=10, version={"test": 1}) as runner:
                     char = runner.performance("character", subject, lists)
                     rune = runner.performance("rune", subject, lists)
-            self.assertEqual(char["candidate_count"], 125)
+            self.assertEqual(char["candidate_count"], 75)
             self.assertEqual(rune["candidate_count"], 180)
-            self.assertEqual(len(store.rows(char["key"], 125)), 125)
+            self.assertEqual(len(store.rows(char["key"], 75)), 75)
             self.assertEqual(len(store.rows(rune["key"], 180)), 180)
         finally:
             store.close()
@@ -146,8 +213,10 @@ class HierarchyTests(unittest.TestCase):
 
     def test_complete_report_reuses_results_and_limits_named_dependencies(self):
         store = h.Store(None)
+        allocations = list(h.islice(h.stat_allocations(), 8))
         try:
-            with patch.object(h, "simulate_job", side_effect=lambda job: len(job[1]) // 2):
+            with (patch.object(h, "stat_allocations", side_effect=lambda: h.islice(allocations, 8)),
+                  patch.object(h, "simulate_job", side_effect=lambda job: len(job[1]) // 2)):
                 with h.Hierarchy(store, validation_battles=12, version={"test": 1}) as runner:
                     first = runner.complete(("logan",))
                     second = runner.complete(("logan",))

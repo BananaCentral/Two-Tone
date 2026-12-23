@@ -20,7 +20,7 @@ def load_library(path):
     lib = c.CDLL(str(path.resolve()))
     ptr = c.POINTER(c.c_uint8)
     lib.reborn_abi_version.restype = c.c_uint32
-    if lib.reborn_abi_version() != 4:
+    if lib.reborn_abi_version() != 8:
         raise RuntimeError("Unsupported ABI")
     lib.reborn_prepare.argtypes = [ptr, c.c_size_t, ptr, c.c_size_t, ptr, c.c_uint8]
     lib.reborn_prepare.restype = c.c_void_p

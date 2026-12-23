@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-This document specifies the implemented hierarchy. Rust remains the combat
+This document specifies the approved testing standard and implemented hierarchy. Rust remains the combat
 engine. Run `python3 reborn/run_rating.py --help` for the command options.
 
 The goal is to select configurations using observed win rates, reuse valid
@@ -17,9 +17,9 @@ exclude legal candidates from discovery.
 | 1 | Complete performance | Resolve both priority 2 tests and their dependencies. Publish one consolidated report and a reuse summary. |
 | 2 | Character performance | Read the three priority 3 result lists. Test the selected configurations and rank every character by independently measured team win rate. |
 | 2 | Rune performance | Read ideal Rune sets and character stat results, plus teammate results for context. Compare full and mixed builds on matched users and encounters. Publish Rune and build rankings. |
-| 3 | Ideal teammates | Test every legal three-teammate combination for each character. Publish ranked teams and their measured results. |
+| 4 | Ideal teammates | Test every legal three-teammate combination for each character. Publish the top five teams and their measured results. |
 | 3 | Ideal Rune sets | Test every legal four-piece and two-plus-two build for each character. Publish ranked builds, including mixed sets. |
-| 3 | Ideal Rune stat allocation | Measure each stat at each allocation amount independently. Recommend legal allocations independent of Rune sets. |
+| 3 | Ideal Rune stat allocation | Battle-test complete legal stat allocations without Rune set effects. Rank the top three by measured results. |
 
 Each test can run independently with explicit inputs. Higher-priority tests
 resolve missing or invalid dependencies and reuse valid results when available.
@@ -27,23 +27,67 @@ Priority describes report orchestration, not the order in which battles run.
 
 ## Independent discovery
 
-Each priority 3 test starts with **5 battles** per candidate. Candidates tied
-at a score affecting the top-five shortlist receive **5 additional battles**.
-All tied amounts for the same stat receive the additional battles.
+Each discovery test starts with **20 battles** per candidate and team context.
+The schedule uses seven basic-focused, seven skill-focused and six balanced
+battles. Candidates tied at a score affecting the shortlist receive
+**5 additional battles**. The combined schedule has eight or nine battles per policy.
 Record wins and completed battles and rank by observed win rate. Use the same
 seed schedule, enemy formations and action profiles for competing candidates.
 Preserve the initial score order between groups, then rank each tied group by
-its combined ten-battle score. Remaining ties use a deterministic ordering.
-Report initial and tie-break counts separately. Five and ten battles provide
-coarse rankings, so close candidates can remain tied.
+its combined 25-battle score. Remaining ties use a deterministic ordering.
+Report initial and tie-break counts separately. Small samples can leave ties.
+The extra five battles go to every candidate in a tied group that intersects
+the shortlist, including candidates beyond the cutoff. Untied candidates retain
+their 20-battle results. Treat close rankings as provisional.
+
+### Generic reference benchmark
+
+Discovery rotates through three generic enemy stat scales. Generic units use the shared
+600-point baseline with 80 HP, 20 Attack, 5 Physical Defense, 5 Magical Defense,
+20 Speed and 10% Critical Chance. Their mixed-damage actions use a 1.0 single
+basic, 1.25 blast skill and 1.5 AoE ultimate costing 100 energy. They have no
+passives or Runes. Both sides use the selected action policy and normal
+resources. The tested character occupies the first allied slot.
+
+| Scale | Enemies |
+| --- | --- |
+| 1× | Four generic enemies at baseline stats |
+| 1.25× | Four generic enemies at 1.25× baseline stats |
+| 1.5× | Four generic enemies at 1.5× baseline stats |
+
+The resulting enemy stats are shown below.
+
+| Stat | 1× | 1.25× | 1.5× |
+| --- | ---: | ---: | ---: |
+| HP | 80 | 100 | 120 |
+| Attack | 20 | 25 | 30 |
+| Critical Chance | 10% | 12.5% | 15% |
+| Physical Defense | 5 | 6 | 8 |
+| Magical Defense | 5 | 6 | 8 |
+| Speed | 20 | 25 | 30 |
+
+Scale every base stat, including Speed and Critical Chance. Round whole-number
+stats to the nearest integer, with halves rounded up. Critical Chance uses
+quarter-percent units. Ability multipliers, costs and policies remain
+unchanged. The first nine battles cover every scale and action-policy
+pairing. Twenty battles give each scale and policy six or seven appearances.
+At 25 battles each appears eight or nine times.
+
+For each character, run a reference team of that character and three generic
+allies against the same generic enemies. Report its wins alongside each
+teammate candidate's improvement over the matched reference. A 20-battle
+candidate uses the 20-battle reference, and a tied 25-battle candidate uses the
+25-battle reference. This measures improvement over generic allies.
+The reference is reported alongside the team win rate. It does not change
+the ranking of candidates tested against the same schedule.
 
 ### Ideal teammates
 
 For each character, enumerate all distinct teams containing that character.
 With ten characters, four-member teams give 84 combinations per character
-and 210 unique teams overall. Use a documented, fixed reference equipment
-configuration for discovery. Share results for a team across its members
-only when the effective equipment and all battle conditions match.
+and 210 unique unordered teams overall. All named teammates use their base
+stats and abilities without Runes. Share results only when the ordered
+combat configuration and all battle conditions match.
 
 Do not require a synergy connection. Record the team win rate as contextual
 evidence for each member. A team result alone does not isolate an individual
@@ -53,50 +97,42 @@ character's contribution.
 
 Enumerate all legal four-piece sets and two-piece plus two-piece combinations.
 Eight sets give eight full and 28 mixed candidates before legality checks.
-Use fixed, declared teammates and character stat allocations for comparisons.
+Use the character's top five discovered teams and the fixed reference stat
+layout for comparisons. Each candidate is tested on every selected team.
 Record the actual contexts used so the list can be reproduced. Keep full and
 mixed results available separately as well as in a combined ranking.
 
 ### Ideal Rune stat allocation
 
-Stat discovery is per character only. It does not account for Rune set
-effects or Rune set identity. It does not optimize for different teammates.
-Normal abilities can still occur in the fixed reference team. The test does
-not repeat the stat search for each full or mixed set.
+Stat discovery is per character and independent of Rune set effects.
+The same complete allocations are tested across the character's top five
+discovered teams. The test does not repeat the search for each Rune set.
 
-Measure HP, Attack, Physical Defense, Magical Defense, Speed and Critical
-Chance separately at 0 through 5 units. One unit is a 20% substat bonus
-using the shared stat baseline. A main stat contributes two units. Zero is
-the same unequipped reference for all six stats and is simulated once.
-This gives 31 distinct initial configurations and 155 initial battles per
-character. Tied stat amounts receive five additional battles.
+Enumerate distinct legal totals across HP, Attack, both defenses, Speed and
+Critical Chance. Each substat contributes one 20% unit and each main stat
+contributes two units. Four Runes provide 20 units in total. Respect distinct
+main stats and distinct stats on each piece. Construct one legal layout per
+total, so interchangeable layouts do not repeat the same battle.
 
-Only the stat being measured receives a bonus. Keep reference teammates
-unequipped and use the same reference team and schedule for every amount.
-Publish the measured win counts and rates for every stat and amount.
-
-Use a budget of 20 units to construct the five highest-scoring legal
-allocations. The score sums each stat's isolated win-rate improvement over
-zero, normalized to a ten-battle scale. A small dynamic program selects amounts without simulating combined
-allocations. Ties favor more balanced amounts, then a deterministic stat
-order. Construct one legal four-piece layout for each recommendation with
-distinct mains and distinct stats per piece. The score is an estimate of
-combined performance, and does not measure interactions between stats.
-Character performance validates the recommended layouts in actual combat.
+Equip all bonuses in each allocation simultaneously. Disable Rune set effects
+and keep teammates unequipped. Start with twenty matched battles per allocation
+per selected team. Give tied candidates affecting the top three five additional
+battles per team. Rank using equally weighted team wins and publish the three
+highest ranked allocations with per-team results. Remaining ties use
+deterministic ordering.
 
 ## Reproducible reference contexts
 
-Discovery must have a defined starting context without circular dependencies.
-Reference teams use the subject and the next three characters in the sorted
-roster, wrapping at the end. Reference teammates have no equipment. For the
-stat test, disable all Rune set bonuses and apply only the probed stat.
-For the teammate test, use unequipped teams. For the Rune test, hold
-teammates and the rotating reference stat layout fixed across competing sets.
+Ideal teammate discovery runs first with unequipped teams. Stat and Rune
+discovery reuse its top five results or run it when results are unavailable.
+These stages have no dependency on character performance. For Rune discovery,
+hold the rotating reference stat layout fixed across competing sets. Reference
+teammates remain unequipped in both discovery tests.
 
 The initial discovery lists describe performance under these conditions.
-Character performance takes the **top five** entries from each of the
-teammate, Rune set and stat allocation lists. Test their combinations together
-on independent validation seeds, for at most 125 combinations per character.
+Character performance takes the top five teammates and Rune sets and the
+**top three** stat allocations. Test their combinations together on independent
+validation seeds, for at most 75 combinations per character.
 Use all available entries when a list contains fewer than five. Record ties
 with a deterministic tie-breaker and publish the tested alternatives.
 The winning combination is the best among the combinations actually tested.
@@ -184,7 +220,8 @@ the selected teammates' Rune and stat lists as needed for their equipment.
 Use `results --key STAGE_KEY --limit 20 --offset 0` to page through the full
 stored rankings. `--no-cache` uses an in-memory store for a fresh run.
 
-Character performance tests the top-five cross product. Rune performance
+Character performance tests the top-five team and Rune choices with the top
+three stat allocations. Rune performance
 compares every legal build across the subject's top-five teams, with the
 subject's top stat allocation and fixed best discovered equipment on allies.
 Aggregate Rune rankings pool matched contexts across wearers. Reports include

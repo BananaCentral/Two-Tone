@@ -43,6 +43,31 @@ class NativeEngineTests(unittest.TestCase):
             Prepared(("soul",), [[Rune("amplify", ("hp", "attack", "speed"))]],
                      ("monkey",), "balanced")
 
+    def test_generic_reference_benchmark(self):
+        results = []
+        for profile in ("basic_focused", "skill_focused", "balanced"):
+            battle = Prepared(("shade", "generic", "generic", "generic"), [()] * 4,
+                              ("generic",) * 4, profile)
+            try:
+                wins = battle.run(range(20))
+                self.assertEqual(wins, battle.run(range(20)))
+                results.append(wins)
+            finally:
+                battle.close()
+        self.assertGreater(len({tuple(row) for row in results}), 1)
+
+    def test_generic_enemy_tiers(self):
+        for enemies in (("generic",) * 4,
+                        ("generic_1_25",) * 4,
+                        ("generic_1_5",) * 4):
+            for profile in ("basic_focused", "skill_focused", "balanced"):
+                battle = Prepared(("shade", "generic", "generic", "generic"),
+                                  [()] * 4, enemies, profile)
+                try:
+                    self.assertEqual(battle.run(range(10)), battle.run(range(10)))
+                finally:
+                    battle.close()
+
     def test_neutral_equipment_and_set_equipment_are_deterministic(self):
         layout = (("hp", "attack", "speed", "physical_defense"),
                   ("attack", "hp", "speed", "physical_defense"),

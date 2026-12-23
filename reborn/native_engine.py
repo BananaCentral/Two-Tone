@@ -11,6 +11,7 @@ SETS = ("amplify", "recycle", "aftermath", "unity", "dark_matter", "eternal_sun"
         "thorns", "sharpness")
 STATS = ("hp", "attack", "physical_defense", "magical_defense", "speed", "critical_chance")
 PROFILES = ("basic_focused", "skill_focused", "balanced")
+GENERIC_ENEMIES = {"generic": 255, "generic_1_25": 254, "generic_1_5": 253}
 
 
 @lru_cache(maxsize=1)
@@ -19,13 +20,11 @@ def library():
                 "libtwotone_reborn.dylib" if sys.platform == "darwin" else "libtwotone_reborn.so")
     lib = c.CDLL(str(ROOT / "reborn/target/release" / filename))
     lib.reborn_abi_version.restype = c.c_uint32
-    if lib.reborn_abi_version() != 4:
-        raise RuntimeError("Rebuild the Reborn release library for ABI 4")
+    if lib.reborn_abi_version() != 8:
+        raise RuntimeError("Rebuild the Reborn release library for ABI 8")
     byteptr = c.POINTER(c.c_uint8)
     lib.reborn_prepare.argtypes = [byteptr, c.c_size_t, byteptr, c.c_size_t, byteptr, c.c_uint8]
     lib.reborn_prepare.restype = c.c_void_p
-    lib.reborn_add_stat_units.argtypes = [c.c_void_p, c.c_size_t, c.c_uint8, c.c_uint8]
-    lib.reborn_add_stat_units.restype = c.c_int32
     lib.reborn_run.argtypes = [c.c_void_p, c.POINTER(c.c_uint64), c.c_size_t, byteptr]
     lib.reborn_run.restype = c.c_int32
     lib.reborn_free.argtypes = [c.c_void_p]
@@ -34,15 +33,15 @@ def library():
 
 
 class Prepared:
-    def __init__(self, team, runes, enemies, profile, *, probe=None):
+    def __init__(self, team, runes, enemies, profile):
         if not 1 <= len(team) <= 4 or not 1 <= len(enemies) <= 5:
             raise ValueError("Expected one to four allies and one to five enemies")
         if len(runes) != len(team) or any(len(slots) not in (0, 4) for slots in runes):
             raise ValueError("Each ally must have zero or four runes")
         self.lib = library()
         array = lambda values: (c.c_uint8 * len(values))(*values)
-        chars = array([CHARACTERS.index(n) for n in team])
-        foes = array([ENEMIES.index(n) for n in enemies])
+        chars = array([255 if n == "generic" else CHARACTERS.index(n) for n in team])
+        foes = array([GENERIC_ENEMIES[n] if n in GENERIC_ENEMIES else ENEMIES.index(n) for n in enemies])
         gear = array([v for slots in runes for rune in
                       (slots or (None,) * 4)
                       for v in ((255,) * 5 if rune is None else
@@ -51,17 +50,6 @@ class Prepared:
         self.handle = self.lib.reborn_prepare(chars, len(team), foes, len(enemies), gear, PROFILES.index(profile))
         if not self.handle:
             raise ValueError("Rust rejected the battle configuration")
-        if probe is not None:
-            try:
-                ally, stat, units = probe
-                if (not 0 <= ally < len(team) or runes[ally] or stat not in STATS
-                        or not 0 <= units <= 5):
-                    raise ValueError("Invalid isolated stat probe")
-                if self.lib.reborn_add_stat_units(self.handle, ally, STATS.index(stat), units):
-                    raise ValueError("Rust rejected the stat probe")
-            except Exception:
-                self.close()
-                raise
 
     def close(self):
         if getattr(self, "handle", None):

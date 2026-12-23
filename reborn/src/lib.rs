@@ -93,6 +93,43 @@ pub struct UnitSpec {
     pub follow_up_charges: u8,
 }
 
+/// Neutral benchmark unit using the shared 600-point baseline.
+pub fn reference_unit() -> UnitSpec {
+    let strike = |shape, quarters| Ability::Strike(Strike {
+        damage: Damage::Mixed, shape, quarters, distributed: false,
+    });
+    UnitSpec {
+        hp: i32::from(RuneStat::Hp.baseline()),
+        attack: i32::from(RuneStat::Attack.baseline()),
+        physical_defense: i32::from(RuneStat::PhysicalDefense.baseline()),
+        magical_defense: i32::from(RuneStat::MagicalDefense.baseline()),
+        speed: i32::from(RuneStat::Speed.baseline()),
+        crit_quarters: RuneStat::CriticalChance.baseline(),
+        basic: strike(Shape::Single, 4),
+        skill: strike(Shape::Blast, 5),
+        ultimate: strike(Shape::Aoe, 6),
+        ultimate_cost: 100,
+        follow_up: None,
+        follow_up_charges: 0,
+    }
+}
+
+/// Generic encounter scales in quarters, retaining the same ability kit.
+pub fn reference_enemy(scale_quarters: u8) -> Option<UnitSpec> {
+    if !matches!(scale_quarters, 4..=6) {
+        return None;
+    }
+    let mut unit = reference_unit();
+    let scale = |stat: i32| ((i64::from(stat) * i64::from(scale_quarters) + 2) / 4) as i32;
+    unit.hp = scale(unit.hp);
+    unit.attack = scale(unit.attack);
+    unit.physical_defense = scale(unit.physical_defense);
+    unit.magical_defense = scale(unit.magical_defense);
+    unit.speed = scale(unit.speed);
+    unit.crit_quarters = ((u32::from(unit.crit_quarters) * u32::from(scale_quarters) + 2) / 4) as u16;
+    Some(unit)
+}
+
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct Prepared {
     units: Vec<UnitSpec>,
@@ -109,6 +146,7 @@ pub struct Prepared {
     has_runes: bool,
     rune_equipped: bool,
     rating_profile: Option<RatingProfile>,
+    reference_benchmark: bool,
 }
 
 const RATE_UNITS_PER_CYCLE: u32 = 40;
@@ -182,6 +220,7 @@ impl Prepared {
             has_runes: false,
             rune_equipped: false,
             rating_profile: None,
+            reference_benchmark: false,
         })
     }
 
@@ -267,6 +306,18 @@ impl Prepared {
             return Err("rating profiles require named allies and non-character enemies");
         }
         self.rating_profile = Some(profile);
+        Ok(self)
+    }
+
+    /// Use standardized generic units and policy-driven actions for discovery.
+    pub fn with_reference_benchmark(mut self, profile: RatingProfile) -> Result<Self, &'static str> {
+        if self.characters[self.split..].iter().any(|&c| c != Character::Generic)
+            || self.enemies.iter().any(Option::is_some)
+        {
+            return Err("reference benchmarks require generic enemies");
+        }
+        self.rating_profile = Some(profile);
+        self.reference_benchmark = true;
         Ok(self)
     }
 
@@ -634,7 +685,7 @@ impl<'a, 't> Battle<'a, 't> {
         for (i, spec) in prep.units.iter().enumerate() {
             units[i] = Unit {
                 hp: i64::from(spec.hp),
-                energy: if i < prep.split || prep.characters[i] != Character::Generic {
+                energy: if i < prep.split || prep.characters[i] != Character::Generic || prep.reference_benchmark {
                     rounded(i64::from(spec.ultimate_cost) * 40, 100) as u32
                 } else {
                     0
@@ -1382,7 +1433,8 @@ impl<'a, 't> Battle<'a, 't> {
             let spec = self.prep.units[i];
             let cost = self.energy_cost(i);
             if self.units[i].energy >= cost {
-                if self.prep.characters[i] != Character::Generic && !self.rating_ultimate() {
+                if (self.prep.characters[i] != Character::Generic || self.prep.reference_benchmark)
+                    && !self.rating_ultimate() {
                     continue;
                 }
                 used = true;
@@ -1408,7 +1460,14 @@ impl<'a, 't> Battle<'a, 't> {
                     }
                     emit(&mut battle.trace, Event::Ultimate(i));
                     if battle.prep.characters[i] == Character::Generic {
-                        battle.ability(i, spec.ultimate, true);
+                        if battle.prep.reference_benchmark {
+                            if let Ability::Strike(strike) = spec.ultimate {
+                                let target = battle.rating_target(i, strike.shape);
+                                battle.character_attack(i, strike, target, u32::from(strike.quarters), 0, true);
+                            }
+                        } else {
+                            battle.ability(i, spec.ultimate, true);
+                        }
                     } else {
                         battle.character_ultimate(i);
                     }
@@ -1542,6 +1601,22 @@ impl<'a, 't> Battle<'a, 't> {
                     battle.character_turn(actor)
                 });
             }
+        } else if self.prep.reference_benchmark {
+            let side = self.prep.side(actor);
+            let spec = self.prep.units[actor];
+            let skill = self.rating_skill(actor);
+            let ability = if skill {
+                self.change_sp(side, -1, actor);
+                spec.skill
+            } else {
+                self.change_sp(side, 1, actor);
+                spec.basic
+            };
+            if let Ability::Strike(strike) = ability {
+                let target = self.rating_target(actor, strike.shape);
+                self.character_attack(actor, strike, target, u32::from(strike.quarters), 0, true);
+            }
+            self.energy(actor, if skill { 20 } else { 10 });
         } else {
             let side = self.prep.side(actor);
             let spec = self.prep.units[actor];
@@ -1755,6 +1830,35 @@ impl ResultCache {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reference_units_use_shared_baselines_and_exclude_named_enemies() {
+        let unit = reference_unit();
+        assert_eq!(
+            (unit.hp, unit.attack, unit.physical_defense, unit.magical_defense,
+             unit.speed, unit.crit_quarters),
+            (80, 20, 5, 5, 20, 40)
+        );
+        assert!(matches!(unit.basic, Ability::Strike(Strike { shape: Shape::Single, quarters: 4, .. })));
+        assert!(matches!(unit.skill, Ability::Strike(Strike { shape: Shape::Blast, quarters: 5, .. })));
+        assert!(matches!(unit.ultimate, Ability::Strike(Strike { shape: Shape::Aoe, quarters: 6, .. })));
+        for (quarters, expected) in [(4, (80, 20, 5, 5, 20, 40)),
+                                     (5, (100, 25, 6, 6, 25, 50)),
+                                     (6, (120, 30, 8, 8, 30, 60))] {
+            let scaled = reference_enemy(quarters).unwrap();
+            assert_eq!((scaled.hp, scaled.attack, scaled.physical_defense,
+                        scaled.magical_defense, scaled.speed, scaled.crit_quarters),
+                       expected);
+            assert_eq!((scaled.basic, scaled.skill, scaled.ultimate, scaled.ultimate_cost),
+                       (unit.basic, unit.skill, unit.ultimate, unit.ultimate_cost));
+        }
+        assert!(reference_enemy(3).is_none() && reference_enemy(7).is_none());
+        let generic = Prepared::new(&[unit], &[unit], 100).unwrap()
+            .with_reference_benchmark(RatingProfile::Balanced).unwrap();
+        assert!(generic.reference_benchmark);
+        assert!(Prepared::against_enemies(&[unit], &[Enemy::Bear], 100).unwrap()
+            .with_reference_benchmark(RatingProfile::Balanced).is_err());
+    }
 
     pub(crate) struct FixedRollGuard(Option<u64>);
     impl FixedRollGuard {
