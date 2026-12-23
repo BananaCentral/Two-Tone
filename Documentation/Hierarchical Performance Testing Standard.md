@@ -50,11 +50,11 @@ passives or Runes. Both sides use the selected action policy and normal
 resources. Stat and Rune discovery place the tested character in the first
 allied slot. Teammate discovery balances formation slots as described below.
 
-| Scale | Enemies |
-| --- | --- |
-| 1× | Four generic enemies at baseline stats |
-| 1.25× | Four generic enemies at 1.25× baseline stats |
-| 1.5× | Four generic enemies at 1.5× baseline stats |
+| Scale | Ideal teammate and Rune set discovery | Stat allocation discovery |
+| --- | --- | --- |
+| 1× | Five generic enemies | Four generic enemies |
+| 1.25× | Four generic enemies | Four generic enemies |
+| 1.5× | Three generic enemies | Four generic enemies |
 
 The resulting enemy stats are shown below.
 
@@ -75,7 +75,8 @@ pairing. Twenty battles give each scale and policy six or seven appearances.
 At 25 battles each appears eight or nine times.
 
 For each character, run a reference team of that character and three generic
-allies against the same generic enemies. Report its wins alongside each
+allies against the same scaled enemy formations used in teammate discovery.
+Report its wins alongside each
 teammate candidate's improvement over the matched reference. A 20-battle
 candidate uses the 20-battle reference, and a tied 25-battle candidate uses the
 25-battle reference. This measures improvement over generic allies.
@@ -136,8 +137,9 @@ Ideal teammate, Rune set and stat allocation discovery have equal priority.
 Each runs independently of the other two. Rune and stat discovery use the
 subject in the first slot with three generic baseline allies. The generic allies
 remain unequipped. For Rune discovery, hold the rotating reference stat layout
-fixed across competing sets. Both tests use the generic enemy scales and
-action policies above. Character and Rune performance validation can still
+fixed across competing sets. Rune set discovery uses five 1×, four 1.25×,
+and three 1.5× enemies. Stat allocation discovery uses four enemies at each
+scale. Both tests use the action policies above. Character and Rune performance validation can still
 use the discovered named teams.
 
 The initial discovery lists describe performance under these conditions.
@@ -210,6 +212,9 @@ Keep an explicit uncached mode for verification.
   to candidate labels. Stat discovery measures individual amounts.
 - Batch seeds in Rust and return win counts. Keep detailed traces available
   for diagnostics without collecting them for every rating battle.
+- Encode each allied loadout once per job and reuse it across enemy formations
+  and action policies. Cache bounded enemy encodings. Each Rust preparation
+  still owns its immutable combat inputs.
 - Share exact battles across tests and reuse immutable prepared inputs.
   Allocate fresh mutable battle state for each seed.
 - Stream bounded work batches to workers. Avoid materializing the full

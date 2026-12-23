@@ -15,17 +15,22 @@ from time import perf_counter
 
 from battle_executor import default_workers
 from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS
-from reborn.native_engine import CHARACTERS, PROFILES, SETS, STATS, Prepared, library
+from reborn.native_engine import CHARACTERS, PROFILES, SETS, STATS, Prepared, PreparedAllies, library
 from runes import BASE_VALUES, Rune
 
 ROOT = Path(__file__).resolve().parent
-METHOD_VERSION = 12
+METHOD_VERSION = 13
 DISCOVERY_BATTLES = 20
 TIEBREAK_BATTLES = 5
 REFERENCE_FORMATIONS = {
-    "generic_1x": ("generic",) * 4,
+    "generic_1x": ("generic",) * 5,
     "generic_1_25x": ("generic_1_25",) * 4,
-    "generic_1_5x": ("generic_1_5",) * 4,
+    "generic_1_5x": ("generic_1_5",) * 3,
+}
+STAT_REFERENCE_FORMATIONS = {
+    "stats_generic_1x": ("generic",) * 4,
+    "stats_generic_1_25x": ("generic_1_25",) * 4,
+    "stats_generic_1_5x": ("generic_1_5",) * 4,
 }
 TOP = 5
 STAT_TOP = 3
@@ -172,7 +177,7 @@ def schedule(count, start, reference=False):
     if reference:
         # Cover every scale/policy pairing in nine battles. Rotate evenly
         # across scales and policies as the sample grows.
-        formations = tuple(REFERENCE_FORMATIONS)
+        formations = tuple(STAT_REFERENCE_FORMATIONS if reference == "stats" else REFERENCE_FORMATIONS)
         return tuple((start + i, formations[(start + i) % 3],
                       PROFILES[((start + i) + (start + i) // 3) % 3])
                      for i in range(count))
@@ -209,11 +214,10 @@ def simulate_job(job):
             team = tuple(row[0] for row in order)
             gear = tuple(tuple(Rune(s, tuple(stats)) for s, stats in zip(sets, layout))
                          for _, sets, layout in order)
-            inputs[order] = team, gear
-        team, gear = inputs[order]
-        enemies = (REFERENCE_FORMATIONS[encounter] if encounter in REFERENCE_FORMATIONS
-                   else PHASE1_LINEUPS[encounter])
-        battle = Prepared(team, gear, enemies, profile)
+            inputs[order] = PreparedAllies(team, gear)
+        enemies = (REFERENCE_FORMATIONS.get(encounter) or STAT_REFERENCE_FORMATIONS.get(encounter)
+                   or PHASE1_LINEUPS[encounter])
+        battle = Prepared.from_allies(inputs[order], enemies, profile)
         try:
             wins += sum(battle.run(seeds))
         finally:
@@ -337,8 +341,9 @@ class Hierarchy:
     def discovery_stage(self, kind, name, dependencies, candidates, limit=TOP, baseline=None,
                         rotate_allies=False, reference_team=None):
         candidates = list(candidates)
+        reference = "stats" if kind == "stats" else True
         initial = self.stage(kind + "_initial", name, dependencies, candidates,
-                             schedule(DISCOVERY_BATTLES, 0, reference=True), rotate_allies)
+                             schedule(DISCOVERY_BATTLES, 0, reference=reference), rotate_allies)
         rows = self.store.rows(initial["key"], len(candidates))
         groups = defaultdict(list)
         for row in rows:
@@ -369,7 +374,7 @@ class Hierarchy:
             return saved
         extra = {}
         if selected:
-            matches = schedule(DISCOVERY_BATTLES + TIEBREAK_BATTLES, 0, reference=True)[DISCOVERY_BATTLES:]
+            matches = schedule(DISCOVERY_BATTLES + TIEBREAK_BATTLES, 0, reference=reference)[DISCOVERY_BATTLES:]
             tie = self.stage(kind + "_tiebreak", name, {"initial": initial["key"]},
                              ((label, config) for label, config in candidates if encode(label) in selected),
                              matches, rotate_allies)

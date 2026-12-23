@@ -32,22 +32,49 @@ def library():
     return lib
 
 
-class Prepared:
-    def __init__(self, team, runes, enemies, profile):
-        if not 1 <= len(team) <= 4 or not 1 <= len(enemies) <= 5:
-            raise ValueError("Expected one to four allies and one to five enemies")
+def byte_array(values):
+    return (c.c_uint8 * len(values))(*values)
+
+
+@lru_cache(maxsize=128)
+def enemy_array(enemies):
+    if not 1 <= len(enemies) <= 5:
+        raise ValueError("Expected one to five enemies")
+    return byte_array([GENERIC_ENEMIES[n] if n in GENERIC_ENEMIES else ENEMIES.index(n)
+                       for n in enemies])
+
+
+class PreparedAllies:
+    """Encode an allied loadout once for reuse across encounters and policies."""
+    def __init__(self, team, runes):
+        if not 1 <= len(team) <= 4:
+            raise ValueError("Expected one to four allies")
         if len(runes) != len(team) or any(len(slots) not in (0, 4) for slots in runes):
             raise ValueError("Each ally must have zero or four runes")
+        self.count = len(team)
+        self.characters = byte_array([255 if n == "generic" else CHARACTERS.index(n) for n in team])
+        self.equipment = byte_array([v for slots in runes for rune in
+                          (slots or (None,) * 4)
+                          for v in ((255,) * 5 if rune is None else
+                                    (255 if rune.set_id == "neutral" else SETS.index(rune.set_id),
+                                     *(STATS.index(s) for s in rune.stats)))])
+
+
+class Prepared:
+    def __init__(self, team, runes, enemies, profile):
+        self._prepare(PreparedAllies(team, runes), enemies, profile)
+
+    @classmethod
+    def from_allies(cls, allies, enemies, profile):
+        battle = cls.__new__(cls)
+        battle._prepare(allies, enemies, profile)
+        return battle
+
+    def _prepare(self, allies, enemies, profile):
+        foes = enemy_array(tuple(enemies))
         self.lib = library()
-        array = lambda values: (c.c_uint8 * len(values))(*values)
-        chars = array([255 if n == "generic" else CHARACTERS.index(n) for n in team])
-        foes = array([GENERIC_ENEMIES[n] if n in GENERIC_ENEMIES else ENEMIES.index(n) for n in enemies])
-        gear = array([v for slots in runes for rune in
-                      (slots or (None,) * 4)
-                      for v in ((255,) * 5 if rune is None else
-                                (255 if rune.set_id == "neutral" else SETS.index(rune.set_id),
-                                 *(STATS.index(s) for s in rune.stats)))])
-        self.handle = self.lib.reborn_prepare(chars, len(team), foes, len(enemies), gear, PROFILES.index(profile))
+        self.handle = self.lib.reborn_prepare(allies.characters, allies.count, foes, len(enemies),
+                                             allies.equipment, PROFILES.index(profile))
         if not self.handle:
             raise ValueError("Rust rejected the battle configuration")
 
