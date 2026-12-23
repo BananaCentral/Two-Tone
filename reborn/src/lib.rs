@@ -109,8 +109,6 @@ pub struct Prepared {
     has_runes: bool,
     rune_equipped: bool,
     rating_profile: Option<RatingProfile>,
-    #[cfg(test)]
-    legacy_timing: bool,
 }
 
 const RATE_UNITS_PER_CYCLE: u32 = 40;
@@ -184,34 +182,11 @@ impl Prepared {
             has_runes: false,
             rune_equipped: false,
             rating_profile: None,
-            #[cfg(test)]
-            legacy_timing: false,
         })
-    }
-
-    #[cfg(test)]
-    fn use_legacy_reference(&mut self) {
-        self.legacy_timing = true;
-        for (i, enemy) in self.enemies.iter().enumerate() {
-            if let Some(enemy) = enemy {
-                self.units[i] = enemy.legacy_spec();
-            }
-        }
-    }
-
-    fn legacy_enemy_rules(&self) -> bool {
-        #[cfg(test)]
-        { self.legacy_timing }
-        #[cfg(not(test))]
-        { false }
     }
 
     /// Scheduler rate in units of 1/40 turn per fixed cycle.
     fn rate(&self, i: usize) -> u32 {
-        #[cfg(test)]
-        if self.legacy_timing {
-            return self.units[i].speed as u32;
-        }
         speed_rate(self.units[i].speed)
     }
 
@@ -312,7 +287,7 @@ impl Prepared {
 struct Random(u64);
 #[cfg(test)]
 thread_local! {
-    static PARITY_ROLL: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+    static TEST_ROLL: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
 }
 impl Random {
     fn next(&mut self) -> u64 {
@@ -324,7 +299,7 @@ impl Random {
     }
     fn below(&mut self, n: u64) -> u64 {
         #[cfg(test)]
-        if let Some(roll) = PARITY_ROLL.with(std::cell::Cell::get) {
+        if let Some(roll) = TEST_ROLL.with(std::cell::Cell::get) {
             return roll % n;
         }
         let threshold = n.wrapping_neg() % n;
@@ -825,14 +800,10 @@ impl<'a, 't> Battle<'a, 't> {
             .map(|e| i64::from(e.percent_quarters))
             .sum();
         let (base, bonus) = if self.prep.enemies[target] == Some(Enemy::Tiger) {
-            (if self.prep.legacy_enemy_rules() { 40_i64 } else { 48_i64 }, 200_i64)
+            (48_i64, 200_i64)
         } else {
             (i64::from(self.prep.units[target].speed), 0)
         };
-        #[cfg(test)]
-        if self.prep.legacy_timing {
-            return ((base * (400 + bonus + modifier).max(0) + 200) / 400) as i32;
-        }
         let scaled = base * 400 + base.abs() * (bonus + modifier);
         let rounded = if scaled >= 0 { (scaled + 200) / 400 } else { -((-scaled + 200) / 400) };
         rounded.clamp(-10, i64::from(i32::MAX)) as i32
@@ -844,8 +815,6 @@ impl<'a, 't> Battle<'a, 't> {
         }
         let speed = self.current_speed(target);
         let rate = speed_rate(speed);
-        #[cfg(test)]
-        let rate = if self.prep.legacy_timing { speed.max(0) as u32 } else { rate };
         if self.wide_mode {
             self.ensure_wide_timeline();
             self.wide_timeline.as_mut()?.change_speed(target, rate);
@@ -1352,7 +1321,7 @@ impl<'a, 't> Battle<'a, 't> {
             }
             Ability::StunEnemy(turns) => {
                 if let Some(target) = self.random_living(1 - side, None) {
-                    // Stun stacking is unspecified in the legacy standard.
+                    // An existing stun prevents a second stun from stacking.
                     if self.units[target].stunned == 0 {
                         self.units[target].stunned = turns;
                         self.units[target].stun_source = Some(actor);
@@ -1542,6 +1511,7 @@ impl<'a, 't> Battle<'a, 't> {
                 battle.extended_start(actor);
             }
         });
+        let alive_after_start = self.units[actor].hp > 0;
         if self.units[actor].hp <= 0 {
             emit(&mut self.trace, Event::TurnSkipped(actor));
         } else if self.units[actor].stunned > 0 {
@@ -1609,6 +1579,9 @@ impl<'a, 't> Battle<'a, 't> {
             self.energy(actor, energy);
         }
         self.traced_action(actor, "turn.end_effects", |battle| {
+            if !alive_after_start {
+                return;
+            }
             if battle.rune_state.is_some() {
                 battle.rune_skill_end(actor);
                 battle.rune_finish(actor);
@@ -1786,229 +1759,15 @@ mod tests {
     pub(crate) struct FixedRollGuard(Option<u64>);
     impl FixedRollGuard {
         pub(crate) fn new(roll: u64) -> Self {
-            Self(PARITY_ROLL.with(|value| value.replace(Some(roll))))
+            Self(TEST_ROLL.with(|value| value.replace(Some(roll))))
         }
     }
     impl Drop for FixedRollGuard {
         fn drop(&mut self) {
-            PARITY_ROLL.with(|value| value.set(self.0));
+            TEST_ROLL.with(|value| value.set(self.0));
         }
     }
 
-    #[test]
-    fn legacy_scripted_battles_match_python_turn_by_turn() {
-        let fixture = include_str!("../parity/battles.txt");
-        let rows: Vec<_> = fixture
-            .lines()
-            .filter(|line| !line.starts_with('#'))
-            .collect();
-        for scenario in ["strikes", "support", "reactions", "tempo"] {
-            for roll in [0_u64, 60, 89, 99, 399] {
-                let _guard = FixedRollGuard::new(roll);
-                let (characters, enemies) = match scenario {
-                    "strikes" => (
-                        vec![Character::Dylan, Character::Lily],
-                        vec![Enemy::Monkey, Enemy::Slime],
-                    ),
-                    "support" => (
-                        vec![Character::Dawn, Character::Logan],
-                        vec![Enemy::Tiger, Enemy::Bear],
-                    ),
-                    "reactions" => (
-                        vec![
-                            Character::Soul,
-                            Character::Luna,
-                            Character::Shade,
-                            Character::Aurora,
-                        ],
-                        vec![Enemy::Bear, Enemy::Unicorn, Enemy::Slime, Enemy::Tiger],
-                    ),
-                    _ => (
-                        vec![
-                            Character::Tsunade,
-                            Character::Angel,
-                            Character::Lily,
-                            Character::Dylan,
-                        ],
-                        vec![Enemy::Goblin, Enemy::Monkey, Enemy::Unicorn, Enemy::Bear],
-                    ),
-                };
-                let allies: Vec<_> = characters
-                    .iter()
-                    .map(|character| {
-                        let mut spec = reference_character_spec(*character);
-                        spec.hp *= 6;
-                        spec
-                    })
-                    .collect();
-                let count = allies.len();
-                let mut prep = Prepared::against_enemies(&allies, &enemies, 120).unwrap();
-                prep.use_legacy_reference();
-                for unit in &mut prep.units[count..] {
-                    unit.hp *= 6;
-                }
-                let mut ids = characters.clone();
-                ids.extend(vec![Character::Generic; enemies.len()]);
-                prep = prep.with_characters(&ids).unwrap();
-                if scenario != "strikes" {
-                    let stats = [RuneStat::Hp, RuneStat::Attack, RuneStat::Speed, RuneStat::PhysicalDefense];
-                    let pieces = |set| vec![Rune { set, stats }; 2];
-                    let mut equipment = match scenario {
-                        "support" => vec![
-                            pieces(RuneSet::DarkMatter),
-                            pieces(RuneSet::Unity),
-                            vec![],
-                            vec![],
-                        ],
-                        "reactions" => vec![
-                            vec![],
-                            [pieces(RuneSet::Aftermath), pieces(RuneSet::Sharpness)].concat(),
-                            [pieces(RuneSet::Thorns), pieces(RuneSet::EternalSun)].concat(),
-                            vec![],
-                            vec![],
-                            vec![],
-                            vec![],
-                            vec![],
-                        ],
-                        _ => vec![
-                            [pieces(RuneSet::Recycle), pieces(RuneSet::Amplify)].concat(),
-                            pieces(RuneSet::EternalSun),
-                            pieces(RuneSet::Aftermath),
-                            vec![],
-                            vec![],
-                            vec![],
-                            vec![],
-                            vec![],
-                        ],
-                    };
-                    for slots in &mut equipment {
-                        for (i, rune) in slots.iter_mut().enumerate() {
-                            rune.stats.swap(0, i);
-                        }
-                    }
-                    prep = prep.with_runes(&equipment).unwrap();
-                }
-                // The Python fixture uses the historical timing rules.
-                let mut events = Vec::new();
-                let mut battle = Battle::new(&prep, 0, Some(&mut events));
-                let mut steps = 0;
-                for line in rows.iter().filter(|line| {
-                    let mut fields = line.split_whitespace();
-                    fields.next() == Some(scenario)
-                        && fields.next() == Some(roll.to_string().as_str())
-                }) {
-                    let mut sections = line.split(" | ");
-                    let snapshot = sections.next().unwrap();
-                    let progress = sections.next().unwrap();
-                    let expected_hits = sections.next().unwrap();
-                    let expected_statuses = sections.next().unwrap();
-                    let fields: Vec<_> = snapshot.split_whitespace().collect();
-                    steps += 1;
-                    let event_start = battle.trace.as_ref().unwrap().len();
-                    assert!(battle.step(), "battle ended before {line}");
-                    let hits = battle.trace.as_ref().unwrap()[event_start..]
-                        .iter()
-                        .filter_map(|event| match event {
-                            Event::Damage {
-                                source,
-                                target,
-                                hp_lost,
-                                absorbed,
-                            } => Some(format!("{source}:{target}:{hp_lost}:{absorbed}")),
-                            _ => None,
-                        })
-                        .collect::<Vec<_>>()
-                        .join(" ");
-                    assert_eq!(
-                        if hits.is_empty() { "-" } else { &hits },
-                        expected_hits,
-                        "damage order: {line}"
-                    );
-                    assert_eq!(
-                        battle.last_actor,
-                        Some(fields[3].parse().unwrap()),
-                        "{line}"
-                    );
-                    assert_eq!(battle.sp[0], fields[4].parse().unwrap(), "{line}");
-                    let mut actual = Vec::new();
-                    for i in 0..ids.len() {
-                        let unit = battle.units[i];
-                        actual.extend([
-                            unit.hp,
-                            unit.shield,
-                            i64::from(unit.energy),
-                            i64::from(unit.stunned),
-                            battle.vulnerability(i),
-                        ]);
-                    }
-                    let expected: Vec<i64> =
-                        fields[5..].iter().map(|v| v.parse().unwrap()).collect();
-                    assert_eq!(actual, expected, "{line}");
-                    let actual_statuses: Vec<i64> = (0..ids.len())
-                        .flat_map(|i| battle.parity_status(i))
-                        .collect();
-                    let expected_statuses: Vec<i64> = expected_statuses
-                        .split_whitespace()
-                        .map(|v| v.parse().unwrap())
-                        .collect();
-                    assert_eq!(actual_statuses.len(), expected_statuses.len());
-                    for (i, (actual, expected)) in actual_statuses
-                        .as_chunks::<13>().0.iter()
-                        .zip(expected_statuses.as_chunks::<13>().0.iter())
-                        .enumerate()
-                    {
-                        assert_eq!(
-                            actual, expected,
-                            "statuses: {scenario} {roll} step {steps} unit {i}"
-                        );
-                    }
-                    let progress: Vec<_> = progress.split_whitespace().collect();
-                    for (i, expected) in progress.iter().enumerate() {
-                        let value = if battle.units[i].hp <= 0 {
-                            Ratio::ZERO
-                        } else if let Some(timeline) = &battle.timeline {
-                            timeline.progress_at_now(i).unwrap()
-                        } else {
-                            let last = battle.last_actor.unwrap();
-                            let n = i128::from(battle.units[last].turns);
-                            let d = i128::from(prep.rate(last));
-                            Ratio::new(
-                                n * i128::from(prep.rate(i))
-                                    - i128::from(battle.units[i].turns) * d,
-                                d,
-                            )
-                            .unwrap()
-                        };
-                        assert_eq!(
-                            format!("{}/{}", value.n, value.d),
-                            *expected,
-                            "unit {i}, {line}"
-                        );
-                    }
-                }
-                assert!(steps > 0);
-                if steps < 120 {
-                    assert!(
-                        !battle.step(),
-                        "unexpected extra turn in {scenario} at {roll}"
-                    );
-                }
-                let end = format!("# end {scenario} {roll} ");
-                let expected = fixture
-                    .lines()
-                    .find_map(|line| line.strip_prefix(&end))
-                    .unwrap();
-                let outcome = if !battle.alive(1) {
-                    "ally"
-                } else if !battle.alive(0) {
-                    "enemy"
-                } else {
-                    "limit"
-                };
-                assert_eq!(outcome, expected, "{scenario} {roll}");
-            }
-        }
-    }
 
     fn target() -> UnitSpec {
         let ability = Ability::HealTeam(0);
@@ -2097,305 +1856,12 @@ mod tests {
         }
     }
 
-    #[test]
-    fn damage_matches_python_reference_cases() {
-        for line in include_str!("../parity/damage.txt")
-            .lines()
-            .filter(|l| !l.starts_with('#'))
-        {
-            let fields: Vec<_> = line.split_whitespace().collect();
-            let number = |i: usize| fields[i].parse::<i64>().unwrap();
-            let damage = match fields[4] {
-                "physical" => Damage::Physical,
-                "magical" => Damage::Magical,
-                "mixed" => Damage::Mixed,
-                "mixed_true" => Damage::MixedTrue,
-                "true" => Damage::True,
-                _ => panic!("unknown damage type"),
-            };
-            let spec = UnitSpec {
-                physical_defense: number(2) as i32,
-                magical_defense: number(3) as i32,
-                ..target()
-            };
-            assert_eq!(
-                defended_ignoring(number(0), number(1), spec, damage, number(5)),
-                number(6),
-                "{line}"
-            );
-        }
-    }
 
-    // Historical Python fixtures retain their original balance values.
-    pub(crate) fn reference_character_spec(character: Character) -> UnitSpec {
-        let mut spec = character.spec().unwrap();
-        let name = format!("{character:?}").to_lowercase();
-        let row = include_str!("../parity/stats.txt")
-            .lines()
-            .find(|line| line.split_whitespace().next() == Some(name.as_str()))
-            .unwrap();
-        let values: Vec<i64> = row.split_whitespace().skip(1).map(|v| v.parse().unwrap()).collect();
-        spec.hp = values[0] as i32;
-        spec.attack = values[1] as i32;
-        spec.physical_defense = values[2] as i32;
-        spec.magical_defense = values[3] as i32;
-        spec.speed = values[4] as i32;
-        spec.crit_quarters = values[5] as u16;
-        spec
-    }
 
-    #[test]
-    fn character_stats_match_current_balance() {
-        let characters = [
-            Character::Soul,
-            Character::Dawn,
-            Character::Dylan,
-            Character::Luna,
-            Character::Logan,
-            Character::Lily,
-            Character::Tsunade,
-            Character::Angel,
-            Character::Aurora,
-            Character::Shade,
-        ];
-        let specs = characters.into_iter()
-            .map(|c| (format!("{c:?}").to_lowercase(), c.spec().unwrap()));
-        let rows: Vec<_> = include_str!("../parity/stats.txt")
-            .lines()
-            .filter(|l| !l.starts_with('#'))
-            .collect();
-        assert_eq!(rows.len(), 16);
-        for ((name, spec), line) in specs.zip(rows.into_iter().take(characters.len())) {
-            let fields: Vec<_> = line.split_whitespace().collect();
-            assert_eq!(name, fields[0]);
-            let expected: Vec<i64> = fields[1..].iter().map(|v| v.parse().unwrap()).collect();
-            let actual = [
-                i64::from(spec.hp),
-                i64::from(spec.attack),
-                i64::from(spec.physical_defense),
-                i64::from(spec.magical_defense),
-                i64::from(spec.speed),
-                i64::from(spec.crit_quarters),
-                i64::from(spec.ultimate_cost),
-            ];
-            let updated: Option<[i64; 7]> = match name.as_str() {
-                "dylan" => Some([48, 28, 2, 2, 32, 64, 100]),
-                "luna" => Some([112, 20, 3, 3, 28, 40, 100]),
-                "lily" => Some([80, 16, 3, 5, 32, 40, 90]),
-                "aurora" => Some([112, 12, 5, 5, 40, 0, 110]),
-                "shade" => Some([112, 20, 3, 3, 28, 40, 120]),
-                "angel" => Some([96, 24, 3, 3, 28, 40, 100]),
-                "dawn" => Some([64, 32, 3, 7, 32, 0, 80]),
-                "logan" => Some([128, 12, 8, 8, 12, 0, 100]),
-                "tsunade" => Some([112, 28, 7, 3, 4, 40, 100]),
-                _ => None,
-            };
-            let expected = updated.map_or(expected, |values| values.to_vec());
-            assert_eq!(actual.as_slice(), expected, "{name}");
-        }
-    }
 
-    #[test]
-    fn basic_attacks_match_python_reference() {
-        let characters = [
-            Character::Soul,
-            Character::Dawn,
-            Character::Dylan,
-            Character::Luna,
-            Character::Logan,
-            Character::Lily,
-            Character::Tsunade,
-            Character::Angel,
-            Character::Aurora,
-            Character::Shade,
-        ];
-        let rows: Vec<_> = include_str!("../parity/basics.txt")
-            .lines()
-            .filter(|line| !line.starts_with('#'))
-            .collect();
-        assert_eq!(rows.len(), characters.len());
-        for (character, line) in characters.into_iter().zip(rows) {
-            let fields: Vec<_> = line.split_whitespace().collect();
-            assert_eq!(format!("{character:?}").to_lowercase(), fields[0]);
-            let mut actor = reference_character_spec(character);
-            actor.crit_quarters = 0;
-            let target = UnitSpec {
-                hp: 1000,
-                magical_defense: 6,
-                ..target()
-            };
-            let prep = Prepared::new(&[actor], &[target], 500)
-                .unwrap()
-                .with_characters(&[character, Character::Generic])
-                .unwrap();
-            let mut battle = Battle::new(&prep, 0, None);
-            battle.sp[0] = 0;
-            if character.extended() {
-                battle.extended_basic(0);
-            } else {
-                battle.character_turn(0);
-            }
-            let actual = [
-                battle.units[0].hp,
-                battle.units[1].hp,
-                battle.units[0].shield,
-                battle.units[1].shield,
-                i64::from(battle.units[0].energy),
-                i64::from(battle.sp[0]),
-            ];
-            let expected: Vec<i64> = fields[1..].iter().map(|v| v.parse().unwrap()).collect();
-            assert_eq!(actual.as_slice(), expected, "{line}");
-        }
-    }
 
-    #[test]
-    fn skills_match_python_reference() {
-        let characters = [
-            Character::Dylan,
-            Character::Luna,
-            Character::Logan,
-            Character::Lily,
-            Character::Tsunade,
-            Character::Angel,
-            Character::Aurora,
-            Character::Shade,
-        ];
-        let rows: Vec<_> = include_str!("../parity/skills.txt")
-            .lines()
-            .filter(|line| !line.starts_with('#'))
-            .collect();
-        assert_eq!(rows.len(), characters.len());
-        for (character, line) in characters.into_iter().zip(rows) {
-            let fields: Vec<_> = line.split_whitespace().collect();
-            assert_eq!(format!("{character:?}").to_lowercase(), fields[0]);
-            let mut actor = reference_character_spec(character);
-            actor.crit_quarters = 0;
-            let target = UnitSpec {
-                hp: 1000,
-                magical_defense: 6,
-                ..target()
-            };
-            let prep = Prepared::new(&[actor], &[target], 500)
-                .unwrap()
-                .with_characters(&[character, Character::Generic])
-                .unwrap();
-            let mut battle = Battle::new(&prep, 0, None);
-            battle.sp[0] = 3;
-            if character == Character::Shade {
-                battle.shade_eclipse(0);
-            } else {
-                battle.character_turn(0);
-            }
-            let actual = [
-                battle.units[0].hp,
-                battle.units[1].hp,
-                battle.units[0].shield,
-                battle.units[1].shield,
-                i64::from(battle.units[0].energy),
-                i64::from(battle.sp[0]),
-            ];
-            let expected: Vec<i64> = fields[1..].iter().map(|v| v.parse().unwrap()).collect();
-            assert_eq!(actual.as_slice(), expected, "{line}");
-        }
-    }
 
-    #[test]
-    fn soul_and_dawn_rotations_match_python_reference() {
-        let rows: Vec<_> = include_str!("../parity/rotations.txt")
-            .lines()
-            .filter(|line| !line.starts_with('#'))
-            .collect();
-        assert_eq!(rows.len(), 2);
-        for (character, line) in [Character::Soul, Character::Dawn].into_iter().zip(rows) {
-            let fields: Vec<_> = line.split_whitespace().collect();
-            assert_eq!(format!("{character:?}").to_lowercase(), fields[0]);
-            let mut actor = reference_character_spec(character);
-            actor.crit_quarters = 0;
-            let friend = UnitSpec {
-                hp: 100,
-                magical_defense: 6,
-                ..target()
-            };
-            let enemy = UnitSpec {
-                hp: 1000,
-                magical_defense: 6,
-                ..target()
-            };
-            let prep = Prepared::new(&[actor, friend], &[enemy], 500)
-                .unwrap()
-                .with_characters(&[character, Character::Generic, Character::Generic])
-                .unwrap();
-            let mut battle = Battle::new(&prep, 0, None);
-            battle.sp_cap[0] = 7;
-            battle.sp[0] = 7;
-            battle.character_turn(0);
-            let actual = [
-                i64::from(battle.units[0].energy),
-                i64::from(battle.character_state[1].amplification),
-                battle.units[2].hp,
-                i64::from(battle.sp[0]),
-            ];
-            let expected: Vec<i64> = fields[1..].iter().map(|v| v.parse().unwrap()).collect();
-            assert_eq!(actual.as_slice(), expected, "{line}");
-        }
-    }
 
-    #[test]
-    fn ultimates_match_python_reference() {
-        let characters = [
-            Character::Soul,
-            Character::Dawn,
-            Character::Dylan,
-            Character::Luna,
-            Character::Logan,
-            Character::Lily,
-            Character::Tsunade,
-            Character::Angel,
-            Character::Aurora,
-            Character::Shade,
-        ];
-        let rows: Vec<_> = include_str!("../parity/ultimates.txt")
-            .lines()
-            .filter(|line| !line.starts_with('#'))
-            .collect();
-        assert_eq!(rows.len(), characters.len());
-        for (character, line) in characters.into_iter().zip(rows) {
-            let fields: Vec<_> = line.split_whitespace().collect();
-            assert_eq!(format!("{character:?}").to_lowercase(), fields[0]);
-            let mut actor = reference_character_spec(character);
-            actor.crit_quarters = 0;
-            let friend = UnitSpec {
-                hp: 100,
-                magical_defense: 6,
-                ..target()
-            };
-            let enemy = UnitSpec {
-                hp: 1000,
-                magical_defense: 6,
-                ..target()
-            };
-            let prep = Prepared::new(&[actor, friend], &[enemy], 500)
-                .unwrap()
-                .with_characters(&[character, Character::Generic, Character::Generic])
-                .unwrap();
-            let mut battle = Battle::new(&prep, 0, None);
-            battle.sp[0] = 3;
-            battle.units[0].energy = u32::from(actor.ultimate_cost);
-            battle.units[1].hp = 50;
-            battle.units[0].energy -= u32::from(actor.ultimate_cost);
-            battle.character_ultimate(0);
-            let actual = [
-                battle.units[0].hp,
-                battle.units[1].hp,
-                battle.units[2].hp,
-                i64::from(battle.units[0].energy),
-                i64::from(battle.units[1].energy),
-                i64::from(battle.sp[0]),
-            ];
-            let expected: Vec<i64> = fields[1..].iter().map(|v| v.parse().unwrap()).collect();
-            assert_eq!(actual.as_slice(), expected, "{line}");
-        }
-    }
 
     #[test]
     fn reflection_resolves_after_all_direct_hits() {

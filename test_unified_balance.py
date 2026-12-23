@@ -7,7 +7,7 @@ from unittest.mock import patch
 from content_tags import CHARACTERS, formation_rank, suggest_teams
 from phase1_balance_benchmark import _optimal_pool, formation_contexts, run_balance, view
 from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS
-from rating_runner import TEST_PROFILES
+from benchmark_config import TEST_PROFILES
 
 
 class UnifiedBalanceTests(unittest.TestCase):
@@ -71,7 +71,7 @@ class UnifiedBalanceTests(unittest.TestCase):
 
     def test_full_report_has_character_and_rune_ratings(self):
         def batch(job):
-            from rune_benchmark import encounter_tier
+            from encounters import encounter_tier
             team, loadouts, override, label, profile, seeds, cache = job
             return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), len(seeds), len(seeds)
         with patch("benchmark_batches.execute_phase", side_effect=lambda pool, jobs, cache, **kw: [batch(job) for job in jobs]):

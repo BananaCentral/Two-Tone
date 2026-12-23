@@ -2,8 +2,8 @@
 import subprocess
 import unittest
 
-from reborn.parity.native_engine import Prepared, ROOT, battle_values, library
-from reborn.parity.policy_probe import TEAMS
+from reborn.native_engine import Prepared, ROOT, battle_values, library
+from benchmark_config import PROBE_TEAMS as TEAMS
 from rating_report import PHASE1_LINEUPS
 from runes import Rune
 
@@ -43,7 +43,7 @@ class NativeEngineTests(unittest.TestCase):
         first, second = Mock(), Mock()
         first.run.return_value = [True]
         second.run.side_effect = RuntimeError("battle failed")
-        with patch("reborn.parity.native_engine.prepared", side_effect=[first, second]) as prepare:
+        with patch("reborn.native_engine.prepared", side_effect=[first, second]) as prepare:
             args = (("soul",), {"soul": ("thorns",) * 4}, None, "lineup", "balanced", (0,))
             self.assertEqual(battle_values(*args), [True])
             with self.assertRaisesRegex(RuntimeError, "battle failed"):

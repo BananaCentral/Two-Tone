@@ -34,6 +34,7 @@ CATALOG = {
     "support.buffer": "Improves allied combat performance",
     "support.action_advance": "Advances another ally's action",
     "support.sp": "Grants or increases shared Skill Points for the party",
+    "support.heal": "Restores HP to other allies",
     "support.shield": "Grants Shields to other allies",
     "support.siphon": "Grants Siphon to other allies",
     "support.physical_shred": "Reduces enemy Physical Defense for the party",
@@ -138,7 +139,7 @@ TRAIT_DESCRIPTIONS = {
     "weakness.attack_support": "Benefits from allied Attack buffs",
 }
 CATALOG.update(TRAIT_DESCRIPTIONS)
-TAG_SCHEMA_VERSION = 8
+TAG_SCHEMA_VERSION = 9
 
 
 def _tags(text):
@@ -175,7 +176,7 @@ CHARACTERS = {
     "shade": _profile("character", "shade", "role.support role.sustain dps.basic_attack dps.follow_up",
         shadow_cast="support.proc_chance stat.critical_chance target.team",
         basic="effect.damage damage.mixed target.aoe effect.action_delay mechanic.chance_proc resource.energy resource.sp action.basic_attack",
-        eclipse="effect.heal target.team target.self resource.energy resource.sp action.skill",
+        eclipse="effect.heal support.heal target.team target.self resource.energy resource.sp action.skill",
         desolated_prison="trigger.ally_attack effect.damage target.team resource.energy action.ultimate"),
     "aurora": _profile("character", "aurora", "role.support support.buffer support.debuffer",
         cosmic_veil="resource.sp action.skill",
@@ -186,7 +187,7 @@ CHARACTERS = {
         hydration="effect.heal target.self",
         basic="effect.damage damage.magical target.single effect.debuff effect.slow action.basic_attack resource.energy resource.sp",
         tidal_wave="effect.damage damage.magical target.single target.blast target.aoe action.skill action.skill_attack resource.sp resource.energy",
-        monsoon_spring="effect.heal target.team effect.drain resource.energy action.ultimate"),
+        monsoon_spring="effect.heal support.heal target.team effect.drain resource.energy action.ultimate"),
     "dawn": _profile("character", "dawn", "role.support support.buffer",
         trust_fund="support.sp target.team resource.sp",
         basic="effect.damage damage.magical target.single resource.energy resource.sp action.basic_attack",
@@ -267,16 +268,16 @@ CHARACTERS = {name: _with_ability_tags(profile, CHARACTER_SCALING[name])
 # Traits are qualitative kit properties. Base-stat traits are computed separately
 # against the shared 100-point baselines so balance edits stay synchronized.
 CHARACTER_TRAITS = {
-    "soul": ("single area follow_up", "sp_demand ally_attacks sustain attack_support basic_support"),
-    "dawn": ("resource support", "sustain action_advance"),
-    "dylan": ("single area", "sp_demand sustain proc_support physical_support attack_support"),
-    "luna": ("area debuff follow_up", "sp_demand ally_attacks sustain attack_support"),
-    "logan": ("sustain support control area", "action_advance"),
-    "lily": ("area debuff support", "sustain action_advance attack_support"),
-    "tsunade": ("control debuff area", "sustain physical_support proc_support attack_support"),
-    "angel": ("sustain area control", "sustain attack_support magical_support"),
-    "aurora": ("area support debuff", "sustain sp_demand"),
-    "shade": ("sustain support follow_up control", "ally_attacks"),
+    "soul": ("single area follow_up", "sp_demand ally_attacks attack_support basic_support"),
+    "dawn": ("resource support", "sustain"),
+    "dylan": ("single area", "sp_demand sustain physical_support attack_support"),
+    "luna": ("area debuff follow_up", "sp_demand ally_attacks attack_support physical_support magical_support"),
+    "logan": ("sustain support control area", "action_advance proc_support"),
+    "lily": ("area debuff support", "attack_support"),
+    "tsunade": ("control debuff area", "physical_support proc_support attack_support"),
+    "angel": ("sustain area control", "attack_support magical_support"),
+    "aurora": ("area support debuff", "sp_demand"),
+    "shade": ("sustain support follow_up control", "ally_attacks physical_support magical_support"),
 }
 # Include only providers that can actually help the recipient. Requirements
 # are checked on a single ability, including its target scope.
@@ -409,7 +410,7 @@ class RuneActivation:
     full_pieces: int = 4
 
 
-# Set activation metadata mirrors the combat hooks in rune_combat.py.
+# Set activation metadata describes the Reborn rune triggers.
 RUNE_ACTIVATION = {
     "amplify": RuneActivation("skill_used", 1),
     "recycle": RuneActivation("skill_used", 2),
@@ -478,7 +479,7 @@ class SynergyRule:
     targets: frozenset[str]
 
 
-# One equal vote per matching rule and ordered character pair.
+# Rules identify potential interactions for each ordered character pair.
 # Provider tags must appear on an ability with an eligible target.
 SYNERGIES = (
     SynergyRule("proc_chance", "support.proc_chance", "mechanic.chance_proc",
@@ -504,6 +505,8 @@ SYNERGIES = (
     SynergyRule("ally_siphon", "support.siphon", "effect.damage",
                 frozenset({"target.ally", "target.team"})),
     SynergyRule("ally_shield", "support.shield", "role.dps",
+                frozenset({"target.ally", "target.team"})),
+    SynergyRule("ally_healing", "support.heal", "effect.damage",
                 frozenset({"target.ally", "target.team"})),
     SynergyRule("ally_attack_trigger", "effect.damage", "trigger.ally_attack",
                 frozenset({"target.single", "target.blast", "target.aoe"})),
@@ -666,8 +669,16 @@ def synergy_links(team, profiles=None, rules=None):
                 continue
             for rule in rules:
                 provides = any(rule.provider in tags and bool(tags & rule.targets)
+                               and (rule.provider != "effect.damage" or bool(tags & {
+                                   "action.basic_attack", "action.skill_attack", "action.ultimate"}))
                                for _, tags in abilities)
-                if provides and rule.recipient in profiles[target].tags:
+                receives = rule.recipient in profiles[target].tags
+                if rule.provider == "buff.attack":
+                    receives = any("scaling.attack" in tags for _, tags in profiles[target].abilities)
+                if rule.provider == "support.proc_chance" and rule.recipient == "mechanic.can_crit":
+                    from balance_parameters import CHARACTER_STATS
+                    receives = receives and CHARACTER_STATS.get(target, (0, 0, 0, 0, 0, 10))[5] > 0
+                if provides and receives:
                     links.append((source, target, rule.provider, rule.recipient))
     return links
 
@@ -683,6 +694,10 @@ def weakness_coverage(team, profiles=None):
                 if source == target:
                     continue
                 if any(set(required) <= tags
+                   and not (need == "weakness.magical_support"
+                            and "buff.magical_attack" in required
+                            and not any("damage.magical" in ability and "scaling.attack" in ability
+                                        for _, ability in profiles[target].abilities))
                        for _, tags in profiles[source].abilities
                        for required in WEAKNESS_RESPONSES.get(need, ())):
                     providers.append(source)
@@ -692,8 +707,89 @@ def weakness_coverage(team, profiles=None):
 
 
 def formation_rank(row):
-    """Rank the whole team by equal-count synergy links."""
+    """Rank the whole team by its interaction score."""
     return (-row["score"], row["team"])
+
+
+_LINK_FAMILIES = {
+    "support.proc_chance": "proc", "buff.attack": "attack",
+    "buff.basic_attack": "basic", "buff.magical_attack": "magic",
+    "support.action_advance": "advance", "support.sp": "sp",
+    "support.vulnerability": "vulnerability", "support.siphon": "sustain",
+    "support.heal": "sustain",
+    "support.shield": "sustain", "support.physical_shred": "physical",
+    "support.magical_shred": "magic_shred", "effect.damage": "trigger",
+}
+_NEED_FAMILIES = {
+    "weakness.sp_demand": "sp", "weakness.ally_attacks": "trigger",
+    "weakness.sustain": "sustain", "weakness.action_advance": "advance",
+    "weakness.physical_support": "physical", "weakness.magical_support": "magic_shred",
+    "weakness.basic_support": "basic", "weakness.proc_support": "proc",
+    "weakness.attack_support": "attack",
+}
+
+
+def team_interaction_score(team, links, coverage):
+    """Count distinct directed interactions, including attack frequency.
+
+    Scores guide shortlisting only. Battle results determine actual performance.
+    """
+    from balance_parameters import CHARACTER_STATS
+    contributions = {}
+
+    def add(target, family, source, value):
+        bucket = contributions.setdefault((target, family), {})
+        bucket[source] = max(bucket.get(source, 0), value)
+
+    for source, target, provider, recipient in links:
+        family = _LINK_FAMILIES.get(provider)
+        if family is None:
+            continue
+        # Chance support can affect both crit and other procs. Keep those
+        # distinct when the recipient actually has both.
+        if provider == "support.proc_chance" and recipient == "mechanic.can_crit":
+            family = "crit"
+        value = 100
+        if family == "trigger":
+            speed = CHARACTER_STATS.get(source, (80, 20, 5, 5, 20, 10))[4]
+            value = 50 + max(-10, speed) * 5 // 2
+        add(target, family, source, value)
+    for target, need, sources in coverage:
+        family = _NEED_FAMILIES[need]
+        for source in sources:
+            # Coverage and a matching direct link describe the same benefit.
+            value = 100
+            if family == "trigger":
+                speed = CHARACTER_STATS.get(source, (80, 20, 5, 5, 20, 10))[4]
+                value = 50 + max(-10, speed) * 5 // 2
+            # Magic shred and a magic damage buff can both be useful.
+            if family == "magic_shred" and any(
+                    a == source and b == target and p == "buff.magical_attack"
+                    for a, b, p, _ in links):
+                continue
+            add(target, family, source, value)
+    return sum(sum(bucket.values()) for bucket in contributions.values()) - sp_pressure(team)
+
+
+def sp_pressure(team):
+    """Estimate unmet SP demand per cycle under the rating action policy.
+
+    Ordinary skills and basics are equally likely across the three rating
+    profiles. Dawn and Shade generate SP, while Soul can spend several on
+    Enhance. Opening free casts and ultimate income are not assumed here.
+    """
+    from balance_parameters import CHARACTER_STATS
+    net = 0.0
+    for name in team:
+        speed = CHARACTER_STATS.get(name, (80, 20, 5, 5, 20, 10))[4]
+        turns = (max(-10, speed) + 20) / 40
+        if name in ("dawn", "shade"):
+            net += turns * 0.5
+        elif name == "soul":
+            # Affordable Enhance choices in rating_enhances: 1/3/5
+            # with weights 40/30/20 when all five points are available.
+            net -= turns * (((40 + 3 * 30 + 5 * 20) / 90) - 1) * 0.5
+    return round(max(0, -net) * 100)
 
 
 def _connected(team, links):
@@ -728,7 +824,7 @@ def suggest_teams(required=(), size=4, candidates=None, *, connected_only=False)
         if connected_only and not _connected(team, links + coverage_links):
             continue
         results.append({"team": team, "links": links, "weakness_coverage": coverage,
-                        "score": len(links) + len(coverage)})
+                        "score": team_interaction_score(team, links, coverage)})
     return sorted(results, key=formation_rank)
 
 

@@ -1,17 +1,18 @@
+from test_support import fixture_layout
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from benchmark_batches import execute_phase
-from reborn.parity.battle_cache import RustBattleCache
+from reborn.battle_cache import RustBattleCache
 
 
 class RustCacheTests(unittest.TestCase):
     def test_persistence_and_invalidation(self):
         team = ("dawn", "dylan", "logan", "soul")
         gear = {name: ("sharpness",) * 4 for name in team}
-        override = ("dylan", (("hp", "attack", "speed"),) * 4)
+        override = ("dylan", fixture_layout(('hp', 'attack', 'speed', 'physical_defense')))
         jobs = [(team, gear, override, "monkeys", "balanced", tuple(range(5)), None)]
 
         def outcomes(team, gear, override, label, profile, seeds):
@@ -20,7 +21,7 @@ class RustCacheTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = str(Path(directory) / "cache.sqlite3")
             cache = RustBattleCache(path, "v1")
-            with patch("reborn.parity.native_engine.battle_values", side_effect=outcomes) as run:
+            with patch("reborn.native_engine.battle_values", side_effect=outcomes) as run:
                 cold_metrics, warm_metrics = {}, {}
                 cold = execute_phase(None, jobs, cache, engine="rust", batch_size=2, metrics=cold_metrics)
                 self.assertEqual(run.call_count, 3)

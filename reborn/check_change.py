@@ -52,8 +52,6 @@ def main():
             parser.error(f"{executable} is unavailable: {probe.stderr.strip()}")
 
     run("cargo", "test", "--release", "--offline", "--manifest-path", MANIFEST)
-    run(sys.executable, "reborn/parity/generate_cases.py", "--check")
-    run(sys.executable, "reborn/parity/rating_cases.py", "--check")
 
     if args.full or baseline:
         run("cargo", "build", "--release", "--offline", "--manifest-path", MANIFEST, "--lib")

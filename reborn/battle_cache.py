@@ -7,7 +7,7 @@ from pathlib import Path
 import sqlite3
 import sys
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 CACHE_SCHEMA = 1
 
 
@@ -22,7 +22,11 @@ class RustBattleCache:
                 "libtwotone_reborn.dylib" if sys.platform == "darwin" else "libtwotone_reborn.so")
         digest = hashlib.sha256(f"rust-counts:{CACHE_SCHEMA}".encode())
         for source in (ROOT / "reborn/target/release" / name,
-                       Path(__file__), Path(__file__).with_name("native_engine.py")):
+                       Path(__file__), Path(__file__).with_name("native_engine.py"),
+                       *(ROOT / name for name in ("combat_data.py", "balance_parameters.py",
+                           "benchmark_config.py", "content_tags.py", "runes.py", "rune_synergy.py",
+                           "rating_report.py", "phase1_balance_benchmark.py", "rune_shortlist_benchmark.py",
+                           "benchmark_batches.py", "encounters.py"))):
             digest.update(source.read_bytes())
         return cls(str(path), digest.hexdigest())
 
@@ -62,7 +66,7 @@ class CountStore:
 
 
 def config_digest(team, loadouts, override, label, profile):
-    from reborn.parity.native_engine import equipment
+    from reborn.native_engine import equipment
     from rating_report import PHASE1_LINEUPS
     key = tuple((n, tuple(loadouts[n])) for n in team)
     gear = equipment(tuple(team), key, override)

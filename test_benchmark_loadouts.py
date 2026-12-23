@@ -1,31 +1,23 @@
+"""Validate the equipment used by the Rust shortlist."""
 import unittest
 
 from rating_report import CHARACTER_FACTORIES
-from runes import equip_runes
-from utility_benchmark import SETS, benchmark_runes
+from reborn.native_engine import equipment
+from rune_synergy import recommend_team
 
 
 class BenchmarkLoadoutTests(unittest.TestCase):
-    def test_teammates_keep_active_standard_sets(self):
-        for unit_id, factory in CHARACTER_FACTORIES.items():
-            if unit_id == "soul":
-                continue
-            runes = benchmark_runes(unit_id, "soul", ("amplify",) * 4, 3)
-            equipped = equip_runes(factory(), runes)
-            self.assertEqual(len(runes), 4)
-            self.assertEqual(equipped.unit.rune_set_strengths, ((SETS[unit_id], 100),))
-
-    def test_wearer_can_test_half_strength_without_extra_sets(self):
-        runes = benchmark_runes("soul", "soul", ("amplify",) * 2, 0)
-        unit = equip_runes(CHARACTER_FACTORIES["soul"](), runes).unit
-        self.assertEqual(unit.rune_set_strengths, (("amplify", 50),))
-        self.assertEqual(len(runes), 4)
-
-    def test_standard_control_equips_every_teammate(self):
-        for unit_id in CHARACTER_FACTORIES:
-            runes = benchmark_runes(unit_id, "none", (), 1)
-            unit = equip_runes(CHARACTER_FACTORIES[unit_id](), runes).unit
-            self.assertEqual(unit.rune_set_strengths, ((SETS[unit_id], 100),))
+    def test_recommended_team_has_four_legal_pieces_per_member(self):
+        team = ("dawn", "dylan", "logan", "soul")
+        loadouts = recommend_team(team)
+        key = tuple((name, tuple(loadouts[name])) for name in team)
+        gear = equipment(team, key, None)
+        self.assertEqual(len(gear), len(team))
+        for name, pieces in zip(team, gear):
+            self.assertIn(name, CHARACTER_FACTORIES)
+            self.assertEqual(len(pieces), 4)
+            self.assertEqual(len({piece.stats[0] for piece in pieces}), 4)
+            self.assertEqual(tuple(piece.set_id for piece in pieces), tuple(loadouts[name]))
 
 
 if __name__ == "__main__":

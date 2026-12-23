@@ -1,7 +1,7 @@
 """Deterministic Rune and stat recommendations for complete teams.
 
-Affinity rules describe useful kit interactions. Each matched rule contributes
-one vote. Combat results remain the measure of actual performance.
+Affinity rules describe useful kit interactions. Related descriptions are
+grouped by mechanical reason. Combat results measure actual performance.
 """
 from dataclasses import dataclass
 from functools import lru_cache
@@ -96,9 +96,36 @@ def affinity_links(character, team, rune):
     return frozenset(links)
 
 
+# Several descriptions can refer to the same activation. Keep the
+# descriptions for inspection and score each mechanical reason once.
+AFFINITY_GROUPS = {
+    "amplify": {"skill_use": "trigger", "basic_damage": "basic",
+                "basic_enhancement": "basic", "basic_support": "basic", "basic_need": "basic"},
+    "recycle": {"skill_use": "trigger", "sp_demand": "resource",
+                "shared_resource_need": "resource", "team_sp_demand": "team_resource"},
+    "aftermath": {"skill_hit": "trigger", "area_skill": "area",
+                  "skill_damage": "trigger"},
+    "unity": {"ally_skill": "trigger", "ally_damage": "team"},
+    "dark_matter": {"ultimate_use": "trigger", "extend_shred_window": "debuff",
+                    "extend_vulnerability_window": "debuff", "combine_control": "control",
+                    "team_debuff_window": "team_debuff"},
+    "eternal_sun": {"skill_use": "trigger", "skill_energy": "trigger"},
+    "thorns": {"sustain_need": "sustain", "basic_use": "trigger",
+               "self_shield": "shield", "taunt_reflect": "targeting",
+               "vitality_shield": "shield", "self_siphon": "sustain",
+               "shield_support": "shield", "durability": "targeting"},
+    "sharpness": {"critical_damage": "crit", "attack_scaling": "scaling",
+                  "critical_dps": "crit"},
+}
+
+
+def _affinity_groups(rune, links):
+    return frozenset(AFFINITY_GROUPS[rune][name] for name, _ in links)
+
+
 def rune_affinity_score(character, team, rune, strength=100):
-    """Score matching kit links for a Rune."""
-    return len(affinity_links(character, team, rune))
+    """Score distinct mechanical reasons for a Rune recommendation."""
+    return len(_affinity_groups(rune, affinity_links(character, team, rune)))
 
 def ranked_sets(character, team, limit=5, *, separate=False, include_mixed=True):
     """Rank legal builds by affinity, optionally taking `limit` of each kind."""
@@ -121,7 +148,7 @@ def ranked_sets(character, team, limit=5, *, separate=False, include_mixed=True)
         # contributes twice. Distinct links break equal-score ties.
         votes = (2 * scores[first, 100] if first == second else
                  scores[first, 50] + scores[second, 50])
-        coverage = len({(name, link) for name in (first, second) for link in links[name]})
+        coverage = sum(len(_affinity_groups(name, links[name])) for name in {first, second})
         return (-votes, -coverage, sets)
 
     if separate:
@@ -150,8 +177,8 @@ def shared_ranked_sets(character, teams, limit=5, *, include_mixed=True):
         first, second = build[0], build[2]
         votes = (2 * scores[first, 100] if first == second else
                  scores[first, 50] + scores[second, 50])
-        coverage = sum(len({(r, link) for r in (first, second) for link in links[r][i]})
-                       for i in range(len(teams)))
+        coverage = sum(len(_affinity_groups(r, links[r][i]))
+                       for r in {first, second} for i in range(len(teams)))
         return (-votes, -coverage, build)
 
     full = [(r,) * 4 for r in names]
@@ -202,10 +229,8 @@ TEAM_STAT_AFFINITIES = {
     "buff.attack": ("attack", "scaling.attack"),
     "buff.basic_attack": ("attack", "action.basic_attack scaling.attack"),
     "buff.magical_attack": ("attack", "damage.magical scaling.attack"),
-    "support.vulnerability": ("attack", "scaling.attack"),
     "support.physical_shred": ("attack", "damage.physical"),
     "support.magical_shred": ("attack", "damage.magical"),
-    "support.siphon": ("attack", "scaling.attack"),
 }
 
 
@@ -270,10 +295,10 @@ def allocation_synergies(character, sets=(), team=()):
             if target != character or provider not in TEAM_STAT_AFFINITIES:
                 continue
             stat, required = TEAM_STAT_AFFINITIES[provider]
-            if _ability_matches(character, required):
+            mixed = (provider in ("support.physical_shred", "support.magical_shred")
+                     and _ability_matches(character, "damage.mixed scaling.attack"))
+            if _ability_matches(character, required) or mixed:
                 links[stat].add(("team", source, provider))
-                if stat == "attack" and _ability_matches(character, required + " mechanic.can_crit"):
-                    links["critical_chance"].add(("team", source, provider))
         # A covered need can reinforce an allocation only when the wearer's
         # own abilities or defensive stats benefit from that allocation.
         need_stats = {
@@ -336,6 +361,36 @@ def validate_allocation_rules():
 
 
 @lru_cache(maxsize=4096)
+@lru_cache(maxsize=1)
+def _incoming_attacks():
+    """Phase 1 basic attack samples for estimating Defense gains."""
+    from combat_data import phase1_enemies
+    return tuple((unit.basic_damage_type, unit.stats.attack, unit.defense_ignore_percent)
+                 for unit in phase1_enemies(("monkey", "goblin", "slime", "tiger", "unicorn", "bear")))
+
+
+@lru_cache(maxsize=4096)
+def _defense_gain(physical, magical, gain, kind):
+    from math import log
+
+    def damage(attack, ignore, pdef, mdef, damage_type):
+        if damage_type == "physical":
+            defense = pdef
+        elif damage_type == "magical":
+            defense = mdef
+        elif damage_type == "mixed":
+            defense = (pdef + mdef) / 2
+        else:
+            return attack
+        return max(1, attack - defense * (100 - ignore) / 100)
+
+    pnew = physical + (gain if kind == "physical" else 0)
+    mnew = magical + (gain if kind == "magical" else 0)
+    samples = _incoming_attacks()
+    return sum(log(damage(a, ignore, physical, magical, t) /
+                   damage(a, ignore, pnew, mnew, t)) for t, a, ignore in samples) / len(samples)
+
+
 def _base_aware_layout(base, link_counts, sharpness_strength, excluded=()):
     """Explore relative stat and scaling gains using the wearer's base stats.
 
@@ -353,9 +408,13 @@ def _base_aware_layout(base, link_counts, sharpness_strength, excluded=()):
         gains = [count * step for count, step in zip(counts, increments)]
         # Relative changes describe each stat's own effect. Defense mitigation
         # depends on incoming attacks, so combat results decide its actual value.
-        bases = (hp, attack, physical, magical, speed)
-        relative = sum(log1p(gains[i] / max(1, bases[i])) for i in (0, 2, 3, 4)
-                       if link_counts[i])
+        relative = log1p(gains[0] / max(1, hp)) if link_counts[0] else 0
+        if link_counts[2]:
+            relative += _defense_gain(physical, magical, gains[2], "physical")
+        if link_counts[3]:
+            relative += _defense_gain(physical, magical, gains[3], "magical")
+        if link_counts[4]:
+            relative += log1p(gains[4] / max(10, max(-10, speed) + 20))
         if link_counts[1]:
             relative += log1p(gains[1] / max(1, attack))
         if link_counts[5]:
@@ -364,8 +423,7 @@ def _base_aware_layout(base, link_counts, sharpness_strength, excluded=()):
         return relative
 
     def rank(counts):
-        coverage = sum(n for n, count in zip(link_counts, counts) if count)
-        return coverage, value(counts), counts
+        return value(counts), counts
 
     # Each main contributes two 20% units and each sub contributes one.
     # Keep distinct weighted totals while exploring four legal pieces.
@@ -403,13 +461,13 @@ def _rune_linked_layout(sets, links):
     for rune in sets:
         matching = {stat for stat in STAT_NAMES if ("rune", rune, stat) in links[stat]}
         main = min((s for s in STAT_NAMES if s not in mains),
-                   key=lambda s: (s not in matching, totals[s], -len(links[s]), STAT_NAMES.index(s)))
+                   key=lambda s: (s not in matching, totals[s], not bool(links[s]), STAT_NAMES.index(s)))
         mains.add(main)
         chosen = [main]
-        chosen.extend(sorted(matching - {main}, key=lambda s: (-len(links[s]), STAT_NAMES.index(s)))[:3])
+        chosen.extend(sorted(matching - {main}, key=lambda s: STAT_NAMES.index(s))[:3])
         while len(chosen) < 4:
             available = (stat for stat in STAT_NAMES if stat not in chosen)
-            stat = min(available, key=lambda s: (totals[s], -len(links[s]), STAT_NAMES.index(s)))
+            stat = min(available, key=lambda s: (totals[s], not bool(links[s]), STAT_NAMES.index(s)))
             chosen.append(stat)
         for slot, stat in enumerate(chosen):
             totals[stat] += 2 if slot == 0 else 1
@@ -435,7 +493,9 @@ def stat_shortlist(character, limit=3, *, sets=(), team=()):
     if sets and len(sets) != 4:
         raise ValueError("A benchmark loadout requires four Runes")
     links = dict(allocation_synergies(character, sets, team))
-    counts = tuple(len(links[stat]) for stat in STAT_NAMES)
+    # Multiple labels on one effect do not make a stat proportionally better.
+    # Links establish eligibility; relative stat gains rank the allocations.
+    counts = tuple(bool(links[stat]) for stat in STAT_NAMES)
     from balance_parameters import CHARACTER_STATS
     from content_tags import active_rune_sets
     strengths = active_rune_sets(sets) if sets else {}

@@ -1,8 +1,8 @@
 import unittest
 from fractions import Fraction
 
-from rating_report import PHASE1_LINEUPS, aggregate_team_ratings, evaluate_team, rank_ratings
-from two_tone import dawn_spec, dylan_spec, luna_spec, soul_spec
+from rating_report import PHASE1_LINEUPS, aggregate_team_ratings, rank_ratings
+from combat_data import dawn_spec, dylan_spec, luna_spec, soul_spec
 
 
 class RatingReportTests(unittest.TestCase):
@@ -38,15 +38,6 @@ class RatingReportTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             aggregate_team_ratings([teams[0], teams[0]])
 
-    def test_small_benchmark_is_reproducible(self):
-        team = [soul_spec(), dawn_spec(), dylan_spec(), luna_spec()]
-        lineups = {"monkeys": ("monkey",) * 5}
-        first = evaluate_team(team, lineups, range(2))
-        self.assertEqual(first, evaluate_team(team, lineups, range(2)))
-        combined = aggregate_team_ratings([first])
-        for uid, row in first["ratings"].items():
-            self.assertEqual(combined[uid]["overall_rating"], row["overall_rating"])
-            self.assertEqual(combined[uid]["win_rate"], row["win_rate"])
 
 
 if __name__ == "__main__":

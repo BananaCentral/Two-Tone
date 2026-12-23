@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 CHARACTERS = ("soul", "dawn", "dylan", "luna", "logan", "lily", "tsunade", "angel", "aurora", "shade")
 ENEMIES = ("monkey", "goblin", "slime", "tiger", "unicorn", "bear")
 SETS = ("amplify", "recycle", "aftermath", "unity", "dark_matter", "eternal_sun",

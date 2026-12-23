@@ -2,14 +2,9 @@
 
 from __future__ import annotations
 
-import argparse
 from fractions import Fraction
-import json
-from typing import Any, Iterable
 
-from battle_executor import BattleExecutor, default_workers
-from rating_runner import DEFAULT_SEEDS, TEST_PROFILES, run_grunt_suite
-from two_tone import UnitSpec, aurora_spec, angel_spec, dawn_spec, dylan_spec, logan_spec, lily_spec, luna_spec, soul_spec, tsunade_spec, shade_spec
+from combat_data import UnitSpec, aurora_spec, angel_spec, dawn_spec, dylan_spec, logan_spec, lily_spec, luna_spec, soul_spec, tsunade_spec, shade_spec
 
 PHASE1_LINEUPS = {
     "monkeys": ("monkey",) * 5,
@@ -63,38 +58,6 @@ def with_best_full_runes(ratings, rune_ratings):
     return result
 
 
-def evaluate_team(allies: Iterable[UnitSpec], lineups: dict[str, tuple[str, ...]],
-                  seeds: Iterable[int] = DEFAULT_SEEDS, *, workers: int = 1) -> dict[str, Any]:
-    """Evaluate a complete team using its observed win rate."""
-    with BattleExecutor(workers) as executor:
-        return _evaluate_team(allies, lineups, seeds, executor=executor)
-
-
-def _evaluate_team(allies, lineups, seeds, *, executor):
-    team, seeds = list(allies), list(seeds)
-    if len(team) != 4 or len({u.unit_id for u in team}) != 4:
-        raise ValueError("A rating team requires four distinct unit IDs")
-    if not lineups or not seeds or len(set(seeds)) != len(seeds):
-        raise ValueError("Provide lineups and unique seeds")
-    details = {}
-    wins = count = 0
-    for label, kinds in lineups.items():
-        suite = run_grunt_suite(team, kinds, seeds, executor=executor)
-        profiles = suite["profiles"]
-        for row in profiles.values():
-            if row["incomplete_battles"]:
-                raise RuntimeError(f"Incomplete benchmark: {label}")
-            wins += row["wins"]
-            count += row["completed_battles"]
-        details[label] = {"enemies": list(kinds), "profiles": profiles}
-    rate = round(100 * wins / count, 2)
-    rating = {"win_rate": rate, "overall_rating": rate, "wins": wins, "battles": count}
-    return {"ratings": rank_ratings({u.unit_id: dict(rating) for u in team}), "lineups": details,
-            "team_ids": sorted(u.unit_id for u in team),
-            "benchmark": {"lineups": {k: list(v) for k, v in lineups.items()},
-                          "seeds": seeds, "profiles": list(TEST_PROFILES)},
-            "seed_count": len(seeds), "seeds": seeds, "completed_battles": count}
-
 
 def aggregate_team_ratings(teams):
     """Weight each tested team equally for each participating character."""
@@ -112,36 +75,3 @@ def aggregate_team_ratings(teams):
     return rank_ratings({name: {"win_rate": round(sum(values) / len(values), 2),
                                 "overall_rating": round(sum(values) / len(values), 2),
                                 "team_contexts": len(values)} for name, values in contexts.items()})
-
-
-def run_phase1(seeds: Iterable[int] = DEFAULT_SEEDS, *, workers: int = 1,
-               team: Iterable[str] | None = None) -> dict[str, Any]:
-    names = list(team) if team is not None else [factory().character for factory in PHASE1_ROSTER]
-    if len(names) != 4 or len(set(names)) != 4 or any(n not in CHARACTER_FACTORIES for n in names):
-        raise ValueError("Select four distinct Phase 1 characters")
-    return evaluate_team([CHARACTER_FACTORIES[name]() for name in names], PHASE1_LINEUPS, seeds,
-                         workers=workers)
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--seed-count", type=int, default=len(DEFAULT_SEEDS))
-    parser.add_argument("--start-seed", type=int, default=0)
-    parser.add_argument("--workers", type=int, default=default_workers(),
-                        help="process workers (1 for serial)")
-    parser.add_argument("--team", nargs=4, choices=sorted(CHARACTER_FACTORIES),
-                        help="four distinct characters to rate")
-    args = parser.parse_args()
-    if args.workers < 1:
-        parser.error("--workers must be positive")
-    if args.seed_count < 1:
-        parser.error("--seed-count must be positive")
-    if args.team and len(set(args.team)) != 4:
-        parser.error("--team requires four distinct characters")
-    print(json.dumps(run_phase1(range(args.start_seed, args.start_seed + args.seed_count),
-                                workers=args.workers, team=args.team),
-                     indent=2))
-
-
-if __name__ == "__main__":
-    main()

@@ -1,5 +1,0 @@
-# character pieces advances percent_quarters
-dawn 2 2 50
-dawn 4 2 100
-logan 2 2 50
-logan 4 2 100

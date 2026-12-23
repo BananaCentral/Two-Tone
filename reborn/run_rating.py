@@ -19,7 +19,6 @@ def main():
     parser.add_argument("--build-limit", type=int, default=7, help="Maximum full and mixed builds each")
     parser.add_argument("--max-formations", type=int, default=7, help="Formation budget per character")
     parser.add_argument("--batch-size", type=int, help="Maximum battles per worker task")
-    parser.add_argument("--engine", choices=("rust", "python"), default="rust")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--cache-path", type=Path, help="Enable persistent battle caching at this SQLite path")
     args = parser.parse_args()
@@ -28,11 +27,11 @@ def main():
         parser.error("Use at least two seeds, a positive build limit and batch size, and 1–7 formations")
     batch_size = args.batch_size or (1024 if args.seeds >= 50 else 256)
     suffix = f"-{args.build_limit}x{args.build_limit}-f{args.max_formations}-{args.seeds}-seeds"
-    output = args.output or ROOT / f"Reports/{'reborn' if args.engine == 'rust' else 'python'}-phase1-cold{suffix}.json.gz"
+    output = args.output or ROOT / f"Reports/reborn-phase1-cold{suffix}.json.gz"
     start = perf_counter()
     mode = "cached" if args.cache_path else "uncached"
-    print(f"Starting {args.seeds}-seed {mode} {args.engine} rating run with {args.workers} workers", flush=True)
-    report = run_shortlist(seeds=range(args.seeds), workers=args.workers, engine=args.engine,
+    print(f"Starting {args.seeds}-seed {mode} Rust rating run with {args.workers} workers", flush=True)
+    report = run_shortlist(seeds=range(args.seeds), workers=args.workers, engine="rust",
                            batch_size=batch_size, cache_path=args.cache_path,
                            build_limit=args.build_limit, max_formations=args.max_formations)
     report["elapsed_seconds"] = round(perf_counter() - start, 3)

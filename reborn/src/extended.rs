@@ -121,20 +121,6 @@ impl Battle<'_, '_> {
             },
         );
     }
-    #[cfg(test)]
-    pub(super) fn extended_parity_status(&self, i: usize) -> [i64; 7] {
-        let s = &self.character_state[i].extra;
-        let shred: i64 = self.shreds.iter().filter(|s| s.target == i).count() as i64 * 25;
-        [
-            i64::from(s.veil),
-            i64::from(s.mode),
-            i64::from(s.hydration),
-            i64::from(s.field),
-            i64::from(s.prison),
-            shred,
-            i64::from(s.taunt),
-        ]
-    }
 
     pub(super) fn extended_statuses(&self, i: usize, out: &mut super::trace::Statuses) {
         let s = &self.character_state[i].extra;
@@ -345,7 +331,7 @@ impl Battle<'_, '_> {
         }
         let extra = self.character_state[actor].extra;
         let source = extra.taunt_source?;
-        if extra.taunt > 0 && self.units[source].hp > 0 && self.rng.below(100) < 25 {
+        if extra.taunt > 0 && self.units[source].hp > 0 && self.proc_roll(source, 25) {
             Some(source)
         } else {
             None
@@ -957,49 +943,17 @@ mod tests {
     }
 
     #[test]
-    fn shred_and_penetration_match_python_reference() {
-        for line in include_str!("../parity/defenses.txt")
-            .lines()
-            .filter(|l| !l.starts_with('#'))
-        {
-            let fields: Vec<i32> = line
-                .split_whitespace()
-                .map(|v| v.parse().unwrap())
-                .collect();
-            let actor = if fields[4] == 1 {
-                Character::Lily
-            } else {
-                Character::Dawn
-            };
-            let target = super::super::UnitSpec {
-                physical_defense: fields[0],
-                magical_defense: fields[1],
-                ..Character::Soul.spec().unwrap()
-            };
-            let prep = Prepared::new(&[actor.spec().unwrap()], &[target], 10)
-                .unwrap()
-                .with_characters(&[actor, Character::Generic])
-                .unwrap();
-            let mut battle = Battle::new(&prep, 0, None);
-            for (percent, magical) in [(fields[2], false), (fields[3], true)] {
-                for _ in 0..percent / 25 {
-                    battle.shreds.push(Shred {
-                        target: 1,
-                        source: 0,
-                        magical,
-                        remaining: 2,
-                        trace_token: 0,
-                    });
-                }
-            }
-            let actual = battle.effective_defense(0, 1);
-            assert_eq!(
-                (actual.physical_defense, actual.magical_defense),
-                (fields[5], fields[6]),
-                "{line}"
-            );
-        }
+    fn shade_increases_logan_taunt_targeting_chance() {
+        let prep = setup(&[Character::Logan, Character::Shade], &[Character::Dylan]);
+        let mut battle = Battle::new(&prep, 41, None);
+        battle.character_ultimate(0);
+        let boosted = (0..10_000).filter(|_| battle.taunt_target(2) == Some(0)).count();
+        battle.units[1].hp = 0;
+        let normal = (0..10_000).filter(|_| battle.taunt_target(2) == Some(0)).count();
+        assert!((2900..3300).contains(&boosted), "{boosted}");
+        assert!((2300..2700).contains(&normal), "{normal}");
     }
+
 
     #[test]
     fn lily_penetration_and_shred_use_original_defense() {

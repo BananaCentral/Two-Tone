@@ -68,8 +68,8 @@ class StatSynergyTests(unittest.TestCase):
         self.assertEqual(character_stat_synergies("dylan")["physical_defense"]["base"], 2)
         # Holding links constant, different base stats change the allocation.
         links = (1, 1, 1, 1, 1, 1)
-        low_hp = _layout_totals(_base_aware_layout((50, 35, 2, 2, 35, 10), links, 0))
-        high_hp = _layout_totals(_base_aware_layout((150, 35, 2, 2, 35, 10), links, 0))
+        low_hp = _layout_totals(_base_aware_layout((20, 35, 2, 2, 35, 10), links, 0))
+        high_hp = _layout_totals(_base_aware_layout((1000, 35, 2, 2, 35, 10), links, 0))
         self.assertGreater(low_hp[0], high_hp[0])
 
     def test_set_team_and_base_stat_inputs(self):

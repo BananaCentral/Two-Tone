@@ -2,10 +2,10 @@ import unittest
 from unittest.mock import patch
 
 from rating_report import PHASE1_LINEUPS
-from rating_runner import TEST_PROFILES
+from benchmark_config import TEST_PROFILES
 from phase1_balance_benchmark import FULL_TEST_SEEDS, run_balance, view
-from rune_benchmark import encounter_tier
-from rune_shortlist_benchmark import _battle_batch, run_shortlist
+from encounters import encounter_tier
+from rune_shortlist_benchmark import run_shortlist
 from rune_synergy import recommend_team
 
 
@@ -28,18 +28,6 @@ class RuneShortlistBenchmarkTests(unittest.TestCase):
             self.assertEqual(len(build_sets[0]), min(7, compatible) + min(7, comb(compatible, 2)))
         for build in report["rune_results"]["ratings"].values():
             self.assertEqual(build["team_count"], len(report["formations"][build["wearer"]]))
-
-    def test_worker_aggregates_seed_results(self):
-        team = ("dawn", "logan", "luna", "soul")
-        def battle(allies, enemies, profile, *, seed, outcome_only):
-            self.assertTrue(outcome_only)
-            return {"outcome": "ally_victory" if seed == 0 else "enemy_victory"}
-        with patch("rune_shortlist_benchmark.run_weighted_battle", side_effect=battle):
-            actual, _, _, _, wins, count = _battle_batch(
-                (team, recommend_team(team), None, next(iter(PHASE1_LINEUPS)),
-                 next(iter(TEST_PROFILES)), (0, 1), None))
-        self.assertEqual(actual, team)
-        self.assertEqual((wins, count), (1, 2))
 
     def test_invalid_configuration(self):
         with self.assertRaises(ValueError):

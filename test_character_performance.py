@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from phase1_balance_benchmark import formation_contexts, run_balance, view
 from rating_report import PHASE1_LINEUPS, with_best_full_runes
-from rune_benchmark import encounter_tier
+from encounters import encounter_tier
 from rune_synergy import recommend_team, shared_ranked_sets
 
 
@@ -24,7 +24,7 @@ class CharacterPerformanceTests(unittest.TestCase):
             self.assertTrue(all(len(set(build)) == 1 for build in loadouts.values()))
             return team, loadouts, job[2], encounter_tier(PHASE1_LINEUPS[label]), len(seeds), len(seeds)
 
-        with patch("rune_shortlist_benchmark._battle_batch", side_effect=batch):
+        with patch("benchmark_batches.execute_phase", side_effect=lambda pool, jobs, cache, **kw: [batch(job) for job in jobs]):
             report = run_balance([0, 1], workers=1, stat_count=1, max_formations=1,
                                  full_sets_only=True)
         self.assertEqual(report["test_type"], "character_performance")

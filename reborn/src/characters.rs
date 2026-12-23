@@ -444,7 +444,7 @@ impl Battle<'_, '_> {
             base
         };
         let shade = self.shade_bonus(actor);
-        let boost = if self.prep.legacy_enemy_rules() { 5 } else { 10 };
+        let boost = 10;
         let boosted = (u32::from(base) * (100 + stacks as u32 * boost) + 50) / 100;
         ((boosted * (100 + shade) + 50) / 100).min(400) as u16
     }
@@ -497,26 +497,6 @@ impl Battle<'_, '_> {
         }
     }
 
-    #[cfg(test)]
-    pub(super) fn parity_status(&self, i: usize) -> [i64; 13] {
-        let s = &self.character_state[i];
-        let e = self.extended_parity_status(i);
-        [
-            i64::from(self.units[i].charges),
-            i64::from(s.enhance),
-            i64::from(s.amplification + self.rune_basic_amp(i)),
-            i64::from(s.meteor),
-            e[0],
-            e[1],
-            e[2],
-            e[3],
-            e[4],
-            s.exposed.iter().filter(|t| t.active()).count() as i64,
-            s.critical.iter().filter(|t| t.active()).count() as i64,
-            e[5],
-            e[6],
-        ]
-    }
 
     pub(super) fn character_statuses(&self, i: usize, out: &mut super::trace::Statuses) {
         let s = &self.character_state[i];
@@ -719,8 +699,7 @@ impl Battle<'_, '_> {
             } else {
                 0
             };
-        // The legacy policy chooses Soul's primary target with the single-target
-        // weights even when Enhance changes the attack to a Blast.
+        // Soul keeps single-target selection weights when Enhance changes the attack to a Blast.
         let targeting_shape = if character == Character::Soul && basic.shape == Shape::Blast {
             Shape::Single
         } else {
@@ -733,7 +712,7 @@ impl Battle<'_, '_> {
         }
         if character == Character::Dylan {
             let stacks = self.character_state[actor].critical;
-            let limit = if self.prep.legacy_enemy_rules() { 4 } else { 5 };
+            let limit = 5;
             let stacks = &stacks[..limit];
             for (i, stack) in stacks.iter().enumerate().filter(|(_, t)| t.active()) {
                 let _ = stack;
@@ -745,7 +724,7 @@ impl Battle<'_, '_> {
             {
                 self.set_timed(actor, actor, TimedKind::Critical(i));
             }
-            self.effect(actor, actor, "dylan.critical_boost", if self.prep.legacy_enemy_rules() { 5 } else { 10 });
+            self.effect(actor, actor, "dylan.critical_boost", 10);
         }
         self.energy(actor, if character == Character::Dawn { 20 } else { 10 });
         self.change_sp(side, 1, actor);
@@ -1090,6 +1069,65 @@ impl Battle<'_, '_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn current_roster_stats_and_basic_attacks() {
+        use Character::*;
+        use Damage::*;
+        use Shape::*;
+        let expected = [
+            (Soul, 80, 20, 5, 5, 20, 10, True, Single, 3, 100),
+            (Dawn, 64, 32, 3, 7, 32, 0, Magical, Single, 4, 80),
+            (Dylan, 48, 28, 2, 2, 32, 16, Physical, Blast, 2, 100),
+            (Luna, 112, 20, 3, 3, 28, 10, Mixed, Aoe, 3, 100),
+            (Logan, 128, 12, 8, 8, 12, 0, Magical, Blast, 2, 100),
+            (Lily, 80, 16, 3, 5, 32, 10, Magical, Aoe, 2, 90),
+            (Tsunade, 112, 28, 7, 3, 4, 10, Physical, Single, 3, 100),
+            (Angel, 96, 24, 3, 3, 28, 10, Magical, Single, 3, 100),
+            (Aurora, 112, 12, 5, 5, 40, 0, True, Aoe, 2, 110),
+            (Shade, 112, 20, 3, 3, 28, 10, Mixed, Aoe, 1, 120),
+        ];
+        for (character, hp, attack, pd, md, speed, crit, damage, shape, quarters, cost) in expected {
+            let spec = character.spec().unwrap();
+            assert_eq!(
+                (spec.hp, spec.attack, spec.physical_defense, spec.magical_defense,
+                 spec.speed, spec.crit_quarters, spec.ultimate_cost),
+                (hp, attack, pd, md, speed, crit * 4, cost),
+                "{character:?}"
+            );
+            assert!(matches!(spec.basic, Ability::Strike(s)
+                if s.damage == damage && s.shape == shape && s.quarters == quarters),
+                "{character:?}");
+        }
+    }
+
+    #[test]
+    fn current_roster_damage_skill_and_ultimate_specs() {
+        use Character::*;
+        use Damage::*;
+        use Shape::*;
+        let cases = [
+            (Soul, None, Some((True, Aoe, 5))),
+            (Dawn, None, None),
+            (Dylan, Some((Physical, Single, 8)), Some((Physical, Aoe, 5))),
+            (Luna, Some((Mixed, Aoe, 4)), Some((Mixed, Aoe, 2))),
+            (Logan, None, Some((Magical, Aoe, 5))),
+            (Lily, Some((Magical, Aoe, 3)), Some((Magical, Aoe, 5))),
+            (Tsunade, Some((Physical, Blast, 4)), Some((Physical, Aoe, 5))),
+            (Angel, None, None),
+            (Aurora, None, None),
+            (Shade, None, None),
+        ];
+        for (character, skill, ultimate) in cases {
+            let spec = character.spec().unwrap();
+            for (ability, expected) in [(spec.skill, skill), (spec.ultimate, ultimate)] {
+                if let Some((damage, shape, quarters)) = expected {
+                    assert!(matches!(ability, Ability::Strike(s)
+                        if s.damage == damage && s.shape == shape && s.quarters == quarters),
+                        "{character:?}");
+                }
+            }
+        }
+    }
     use crate::{simulate, simulate_parallel, trace_battle, Prepared};
 
     fn setup(ours: &[Character], theirs: &[Character]) -> Prepared {

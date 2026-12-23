@@ -1,7 +1,7 @@
 import unittest
 
 from phase1_balance_benchmark import FULL_TEST_SEEDS, run_balance
-from rating_runner import DEFAULT_SEEDS
+from benchmark_config import DEFAULT_SEEDS
 from rune_shortlist_benchmark import REBORN_TEST_SEEDS, run_shortlist
 
 

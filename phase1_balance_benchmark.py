@@ -9,7 +9,7 @@ from content_tags import suggest_teams, validate_profiles
 from battle_executor import default_workers
 from rating_report import (CHARACTER_FACTORIES, ranked_character_ratings, character_rating_table,
                            with_best_full_runes)
-from rating_runner import DEFAULT_SEEDS
+from benchmark_config import DEFAULT_SEEDS
 
 FULL_TEST_SEEDS = tuple(range(100))
 
@@ -318,8 +318,6 @@ def main(default_view="all", *, full_sets_only=False, default_report=DEFAULT_REP
     parser.add_argument("--workers", type=int, default=None)
     parser.add_argument("--autotune", action="store_true",
                         help="Calibrate worker count and batch size using sample battles")
-    parser.add_argument("--python-only", action="store_true",
-                        help="Use the Python engine without building the native accelerator")
     parser.add_argument("--seed-count", type=int, default=len(FULL_TEST_SEEDS))
     parser.add_argument("--start-seed", type=int, default=0)
     parser.add_argument("--max-formations", type=int, default=7,
@@ -343,8 +341,6 @@ def main(default_view="all", *, full_sets_only=False, default_report=DEFAULT_REP
     else:
         if args.seed_count < 2 or args.workers < 1 or not 1 <= args.max_formations <= 7:
             parser.error("At least two seeds and a positive worker count are required and formations must be 1–7")
-        from cython_bootstrap import ensure_cython
-        ensure_cython(python_only=args.python_only)
         seeds = range(args.start_seed, args.start_seed + args.seed_count)
         cache_path = None if args.no_cache else args.cache_path
         workers, batch_size = args.workers, 64

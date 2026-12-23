@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from fractions import Fraction
 from typing import Iterable
 
-from two_tone import Stats, UnitSpec, round_value
+from combat_data import Stats, UnitSpec, round_value
 
 STAT_NAMES = ("hp", "attack", "physical_defense", "magical_defense", "speed", "critical_chance")
 BASE_VALUES = dict(zip(STAT_NAMES, (80, 20, 5, 5, 20, 10)))

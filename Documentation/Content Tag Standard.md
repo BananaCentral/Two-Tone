@@ -57,15 +57,15 @@ python content_tags.py enemy --tag tier.elite
 python content_tags.py teams --size 4 --tag role.sustain --tag dps.basic_attack
 ```
 
-Repeated tags require all tags to be present. Team suggestions enumerate distinct characters and rank teams by declared provider–recipient interactions. They do not simulate battles or account for encounter difficulty, SP balance, overlap or actual win rates. A team can satisfy multiple requirements through one member. Unknown tags fail validation.
+Repeated tags require all tags to be present. Team suggestions enumerate distinct characters and rank teams by declared provider–recipient interactions, attack frequency and estimated shared SP pressure. Duplicate labels for the same interaction count once. They do not simulate battles or predict encounter difficulty or actual win rates. A team can satisfy multiple requirements through one member. Unknown tags fail validation.
 
-The registry is available through `UnitSpec.content_tags`, `Rune.content_tags` and `get_profile(kind, id)`. Generic units and unregistered Rune IDs return an empty tag set. Use `find_content` for filtering and `suggest_teams` for suggestions. Combat behavior and benchmark scoring are unchanged.
+The registry is available through `UnitSpec.content_tags`, `Rune.content_tags` and `get_profile(kind, id)`. Generic units and unregistered Rune IDs return an empty tag set. Use `find_content` for filtering and `suggest_teams` for suggestions. Combat win rates determine benchmark ratings.
 
 ## Benchmark formation selection
 
 The unified benchmark selects up to seven distinct four-character teams per rated character using the same tag interactions as team suggestions. Every member must be connected to the team through at least one synergy path. Every pair does not need a direct match.
 
-Each eligible directed provider–recipient rule contributes one match. Teams rank by the total matches across all four members. Every match counts equally, regardless of which character is being rated. Stable character IDs break ties. A team must still contain the rated character.
+Teams rank by distinct directed interactions across all four members. Matching weakness coverage does not repeat the same provider effect. Attack triggers use base action frequency, and estimated SP pressure reduces the score. Stable character IDs break ties. A team must contain the rated character.
 
 Providers are declared on individual abilities with eligible target tags. Self-only effects do not provide team synergy. The catalog validates rule IDs, tag names, provider scope and Rune activation metadata. Rune activation metadata records trigger, cooldown and required pieces. Rune bonuses and enemy threats are available as tags for future encounter-aware selection. The current team score uses character interactions only.
 

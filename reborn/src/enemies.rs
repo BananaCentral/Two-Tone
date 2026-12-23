@@ -54,26 +54,6 @@ impl Enemy {
             follow_up_charges: 0,
         }
     }
-    /// Historical stats used only by the frozen Python parity fixtures.
-    #[cfg(test)]
-    pub(super) fn legacy_spec(self) -> UnitSpec {
-        let mut spec = self.spec();
-        let (hp, attack, pd, md, speed) = match self {
-            Self::Monkey => (100, 20, 4, 4, 20),
-            Self::Goblin => (100, 30, 4, 2, 20),
-            Self::Slime => (100, 20, 2, 8, 10),
-            Self::Tiger => (200, 60, 6, 6, 60),
-            Self::Unicorn => (150, 30, 6, 10, 60),
-            Self::Bear => (450, 75, 9, 9, 45),
-        };
-        spec.hp = hp;
-        spec.attack = attack;
-        spec.physical_defense = pd;
-        spec.magical_defense = md;
-        spec.speed = speed;
-        spec.crit_quarters = 40;
-        spec
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -143,11 +123,7 @@ impl Battle<'_, '_> {
                 transition,
                 before: i64::from(before),
                 after: i64::from(after),
-                remaining: if self.prep.legacy_enemy_rules() {
-                    u32::from(after)
-                } else {
-                    u32::from(*state.bleed_turns[target].iter().max().unwrap())
-                },
+                remaining: u32::from(*state.bleed_turns[target].iter().max().unwrap()),
                 value: 2,
                 tick_at: "turn_start",
             },
@@ -204,11 +180,7 @@ impl Battle<'_, '_> {
     }
 
     pub(super) fn enemy_vulnerability(&self, target: usize) -> i64 {
-        let value = if self.prep.legacy_enemy_rules() {
-            20
-        } else {
-            25
-        };
+        let value = 25;
         self.enemy_state.as_ref().map_or(0, |s| {
             s.vulnerability
                 .iter()
@@ -226,10 +198,7 @@ impl Battle<'_, '_> {
             return;
         }
         let before = state.bleed[actor];
-        let remaining = if self.prep.legacy_enemy_rules() {
-            state.bleed[actor] -= 1;
-            state.bleed[actor]
-        } else {
+        let remaining = {
             let turns = &mut state.bleed_turns[actor];
             for remaining in turns.iter_mut() {
                 *remaining = remaining.saturating_sub(1);
@@ -240,11 +209,7 @@ impl Battle<'_, '_> {
         };
         let source = state.bleed_source[actor].unwrap_or(actor);
         self.trace_bleed(actor, before, remaining, "status.ticked");
-        let stacks = if self.prep.legacy_enemy_rules() {
-            1
-        } else {
-            before
-        };
+        let stacks = before;
         let amount = rounded(i64::from(self.prep.units[actor].hp) * 2, 100) * i64::from(stacks);
         let damage = rounded(amount * (100 + self.vulnerability(actor)), 100);
         let damage = rounded(damage * (100 - self.enemy_fortified(actor)), 100);
@@ -429,21 +394,10 @@ impl Battle<'_, '_> {
             }
             Enemy::Goblin => {
                 if self.rng.below(100)
-                    < if self.prep.legacy_enemy_rules() {
-                        25
-                    } else {
-                        20
-                    }
+                    < 20
                     && self.units[actor].hp > 0
                     && self
-                        .adjust_progress(
-                            actor,
-                            if self.prep.legacy_enemy_rules() {
-                                200
-                            } else {
-                                100
-                            },
-                        )
+                        .adjust_progress(actor, 100)
                         .is_none()
                 {
                     self.timing_error = true;
@@ -469,11 +423,7 @@ impl Battle<'_, '_> {
                         actor,
                         primary,
                         "slime.residue",
-                        if self.prep.legacy_enemy_rules() {
-                            20
-                        } else {
-                            25
-                        },
+                        25,
                     );
                 }
             }
@@ -506,11 +456,7 @@ impl Battle<'_, '_> {
                     if self.units[target].hp > 0 {
                         if self.trace.is_none() {
                             let state = self.enemy_state.as_mut().unwrap();
-                            if self.prep.legacy_enemy_rules() {
-                                state.bleed[target] = (state.bleed[target] + 1).min(2);
-                            } else {
-                                state.add_bleed(target);
-                            }
+                            state.add_bleed(target);
                             state.bleed_source[target] = Some(actor);
                             continue;
                         }
@@ -526,11 +472,7 @@ impl Battle<'_, '_> {
                             self.next_trace_status_token()
                         };
                         let state = self.enemy_state.as_mut().unwrap();
-                        if self.prep.legacy_enemy_rules() {
-                            state.bleed[target] = (state.bleed[target] + 1).min(2);
-                        } else {
-                            state.add_bleed(target);
-                        }
+                        state.add_bleed(target);
                         state.bleed_source[target] = Some(actor);
                         self.trace_tokens.as_mut().unwrap().bleed[target] = token;
                         let after = state.bleed[target];

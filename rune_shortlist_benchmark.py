@@ -4,13 +4,12 @@ from concurrent.futures import ProcessPoolExecutor
 from contextlib import nullcontext
 from functools import lru_cache
 
-from balance_cache import cached_batch, prepare_cache
 from battle_executor import default_workers
 from phase1_balance_benchmark import FULL_TEST_SEEDS, cached_formation_contexts
 from rating_report import (CHARACTER_FACTORIES, PHASE1_LINEUPS, rank_ratings,
                            ranked_character_ratings, with_best_full_runes)
-from rating_runner import TEST_PROFILES, run_weighted_battle
-from rune_benchmark import encounter_tier
+from benchmark_config import TEST_PROFILES
+from encounters import encounter_tier
 from rune_synergy import (shared_ranked_sets, recommend_team, stat_shortlist, synergy_runes,
                           validate_allocation_rules)
 from runes import Rune, STAT_NAMES, equip_runes
@@ -28,30 +27,6 @@ def _equipped_team(team, loadout_key, override, rotation):
             runes = synergy_runes(n, loadouts[n], rotation, team=team)
         allies.append(equip_runes(CHARACTER_FACTORIES[n](), runes).unit)
     return tuple(allies)
-
-
-def _battle_values(team, loadouts, override, label, profile, seeds):
-    """Run a batch without opening a cache connection for each seed."""
-    loadout_key = tuple((n, tuple(loadouts[n])) for n in team)
-    values = []
-    for seed in seeds:
-        allies = _equipped_team(team, loadout_key, override, seed % len(STAT_NAMES))
-        result = run_weighted_battle(allies, PHASE1_LINEUPS[label], profile, seed=seed,
-                                     outcome_only=True)
-        if result["outcome"] not in ("ally_victory", "enemy_victory"):
-            raise RuntimeError("Incomplete shortlist battle")
-        values.append(result["outcome"] == "ally_victory")
-    return values
-
-
-def _battle_batch(job):
-    team, loadouts, override, label, profile, seeds, cache = job
-    equipped_runes = {rune for name in team for rune in loadouts[name]}
-    values = cached_batch(cache, ["win_only_v2", team, loadouts, override, label, profile],
-                          seeds, lambda seed: _battle_values(
-                              team, loadouts, override, label, profile, (seed,))[0],
-                          balance_scope=(team, equipped_runes))
-    return team, loadouts, override, encounter_tier(PHASE1_LINEUPS[label]), sum(values), len(values)
 
 
 def _candidate_row(name, build, rank, stat_rank, layout_entry, tiers):
@@ -147,13 +122,13 @@ REBORN_TEST_SEEDS = FULL_TEST_SEEDS
 
 
 def run_shortlist(seeds=REBORN_TEST_SEEDS, workers=None, cache_path=None, stat_count=3, max_formations=7,
-                  *, full_sets_only=False, batch_size=64, engine="python", build_limit=7):
+                  *, full_sets_only=False, batch_size=64, engine="rust", build_limit=7):
     seeds = tuple(seeds)
     workers = default_workers() if workers is None else workers
     if len(seeds) < 2 or len(set(seeds)) != len(seeds) or workers < 1 or batch_size < 1:
         raise ValueError("Provide at least two distinct seeds and a positive worker count")
-    if engine not in ("python", "rust"):
-        raise ValueError("Choose a supported engine")
+    if engine != "rust":
+        raise ValueError("Only the Rust engine is supported")
     split = len(seeds) // 2
     selection_seeds, scoring_seeds = seeds[:split], seeds[split:]
     if build_limit < 1:
@@ -161,12 +136,11 @@ def run_shortlist(seeds=REBORN_TEST_SEEDS, workers=None, cache_path=None, stat_c
     if not 1 <= stat_count <= 3:
         raise ValueError("Stat shortlist limit must be between 1 and 3")
     validate_allocation_rules()
-    context_cache = prepare_cache(cache_path) if cache_path and engine == "python" else None
-    cache = context_cache
+    cache = None
     if cache_path and engine == "rust":
-        from reborn.parity.battle_cache import RustBattleCache
+        from reborn.battle_cache import RustBattleCache
         cache = RustBattleCache.create(cache_path)
-    contexts = cached_formation_contexts(max_formations, context_cache)
+    contexts = cached_formation_contexts(max_formations, (cache.path, {"all": cache.version}) if cache else None)
     teams = sorted({team for group in contexts.values() for team in group})
     baseline = {team: recommend_team(team, include_mixed=not full_sets_only) for team in teams}
     shared_builds = {n: shared_ranked_sets(n, group, limit=build_limit, include_mixed=not full_sets_only)

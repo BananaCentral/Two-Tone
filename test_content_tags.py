@@ -2,10 +2,10 @@ import unittest
 
 from content_tags import (CATALOG, CHARACTERS, ENEMIES, RUNES, find_content,
                           get_profile, suggest_teams)
-from enemy_controller import phase1_enemies
+from combat_data import phase1_enemies
 from rating_report import CHARACTER_FACTORIES
 from runes import Rune
-from two_tone import enemy_spec, Stats
+from combat_data import enemy_spec, Stats
 
 
 class ContentTagTests(unittest.TestCase):
@@ -69,8 +69,9 @@ class ContentTagTests(unittest.TestCase):
 
     def test_rune_activation_metadata(self):
         from content_tags import RUNE_ACTIVATION, active_rune_sets
-        from rune_combat import COOLDOWNS
-        for key, cooldown in COOLDOWNS.items():
+        from balance_parameters import RUNE_TUNING
+        for key, tuning in RUNE_TUNING.items():
+            cooldown = tuning["cooldown"]
             self.assertEqual(RUNE_ACTIVATION[key].cooldown_turns, cooldown)
         self.assertEqual(active_rune_sets(["amplify"] * 4), {"amplify": 100})
         self.assertEqual(active_rune_sets(["unity", "unity", "dark_matter", "dark_matter"]),

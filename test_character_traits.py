@@ -27,14 +27,42 @@ class CharacterTraitTests(unittest.TestCase):
         team = ("dylan", "dawn", "shade", "logan")
         coverage = {(target, need): providers for target, need, providers in weakness_coverage(team)}
         self.assertEqual(coverage["dylan", "weakness.sp_demand"], ("dawn",))
-        self.assertEqual(coverage["dylan", "weakness.proc_support"], ("shade",))
+        self.assertNotIn(("dylan", "weakness.proc_support"), coverage)
         self.assertEqual(coverage["dylan", "weakness.sustain"], ("logan", "shade"))
         self.assertNotIn(("shade", "weakness.ally_attacks"), {
             (target, need) for target, need, _ in weakness_coverage(("shade",))})
         for target, _, providers in weakness_coverage(team):
             self.assertNotIn(target, providers)
         row = next(r for r in suggest_teams(size=4) if r["team"] == tuple(sorted(team)))
-        self.assertEqual(row["score"], len(row["links"]) + len(row["weakness_coverage"]))
+        from content_tags import team_interaction_score
+        self.assertEqual(row["score"], team_interaction_score(
+            row["team"], row["links"], row["weakness_coverage"]))
+
+    def test_taunt_proc_and_mixed_damage_use_their_support(self):
+        from content_tags import synergy_links
+        links = synergy_links(("logan", "shade", "luna", "lily"))
+        self.assertIn(("shade", "logan", "support.proc_chance", "mechanic.chance_proc"), links)
+        self.assertNotIn(("shade", "logan", "support.proc_chance", "mechanic.can_crit"), links)
+        self.assertIn(("lily", "luna", "support.magical_shred", "damage.mixed"), links)
+        allocation = dict(allocation_synergies("luna", team=("luna", "lily")))
+        self.assertIn(("team", "lily", "support.magical_shred"), allocation["attack"])
+        self.assertNotIn(("team", "lily", "support.magical_shred"), allocation["critical_chance"])
+
+    def test_score_deduplicates_effect_labels_and_accounts_for_resources(self):
+        from content_tags import team_interaction_score, sp_pressure
+        team = ("logan", "luna")
+        links = [("logan", "luna", "support.siphon", "effect.damage")]
+        coverage = [("luna", "weakness.sustain", ("logan",))]
+        self.assertEqual(team_interaction_score(team, links, coverage),
+                         team_interaction_score(team, links, ()))
+        self.assertGreater(sp_pressure(("soul", "luna")), sp_pressure(("soul", "dawn")))
+
+    def test_rune_affinity_groups_duplicate_descriptions(self):
+        from rune_synergy import _affinity_groups, affinity_links, rune_affinity_score
+        links = affinity_links("lily", ("lily", "dawn"), "eternal_sun")
+        self.assertGreater(len(links), 1)
+        self.assertEqual(_affinity_groups("eternal_sun", links), {"trigger"})
+        self.assertEqual(rune_affinity_score("lily", ("lily", "dawn"), "eternal_sun"), 1)
 
     def test_allocations_use_covered_needs_and_rune_affinities(self):
         team = ("dylan", "dawn", "shade", "logan")
