@@ -27,11 +27,15 @@ Priority describes report orchestration, not the order in which battles run.
 
 ## Independent discovery
 
-Each priority 3 test evaluates each candidate in **10 battles**.
+Each priority 3 test starts with **5 battles** per candidate. Candidates tied
+at a score affecting the top-five shortlist receive **5 additional battles**.
+All tied amounts for the same stat receive the additional battles.
 Record wins and completed battles and rank by observed win rate. Use the same
 seed schedule, enemy formations and action profiles for competing candidates.
-Declare the schedule and sample size in every report. Ten battles provide a
-coarse ranking, so report the sample size and flag ties and close results.
+Preserve the initial score order between groups, then rank each tied group by
+its combined ten-battle score. Remaining ties use a deterministic ordering.
+Report initial and tie-break counts separately. Five and ten battles provide
+coarse rankings, so close candidates can remain tied.
 
 ### Ideal teammates
 
@@ -64,15 +68,16 @@ Measure HP, Attack, Physical Defense, Magical Defense, Speed and Critical
 Chance separately at 0 through 5 units. One unit is a 20% substat bonus
 using the shared stat baseline. A main stat contributes two units. Zero is
 the same unequipped reference for all six stats and is simulated once.
-This gives 31 distinct configurations and 310 battles per character.
+This gives 31 distinct initial configurations and 155 initial battles per
+character. Tied stat amounts receive five additional battles.
 
 Only the stat being measured receives a bonus. Keep reference teammates
 unequipped and use the same reference team and schedule for every amount.
 Publish the measured win counts and rates for every stat and amount.
 
 Use a budget of 20 units to construct the five highest-scoring legal
-allocations. The score sums each stat's isolated win-count improvement over
-zero. A small dynamic program selects amounts without simulating combined
+allocations. The score sums each stat's isolated win-rate improvement over
+zero, normalized to a ten-battle scale. A small dynamic program selects amounts without simulating combined
 allocations. Ties favor more balanced amounts, then a deterministic stat
 order. Construct one legal four-piece layout for each recommendation with
 distinct mains and distinct stats per piece. The score is an estimate of
@@ -112,7 +117,7 @@ and two-plus-two build outcomes distinguishable in the report.
 
 Discovery and validation seed ranges are disjoint. Validation defaults to 90
 battles per configuration. Each schedule uses a deterministic ordering of the
-encounter and action-profile pairs. Ten discovery battles cover only a subset
+encounter and action-profile pairs. Discovery and tie-break battles cover only a subset
 of those pairs, so rankings can change with more validation battles. Report timeouts,
 incomplete battles and failures explicitly; do not silently count them as
 losses or publish a complete ranking from incomplete data. Show sample sizes

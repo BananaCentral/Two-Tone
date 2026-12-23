@@ -7,5 +7,5 @@ discovery lists. Rank characters by the best observed validation win rate and
 report the tested context and battle count.
 
 A team win rate measures the complete team, not an isolated character's
-contribution. Discovery uses ten matched battles per candidate. Validation
+contribution. Discovery uses five matched battles plus five for relevant ties. Validation
 uses a separate seed schedule.

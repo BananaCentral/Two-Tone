@@ -19,8 +19,9 @@ from reborn.native_engine import CHARACTERS, PROFILES, SETS, STATS, Prepared, li
 from runes import BASE_VALUES, Rune
 
 ROOT = Path(__file__).resolve().parent
-METHOD_VERSION = 2
-DISCOVERY_BATTLES = 10
+METHOD_VERSION = 4
+DISCOVERY_BATTLES = 5
+TIEBREAK_BATTLES = 5
 TOP = 5
 ROSTER = tuple(sorted(CHARACTERS))
 
@@ -122,7 +123,10 @@ def layout_for_amounts(amounts):
 
 def recommend_allocations(measurements):
     """Rank legal totals using independent stat results as an additive estimate."""
-    wins = {(r["candidate"]["stat"], r["candidate"]["units"]): r["wins"] for r in measurements}
+    # Normalize to the same ten-battle scale when some probes needed a tiebreak.
+    wins = {(r["candidate"]["stat"], r["candidate"]["units"]):
+            r["wins"] * (DISCOVERY_BATTLES + TIEBREAK_BATTLES) // r["battles"]
+            for r in measurements}
     # Keep only the best TOP partial allocations for each remaining budget.
     # No complete allocation is simulated during this calculation.
     states = {0: [(0, 0, ())]}
@@ -307,6 +311,65 @@ class Hierarchy:
             db.execute("INSERT INTO stages VALUES (?,?)", (key, encode(manifest)))
         return manifest
 
+    def discovery_stage(self, kind, name, dependencies, candidates, stat_probes=False):
+        candidates = list(candidates)
+        initial = self.stage(kind + "_initial", name, dependencies, candidates, schedule(DISCOVERY_BATTLES, 0))
+        rows = self.store.rows(initial["key"], len(candidates))
+        groups = defaultdict(list)
+        for row in rows:
+            group = row["candidate"]["stat"] if stat_probes else None
+            groups[group, row["wins"]].append(row)
+        # Stats need all amounts for each stat. Other stages need ties that
+        # affect the top-five shortlist or its ordering.
+        positions = defaultdict(int)
+        selected = set()
+        for row in rows:
+            group = row["candidate"]["stat"] if stat_probes else None
+            tied = groups[group, row["wins"]]
+            if len(tied) > 1 and (stat_probes or positions[group] < TOP):
+                selected.update(encode(r["candidate"]) for r in tied)
+            positions[group] += 1
+        manifest = {"kind": kind, "character": name, "versions": self.version,
+                    "dependencies": {"initial": initial["key"]}, "top": TOP,
+                    "tiebreak_battles": TIEBREAK_BATTLES}
+        key = digest(manifest)
+        saved = self.store.manifest(key)
+        if saved:
+            self.store.stage_hits += 1
+            if "tiebreak" in saved["dependencies"]:
+                tie = self.store.manifest(saved["dependencies"]["tiebreak"])
+                battles = tie["candidate_count"] * TIEBREAK_BATTLES
+                self.store.stage_hits += 1
+                self.store.requested_battles += battles
+                self.store.reused_battles += battles
+            return saved
+        extra = {}
+        if selected:
+            matches = schedule(DISCOVERY_BATTLES + TIEBREAK_BATTLES, 0)[DISCOVERY_BATTLES:]
+            tie = self.stage(kind + "_tiebreak", name, {"initial": initial["key"]},
+                             ((label, config) for label, config in candidates if encode(label) in selected),
+                             matches)
+            extra = {encode(r["candidate"]): r for r in self.store.rows(tie["key"], len(selected))}
+            manifest["dependencies"]["tiebreak"] = tie["key"]
+        for row in rows:
+            tie = extra.get(encode(row["candidate"]))
+            row.update(initial_wins=row["wins"], initial_battles=row["battles"],
+                       tiebreak_wins=tie["wins"] if tie else 0,
+                       tiebreak_battles=tie["battles"] if tie else 0)
+            if tie:
+                row["wins"] += tie["wins"]
+                row["battles"] += tie["battles"]
+                row["win_rate"] = round(100 * row["wins"] / row["battles"], 2)
+        # Preserve the initial ranking across groups and resolve each tie
+        # with the additional matched battles.
+        rows.sort(key=lambda r: (-r["initial_wins"], -r["wins"], encode(r["candidate"])))
+        manifest.update(key=key, candidate_count=len(rows), top=rows[:TOP])
+        with self.store.db:
+            self.store.db.executemany("INSERT INTO plans VALUES (?,?,?)",
+                                      ((key, i, encode(row)) for i, row in enumerate(rows)))
+            self.store.db.execute("INSERT INTO stages VALUES (?,?)", (key, encode(manifest)))
+        return manifest
+
     def stat_discovery(self, name, team):
         def probes():
             for stat in STATS:
@@ -316,8 +379,8 @@ class Hierarchy:
                               if units else configuration(team))
                     yield label, config
 
-        probe = self.stage("stat_amounts", name, {"reference_team": team, "equipment": "none"},
-                           probes(), schedule(DISCOVERY_BATTLES, 0))
+        probe = self.discovery_stage("stat_amounts", name, {"reference_team": team, "equipment": "none"},
+                                     probes(), stat_probes=True)
         manifest = {"kind": "stats", "character": name, "versions": self.version,
                     "dependencies": {"stat_amounts": probe["key"]}, "top": TOP}
         key = digest(manifest)
@@ -330,11 +393,12 @@ class Hierarchy:
         stat_recommendations = {}
         for stat in STATS:
             rows = [r for r in measurements if r["candidate"]["stat"] == stat]
-            best = max(r["wins"] for r in rows)
+            best_rate = max(r["wins"] / r["battles"] for r in rows)
+            best_rows = [r for r in rows if r["wins"] / r["battles"] == best_rate]
+            best = best_rows[0]
             stat_recommendations[stat] = {
-                "best_units": sorted(r["candidate"]["units"] for r in rows if r["wins"] == best),
-                "wins": best, "battles": DISCOVERY_BATTLES,
-                "win_rate": round(100 * best / DISCOVERY_BATTLES, 2),
+                "best_units": sorted(r["candidate"]["units"] for r in best_rows),
+                "wins": best["wins"], "battles": best["battles"], "win_rate": best["win_rate"],
             }
         manifest.update(key=key, candidate_count=len(plans), top=plans,
                         stat_amount_results=measurements,
@@ -363,9 +427,8 @@ class Hierarchy:
                     yield sets, configuration(team, name, sets=sets)
             else:
                 raise ValueError("Unknown discovery test")
-        return self.stage(kind, name, {"reference_team": team, "reference_layout": reference_layout(),
-                                      "set_bonuses": "disabled except subject in rune discovery"},
-                          candidates(), schedule(DISCOVERY_BATTLES, 0))
+        return self.discovery_stage(kind, name, {"reference_team": team, "reference_layout": reference_layout(),
+                                      "set_bonuses": "disabled except subject in rune discovery"}, candidates())
 
     def discovery_lists(self, names=ROSTER):
         return {name: {kind: self.discover(kind, name)
