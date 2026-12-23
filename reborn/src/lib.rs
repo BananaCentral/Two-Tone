@@ -1421,10 +1421,13 @@ impl<'a, 't> Battle<'a, 't> {
             if self.timing_error {
                 break;
             }
+            // Check energy before scanning either side for survivors or
+            // checking Dawn's ally requirement. Ultimates can change both.
             if self.units[i].hp <= 0
                 || self.prep.enemies[i].is_some()
-                || !self.character_ultimate_available(i)
                 || self.units[i].stunned > 0
+                || self.units[i].energy < self.energy_cost(i)
+                || !self.character_ultimate_available(i)
                 || !self.alive(0)
                 || !self.alive(1)
             {
@@ -1432,50 +1435,48 @@ impl<'a, 't> Battle<'a, 't> {
             }
             let spec = self.prep.units[i];
             let cost = self.energy_cost(i);
-            if self.units[i].energy >= cost {
-                if (self.prep.characters[i] != Character::Generic || self.prep.reference_benchmark)
-                    && !self.rating_ultimate() {
-                    continue;
+            if (self.prep.characters[i] != Character::Generic || self.prep.reference_benchmark)
+                && !self.rating_ultimate() {
+                continue;
+            }
+            used = true;
+            let mechanic = self.prep.characters[i].action_name("ultimate");
+            self.traced_action(i, mechanic, |battle| {
+                let before = battle.units[i].energy;
+                battle.units[i].energy -= cost;
+                let after = battle.units[i].energy;
+                emit(
+                    &mut battle.trace,
+                    Event::ResourceChanged {
+                        source: i,
+                        target: i,
+                        resource: "ultimate_energy",
+                        before: i64::from(before),
+                        after: i64::from(after),
+                    },
+                );
+                if battle.prep.characters[i] == Character::Generic {
+                    battle.status_grant(i, i, "combat.follow_up_charges", |b| {
+                        b.units[i].charges = spec.follow_up_charges
+                    });
                 }
-                used = true;
-                let mechanic = self.prep.characters[i].action_name("ultimate");
-                self.traced_action(i, mechanic, |battle| {
-                    let before = battle.units[i].energy;
-                    battle.units[i].energy -= cost;
-                    let after = battle.units[i].energy;
-                    emit(
-                        &mut battle.trace,
-                        Event::ResourceChanged {
-                            source: i,
-                            target: i,
-                            resource: "ultimate_energy",
-                            before: i64::from(before),
-                            after: i64::from(after),
-                        },
-                    );
-                    if battle.prep.characters[i] == Character::Generic {
-                        battle.status_grant(i, i, "combat.follow_up_charges", |b| {
-                            b.units[i].charges = spec.follow_up_charges
-                        });
-                    }
-                    emit(&mut battle.trace, Event::Ultimate(i));
-                    if battle.prep.characters[i] == Character::Generic {
-                        if battle.prep.reference_benchmark {
-                            if let Ability::Strike(strike) = spec.ultimate {
-                                let target = battle.rating_target(i, strike.shape);
-                                battle.character_attack(i, strike, target, u32::from(strike.quarters), 0, true);
-                            }
-                        } else {
-                            battle.ability(i, spec.ultimate, true);
+                emit(&mut battle.trace, Event::Ultimate(i));
+                if battle.prep.characters[i] == Character::Generic {
+                    if battle.prep.reference_benchmark {
+                        if let Ability::Strike(strike) = spec.ultimate {
+                            let target = battle.rating_target(i, strike.shape);
+                            battle.character_attack(i, strike, target, u32::from(strike.quarters), 0, true);
                         }
                     } else {
-                        battle.character_ultimate(i);
+                        battle.ability(i, spec.ultimate, true);
                     }
-                    if battle.rune_state.is_some() {
-                        battle.rune_ultimate(i);
-                    }
-                });
-            }
+                } else {
+                    battle.character_ultimate(i);
+                }
+                if battle.rune_state.is_some() {
+                    battle.rune_ultimate(i);
+                }
+            });
         }
         used
     }
