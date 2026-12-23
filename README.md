@@ -35,7 +35,7 @@ across all three policies and adds five for ties affecting the shortlist.
 Discovery uses generic enemies at 1×, 1.25× and 1.5× baseline stats and a generic ally reference.
 Teammate, Rune set and stat discovery have equal priority and run independently.
 Rune and stat discovery use three unequipped generic allies. Stat discovery
-tests complete legal allocations and keeps the top three by measured results.
+tests complete legal allocations and keeps the top five by measured results.
 Validation defaults to 90 independent battles per configuration and can be
 changed with `--validation-battles`. A complete cold run can be substantial.
 

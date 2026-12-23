@@ -12,6 +12,9 @@ SETS = ("amplify", "recycle", "aftermath", "unity", "dark_matter", "eternal_sun"
 STATS = ("hp", "attack", "physical_defense", "magical_defense", "speed", "critical_chance")
 PROFILES = ("basic_focused", "skill_focused", "balanced")
 GENERIC_ENEMIES = {"generic": 255, "generic_1_25": 254, "generic_1_5": 253}
+CHARACTER_IDS = {name: i for i, name in enumerate(CHARACTERS)} | {"generic": 255}
+SET_IDS = {name: i for i, name in enumerate(SETS)} | {"neutral": 255}
+STAT_IDS = {name: i for i, name in enumerate(STATS)}
 
 
 @lru_cache(maxsize=1)
@@ -39,6 +42,22 @@ def library():
 
 def byte_array(values):
     return (c.c_uint8 * len(values))(*values)
+
+
+@lru_cache(maxsize=32768)
+def encoded_loadout(sets, layout):
+    """Encode an immutable four-piece layout once across candidate jobs."""
+    if not sets and not layout:
+        return bytes([255] * 20)
+    if len(sets) != 4 or len(layout) != 4:
+        raise ValueError("Expected four Rune sets and stat pieces")
+    data = bytearray()
+    for set_id, stats in zip(sets, layout):
+        if len(stats) != 4 or len(set(stats)) != 4:
+            raise ValueError("A Rune requires four distinct stats")
+        data.append(SET_IDS[set_id])
+        data.extend(STAT_IDS[stat] for stat in stats)
+    return bytes(data)
 
 
 @lru_cache(maxsize=128)
@@ -88,6 +107,18 @@ class PreparedAllies:
                           for v in ((255,) * 5 if rune is None else
                                     (255 if rune.set_id == "neutral" else SETS.index(rune.set_id),
                                      *(STATS.index(s) for s in rune.stats)))])
+
+    @classmethod
+    def from_configuration(cls, config):
+        """Encode coordinator configurations without constructing Rune objects."""
+        if not 1 <= len(config) <= 4:
+            raise ValueError("Expected one to four allies")
+        allies = cls.__new__(cls)
+        allies.count = len(config)
+        allies.characters = byte_array([CHARACTER_IDS[name] for name, _, _ in config])
+        equipment = b"".join(encoded_loadout(sets, layout) for _, sets, layout in config)
+        allies.equipment = (c.c_uint8 * len(equipment)).from_buffer_copy(equipment)
+        return allies
 
     def evaluate(self, plan):
         wins = library().reborn_evaluate_groups(

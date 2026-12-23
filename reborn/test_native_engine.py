@@ -80,6 +80,20 @@ class NativeEngineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             BatchPlan([(groups[0][0], groups[0][1], (-1,))])
 
+    def test_configuration_encoding_matches_rune_objects(self):
+        layout = (("hp", "attack", "speed", "physical_defense"),
+                  ("attack", "hp", "speed", "physical_defense"),
+                  ("speed", "hp", "attack", "physical_defense"),
+                  ("physical_defense", "hp", "attack", "speed"))
+        sets = ("unity", "unity", "thorns", "thorns")
+        team = ("logan", "generic", "generic", "generic")
+        old = PreparedAllies(team, (tuple(Rune(s, l) for s, l in zip(sets, layout)), (), (), ()))
+        new = PreparedAllies.from_configuration((("logan", sets, layout),
+                                                  ("generic", (), ()), ("generic", (), ()),
+                                                  ("generic", (), ())))
+        self.assertEqual(bytes(old.characters), bytes(new.characters))
+        self.assertEqual(bytes(old.equipment), bytes(new.equipment))
+
     def test_generic_reference_benchmark(self):
         results = []
         for profile in ("basic_focused", "skill_focused", "balanced"):

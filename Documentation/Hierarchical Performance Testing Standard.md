@@ -19,7 +19,7 @@ exclude legal candidates from discovery.
 | 2 | Rune performance | Read ideal Rune sets, stat allocations and teammate results for validation contexts. Compare full and mixed builds on matched users and encounters. Publish Rune and build rankings. |
 | 3 | Ideal teammates | Test every legal three-teammate combination for each character. Publish the top five teams and their measured results. |
 | 3 | Ideal Rune sets | Test every legal four-piece and two-plus-two build for each character. Publish ranked builds, including mixed sets. |
-| 3 | Ideal Rune stat allocation | Battle-test complete legal stat allocations without Rune set effects. Rank the top three by measured results. |
+| 3 | Ideal Rune stat allocation | Battle-test complete legal stat allocations without Rune set effects. Rank the top five by measured results. |
 
 Each test can run independently with explicit inputs. Higher-priority tests
 resolve missing or invalid dependencies and reuse valid results when available.
@@ -33,8 +33,8 @@ battles. Candidates tied at a score affecting the shortlist receive
 **5 additional battles**. The combined schedule has eight or nine battles per policy.
 Record wins and completed battles and rank by observed win rate. Use the same
 seed schedule, enemy formations and action profiles for competing candidates.
-Preserve the initial score order between groups, then rank each tied group by
-its combined 25-battle score. Remaining ties use a deterministic ordering.
+Rank all candidates by their final win fraction, including the additional
+battles when applicable. Remaining ties use a deterministic ordering.
 Report initial and tie-break counts separately. Small samples can leave ties.
 The extra five battles go to every candidate in a tied group that intersects
 the shortlist, including candidates beyond the cutoff. Untied candidates retain
@@ -127,8 +127,8 @@ total, so interchangeable layouts do not repeat the same battle.
 
 Equip all bonuses in each allocation simultaneously. Disable Rune set effects
 and keep generic allies unequipped. Start with twenty matched battles per allocation.
-Give tied candidates affecting the top three five additional battles.
-Rank by measured wins and publish the three highest ranked allocations. Remaining ties use
+Give tied candidates affecting the top five five additional battles.
+Rank by measured wins and publish the five highest ranked allocations. Remaining ties use
 deterministic ordering.
 
 ## Reproducible reference contexts
@@ -159,10 +159,15 @@ not rerun the stat search per set. Publish the selected team, set, allocation,
 win counts, battle counts and alternative configurations with each result.
 
 Rune performance compares each build against alternatives using the same
-character, teammates, stat allocation, encounters, policies and seeds.
-Publish per-user results and full versus mixed results. Aggregate only over
-declared matched contexts and report coverage. Keep standalone Rune effects
-and two-plus-two build outcomes distinguishable in the report.
+character, teammates, stat allocations, encounters, policies and seeds.
+Test all 36 builds across the top five teams and top five stat allocations.
+At 90 battles per combination this gives up to 81,000 battles per character.
+Publish full and mixed build rankings separately and together, with each
+build's pooled win rate. Also publish each character's best build or tied
+builds, including full and mixed options. Select them using pooled results
+across matched teams and allocations. Keep detailed wearer rates in the
+combined results for verification. Report coverage and rank by the unrounded
+win fraction.
 
 Discovery and validation seed ranges are disjoint. Validation defaults to 90
 battles per configuration. Each schedule uses a deterministic ordering of the
@@ -215,6 +220,9 @@ Keep an explicit uncached mode for verification.
 - Encode each allied loadout once per job and reuse it across enemy formations
   and action policies. Cache bounded enemy encodings. Each Rust preparation
   still owns its immutable combat inputs.
+- Cache encoded loadouts and unit identities across candidates. Read cached
+  scores in bounded batches and distribute worker chunks according to the
+  worker count.
 - Batch fixed-formation encounter groups and their seeds into one Rust call
   per candidate. Preserve the separate balanced-position path for teammate
   discovery. Both paths use the same seeded combat engine.
@@ -240,9 +248,9 @@ Use `results --key STAGE_KEY --limit 20 --offset 0` to page through the full
 stored rankings. `--no-cache` uses an in-memory store for a fresh run.
 
 Character performance tests the top-five team and Rune choices with the top
-three stat allocations. Rune performance
-compares every legal build across the subject's top-five teams, with the
-subject's top stat allocation and fixed best discovered equipment on allies.
+three stat allocations. Rune performance compares every legal build across
+the subject's top-five teams and top-five stat allocations, with fixed best
+discovered equipment on allies.
 Aggregate Rune rankings pool matched contexts across wearers. Reports include
 stage keys, counts, top candidates, version manifests and reuse metrics.
 

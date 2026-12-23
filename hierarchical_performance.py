@@ -19,7 +19,7 @@ from reborn.native_engine import CHARACTERS, PROFILES, SETS, STATS, BatchPlan, P
 from runes import BASE_VALUES, Rune
 
 ROOT = Path(__file__).resolve().parent
-METHOD_VERSION = 15
+METHOD_VERSION = 18
 DISCOVERY_BATTLES = 20
 TIEBREAK_BATTLES = 5
 REFERENCE_FORMATIONS = {
@@ -28,7 +28,8 @@ REFERENCE_FORMATIONS = {
     "generic_1_5x": ("generic_1_5",) * 3,
 }
 TOP = 5
-STAT_TOP = 3
+STAT_TOP = 5
+CHARACTER_STAT_TOP = 3
 ROSTER = tuple(sorted(CHARACTERS))
 
 
@@ -38,6 +39,52 @@ def encode(value):
 
 def digest(value):
     return sha256(encode(value).encode()).hexdigest()
+
+
+def win_rate_order(row):
+    """Rank by the measured fraction before rounding for display."""
+    return (-row["wins"] / row["battles"], encode(row.get("candidate", row.get("sets", ()))))
+
+
+def rank_rune_builds(rows_by_character):
+    """Pool matched validation contexts and rank wearers for each build."""
+    totals = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+    for name, rows in rows_by_character.items():
+        for row in rows:
+            sets = tuple(row["candidate"]["sets"])
+            totals[sets][name][0] += row["wins"]
+            totals[sets][name][1] += row["battles"]
+    rankings = []
+    for sets, by_wearer in totals.items():
+        wearers = sorted(
+            ({"character": name, "wins": w, "battles": b, "win_rate": round(100*w/b, 2)}
+             for name, (w, b) in by_wearer.items()),
+            key=lambda r: (-r["wins"] / r["battles"], r["character"]))
+        best = wearers[0]
+        best_wearers = [w["character"] for w in wearers
+                        if w["wins"] * best["battles"] == best["wins"] * w["battles"]]
+        wins = sum(w["wins"] for w in wearers)
+        battles = sum(w["battles"] for w in wearers)
+        rankings.append({"sets": sets, "wins": wins, "battles": battles,
+                         "win_rate": round(100*wins/battles, 2),
+                         "best_wearers": best_wearers, "wearers": wearers})
+    return sorted(rankings, key=win_rate_order)
+
+
+def best_runes_by_character(rankings):
+    """Select full or mixed builds using each wearer's pooled validation results."""
+    best = {}
+    for build in rankings:
+        for wearer in build["wearers"]:
+            name = wearer["character"]
+            wins, battles = wearer["wins"], wearer["battles"]
+            current = best.get(name)
+            if current is None or wins * current[1] > current[0] * battles:
+                best[name] = (wins, battles, [build["sets"]])
+            elif wins * current[1] == current[0] * battles:
+                current[2].append(build["sets"])
+    ordered = sorted(best.items(), key=lambda item: (-item[1][0] / item[1][1], item[0]))
+    return [{"character": name, "builds": sorted(sets)} for name, (_, _, sets) in ordered]
 
 
 def file_hash(path):
@@ -205,10 +252,12 @@ def batch_plan(matches):
 
 
 def prepare_allies(order):
-    team = tuple(row[0] for row in order)
-    gear = tuple(tuple(Rune(s, tuple(stats)) for s, stats in zip(sets, layout))
-                 for _, sets, layout in order)
-    return PreparedAllies(team, gear)
+    return PreparedAllies.from_configuration(order)
+
+
+@lru_cache(maxsize=65536)
+def unit_identity(name, sets, layout):
+    return name, tuple(sorted(Counter(sets).items())), layout_totals(layout)
 
 
 def simulate_job(job):
@@ -313,17 +362,22 @@ class Hierarchy:
         with db:
             db.execute("DELETE FROM candidates WHERE stage=?", (key,))
             iterator = iter(candidates)
-            while batch := list(islice(iterator, 64)):
+            while batch := list(islice(iterator, 256)):
                 pending, inserts = {}, []
+                keyed = []
                 for label, config in batch:
                     # Layout ordering is immaterial once combat bonuses and set strengths match.
-                    identity = tuple((n, tuple(sorted(Counter(s).items())), layout_totals(tuple(l)))
-                                     for n, s, l in config)
+                    identity = tuple(unit_identity(n, s, l) for n, s, l in config)
                     score_key = digest((schedule_key, identity))
-                    row = db.execute("SELECT wins FROM scores WHERE key=?", (score_key,)).fetchone()
-                    if row is not None:
+                    keyed.append((score_key, label, config))
+                keys = tuple(dict.fromkeys(key for key, _, _ in keyed))
+                placeholders = ",".join("?" for _ in keys)
+                saved_scores = dict(db.execute(
+                    f"SELECT key, wins FROM scores WHERE key IN ({placeholders})", keys))
+                for score_key, label, config in keyed:
+                    if score_key in saved_scores:
                         self.store.hits += 1
-                        inserts.append((key, encode(label), row[0], len(matches)))
+                        inserts.append((key, encode(label), saved_scores[score_key], len(matches)))
                     else:
                         pending.setdefault(score_key, []).append((label, config))
                 jobs = [(items[0][1], matches, True) if rotate_allies else (items[0][1], matches)
@@ -331,7 +385,8 @@ class Hierarchy:
                 self.store.requested_battles += len(batch) * len(matches)
                 self.store.executed_battles += len(jobs) * len(matches)
                 self.store.reused_battles += (len(batch) - len(jobs)) * len(matches)
-                results = (self.pool.map(simulate_job, jobs, chunksize=4) if self.pool
+                chunksize = max(1, 256 // (self.workers * 4))
+                results = (self.pool.map(simulate_job, jobs, chunksize=chunksize) if self.pool
                            else map(simulate_job, jobs))
                 for (score_key, items), wins in zip(pending.items(), results):
                     self.store.misses += 1
@@ -402,9 +457,7 @@ class Hierarchy:
                 reference = baseline["initial_wins"] + (baseline["tiebreak_wins"] if tie else 0)
                 row["reference_wins"] = reference
                 row["win_rate_delta"] = round(100 * (row["wins"] - reference) / row["battles"], 2)
-        # Preserve the initial ranking across groups and resolve each tie
-        # with the additional matched battles.
-        rows.sort(key=lambda r: (-r["initial_wins"], -r["wins"], encode(r["candidate"])))
+        rows.sort(key=win_rate_order)
         manifest.update(key=key, candidate_count=len(rows), top=rows[:limit])
         if baseline:
             manifest["reference"] = baseline
@@ -475,10 +528,10 @@ class Hierarchy:
         sets = self.choices(lists, name, "runes")
         def candidates():
             if kind == "character":
-                options = product(teams, sets, stats)
+                options = product(teams, sets, stats[:CHARACTER_STAT_TOP])
             elif kind == "rune":
-                # Compare every legal set on the same top-five teams and best stat layout.
-                options = product(teams, builds(), stats[:1])
+                # Match every build across the same teams and stat allocations.
+                options = product(teams, builds(), stats[:STAT_TOP])
             else:
                 raise ValueError("Unknown performance test")
             for t, s, stat in options:
@@ -506,18 +559,17 @@ class Hierarchy:
         if report["character"]:
             rows = [{"character": n, **manifest["top"][0]}
                     for n, manifest in report["character"].items()]
-            report["character_rankings"] = sorted(rows, key=lambda r: (-r["win_rate"], r["character"]))
+            report["character_rankings"] = sorted(
+                rows, key=lambda r: (-r["wins"] / r["battles"], r["character"]))
         if report["rune"]:
-            totals = defaultdict(lambda: [0, 0])
-            for manifest in report["rune"].values():
-                for row in self.store.rows(manifest["key"], manifest["candidate_count"]):
-                    key = tuple(row["candidate"]["sets"])
-                    totals[key][0] += row["wins"]
-                    totals[key][1] += row["battles"]
-            report["rune_rankings"] = sorted(
-                ({"sets": sets, "wins": w, "battles": b, "win_rate": round(100*w/b, 2)}
-                 for sets, (w, b) in totals.items()),
-                key=lambda r: (-r["win_rate"], r["sets"]))
+            rankings = rank_rune_builds({
+                name: self.store.rows(manifest["key"], manifest["candidate_count"])
+                for name, manifest in report["rune"].items()})
+            report["rune_rankings"] = rankings
+            summary = [{k: r[k] for k in ("sets", "wins", "battles", "win_rate")} for r in rankings]
+            report["full_rune_rankings"] = [r for r in summary if len(set(r["sets"])) == 1]
+            report["mixed_rune_rankings"] = [r for r in summary if len(set(r["sets"])) == 2]
+            report["best_runes_by_character"] = best_runes_by_character(rankings)
         after = (self.store.stage_hits, self.store.hits, self.store.misses,
                  self.store.requested_battles, self.store.executed_battles, self.store.reused_battles)
         counts = [a - b for a, b in zip(after, before)]

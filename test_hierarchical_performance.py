@@ -8,6 +8,23 @@ import hierarchical_performance as h
 
 
 class HierarchyTests(unittest.TestCase):
+    def test_rune_rankings_include_wearers_and_sort_by_rate(self):
+        full = ["thorns"] * 4
+        mixed = ["unity", "unity", "thorns", "thorns"]
+        def row(sets, wins, battles):
+            return {"candidate": {"sets": sets}, "wins": wins, "battles": battles}
+        rankings = h.rank_rune_builds({
+            "dawn": [row(full, 8, 10), row(mixed, 3, 10)],
+            "logan": [row(full, 4, 10), row(mixed, 9, 10)],
+        })
+        self.assertEqual(rankings[0]["best_wearers"], ["dawn"])
+        self.assertEqual(rankings[0]["win_rate"], 60)
+        self.assertEqual(rankings[1]["best_wearers"], ["logan"])
+        self.assertEqual([w["character"] for w in rankings[1]["wearers"]], ["logan", "dawn"])
+        best = h.best_runes_by_character(rankings)
+        self.assertEqual(best, [{"character": "logan", "builds": [tuple(mixed)]},
+                                {"character": "dawn", "builds": [tuple(full)]}])
+
     def test_discovery_enemy_counts_by_scale(self):
         self.assertEqual(list(h.REFERENCE_FORMATIONS.values()),
                          [("generic",) * 5, ("generic_1_25",) * 4, ("generic_1_5",) * 3])
@@ -82,7 +99,7 @@ class HierarchyTests(unittest.TestCase):
                 with h.Hierarchy(store, version={"test": 1}) as runner:
                     result = runner.discover("stats", "logan")
             self.assertEqual(result["candidate_count"], 8)
-            self.assertEqual(len(result["top"]), 3)
+            self.assertEqual(len(result["top"]), 5)
             self.assertTrue(all("win_rate" in r for r in result["top"]))
             for config in seen:
                 for name, sets, layout in config:
@@ -112,10 +129,11 @@ class HierarchyTests(unittest.TestCase):
                     result = runner.discovery_stage("test", names[0], {},
                         [(n, ((n, (), ()),)) for n in names])
             self.assertEqual({i for i, start in calls if start == h.DISCOVERY_BATTLES}, set(range(1, 6)))
-            self.assertEqual(result["top"][0]["candidate"], names[0])
-            self.assertEqual(result["top"][0]["battles"], h.DISCOVERY_BATTLES)
-            self.assertEqual(result["top"][1]["battles"], h.DISCOVERY_BATTLES + h.TIEBREAK_BATTLES)
-            self.assertEqual(result["top"][1]["candidate"], names[4])
+            self.assertEqual(result["top"][0]["candidate"], names[4])
+            self.assertEqual(result["top"][0]["battles"], h.DISCOVERY_BATTLES + h.TIEBREAK_BATTLES)
+            self.assertEqual(result["top"][2]["candidate"], names[0])
+            self.assertEqual(result["top"][2]["battles"], h.DISCOVERY_BATTLES)
+            self.assertEqual(result["top"], sorted(result["top"], key=h.win_rate_order))
         finally:
             store.close()
 
@@ -198,9 +216,9 @@ class HierarchyTests(unittest.TestCase):
                     char = runner.performance("character", subject, lists)
                     rune = runner.performance("rune", subject, lists)
             self.assertEqual(char["candidate_count"], 75)
-            self.assertEqual(rune["candidate_count"], 180)
+            self.assertEqual(rune["candidate_count"], 900)
             self.assertEqual(len(store.rows(char["key"], 75)), 75)
-            self.assertEqual(len(store.rows(rune["key"], 180)), 180)
+            self.assertEqual(len(store.rows(rune["key"], 900)), 900)
         finally:
             store.close()
 
