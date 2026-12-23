@@ -9,14 +9,11 @@ import hierarchical_performance as h
 
 class HierarchyTests(unittest.TestCase):
     def test_discovery_enemy_counts_by_scale(self):
-        for kind, counts in ((True, (5, 4, 3)), ("stats", (4, 4, 4))):
-            schedule = h.schedule(25, 0, reference=kind)
-            formations = (h.STAT_REFERENCE_FORMATIONS if kind == "stats"
-                          else h.REFERENCE_FORMATIONS)
-            for (_, encounter, _ ) in schedule:
-                self.assertEqual(len(formations[encounter]),
-                                 dict(zip(formations, counts))[encounter])
-            self.assertEqual(schedule[20:], h.schedule(5, 20, reference=kind))
+        self.assertEqual(list(h.REFERENCE_FORMATIONS.values()),
+                         [("generic",) * 5, ("generic_1_25",) * 4, ("generic_1_5",) * 3])
+        schedule = h.schedule(25, 0, reference=True)
+        self.assertEqual({row[1] for row in schedule}, set(h.REFERENCE_FORMATIONS))
+        self.assertEqual(schedule[20:], h.schedule(5, 20, reference=True))
 
     def test_teammate_discovery_balances_and_reuses_formation_orders(self):
         team = h.ROSTER[:4]

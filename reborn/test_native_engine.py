@@ -2,7 +2,7 @@
 import subprocess
 import unittest
 
-from reborn.native_engine import Prepared, PreparedAllies, ROOT, library
+from reborn.native_engine import BatchPlan, Prepared, PreparedAllies, ROOT, library
 from benchmark_config import PROBE_TEAMS as TEAMS
 from rating_report import PHASE1_LINEUPS
 from runes import Rune
@@ -61,6 +61,24 @@ class NativeEngineTests(unittest.TestCase):
                 finally:
                     fresh.close()
                     reused.close()
+
+    def test_group_evaluation_matches_individual_battles(self):
+        team = ("logan", "generic", "generic", "generic")
+        loadout = ((), (), (), ())
+        allies = PreparedAllies(team, loadout)
+        groups = [(enemies, profile, tuple(range(5)))
+                  for enemies in (("generic",) * 5, ("generic_1_25",) * 4, ("generic_1_5",) * 3)
+                  for profile in ("basic_focused", "skill_focused", "balanced")]
+        expected = 0
+        for enemies, profile, seeds in groups:
+            battle = Prepared.from_allies(allies, enemies, profile)
+            try:
+                expected += sum(battle.run(seeds))
+            finally:
+                battle.close()
+        self.assertEqual(allies.evaluate(BatchPlan(groups)), expected)
+        with self.assertRaises(ValueError):
+            BatchPlan([(groups[0][0], groups[0][1], (-1,))])
 
     def test_generic_reference_benchmark(self):
         results = []

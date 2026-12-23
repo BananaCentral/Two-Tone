@@ -229,6 +229,60 @@ pub unsafe extern "C" fn reborn_run(
     .map_or(-1, |_| 0)
 }
 
+/// Evaluate several encounter/policy groups for one allied loadout.
+/// Each group has five enemy slots (only foe_counts slots are read), and
+/// group_sizes partitions the contiguous seeds array. All pointers must
+/// refer to valid arrays of the indicated lengths. Returns wins or -1 on error.
+#[no_mangle]
+pub unsafe extern "C" fn reborn_evaluate_groups(
+    characters: *const u8,
+    allies: usize,
+    equipment: *const u8,
+    enemies: *const u8,
+    foe_counts: *const u8,
+    profiles: *const u8,
+    seeds: *const u64,
+    group_sizes: *const usize,
+    groups: usize,
+) -> i64 {
+    if characters.is_null() || equipment.is_null() || enemies.is_null()
+        || foe_counts.is_null() || profiles.is_null() || seeds.is_null()
+        || group_sizes.is_null() || !(1..=4096).contains(&groups)
+    {
+        return -1;
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let foes = slice::from_raw_parts(enemies, groups * 5);
+        let counts = slice::from_raw_parts(foe_counts, groups);
+        let profiles = slice::from_raw_parts(profiles, groups);
+        let sizes = slice::from_raw_parts(group_sizes, groups);
+        let mut offset = 0usize;
+        let mut wins = 0i64;
+        for group in 0..groups {
+            let count = usize::from(counts[group]);
+            if !(1..=5).contains(&count) || sizes[group] == 0 {
+                return None;
+            }
+            let end = offset.checked_add(sizes[group])?;
+            let handle = reborn_prepare(characters, allies, foes[group * 5..].as_ptr(),
+                                        count, equipment, profiles[group]);
+            if handle.is_null() {
+                return None;
+            }
+            let prep = Box::from_raw(handle);
+            for &seed in slice::from_raw_parts(seeds.add(offset), sizes[group]) {
+                match simulate(&prep, seed).outcome {
+                    Outcome::AllyWin => wins += 1,
+                    Outcome::EnemyWin => (),
+                    _ => return None,
+                }
+            }
+            offset = end;
+        }
+        Some(wins)
+    })).ok().flatten().unwrap_or(-1)
+}
+
 /// Release a handle exactly once after all runs have completed.
 #[no_mangle]
 pub unsafe extern "C" fn reborn_free(handle: *mut Prepared) {

@@ -29,6 +29,11 @@ def library():
     lib.reborn_run.restype = c.c_int32
     lib.reborn_free.argtypes = [c.c_void_p]
     lib.reborn_free.restype = None
+    lib.reborn_evaluate_groups.argtypes = [
+        byteptr, c.c_size_t, byteptr, byteptr, byteptr, byteptr,
+        c.POINTER(c.c_uint64), c.POINTER(c.c_size_t), c.c_size_t,
+    ]
+    lib.reborn_evaluate_groups.restype = c.c_int64
     return lib
 
 
@@ -42,6 +47,31 @@ def enemy_array(enemies):
         raise ValueError("Expected one to five enemies")
     return byte_array([GENERIC_ENEMIES[n] if n in GENERIC_ENEMIES else ENEMIES.index(n)
                        for n in enemies])
+
+
+class BatchPlan:
+    """Encoded encounter groups and seeds shared by all candidates in a stage."""
+    def __init__(self, groups):
+        if not 1 <= len(groups) <= 4096:
+            raise ValueError("Expected one to 4096 encounter groups")
+        foes, counts, profiles, seeds, sizes = [], [], [], [], []
+        for enemies, profile, group_seeds in groups:
+            encoded = enemy_array(tuple(enemies))
+            foes.extend(encoded)
+            foes.extend([255] * (5 - len(encoded)))
+            counts.append(len(encoded))
+            profiles.append(PROFILES.index(profile))
+            group_seeds = tuple(group_seeds)
+            if not group_seeds or any(s < 0 or s >= 2**64 for s in group_seeds):
+                raise ValueError("Each group requires unsigned 64-bit seeds")
+            seeds.extend(group_seeds)
+            sizes.append(len(group_seeds))
+        self.foes = byte_array(foes)
+        self.counts = byte_array(counts)
+        self.profiles = byte_array(profiles)
+        self.seeds = (c.c_uint64 * len(seeds))(*seeds)
+        self.sizes = (c.c_size_t * len(sizes))(*sizes)
+        self.count = len(sizes)
 
 
 class PreparedAllies:
@@ -58,6 +88,14 @@ class PreparedAllies:
                           for v in ((255,) * 5 if rune is None else
                                     (255 if rune.set_id == "neutral" else SETS.index(rune.set_id),
                                      *(STATS.index(s) for s in rune.stats)))])
+
+    def evaluate(self, plan):
+        wins = library().reborn_evaluate_groups(
+            self.characters, self.count, self.equipment, plan.foes, plan.counts,
+            plan.profiles, plan.seeds, plan.sizes, plan.count)
+        if wins < 0:
+            raise RuntimeError("Rust battle group did not complete")
+        return wins
 
 
 class Prepared:

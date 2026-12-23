@@ -50,11 +50,11 @@ passives or Runes. Both sides use the selected action policy and normal
 resources. Stat and Rune discovery place the tested character in the first
 allied slot. Teammate discovery balances formation slots as described below.
 
-| Scale | Ideal teammate and Rune set discovery | Stat allocation discovery |
-| --- | --- | --- |
-| 1× | Five generic enemies | Four generic enemies |
-| 1.25× | Four generic enemies | Four generic enemies |
-| 1.5× | Three generic enemies | Four generic enemies |
+| Scale | Enemies in all three discovery tests |
+| --- | --- |
+| 1× | Five generic enemies |
+| 1.25× | Four generic enemies |
+| 1.5× | Three generic enemies |
 
 The resulting enemy stats are shown below.
 
@@ -137,9 +137,9 @@ Ideal teammate, Rune set and stat allocation discovery have equal priority.
 Each runs independently of the other two. Rune and stat discovery use the
 subject in the first slot with three generic baseline allies. The generic allies
 remain unequipped. For Rune discovery, hold the rotating reference stat layout
-fixed across competing sets. Rune set discovery uses five 1×, four 1.25×,
-and three 1.5× enemies. Stat allocation discovery uses four enemies at each
-scale. Both tests use the action policies above. Character and Rune performance validation can still
+fixed across competing sets. All three discovery tests use five 1×, four 1.25×,
+and three 1.5× generic enemies and the action policies above.
+Character and Rune performance validation can still
 use the discovered named teams.
 
 The initial discovery lists describe performance under these conditions.
@@ -215,6 +215,9 @@ Keep an explicit uncached mode for verification.
 - Encode each allied loadout once per job and reuse it across enemy formations
   and action policies. Cache bounded enemy encodings. Each Rust preparation
   still owns its immutable combat inputs.
+- Batch fixed-formation encounter groups and their seeds into one Rust call
+  per candidate. Preserve the separate balanced-position path for teammate
+  discovery. Both paths use the same seeded combat engine.
 - Share exact battles across tests and reuse immutable prepared inputs.
   Allocate fresh mutable battle state for each seed.
 - Stream bounded work batches to workers. Avoid materializing the full
