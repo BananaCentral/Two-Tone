@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
 from hashlib import sha256
-from itertools import combinations, islice, product
+from itertools import combinations, islice, permutations, product
 import json
 from pathlib import Path
 import random
@@ -19,7 +19,7 @@ from reborn.native_engine import CHARACTERS, PROFILES, SETS, STATS, Prepared, li
 from runes import BASE_VALUES, Rune
 
 ROOT = Path(__file__).resolve().parent
-METHOD_VERSION = 10
+METHOD_VERSION = 11
 DISCOVERY_BATTLES = 20
 TIEBREAK_BATTLES = 5
 REFERENCE_FORMATIONS = {
@@ -181,16 +181,36 @@ def schedule(count, start, reference=False):
     return tuple((start + i, *contexts[i % len(contexts)]) for i in range(count))
 
 
+@lru_cache(maxsize=128)
+def balanced_orders(config):
+    """Six circular orders, each rotated through all four formation slots."""
+    if len(config) != 4:
+        raise ValueError("Balanced teammate discovery requires four allies")
+    canonical = tuple(sorted(config, key=lambda row: row[0]))
+    orders = []
+    for tail in permutations(canonical[1:]):
+        circle = (canonical[0], *tail)
+        orders.extend(circle[i:] + circle[:i] for i in range(4))
+    return tuple(orders)
+
+
 def simulate_job(job):
-    config, matches = job
-    team = tuple(row[0] for row in config)
-    gear = tuple(tuple(Rune(s, tuple(stats)) for s, stats in zip(sets, layout))
-                 for _, sets, layout in config)
+    config, matches = job[:2]
+    rotate = len(job) == 3 and job[2]
+    orders = balanced_orders(config) if rotate else None
     groups = defaultdict(list)
     for seed, encounter, profile in matches:
-        groups[encounter, profile].append(seed)
+        order = orders[seed % len(orders)] if orders else config
+        groups[order, encounter, profile].append(seed)
     wins = 0
-    for (encounter, profile), seeds in groups.items():
+    inputs = {}
+    for (order, encounter, profile), seeds in groups.items():
+        if order not in inputs:
+            team = tuple(row[0] for row in order)
+            gear = tuple(tuple(Rune(s, tuple(stats)) for s, stats in zip(sets, layout))
+                         for _, sets, layout in order)
+            inputs[order] = team, gear
+        team, gear = inputs[order]
         enemies = (REFERENCE_FORMATIONS[encounter] if encounter in REFERENCE_FORMATIONS
                    else PHASE1_LINEUPS[encounter])
         battle = Prepared(team, gear, enemies, profile)
@@ -258,9 +278,11 @@ class Hierarchy:
         if self.pool:
             self.pool.shutdown(wait=True, cancel_futures=True)
 
-    def stage(self, kind, name, dependencies, candidates, matches):
+    def stage(self, kind, name, dependencies, candidates, matches, rotate_allies=False):
         manifest = {"kind": kind, "character": name, "versions": self.version,
                     "dependencies": dependencies, "schedule": matches, "top": TOP}
+        if rotate_allies:
+            manifest["formation_order"] = "balanced_slots_v1"
         key = digest(manifest)
         saved = self.store.manifest(key)
         if saved:
@@ -270,7 +292,8 @@ class Hierarchy:
             self.store.reused_battles += battles
             return saved
         db = self.store.db
-        schedule_key = digest((self.version, matches))
+        schedule_key = (digest((self.version, matches, "balanced_slots_v1")) if rotate_allies
+                        else digest((self.version, matches)))
         count = represented = 0
         # Bound memory and commit the stage atomically. Failed stages are never published.
         with db:
@@ -289,7 +312,8 @@ class Hierarchy:
                         inserts.append((key, encode(label), row[0], len(matches)))
                     else:
                         pending.setdefault(score_key, []).append((label, config))
-                jobs = [(items[0][1], matches) for items in pending.values()]
+                jobs = [(items[0][1], matches, True) if rotate_allies else (items[0][1], matches)
+                        for items in pending.values()]
                 self.store.requested_battles += len(batch) * len(matches)
                 self.store.executed_battles += len(jobs) * len(matches)
                 self.store.reused_battles += (len(batch) - len(jobs)) * len(matches)
@@ -310,10 +334,11 @@ class Hierarchy:
             db.execute("INSERT INTO stages VALUES (?,?)", (key, encode(manifest)))
         return manifest
 
-    def discovery_stage(self, kind, name, dependencies, candidates, limit=TOP, baseline=None):
+    def discovery_stage(self, kind, name, dependencies, candidates, limit=TOP, baseline=None,
+                        rotate_allies=False):
         candidates = list(candidates)
         initial = self.stage(kind + "_initial", name, dependencies, candidates,
-                             schedule(DISCOVERY_BATTLES, 0, reference=True))
+                             schedule(DISCOVERY_BATTLES, 0, reference=True), rotate_allies)
         rows = self.store.rows(initial["key"], len(candidates))
         groups = defaultdict(list)
         for row in rows:
@@ -345,7 +370,7 @@ class Hierarchy:
             matches = schedule(DISCOVERY_BATTLES + TIEBREAK_BATTLES, 0, reference=True)[DISCOVERY_BATTLES:]
             tie = self.stage(kind + "_tiebreak", name, {"initial": initial["key"]},
                              ((label, config) for label, config in candidates if encode(label) in selected),
-                             matches)
+                             matches, rotate_allies)
             extra = {encode(r["candidate"]): r for r in self.store.rows(tie["key"], len(selected))}
             manifest["dependencies"]["tiebreak"] = tie["key"]
         for row in rows:
@@ -464,19 +489,20 @@ class Hierarchy:
         reference_dependencies = {"unit": "shared baseline", "team": "subject plus three generic allies",
                                   "formations": REFERENCE_FORMATIONS}
         initial = self.stage("teammates_reference_initial", name, reference_dependencies,
-                             [("reference", reference_config)], schedule(DISCOVERY_BATTLES, 0, reference=True))
+                             [("reference", reference_config)], schedule(DISCOVERY_BATTLES, 0, reference=True), True)
         extra = self.stage("teammates_reference_tiebreak", name, {"initial": initial["key"]},
                            [("reference", reference_config)],
-                           schedule(DISCOVERY_BATTLES + TIEBREAK_BATTLES, 0, reference=True)[DISCOVERY_BATTLES:])
+                           schedule(DISCOVERY_BATTLES + TIEBREAK_BATTLES, 0, reference=True)[DISCOVERY_BATTLES:], True)
         baseline = {"initial_wins": initial["top"][0]["wins"], "initial_battles": DISCOVERY_BATTLES,
                     "tiebreak_wins": extra["top"][0]["wins"], "tiebreak_battles": TIEBREAK_BATTLES,
                     "keys": [initial["key"], extra["key"]]}
         def candidates():
             for others in combinations((n for n in ROSTER if n != name), 3):
                 t = tuple(sorted((name, *others)))
-                yield t, reference_configuration(t, name)
-        return self.discovery_stage(kind, name, {"equipment": "none", "reference": baseline["keys"]},
-                                    candidates(), baseline=baseline)
+                yield t, configuration(t)
+        return self.discovery_stage(kind, name, {"equipment": "none", "reference": baseline["keys"],
+                                               "formation_order": "balanced_slots_v1"},
+                                    candidates(), baseline=baseline, rotate_allies=True)
 
     def discovery_lists(self, names=ROSTER):
         return {name: {kind: self.discover(kind, name)

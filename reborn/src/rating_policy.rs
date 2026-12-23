@@ -113,11 +113,12 @@ impl Battle<'_, '_> {
         let mut choices = [0; super::MAX_TEAM];
         let mut n = 0;
         if shape == Shape::Blast {
+            // Unit indices fit in a u16. Count living adjacent targets in
+            // constant time while retaining the original candidate order.
+            let mask = living[..count].iter().fold(0u16, |mask, &i| mask | (1 << i));
             let score = |center: usize| {
-                living[..count]
-                    .iter()
-                    .filter(|&&i| i.abs_diff(center) <= 1)
-                    .count()
+                let bit = 1u16 << center;
+                (mask & (bit | (bit << 1) | (bit >> 1))).count_ones()
             };
             let best = living[..count].iter().map(|&i| score(i)).max().unwrap();
             for &i in &living[..count] {

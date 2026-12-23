@@ -8,6 +8,27 @@ import hierarchical_performance as h
 
 
 class HierarchyTests(unittest.TestCase):
+    def test_teammate_discovery_balances_and_reuses_formation_orders(self):
+        team = h.ROSTER[:4]
+        config = h.configuration(team)
+        orders = h.balanced_orders(config)
+        self.assertEqual(len(set(orders)), 24)
+        for name in team:
+            for slot in range(4):
+                self.assertEqual(sum(order[slot][0] == name for order in orders[:20]), 5)
+        self.assertEqual(orders, h.balanced_orders(h.configuration(tuple(reversed(team)))))
+        store = h.Store(None)
+        try:
+            with patch.object(h, "simulate_job", return_value=5):
+                with h.Hierarchy(store, version={"test": 1}) as runner:
+                    runner.discover("teammates", team[0])
+                    executed = store.executed_battles
+                    runner.discover("teammates", team[1])
+            self.assertLess(store.executed_battles - executed, executed)
+            self.assertGreater(store.hits, 0)
+        finally:
+            store.close()
+
     def test_reference_schedule_covers_all_policies_and_keeps_subject_first(self):
         schedule = h.schedule(h.DISCOVERY_BATTLES, 0, reference=True)
         self.assertEqual({p: sum(row[2] == p for row in schedule) for p in h.PROFILES},
@@ -41,7 +62,7 @@ class HierarchyTests(unittest.TestCase):
         store = h.Store(None)
         seen = []
         def fake(job):
-            config, matches = job
+            config, matches = job[:2]
             seen.append(config)
             self.assertIn(len(matches), (h.DISCOVERY_BATTLES, h.TIEBREAK_BATTLES))
             # Prefer allocations with more HP, based on their actual layout.

@@ -47,7 +47,8 @@ Discovery rotates through three generic enemy stat scales. Generic units use the
 20 Speed and 10% Critical Chance. Their mixed-damage actions use a 1.0 single
 basic, 1.25 blast skill and 1.5 AoE ultimate costing 100 energy. They have no
 passives or Runes. Both sides use the selected action policy and normal
-resources. The tested character occupies the first allied slot.
+resources. Stat and Rune discovery place the tested character in the first
+allied slot. Teammate discovery balances formation slots as described below.
 
 | Scale | Enemies |
 | --- | --- |
@@ -92,6 +93,15 @@ combat configuration and all battle conditions match.
 Do not require a synergy connection. Record the team win rate as contextual
 evidence for each member. A team result alone does not isolate an individual
 character's contribution.
+
+Evaluate each unordered team using a deterministic sequence of formation orders
+derived from its alphabetically sorted members. Rotate each circular order
+through all four slots, then advance to the next circular order. The first
+20 seeds place each member in each slot five times. The five tie-break seeds
+continue the sequence. This preserves Blast adjacency and turn-order mechanics
+while balancing slot exposure. All members receive the same team result, which
+can be reused across their discovery lists. Rotate the subject and three
+generic allies in the reference benchmark as well.
 
 ### Ideal Rune sets
 
