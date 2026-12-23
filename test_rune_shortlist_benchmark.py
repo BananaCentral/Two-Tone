@@ -17,10 +17,15 @@ class RuneShortlistBenchmarkTests(unittest.TestCase):
 
         with patch("benchmark_batches.execute_phase", side_effect=lambda pool, jobs, cache, **kw: [batch(job) for job in jobs]):
             report = run_shortlist([0, 1], workers=1, stat_count=1)
-        for formations in report["candidate_results"].values():
+        for name, formations in report["candidate_results"].items():
             build_sets = [{tuple(row["sets"]) for row in rows} for rows in formations.values()]
             self.assertTrue(all(builds == build_sets[0] for builds in build_sets))
-            self.assertEqual(len(build_sets[0]), 14)
+            # Some kits cannot activate every set, so their full shortlist
+            # can contain fewer than the configured seven builds.
+            from content_tags import RUNES, rune_compatibility
+            from math import comb
+            compatible = sum(bool(rune_compatibility(name, [r] * 4)) for r in RUNES)
+            self.assertEqual(len(build_sets[0]), min(7, compatible) + min(7, comb(compatible, 2)))
         for build in report["rune_results"]["ratings"].values():
             self.assertEqual(build["team_count"], len(report["formations"][build["wearer"]]))
 

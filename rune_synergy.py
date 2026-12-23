@@ -33,10 +33,12 @@ AFFINITIES = {
         rule("basic_damage", character="dps.basic_attack", ability="action.basic_attack"),
         rule("basic_enhancement", ability="action.skill effect.amplification target.self"),
         rule("basic_support", character="dps.basic_attack", teammate="buff.basic_attack"),
+        rule("basic_need", character="weakness.basic_support", ability="action.basic_attack"),
     ),
     "recycle": (
         rule("skill_use", ability="action.skill"),
         rule("sp_demand", character="dps.skill_point"),
+        rule("shared_resource_need", character="weakness.sp_demand", ability="action.skill"),
         rule("team_sp_demand", ability="action.skill", teammate="dps.skill_point"),
     ),
     "aftermath": (
@@ -60,6 +62,7 @@ AFFINITIES = {
         rule("skill_energy", ability="action.skill resource.energy"),
     ),
     "thorns": (
+        rule("sustain_need", character="weakness.sustain", ability="action.basic_attack"),
         rule("basic_use", ability="action.basic_attack"),
         rule("self_shield", ability="effect.shield target.self"),
         rule("taunt_reflect", ability="effect.taunt"),
@@ -249,7 +252,7 @@ UNIVERSAL_STAT_LINKS = {
 @lru_cache(maxsize=8192)
 def allocation_synergies(character, sets=(), team=()):
     """Return the applicable links for each stat, without numeric priorities."""
-    from content_tags import synergy_links, active_rune_sets
+    from content_tags import synergy_links, active_rune_sets, weakness_coverage
     profile = CHARACTERS[character]
     links = {stat: {("combat", tag) for tag in UNIVERSAL_STAT_LINKS[stat]}
              for stat in STAT_NAMES}
@@ -271,6 +274,29 @@ def allocation_synergies(character, sets=(), team=()):
                 links[stat].add(("team", source, provider))
                 if stat == "attack" and _ability_matches(character, required + " mechanic.can_crit"):
                     links["critical_chance"].add(("team", source, provider))
+        # A covered need can reinforce an allocation only when the wearer's
+        # own abilities or defensive stats benefit from that allocation.
+        need_stats = {
+            "weakness.sustain": ("hp", "physical_defense", "magical_defense"),
+            "weakness.attack_support": ("attack",),
+            "weakness.basic_support": ("attack",),
+            "weakness.physical_support": ("attack",),
+            "weakness.magical_support": ("attack",),
+        }
+        for target, need, sources in weakness_coverage(team):
+            if target != character:
+                continue
+            for stat in need_stats.get(need, ()):
+                if stat == "attack" and not _ability_matches(character, "scaling.attack"):
+                    continue
+                if need == "weakness.physical_support" and not any(
+                        _ability_matches(character, tag) for tag in ("damage.physical", "damage.mixed")):
+                    continue
+                if need == "weakness.magical_support" and not any(
+                        _ability_matches(character, tag) for tag in ("damage.magical", "damage.mixed")):
+                    continue
+                for source in sources:
+                    links[stat].add(("team_need", source, need))
     return tuple((stat, frozenset(links[stat])) for stat in STAT_NAMES)
 
 

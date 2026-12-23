@@ -112,7 +112,33 @@ CATALOG = {
     "rune.ultimate": "Rune triggers on or modifies Ultimates",
     "rune.ally_target": "Rune triggers when targeting another ally",
 }
-TAG_SCHEMA_VERSION = 7
+# Strengths describe capability. Weaknesses describe situations a teammate can
+# help with. Stat traits are derived from the current base values below.
+for _stat in ("hp", "attack", "physical_defense", "magical_defense", "speed", "critical_chance"):
+    CATALOG[f"strength.stat.{_stat}"] = f"Base {_stat.replace('_', ' ')} at least 120% of baseline"
+    CATALOG[f"weakness.stat.{_stat}"] = f"Base {_stat.replace('_', ' ')} at most 80% of baseline"
+
+TRAIT_DESCRIPTIONS = {
+    "strength.sustain": "Provides healing or Shields",
+    "strength.resource": "Provides shared resources",
+    "strength.area": "Can damage multiple enemies",
+    "strength.single": "Has focused single-target damage",
+    "strength.control": "Can alter enemy turns or targeting",
+    "strength.debuff": "Makes enemies easier to defeat",
+    "strength.follow_up": "Deals triggered damage",
+    "strength.support": "Improves allied performance",
+    "weakness.sp_demand": "Wants shared Skill Points for its kit",
+    "weakness.ally_attacks": "Triggered effects benefit from frequent allied attacks",
+    "weakness.sustain": "Benefits from allied healing or Shields",
+    "weakness.action_advance": "Benefits from allied Action Advance",
+    "weakness.physical_support": "Benefits from Physical Defense reduction",
+    "weakness.magical_support": "Benefits from Magical Defense reduction",
+    "weakness.basic_support": "Benefits from Basic Attack amplification",
+    "weakness.proc_support": "Benefits from increased chance-based procs",
+    "weakness.attack_support": "Benefits from allied Attack buffs",
+}
+CATALOG.update(TRAIT_DESCRIPTIONS)
+TAG_SCHEMA_VERSION = 8
 
 
 def _tags(text):
@@ -129,10 +155,15 @@ class ContentProfile:
     id: str
     classification: frozenset[str]
     abilities: tuple[tuple[str, frozenset[str]], ...]
+    strengths: frozenset[str] = frozenset()
+    weaknesses: frozenset[str] = frozenset()
+    stat_traits: tuple[tuple[str, frozenset[str]], ...] = ()
 
     @property
     def tags(self):
-        return self.classification.union(*(tags for _, tags in self.abilities))
+        return self.classification.union(self.strengths, self.weaknesses,
+                                         *(tags for _, tags in self.abilities),
+                                         *(tags for _, tags in self.stat_traits))
 
 
 def _profile(kind, key, classification, **abilities):
@@ -163,12 +194,12 @@ CHARACTERS = {
         investment="support.action_advance effect.action_advance target.ally resource.energy resource.sp support.sp action.ultimate"),
     "soul": _profile("character", "soul", "role.dps dps.basic_attack dps.skill_point dps.follow_up dps.ultimate",
         follow_up="effect.damage damage.true trigger.ally_attack",
-        basic="effect.damage damage.true target.single resource.energy resource.sp action.basic_attack",
+        basic="effect.damage damage.true target.single target.blast target.aoe resource.energy resource.sp action.basic_attack",
         enhance="dps.skill_point effect.amplification target.self resource.sp resource.energy action.skill",
         lethal_slash="effect.damage damage.true target.aoe resource.energy action.ultimate"),
     "dylan": _profile("character", "dylan", "role.dps dps.basic_attack dps.skill dps.skill_point dps.ultimate",
         lethality="effect.mark effect.execute",
-        basic="effect.damage damage.physical target.blast resource.energy resource.sp action.basic_attack stat.critical_chance target.self",
+        basic="effect.damage damage.physical target.blast resource.energy resource.sp action.basic_attack stat.critical_chance buff.critical_chance target.self",
         first_strike="effect.damage damage.physical target.single resource.sp resource.energy action.skill action.skill_attack",
         ambush="effect.damage damage.physical target.aoe effect.action_advance resource.energy action.ultimate"),
     "luna": _profile("character", "luna", "role.dps role.support support.debuffer dps.basic_attack dps.skill dps.skill_point dps.ultimate dps.follow_up",
@@ -232,6 +263,60 @@ def _with_ability_tags(profile, additions):
 
 CHARACTERS = {name: _with_ability_tags(profile, CHARACTER_SCALING[name])
               for name, profile in CHARACTERS.items()}
+
+# Traits are qualitative kit properties. Base-stat traits are computed separately
+# against the shared 100-point baselines so balance edits stay synchronized.
+CHARACTER_TRAITS = {
+    "soul": ("single area follow_up", "sp_demand ally_attacks sustain attack_support basic_support"),
+    "dawn": ("resource support", "sustain action_advance"),
+    "dylan": ("single area", "sp_demand sustain proc_support physical_support attack_support"),
+    "luna": ("area debuff follow_up", "sp_demand ally_attacks sustain attack_support"),
+    "logan": ("sustain support control area", "action_advance"),
+    "lily": ("area debuff support", "sustain action_advance attack_support"),
+    "tsunade": ("control debuff area", "sustain physical_support proc_support attack_support"),
+    "angel": ("sustain area control", "sustain attack_support magical_support"),
+    "aurora": ("area support debuff", "sustain sp_demand"),
+    "shade": ("sustain support follow_up control", "ally_attacks"),
+}
+# Include only providers that can actually help the recipient. Requirements
+# are checked on a single ability, including its target scope.
+WEAKNESS_RESPONSES = {
+    "weakness.sp_demand": (("support.sp",),),
+    "weakness.ally_attacks": (("effect.damage", "action.basic_attack"),),
+    "weakness.sustain": (("effect.heal", "target.team"), ("support.shield", "target.team"),
+                         ("support.siphon", "target.team")),
+    "weakness.action_advance": (("support.action_advance", "target.ally"),),
+    "weakness.physical_support": (("support.physical_shred",),),
+    "weakness.magical_support": (("support.magical_shred",), ("buff.magical_attack", "target.team")),
+    "weakness.basic_support": (("buff.basic_attack", "target.ally"),),
+    "weakness.proc_support": (("support.proc_chance", "target.team"),),
+    "weakness.attack_support": (("buff.attack", "target.team"),),
+}
+
+from balance_parameters import CHARACTER_STATS
+_STAT_TRAIT_NAMES = ("hp", "attack", "physical_defense", "magical_defense", "speed", "critical_chance")
+_STAT_BASELINES = (80, 20, 5, 5, 20, 10)
+
+
+def _character_traits(name, profile):
+    strengths, weaknesses = CHARACTER_TRAITS[name]
+    stat_traits = []
+    for stat, value, baseline in zip(_STAT_TRAIT_NAMES, CHARACTER_STATS[name], _STAT_BASELINES):
+        tags = {STAT_TAG_FOR_TRAIT[stat]}
+        if value * 100 >= baseline * 120:
+            tags.add(f"strength.stat.{stat}")
+        elif value * 100 <= baseline * 80:
+            tags.add(f"weakness.stat.{stat}")
+        stat_traits.append((stat, frozenset(tags)))
+    return replace(profile,
+                   strengths=_tags(" ".join(f"strength.{t}" for t in strengths.split())),
+                   weaknesses=_tags(" ".join(f"weakness.{t}" for t in weaknesses.split())),
+                   stat_traits=tuple(stat_traits))
+
+
+STAT_TAG_FOR_TRAIT = {name: f"stat.{name}" for name in _STAT_TRAIT_NAMES}
+CHARACTERS = {name: _character_traits(name, profile) for name, profile in CHARACTERS.items()}
+
 
 # Stats are also searchable independently of the abilities they support.
 STAT_TAGS = {
@@ -398,6 +483,8 @@ class SynergyRule:
 SYNERGIES = (
     SynergyRule("proc_chance", "support.proc_chance", "mechanic.chance_proc",
                 frozenset({"target.team"})),
+    SynergyRule("critical_chance_support", "support.proc_chance", "mechanic.can_crit",
+                frozenset({"target.team"})),
     SynergyRule("attack_buff", "buff.attack", "effect.damage",
                 frozenset({"target.ally", "target.team"})),
     SynergyRule("physical_shred_mixed_true", "support.physical_shred", "damage.mixed_true",
@@ -452,6 +539,10 @@ def validate_profiles(registries=None, rules=None):
     rules = SYNERGIES if rules is None else rules
     validate_rules(rules)
     registries = REGISTRIES if registries is None else registries
+    if set(CHARACTER_TRAITS) != set(CHARACTER_STATS):
+        raise ValueError("Every character requires traits and base stats")
+    for need, alternatives in WEAKNESS_RESPONSES.items():
+        _tags(" ".join((need, *(tag for group in alternatives for tag in group))))
     for threat, responses in ENEMY_RESPONSES.items():
         _tags(" ".join((threat, *responses)))
     if set(RUNE_ENEMY_RESPONSES) != set(RUNES):
@@ -581,6 +672,25 @@ def synergy_links(team, profiles=None, rules=None):
     return links
 
 
+def weakness_coverage(team, profiles=None):
+    """Return each covered need once per recipient, with all eligible providers."""
+    profiles = CHARACTERS if profiles is None else profiles
+    coverage = []
+    for target in team:
+        for need in sorted(profiles[target].weaknesses):
+            providers = []
+            for source in team:
+                if source == target:
+                    continue
+                if any(set(required) <= tags
+                       for _, tags in profiles[source].abilities
+                       for required in WEAKNESS_RESPONSES.get(need, ())):
+                    providers.append(source)
+            if providers:
+                coverage.append((target, need, tuple(sorted(providers))))
+    return tuple(coverage)
+
+
 def formation_rank(row):
     """Rank the whole team by equal-count synergy links."""
     return (-row["score"], row["team"])
@@ -613,9 +723,12 @@ def suggest_teams(required=(), size=4, candidates=None, *, connected_only=False)
         if not required <= tags:
             continue
         links = synergy_links(team)
-        if connected_only and not _connected(team, links):
+        coverage = weakness_coverage(team)
+        coverage_links = [(source, target) for target, _, sources in coverage for source in sources]
+        if connected_only and not _connected(team, links + coverage_links):
             continue
-        results.append({"team": team, "links": links, "score": len(links)})
+        results.append({"team": team, "links": links, "weakness_coverage": coverage,
+                        "score": len(links) + len(coverage)})
     return sorted(results, key=formation_rank)
 
 
@@ -635,7 +748,9 @@ def main():
             result = suggest_teams(args.tag, args.size, connected_only=args.connected_only)
         else:
             result = [{"id": p.id, "tags": sorted(p.tags),
-                       "abilities": {name: sorted(tags) for name, tags in p.abilities}}
+                       "abilities": {name: sorted(tags) for name, tags in p.abilities},
+                       "strengths": sorted(p.strengths), "weaknesses": sorted(p.weaknesses),
+                       "stats": {name: sorted(tags) for name, tags in p.stat_traits}}
                       for p in find_content(args.kind, args.tag)]
     except ValueError as error:
         parser.error(str(error))
