@@ -48,7 +48,47 @@ const STATS: [RuneStat; 6] = [
 
 #[no_mangle]
 pub extern "C" fn reborn_abi_version() -> u32 {
-    3
+    4
+}
+
+fn add_bonus(unit: &mut crate::UnitSpec, stat: RuneStat, bonus: u16) {
+    match stat {
+        RuneStat::Hp => unit.hp += i32::from(bonus),
+        RuneStat::Attack => unit.attack += i32::from(bonus),
+        RuneStat::PhysicalDefense => unit.physical_defense += i32::from(bonus),
+        RuneStat::MagicalDefense => unit.magical_defense += i32::from(bonus),
+        RuneStat::Speed => unit.speed += i32::from(bonus),
+        RuneStat::CriticalChance => {
+            unit.crit_quarters = unit.crit_quarters.saturating_add(bonus).min(400)
+        }
+    }
+}
+
+/// Add an isolated stat probe to an unequipped ally before running battles.
+/// The handle must be live and exclusively owned during this call.
+#[no_mangle]
+pub unsafe extern "C" fn reborn_add_stat_units(
+    handle: *mut Prepared,
+    ally: usize,
+    stat: u8,
+    units: u8,
+) -> i32 {
+    if handle.is_null() || units > 5 {
+        return -1;
+    }
+    let Some(&stat) = STATS.get(stat as usize) else {
+        return -1;
+    };
+    let prep = &mut *handle;
+    if ally >= prep.split {
+        return -1;
+    }
+    add_bonus(
+        &mut prep.units[ally],
+        stat,
+        stat.rune_bonus(false) * u16::from(units),
+    );
+    0
 }
 
 /// Input arrays contain valid pointers for their indicated lengths. Each ally has
@@ -118,17 +158,7 @@ pub unsafe extern "C" fn reborn_prepare(
                 if r[0] == 255 {
                     for (i, stat) in stats.into_iter().enumerate() {
                         let bonus = stat.rune_bonus(i == 0);
-                        match stat {
-                            RuneStat::Hp => unit.hp += i32::from(bonus),
-                            RuneStat::Attack => unit.attack += i32::from(bonus),
-                            RuneStat::PhysicalDefense => unit.physical_defense += i32::from(bonus),
-                            RuneStat::MagicalDefense => unit.magical_defense += i32::from(bonus),
-                            RuneStat::Speed => unit.speed += i32::from(bonus),
-                            RuneStat::CriticalChance => {
-                                unit.crit_quarters =
-                                    unit.crit_quarters.saturating_add(bonus).min(400)
-                            }
-                        }
+                        add_bonus(unit, stat, bonus);
                     }
                     continue;
                 }
@@ -195,6 +225,34 @@ pub unsafe extern "C" fn reborn_free(handle: *mut Prepared) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn isolated_stat_units_match_rune_bonuses() {
+        let chars = [0];
+        let foes = [0];
+        let gear = [255u8; 20];
+        unsafe {
+            for (index, stat) in STATS.iter().copied().enumerate() {
+                for units in 0..=5 {
+                    let handle =
+                        reborn_prepare(chars.as_ptr(), 1, foes.as_ptr(), 1, gear.as_ptr(), 2);
+                    assert!(!handle.is_null());
+                    let mut expected = Character::Soul.spec().unwrap();
+                    add_bonus(
+                        &mut expected,
+                        stat,
+                        stat.rune_bonus(false) * u16::from(units),
+                    );
+                    assert_eq!(reborn_add_stat_units(handle, 0, index as u8, units), 0);
+                    assert_eq!((&(*handle).units)[0], expected);
+                    assert_eq!(reborn_add_stat_units(handle, 1, 0, 1), -1);
+                    assert_eq!(reborn_add_stat_units(handle, 0, 6, 1), -1);
+                    assert_eq!(reborn_add_stat_units(handle, 0, 0, 6), -1);
+                    reborn_free(handle);
+                }
+            }
+        }
+    }
 
     #[test]
     fn neutral_and_empty_equipment_preserve_stats_without_set_effects() {

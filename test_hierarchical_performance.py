@@ -8,15 +8,18 @@ import hierarchical_performance as h
 
 
 class HierarchyTests(unittest.TestCase):
-    def test_candidates_are_exhaustive_and_legal(self):
+    def test_builds_and_constructed_allocations_are_legal(self):
         self.assertEqual(len(list(h.builds())), 36)
-        layouts = h.stat_layouts()
-        self.assertEqual(sum(count for _, _, count in layouts), 150000)
-        self.assertEqual(len({total for total, _, _ in layouts}), len(layouts))
-        for total, layout, _ in layouts:
+        for amounts in h.product(range(6), repeat=6):
+            if sum(amounts) != 20:
+                continue
+            layout = h.layout_for_amounts(amounts)
+            self.assertIsNotNone(layout)
             self.assertEqual(len({p[0] for p in layout}), 4)
             self.assertTrue(all(len(set(p)) == 4 for p in layout))
-            self.assertEqual(h.layout_totals(layout), total)
+            expected = tuple(h.stat_bonus(s, n) * (4 if s == "critical_chance" else 1)
+                             for s, n in zip(h.STATS, amounts))
+            self.assertEqual(h.layout_totals(layout), expected)
 
     def test_reference_is_unequipped_and_stat_discovery_is_neutral(self):
         store = h.Store(None)
@@ -27,17 +30,33 @@ class HierarchyTests(unittest.TestCase):
             self.assertEqual(len(matches), 10)
             return 4
         try:
-            with patch.object(h, "simulate_job", side_effect=fake), \
-                 patch.object(h, "stat_layouts", return_value=h.stat_layouts()[:3]):
+            with patch.object(h, "simulate_job", side_effect=fake):
                 with h.Hierarchy(store, version={"test": 1}) as runner:
                     result = runner.discover("stats", "logan")
-            self.assertEqual(result["candidate_count"], 3)
+            self.assertEqual(result["candidate_count"], 5)
+            self.assertEqual(len(result["stat_amount_results"]), 36)
+            self.assertEqual(result["stat_recommendations"]["hp"]["best_units"], list(range(6)))
+            self.assertEqual(len(seen), 31)
             for config in seen:
                 for name, sets, layout in config:
-                    self.assertEqual(sets, ("neutral",) * 4 if name == "logan" else ())
-                    self.assertEqual(len(layout), 4 if name == "logan" else 0)
+                    self.assertFalse(layout)
+                    if sets:
+                        self.assertEqual(name, "logan")
+                        self.assertEqual(sets[0], "probe")
+            self.assertEqual(len(store.rows(result["key"], 5)), 5)
         finally:
             store.close()
+
+    def test_allocation_ranking_uses_isolated_results_and_budget(self):
+        rows = [{"candidate": {"stat": stat, "units": n},
+                 "wins": n if stat == "hp" else 0}
+                for stat in h.STATS for n in range(6)]
+        plans = h.recommend_allocations(rows)
+        self.assertEqual(plans[0]["candidate"]["units"]["hp"], 5)
+        self.assertEqual(plans[0]["estimated_score"], 5)
+        for plan in plans:
+            self.assertEqual(sum(plan["candidate"]["units"].values()), 20)
+            self.assertNotIn("win_rate", plan)
 
     def test_teammates_and_runes_are_not_tag_filtered(self):
         store = h.Store(None)
@@ -71,7 +90,8 @@ class HierarchyTests(unittest.TestCase):
         subject = names[0]
         teams = [[subject, *others] for others in list(h.combinations(names[1:], 3))[:5]]
         sets = list(h.builds())[:5]
-        layouts = [layout for _, layout, _ in h.stat_layouts()[:5]]
+        layouts = [h.layout_for_amounts(a) for a in
+                   list(a for a in h.product(range(6), repeat=6) if sum(a) == 20)[:5]]
         lists = {n: {"teammates": {"key": n+"t", "top": [{"candidate": t} for t in teams]},
                      "runes": {"key": n+"r", "top": [{"candidate": s} for s in sets]},
                      "stats": {"key": n+"s", "top": [{"candidate": {"layout": l}} for l in layouts]}}
@@ -102,10 +122,8 @@ class HierarchyTests(unittest.TestCase):
 
     def test_complete_report_reuses_results_and_limits_named_dependencies(self):
         store = h.Store(None)
-        small_layouts = h.stat_layouts()[:2]
         try:
-            with (patch.object(h, "stat_layouts", return_value=small_layouts),
-                  patch.object(h, "simulate_job", side_effect=lambda job: len(job[1]) // 2)):
+            with patch.object(h, "simulate_job", side_effect=lambda job: len(job[1]) // 2):
                 with h.Hierarchy(store, validation_battles=12, version={"test": 1}) as runner:
                     first = runner.complete(("logan",))
                     second = runner.complete(("logan",))

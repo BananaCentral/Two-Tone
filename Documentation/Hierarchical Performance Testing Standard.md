@@ -19,7 +19,7 @@ exclude legal candidates from discovery.
 | 2 | Rune performance | Read ideal Rune sets and character stat results, plus teammate results for context. Compare full and mixed builds on matched users and encounters. Publish Rune and build rankings. |
 | 3 | Ideal teammates | Test every legal three-teammate combination for each character. Publish ranked teams and their measured results. |
 | 3 | Ideal Rune sets | Test every legal four-piece and two-plus-two build for each character. Publish ranked builds, including mixed sets. |
-| 3 | Ideal Rune stat allocation | Test every legal stat allocation for the character itself. Publish a ranked list of allocations independent of Rune sets. |
+| 3 | Ideal Rune stat allocation | Measure each stat at each allocation amount independently. Recommend legal allocations independent of Rune sets. |
 
 Each test can run independently with explicit inputs. Higher-priority tests
 resolve missing or invalid dependencies and reuse valid results when available.
@@ -27,7 +27,7 @@ Priority describes report orchestration, not the order in which battles run.
 
 ## Independent discovery
 
-Each priority 3 test evaluates every legal candidate in **10 battles**.
+Each priority 3 test evaluates each candidate in **10 battles**.
 Record wins and completed battles and rank by observed win rate. Use the same
 seed schedule, enemy formations and action profiles for competing candidates.
 Declare the schedule and sample size in every report. Ten battles provide a
@@ -55,40 +55,38 @@ mixed results available separately as well as in a combined ranking.
 
 ### Ideal Rune stat allocation
 
-**Stat discovery is per character only. It does not account for Rune set
-effects or Rune set identity when choosing allocations. It does not optimize
-for different teammates. Normal abilities can still occur in the fixed reference team.**
-The test does not repeat the stat search for each full or mixed set.
+Stat discovery is per character only. It does not account for Rune set
+effects or Rune set identity. It does not optimize for different teammates.
+Normal abilities can still occur in the fixed reference team. The test does
+not repeat the stat search for each full or mixed set.
 
-Use the character's base stats and legal Rune stat rules. Four equipped pieces
-each have one main stat at 40% and three distinct substats at 20%. Main stats
-must be distinct across the four pieces. Enumerate the six available stats
-without treating substat order or interchangeable pieces as different
-allocations. Apply the normal stat conversion and rounding rules.
+Measure HP, Attack, Physical Defense, Magical Defense, Speed and Critical
+Chance separately at 0 through 5 units. One unit is a 20% substat bonus
+using the shared stat baseline. A main stat contributes two units. Zero is
+the same unequipped reference for all six stats and is simulated once.
+This gives 31 distinct configurations and 310 battles per character.
 
-With six stats, four distinct mains and three distinct substats per piece,
-there are 150,000 layouts when interchangeable pieces are canonicalized
-before deduplicating equal effective totals. The count is
-choose(6, 4) × choose(5, 3)^4. More than one layout may produce the same
-combat stats. Simulate each distinct effective stat configuration once and
-retain the layouts it represents when they are needed for reporting.
+Only the stat being measured receives a bonus. Keep reference teammates
+unequipped and use the same reference team and schedule for every amount.
+Publish the measured win counts and rates for every stat and amount.
 
-Run with set bonuses disabled and a fixed, documented reference team for each
-character, using the same reference team for all of that character's allocations.
-Keep reference teammates unequipped with their base stats. Use a versioned reference
-encounter schedule. Record the reference context, since win rates still depend
-on the other combatants. Use the same character allocation list with every
-Rune set and teammate configuration in character performance. Rune effects
-still apply normally when those configurations are validated in combat.
+Use a budget of 20 units to construct the five highest-scoring legal
+allocations. The score sums each stat's isolated win-count improvement over
+zero. A small dynamic program selects amounts without simulating combined
+allocations. Ties favor more balanced amounts, then a deterministic stat
+order. Construct one legal four-piece layout for each recommendation with
+distinct mains and distinct stats per piece. The score is an estimate of
+combined performance, and does not measure interactions between stats.
+Character performance validates the recommended layouts in actual combat.
 
 ## Reproducible reference contexts
 
 Discovery must have a defined starting context without circular dependencies.
 Reference teams use the subject and the next three characters in the sorted
-roster, wrapping at the end. The fixed reference stat layout rotates through
-the six stats. Reference teammates have no equipment. For the stat test, disable all Rune set bonuses. For the teammate
-test, hold equipment fixed across competing teams. For the Rune test, hold
-teammates and stat allocations fixed across competing sets.
+roster, wrapping at the end. Reference teammates have no equipment. For the
+stat test, disable all Rune set bonuses and apply only the probed stat.
+For the teammate test, use unequipped teams. For the Rune test, hold
+teammates and the rotating reference stat layout fixed across competing sets.
 
 The initial discovery lists describe performance under these conditions.
 Character performance takes the **top five** entries from each of the
@@ -155,9 +153,9 @@ Keep an explicit uncached mode for verification.
 
 ## Efficient execution
 
-- Enumerate canonical legal candidates and deduplicate equivalent effective
-  combat configurations before simulation. Preserve mappings back to all
-  candidate labels.
+- Enumerate legal teammate and Rune candidates and deduplicate equivalent
+  effective combat configurations before simulation. Preserve mappings back
+  to candidate labels. Stat discovery measures individual amounts.
 - Batch seeds in Rust and return win counts. Keep detailed traces available
   for diagnostics without collecting them for every rating battle.
 - Share exact battles across tests and reuse immutable prepared inputs.

@@ -19,11 +19,13 @@ def library():
                 "libtwotone_reborn.dylib" if sys.platform == "darwin" else "libtwotone_reborn.so")
     lib = c.CDLL(str(ROOT / "reborn/target/release" / filename))
     lib.reborn_abi_version.restype = c.c_uint32
-    if lib.reborn_abi_version() != 3:
-        raise RuntimeError("Rebuild the Reborn release library for ABI 3")
+    if lib.reborn_abi_version() != 4:
+        raise RuntimeError("Rebuild the Reborn release library for ABI 4")
     byteptr = c.POINTER(c.c_uint8)
     lib.reborn_prepare.argtypes = [byteptr, c.c_size_t, byteptr, c.c_size_t, byteptr, c.c_uint8]
     lib.reborn_prepare.restype = c.c_void_p
+    lib.reborn_add_stat_units.argtypes = [c.c_void_p, c.c_size_t, c.c_uint8, c.c_uint8]
+    lib.reborn_add_stat_units.restype = c.c_int32
     lib.reborn_run.argtypes = [c.c_void_p, c.POINTER(c.c_uint64), c.c_size_t, byteptr]
     lib.reborn_run.restype = c.c_int32
     lib.reborn_free.argtypes = [c.c_void_p]
@@ -32,7 +34,7 @@ def library():
 
 
 class Prepared:
-    def __init__(self, team, runes, enemies, profile):
+    def __init__(self, team, runes, enemies, profile, *, probe=None):
         if not 1 <= len(team) <= 4 or not 1 <= len(enemies) <= 5:
             raise ValueError("Expected one to four allies and one to five enemies")
         if len(runes) != len(team) or any(len(slots) not in (0, 4) for slots in runes):
@@ -49,6 +51,17 @@ class Prepared:
         self.handle = self.lib.reborn_prepare(chars, len(team), foes, len(enemies), gear, PROFILES.index(profile))
         if not self.handle:
             raise ValueError("Rust rejected the battle configuration")
+        if probe is not None:
+            try:
+                ally, stat, units = probe
+                if (not 0 <= ally < len(team) or runes[ally] or stat not in STATS
+                        or not 0 <= units <= 5):
+                    raise ValueError("Invalid isolated stat probe")
+                if self.lib.reborn_add_stat_units(self.handle, ally, STATS.index(stat), units):
+                    raise ValueError("Rust rejected the stat probe")
+            except Exception:
+                self.close()
+                raise
 
     def close(self):
         if getattr(self, "handle", None):

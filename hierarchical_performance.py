@@ -16,10 +16,10 @@ from time import perf_counter
 from battle_executor import default_workers
 from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS
 from reborn.native_engine import CHARACTERS, PROFILES, SETS, STATS, Prepared, library
-from runes import Rune
+from runes import BASE_VALUES, Rune
 
 ROOT = Path(__file__).resolve().parent
-METHOD_VERSION = 1
+METHOD_VERSION = 2
 DISCOVERY_BATTLES = 10
 TOP = 5
 ROSTER = tuple(sorted(CHARACTERS))
@@ -83,27 +83,74 @@ def layout_totals(layout):
     return tuple(total)
 
 
-@lru_cache(maxsize=1)
-def stat_layouts():
-    """Enumerate all 150,000 canonical layouts, grouping equal combat bonuses."""
-    subchoices = {main: tuple(combinations((s for s in STATS if s != main), 3)) for main in STATS}
-    unique = {}
-    for mains in combinations(STATS, 4):
-        for subs in product(*(subchoices[m] for m in mains)):
-            layout = tuple((m, *sub) for m, sub in zip(mains, subs))
-            total = layout_totals(layout)
-            if total in unique:
-                unique[total][1] += 1
-            else:
-                unique[total] = [layout, 1]
-    # The per-layout cache would otherwise retain all raw layouts.
-    layout_totals.cache_clear()
-    return tuple((total, layout, count) for total, (layout, count) in sorted(unique.items()))
+def stat_bonus(stat, units):
+    """One unit is a 20% substat; a main stat is two units."""
+    return BASE_VALUES[stat] * units / 5 if stat == "critical_chance" else BASE_VALUES[stat] * units // 5
+
+
+@lru_cache(maxsize=4096)
+def layout_for_amounts(amounts):
+    """Construct one legal layout for totals, without simulating layouts."""
+    if len(amounts) != len(STATS) or sum(amounts) != 20 or any(not 0 <= n <= 5 for n in amounts):
+        return None
+    for mains in combinations((i for i, n in enumerate(amounts) if n >= 2), 4):
+        remaining = list(amounts)
+        for i in mains:
+            remaining[i] -= 2
+        pieces = [[] for _ in mains]
+        order = sorted(range(len(STATS)), key=lambda i: (-remaining[i], i))
+
+        def fill(pos):
+            if pos == len(order):
+                return all(len(piece) == 3 for piece in pieces)
+            stat = order[pos]
+            eligible = [p for p, main in enumerate(mains) if main != stat and len(pieces[p]) < 3]
+            for slots in combinations(eligible, remaining[stat]):
+                for p in slots:
+                    pieces[p].append(stat)
+                if fill(pos + 1):
+                    return True
+                for p in slots:
+                    pieces[p].pop()
+            return False
+
+        if fill(0):
+            return tuple((STATS[main], *(STATS[i] for i in sorted(piece)))
+                         for main, piece in zip(mains, pieces))
+    return None
+
+
+def recommend_allocations(measurements):
+    """Rank legal totals using independent stat results as an additive estimate."""
+    wins = {(r["candidate"]["stat"], r["candidate"]["units"]): r["wins"] for r in measurements}
+    # Keep only the best TOP partial allocations for each remaining budget.
+    # No complete allocation is simulated during this calculation.
+    states = {0: [(0, 0, ())]}
+    for stat in STATS:
+        next_states = defaultdict(list)
+        for used, entries in states.items():
+            for score, balance, amounts in entries:
+                for n in range(min(5, 20 - used) + 1):
+                    next_states[used + n].append(
+                        (score - (wins[stat, n] - wins[stat, 0]), balance + n*n, (*amounts, n)))
+        states = {used: sorted(entries)[:TOP] for used, entries in next_states.items()}
+    plans = []
+    for negative_score, _, amounts in states.get(20, ()):
+        layout = layout_for_amounts(amounts)
+        if layout is not None:
+            plans.append({"candidate": {"layout": layout, "units": dict(zip(STATS, amounts)),
+                                         "bonuses": {s: stat_bonus(s, n) for s, n in zip(STATS, amounts)}},
+                          "estimated_score": -negative_score})
+            if len(plans) == TOP:
+                break
+    return plans
 
 
 def unit(name, sets=None, layout=None):
     if sets is None and layout is None:
         return name, (), ()
+    if sets and sets[0] == "probe":
+        return name, tuple(sets), ()
     return (name, tuple(sets or ("neutral",) * 4), tuple(layout or reference_layout()))
 
 
@@ -134,6 +181,8 @@ def schedule(count, start):
 def simulate_job(job):
     config, matches = job
     team = tuple(row[0] for row in config)
+    probe = next(((i, sets[1], int(sets[2])) for i, (_, sets, _) in enumerate(config)
+                  if sets and sets[0] == "probe"), None)
     gear = tuple(tuple(Rune(s, tuple(stats)) for s, stats in zip(sets, layout))
                  for _, sets, layout in config)
     groups = defaultdict(list)
@@ -141,7 +190,7 @@ def simulate_job(job):
         groups[encounter, profile].append(seed)
     wins = 0
     for (encounter, profile), seeds in groups.items():
-        battle = Prepared(team, gear, PHASE1_LINEUPS[encounter], profile)
+        battle = Prepared(team, gear, PHASE1_LINEUPS[encounter], profile, probe=probe)
         try:
             wins += sum(battle.run(seeds))
         finally:
@@ -161,6 +210,9 @@ class Store:
           stage TEXT NOT NULL, label TEXT NOT NULL, wins INTEGER NOT NULL, battles INTEGER NOT NULL,
           PRIMARY KEY(stage, label)) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS candidate_rank ON candidates(stage, wins DESC, label);
+        CREATE TABLE IF NOT EXISTS plans (
+          stage TEXT NOT NULL, rank INTEGER NOT NULL, payload TEXT NOT NULL,
+          PRIMARY KEY(stage, rank)) WITHOUT ROWID;
         """)
         self.hits = self.misses = self.stage_hits = 0
         self.requested_battles = self.executed_battles = self.reused_battles = 0
@@ -169,6 +221,10 @@ class Store:
         self.db.close()
 
     def rows(self, key, limit=TOP, offset=0):
+        if self.db.execute("SELECT 1 FROM plans WHERE stage=? LIMIT 1", (key,)).fetchone():
+            return [json.loads(row[0]) for row in self.db.execute(
+                "SELECT payload FROM plans WHERE stage=? ORDER BY rank LIMIT ? OFFSET ?",
+                (key, limit, offset))]
         return [{"candidate": json.loads(label), "wins": wins, "battles": battles,
                  "win_rate": round(100 * wins / battles, 2)}
                 for label, wins, battles in self.db.execute(
@@ -251,10 +307,52 @@ class Hierarchy:
             db.execute("INSERT INTO stages VALUES (?,?)", (key, encode(manifest)))
         return manifest
 
+    def stat_discovery(self, name, team):
+        def probes():
+            for stat in STATS:
+                for units in range(6):
+                    label = {"stat": stat, "units": units, "bonus": stat_bonus(stat, units)}
+                    config = (configuration(team, name, ("probe", stat, str(units)))
+                              if units else configuration(team))
+                    yield label, config
+
+        probe = self.stage("stat_amounts", name, {"reference_team": team, "equipment": "none"},
+                           probes(), schedule(DISCOVERY_BATTLES, 0))
+        manifest = {"kind": "stats", "character": name, "versions": self.version,
+                    "dependencies": {"stat_amounts": probe["key"]}, "top": TOP}
+        key = digest(manifest)
+        saved = self.store.manifest(key)
+        if saved:
+            self.store.stage_hits += 1
+            return saved
+        measurements = self.store.rows(probe["key"], len(STATS) * 6)
+        plans = recommend_allocations(measurements)
+        stat_recommendations = {}
+        for stat in STATS:
+            rows = [r for r in measurements if r["candidate"]["stat"] == stat]
+            best = max(r["wins"] for r in rows)
+            stat_recommendations[stat] = {
+                "best_units": sorted(r["candidate"]["units"] for r in rows if r["wins"] == best),
+                "wins": best, "battles": DISCOVERY_BATTLES,
+                "win_rate": round(100 * best / DISCOVERY_BATTLES, 2),
+            }
+        manifest.update(key=key, candidate_count=len(plans), top=plans,
+                        stat_amount_results=measurements,
+                        stat_recommendations=stat_recommendations,
+                        ranking_method="sum of isolated win-count differences from zero; ties favor balanced totals",
+                        validation="Combined allocations are estimated here and tested in character performance.")
+        with self.store.db:
+            self.store.db.executemany("INSERT INTO plans VALUES (?,?,?)",
+                                      ((key, i, encode(plan)) for i, plan in enumerate(plans)))
+            self.store.db.execute("INSERT INTO stages VALUES (?,?)", (key, encode(manifest)))
+        return manifest
+
     def discover(self, kind, name):
         if name not in ROSTER:
             raise ValueError("Unknown character")
         team = reference_team(name)
+        if kind == "stats":
+            return self.stat_discovery(name, team)
         def candidates():
             if kind == "teammates":
                 for others in combinations((n for n in ROSTER if n != name), 3):
@@ -263,10 +361,6 @@ class Hierarchy:
             elif kind == "runes":
                 for sets in builds():
                     yield sets, configuration(team, name, sets=sets)
-            elif kind == "stats":
-                for total, layout, multiplicity in stat_layouts():
-                    label = {"layout": layout, "bonuses": total, "equivalent_layouts": multiplicity}
-                    yield label, configuration(team, name, layout=layout)
             else:
                 raise ValueError("Unknown discovery test")
         return self.stage(kind, name, {"reference_team": team, "reference_layout": reference_layout(),
