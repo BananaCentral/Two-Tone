@@ -15,20 +15,24 @@ The release library is required for Python-driven battles. Rebuild it after chan
 
 ## Performance tests
 
-Run the unified character and rune benchmark
+The [Hierarchical Performance Testing Standard](Documentation/Hierarchical%20Performance%20Testing%20Standard.md)
+defines the current discovery and validation workflow. All battles run in Rust.
 
 ```bash
-python3 reborn/run_rating.py --workers 8 --seeds 100
+python3 reborn/run_rating.py complete --workers 8 --output Reports/hierarchy.json
+python3 reborn/run_rating.py character --name logan
+python3 reborn/run_rating.py rune --name logan
+python3 reborn/run_rating.py teammates --name logan
+python3 reborn/run_rating.py runes --name logan
+python3 reborn/run_rating.py stats --name logan
 ```
 
-The run is uncached by default. To reuse battle counts, supply `--cache-path PATH`. Use `--output PATH` to choose the report destination. The report includes character ratings, rune ratings and tested builds.
-
-The report-view entry point also supports character-only and rune-only views
-
-```bash
-python3 phase1_balance_benchmark.py --no-cache --view character
-python3 phase1_balance_benchmark.py --no-cache --view runes
-```
+Results are persisted in `.cache/hierarchy.sqlite3` by default. Use
+`--cache-path PATH` to select a database or `--no-cache` for a fresh run.
+Use `results --key STAGE_KEY --offset 0 --limit 20` to page through a
+stage's full ranked results. Discovery uses ten battles per candidate.
+Validation defaults to 90 independent battles per configuration and can be
+changed with `--validation-battles`. A complete cold run can be substantial.
 
 ## Checks
 

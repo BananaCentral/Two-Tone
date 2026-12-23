@@ -1,6 +1,6 @@
 import unittest
 
-from runes import BASE_VALUES, Rune, balanced_runes, equip_runes, scale_effect
+from runes import BASE_VALUES, Rune, equip_runes, scale_effect
 from combat_data import soul_spec
 from test_support import equip_test_runes
 
@@ -37,18 +37,6 @@ class RuneTests(unittest.TestCase):
             equip_runes(soul_spec(), [Rune("A", ("hp", "speed", "attack", "physical_defense"))] * 5)
         with self.assertRaises(ValueError):
             equip_runes(soul_spec(), [Rune("A", ("hp", "speed", "attack", "physical_defense"))] * 2)
-
-    def test_balanced_rotation(self):
-        totals = dict.fromkeys(BASE_VALUES, 0)
-        for seed in range(len(BASE_VALUES)):
-            for rune in balanced_runes(["A"] * 4, seed):
-                for stat, value in rune.bonuses().items():
-                    totals[stat] += value
-        for stat, value in totals.items():
-            base = BASE_VALUES[stat]
-            main = base * 0.4 if stat == "critical_chance" else int(base * 0.4 + 0.5)
-            sub = base * 0.2 if stat == "critical_chance" else int(base * 0.2 + 0.5)
-            self.assertEqual(value, 4 * main + 12 * sub)
 
     def test_effect_scaling(self):
         self.assertEqual(scale_effect(25, 50), 13)

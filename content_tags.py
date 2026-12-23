@@ -706,142 +706,16 @@ def weakness_coverage(team, profiles=None):
     return tuple(coverage)
 
 
-def formation_rank(row):
-    """Rank the whole team by its interaction score."""
-    return (-row["score"], row["team"])
-
-
-_LINK_FAMILIES = {
-    "support.proc_chance": "proc", "buff.attack": "attack",
-    "buff.basic_attack": "basic", "buff.magical_attack": "magic",
-    "support.action_advance": "advance", "support.sp": "sp",
-    "support.vulnerability": "vulnerability", "support.siphon": "sustain",
-    "support.heal": "sustain",
-    "support.shield": "sustain", "support.physical_shred": "physical",
-    "support.magical_shred": "magic_shred", "effect.damage": "trigger",
-}
-_NEED_FAMILIES = {
-    "weakness.sp_demand": "sp", "weakness.ally_attacks": "trigger",
-    "weakness.sustain": "sustain", "weakness.action_advance": "advance",
-    "weakness.physical_support": "physical", "weakness.magical_support": "magic_shred",
-    "weakness.basic_support": "basic", "weakness.proc_support": "proc",
-    "weakness.attack_support": "attack",
-}
-
-
-def team_interaction_score(team, links, coverage):
-    """Count distinct directed interactions, including attack frequency.
-
-    Scores guide shortlisting only. Battle results determine actual performance.
-    """
-    from balance_parameters import CHARACTER_STATS
-    contributions = {}
-
-    def add(target, family, source, value):
-        bucket = contributions.setdefault((target, family), {})
-        bucket[source] = max(bucket.get(source, 0), value)
-
-    for source, target, provider, recipient in links:
-        family = _LINK_FAMILIES.get(provider)
-        if family is None:
-            continue
-        # Chance support can affect both crit and other procs. Keep those
-        # distinct when the recipient actually has both.
-        if provider == "support.proc_chance" and recipient == "mechanic.can_crit":
-            family = "crit"
-        value = 100
-        if family == "trigger":
-            speed = CHARACTER_STATS.get(source, (80, 20, 5, 5, 20, 10))[4]
-            value = 50 + max(-10, speed) * 5 // 2
-        add(target, family, source, value)
-    for target, need, sources in coverage:
-        family = _NEED_FAMILIES[need]
-        for source in sources:
-            # Coverage and a matching direct link describe the same benefit.
-            value = 100
-            if family == "trigger":
-                speed = CHARACTER_STATS.get(source, (80, 20, 5, 5, 20, 10))[4]
-                value = 50 + max(-10, speed) * 5 // 2
-            # Magic shred and a magic damage buff can both be useful.
-            if family == "magic_shred" and any(
-                    a == source and b == target and p == "buff.magical_attack"
-                    for a, b, p, _ in links):
-                continue
-            add(target, family, source, value)
-    return sum(sum(bucket.values()) for bucket in contributions.values()) - sp_pressure(team)
-
-
-def sp_pressure(team):
-    """Estimate unmet SP demand per cycle under the rating action policy.
-
-    Ordinary skills and basics are equally likely across the three rating
-    profiles. Dawn and Shade generate SP, while Soul can spend several on
-    Enhance. Opening free casts and ultimate income are not assumed here.
-    """
-    from balance_parameters import CHARACTER_STATS
-    net = 0.0
-    for name in team:
-        speed = CHARACTER_STATS.get(name, (80, 20, 5, 5, 20, 10))[4]
-        turns = (max(-10, speed) + 20) / 40
-        if name in ("dawn", "shade"):
-            net += turns * 0.5
-        elif name == "soul":
-            # Affordable Enhance choices in rating_enhances: 1/3/5
-            # with weights 40/30/20 when all five points are available.
-            net -= turns * (((40 + 3 * 30 + 5 * 20) / 90) - 1) * 0.5
-    return round(max(0, -net) * 100)
-
-
-def _connected(team, links):
-    """Every member must be connected by at least one synergy path."""
-    if not team:
-        return False
-    seen = {team[0]}
-    while True:
-        expanded = seen | {b for a, b, *_ in links if a in seen} | {
-            a for a, b, *_ in links if b in seen}
-        if expanded == seen:
-            return len(seen) == len(team)
-        seen = expanded
-
-
-def suggest_teams(required=(), size=4, candidates=None, *, connected_only=False):
-    """Rank distinct teams by declared tag interactions. No battles are run."""
-    required = _tags(" ".join(required))
-    ids = sorted(CHARACTERS if candidates is None else set(candidates))
-    if size < 1 or size > len(ids):
-        raise ValueError("Team size must fit the candidate roster")
-    if any(key not in CHARACTERS for key in ids):
-        raise ValueError("Unknown character in candidate roster")
-    results = []
-    for team in combinations(ids, size):
-        tags = frozenset().union(*(CHARACTERS[key].tags for key in team))
-        if not required <= tags:
-            continue
-        links = synergy_links(team)
-        coverage = weakness_coverage(team)
-        coverage_links = [(source, target) for target, _, sources in coverage for source in sources]
-        if connected_only and not _connected(team, links + coverage_links):
-            continue
-        results.append({"team": team, "links": links, "weakness_coverage": coverage,
-                        "score": team_interaction_score(team, links, coverage)})
-    return sorted(results, key=formation_rank)
-
-
 def main():
     import argparse
     import json
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=(*REGISTRIES, "teams", "catalog"))
+    parser.add_argument("kind", choices=(*REGISTRIES, "catalog"))
     parser.add_argument("--tag", action="append", default=[], help="Required tag, repeatable")
-    parser.add_argument("--size", type=int, default=4)
-    parser.add_argument("--connected-only", action="store_true")
     args = parser.parse_args()
     try:
         if args.kind == "catalog":
             result = CATALOG
-        elif args.kind == "teams":
-            result = suggest_teams(args.tag, args.size, connected_only=args.connected_only)
         else:
             result = [{"id": p.id, "tags": sorted(p.tags),
                        "abilities": {name: sorted(tags) for name, tags in p.abilities},

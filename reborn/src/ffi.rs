@@ -1,4 +1,4 @@
-//! C ABI for the Python shortlist coordinator. Handles own immutable preparations.
+//! C ABI for the performance coordinator. Handles own immutable preparations.
 use crate::{
     simulate, Character, Enemy, Outcome, Prepared, RatingProfile, Rune, RuneSet, RuneStat,
 };
@@ -48,11 +48,12 @@ const STATS: [RuneStat; 6] = [
 
 #[no_mangle]
 pub extern "C" fn reborn_abi_version() -> u32 {
-    2
+    3
 }
 
 /// Input arrays contain valid pointers for their indicated lengths. Each ally has
-/// exactly four runes encoded as (set, main, sub, sub, sub).
+/// exactly four runes encoded as (set, main, sub, sub, sub). Set 255
+/// applies the stats without a set bonus. An all-255 piece is empty.
 #[no_mangle]
 pub unsafe extern "C" fn reborn_prepare(
     characters: *const u8,
@@ -86,22 +87,58 @@ pub unsafe extern "C" fn reborn_prepare(
         ]
         .get(profile as usize)?;
         let mut equipment_by_unit = Vec::new();
-        for chunk in slice::from_raw_parts(equipment, allies * 20).as_chunks::<20>().0 {
+        let mut specs = chars.iter().map(|c| c.spec()).collect::<Option<Vec<_>>>()?;
+        for chunk in slice::from_raw_parts(equipment, allies * 20)
+            .as_chunks::<20>()
+            .0
+        {
             let mut runes = Vec::new();
+            let unit = &mut specs[equipment_by_unit.len()];
+            let mut mains = 0u8;
             for r in chunk.as_chunks::<5>().0 {
+                if *r == [255; 5] {
+                    continue;
+                }
+                let stats = [
+                    *STATS.get(r[1] as usize)?,
+                    *STATS.get(r[2] as usize)?,
+                    *STATS.get(r[3] as usize)?,
+                    *STATS.get(r[4] as usize)?,
+                ];
+                let bit = 1u8 << stats[0] as usize;
+                if mains & bit != 0
+                    || stats
+                        .iter()
+                        .enumerate()
+                        .any(|(i, stat)| stats[..i].contains(stat))
+                {
+                    return None;
+                }
+                mains |= bit;
+                if r[0] == 255 {
+                    for (i, stat) in stats.into_iter().enumerate() {
+                        let bonus = stat.rune_bonus(i == 0);
+                        match stat {
+                            RuneStat::Hp => unit.hp += i32::from(bonus),
+                            RuneStat::Attack => unit.attack += i32::from(bonus),
+                            RuneStat::PhysicalDefense => unit.physical_defense += i32::from(bonus),
+                            RuneStat::MagicalDefense => unit.magical_defense += i32::from(bonus),
+                            RuneStat::Speed => unit.speed += i32::from(bonus),
+                            RuneStat::CriticalChance => {
+                                unit.crit_quarters =
+                                    unit.crit_quarters.saturating_add(bonus).min(400)
+                            }
+                        }
+                    }
+                    continue;
+                }
                 runes.push(Rune {
                     set: *RUNES.get(r[0] as usize)?,
-                    stats: [
-                        *STATS.get(r[1] as usize)?,
-                        *STATS.get(r[2] as usize)?,
-                        *STATS.get(r[3] as usize)?,
-                        *STATS.get(r[4] as usize)?,
-                    ],
+                    stats,
                 });
             }
             equipment_by_unit.push(runes);
         }
-        let specs = chars.iter().map(|c| c.spec()).collect::<Option<Vec<_>>>()?;
         let mut all_chars = chars;
         all_chars.extend(vec![Character::Generic; foes.len()]);
         equipment_by_unit.extend(vec![Vec::new(); foes.len()]);
@@ -152,5 +189,35 @@ pub unsafe extern "C" fn reborn_run(
 pub unsafe extern "C" fn reborn_free(handle: *mut Prepared) {
     if !handle.is_null() {
         drop(Box::from_raw(handle));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn neutral_and_empty_equipment_preserve_stats_without_set_effects() {
+        let chars = [0];
+        let foes = [0];
+        let mut gear = [
+            255, 0, 1, 2, 4, 255, 1, 0, 2, 4, 255, 2, 0, 1, 4, 255, 4, 0, 1, 2,
+        ];
+        let prepare = |gear: &[u8; 20]| unsafe {
+            let ptr = reborn_prepare(chars.as_ptr(), 1, foes.as_ptr(), 1, gear.as_ptr(), 2);
+            assert!(!ptr.is_null());
+            Box::from_raw(ptr)
+        };
+        let neutral = prepare(&gear);
+        for piece in gear.as_chunks_mut::<5>().0 {
+            piece[0] = 7;
+        }
+        let sharpness = prepare(&gear);
+        assert_eq!(neutral.units, sharpness.units);
+        assert_ne!(neutral.runes, sharpness.runes);
+        gear.fill(255);
+        let empty = prepare(&gear);
+        assert_eq!(empty.units[0], Character::Soul.spec().unwrap());
+        assert_ne!(neutral.units, empty.units);
     }
 }

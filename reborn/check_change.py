@@ -65,8 +65,8 @@ def main():
         output.mkdir(parents=True, exist_ok=True)
         run(sys.executable, "reborn/profiling/measure_run.py",
             "--output", str(output / "resources.json"), "--", sys.executable,
-            "reborn/run_rating.py", "--workers", str(args.workers), "--seeds", str(args.seeds),
-            "--build-limit", "7", "--max-formations", "7",
+            "reborn/run_rating.py", "complete", "--workers", str(args.workers),
+            "--validation-battles", str(args.seeds),
             "--output", str(output / "ratings.json.gz"))
 
 

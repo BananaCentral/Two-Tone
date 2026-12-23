@@ -1,7 +1,7 @@
 import unittest
 
 from content_tags import (CATALOG, CHARACTERS, ENEMIES, RUNES, find_content,
-                          get_profile, suggest_teams)
+                          get_profile)
 from combat_data import phase1_enemies
 from rating_report import CHARACTER_FACTORIES
 from runes import Rune
@@ -29,29 +29,6 @@ class ContentTagTests(unittest.TestCase):
         self.assertIn("effect.action_delay", Rune("Dark Matter", ("hp", "attack", "speed", "critical_chance")).content_tags)
         with self.assertRaises(ValueError):
             find_content("character", ["role.typo"])
-
-    def test_team_suggestions_respect_requirements_and_synergies(self):
-        teams = suggest_teams(["role.support", "dps.basic_attack"], size=3)
-        self.assertTrue(teams)
-        self.assertEqual(len({r["team"] for r in teams}), len(teams))
-        self.assertTrue(any(("dawn", "soul", "buff.basic_attack", "action.basic_attack")
-                            in r["links"] for r in teams))
-        self.assertEqual([r["score"] for r in teams],
-                         sorted((r["score"] for r in teams), reverse=True))
-        with self.assertRaises(ValueError):
-            suggest_teams(["role.unknown"])
-
-    def test_team_ranking_counts_all_links_equally(self):
-        from content_tags import formation_rank, synergy_links
-        links = synergy_links(("dawn", "soul", "logan", "luna"))
-        self.assertIn(("dawn", "soul", "buff.basic_attack", "action.basic_attack"), links)
-        self.assertFalse(any(source == target for source, target, *_ in links))
-        more = {"team": ("a", "b", "c", "d"), "score": 3,
-                "links": [("b", "c", "x", "y"), ("c", "d", "x", "y"),
-                          ("d", "b", "x", "y")]}
-        fewer = {"team": ("a", "b", "c", "e"), "score": 2,
-                 "links": [("a", "b", "x", "y"), ("a", "c", "x", "y")]}
-        self.assertLess(formation_rank(more), formation_rank(fewer))
 
     def test_validation_rejects_bad_rules_and_unscoped_providers(self):
         from dataclasses import replace
@@ -97,7 +74,6 @@ class ContentTagTests(unittest.TestCase):
 
     def test_updated_enemy_and_rune_tags(self):
         from content_tags import rune_enemy_synergies, rune_compatibility
-        from rune_synergy import enemy_stat_affinities
         self.assertLessEqual({"effect.bleed", "effect.recoil", "effect.defense_ignore",
                               "action.special_attack", "action.ultimate", "scaling.target_max_hp"},
                              ENEMIES["bear"].tags)
@@ -107,9 +83,6 @@ class ContentTagTests(unittest.TestCase):
         self.assertIn("effect.vulnerability", dict(rune_enemy_synergies("thorns", "slime")))
         self.assertIn("effect.speed_boost", dict(rune_enemy_synergies("dark_matter", "tiger")))
         self.assertFalse(rune_enemy_synergies("sharpness", "bear"))
-        self.assertEqual(enemy_stat_affinities("bear")["hp"], ("ultimate",))
-        self.assertEqual(enemy_stat_affinities("tiger")["speed"], ("swift",))
-        self.assertEqual(enemy_stat_affinities("unicorn")["critical_chance"], ())
         with self.assertRaises(ValueError):
             rune_compatibility("tiger", ["thorns"] * 4)
 

@@ -15,11 +15,3 @@ def equip_test_runes(unit, runes):
         mains.add(stats[0])
         pieces.append(Rune(rune.set_id, tuple(stats)))
     return equip_runes(unit, pieces)
-
-
-def fixture_layout(stats):
-    """Four legal pieces using the same four stats with different mains."""
-    stats = tuple(stats)
-    if len(stats) != 4 or len(set(stats)) != 4:
-        raise ValueError("Fixture layout requires four distinct stats")
-    return tuple((stats[i], *stats[:i], *stats[i + 1:]) for i in range(4))

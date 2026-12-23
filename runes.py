@@ -41,19 +41,6 @@ class Rune:
         return result
 
 
-STAT_TRIPLES = ((0, 1, 2, 3), (1, 2, 3, 4), (2, 3, 4, 5), (4, 5, 0, 1))
-
-
-def balanced_runes(set_ids: Iterable[str], seed: int) -> list[Rune]:
-    """Rotate stat allocations across all available stats."""
-    ids = list(set_ids)
-    if len(ids) > len(STAT_TRIPLES):
-        raise ValueError("A character can equip at most four Runes")
-    rotation = seed % len(STAT_NAMES)
-    return [Rune(key, tuple(STAT_NAMES[(i + rotation) % len(STAT_NAMES)] for i in triple))
-            for key, triple in zip(ids, STAT_TRIPLES)]
-
-
 @dataclass(frozen=True)
 class EquippedRunes:
     unit: UnitSpec

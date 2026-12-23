@@ -49,7 +49,7 @@ def main():
     args = parser.parse_args()
     if sys.platform != "linux" or platform.machine() != "x86_64" or args.seeds < 2:
         parser.error("Requires Linux x86-64 and at least two seeds")
-    from rune_shortlist_benchmark import run_shortlist
+    from hierarchical_performance import configuration, reference_team, schedule, simulate_job
     library = ROOT / "reborn/target/release/libtwotone_reborn.so"
     with tempfile.TemporaryDirectory() as tmp:
         sampler = Path(tmp) / "sampler.so"
@@ -63,13 +63,13 @@ def main():
             raise RuntimeError("Could not start CPU sampler")
         start = perf_counter()
         try:
-            report = run_shortlist(seeds=range(args.seeds), workers=1, engine="rust", batch_size=1024)
+            wins = simulate_job((configuration(reference_team("soul")), schedule(args.seeds, 10000)))
         finally:
             elapsed = perf_counter() - start
             sampler_lib.stop_sampling(str(samples).encode())
         result = summarize(library, samples)
     result.update(seeds=args.seeds, workers=1, sampled_wall_seconds=round(elapsed, 3),
-                  execution_metrics=report["execution_metrics"],
+                  wins=wins,
                   method="Linux ITIMER_PROF instruction-pointer samples at 2 ms; nearest text symbol")
     args.output.write_text(json.dumps(result, indent=2) + "\n")
 

@@ -33,16 +33,15 @@ standard with the [Simulator Standard](Reborn%20Simulator%20Standard.md) and
 
 ## 3. Verify correctness
 
-- Run the focused mechanic tests, Rust release tests and reference fixture
-  checks. Add regression cases for any discovered failure.
+- Run the focused mechanic tests, Rust release tests and hierarchy checks. Add regression cases for any discovered failure.
 - Check traced versus normal execution and serial versus parallel results for
   identical seeds. Include representative interactions with existing mechanics.
 - For execution-only changes, compare per-seed outcomes and turns against the
   baseline. Compare detailed traces where event behavior can change.
 - For intended rule changes, document expected differences and check against
   the new rules. Use matched contexts and independent scoring seeds for ratings.
-- Keep the written reference and Rust behavior aligned. Regenerate fixtures
-  from the reference after reviewing the intended changes.
+- Keep the written rules and Rust behavior aligned. Update current-rule tests
+  after reviewing intended changes.
 
 ## 4. Measure cost
 
@@ -81,7 +80,7 @@ The comparison checks outcome hashes on its fixed fixture and alternates trials.
 It complements the full workload and trace checks. The memory sampler requires
 Linux with `/proc` and may count shared pages more than once.
 
-Use `--help` for options. The default check runs tests and fixture validation.
+Use `--help` for options. The default check runs Rust release tests.
 The full benchmark is explicit so routine edits can use the faster checks.
 See [Cold Run Memory and Profiling](Reborn%20Cold%20Run%20Memory%20and%20Profiling.md)
 for existing profiling commands.

@@ -30,16 +30,16 @@ def start_worker_profile(folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workers", type=int, default=8)
-    parser.add_argument("--seeds", type=int, default=100)
+    parser.add_argument("--seeds", type=int, default=90, help="Validation battles per configuration")
     parser.add_argument("--output-dir", type=Path, default=Path("/tmp/reborn-rating-profile"))
     args = parser.parse_args()
-    if args.workers < 2 or args.seeds < 2:
+    if args.workers < 2 or args.seeds < 1:
         parser.error("Use at least two workers and two seeds")
     folder = args.output_dir.resolve()
     folder.mkdir(parents=True, exist_ok=True)
     if list(folder.glob("*.prof")):
         parser.error("Choose an empty profile directory")
-    import rune_shortlist_benchmark as bench
+    import hierarchical_performance as bench
     # Spawn keeps the parent's profiler out of workers.
     bench.ProcessPoolExecutor = partial(
         ProcessPoolExecutor, mp_context=multiprocessing.get_context("spawn"),
@@ -48,12 +48,17 @@ def main():
     start = perf_counter()
     profiler.enable()
     try:
-        report = bench.run_shortlist(seeds=range(args.seeds), workers=args.workers, engine="rust")
+        store = bench.Store(None)
+        try:
+            with bench.Hierarchy(store, args.workers, args.seeds) as hierarchy:
+                report = hierarchy.complete()
+        finally:
+            store.close()
     finally:
         profiler.disable()
         profiler.dump_stats(str(folder / "parent.prof"))
     print(json.dumps({"profiled_wall_seconds": round(perf_counter() - start, 3),
-                      "execution_metrics": report["execution_metrics"]}, indent=2))
+                      "execution_metrics": report["reuse"]}, indent=2))
     workers = sorted(folder.glob("worker-*.prof"))
     if workers:
         pstats.Stats(*(str(p) for p in workers)).strip_dirs().sort_stats("cumulative").print_stats(20)
