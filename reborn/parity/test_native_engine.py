@@ -38,6 +38,20 @@ class NativeEngineTests(unittest.TestCase):
                     self.assertEqual(actual, prepared.run(range(3)))
                     self.assertEqual(actual, [expected[ti, fi, profile, s] for s in range(3)])
 
+    def test_battle_values_releases_each_prepared_battle(self):
+        from unittest.mock import Mock, patch
+        first, second = Mock(), Mock()
+        first.run.return_value = [True]
+        second.run.side_effect = RuntimeError("battle failed")
+        with patch("reborn.parity.native_engine.prepared", side_effect=[first, second]) as prepare:
+            args = (("soul",), {"soul": ("thorns",) * 4}, None, "lineup", "balanced", (0,))
+            self.assertEqual(battle_values(*args), [True])
+            with self.assertRaisesRegex(RuntimeError, "battle failed"):
+                battle_values(*args)
+        self.assertEqual(prepare.call_count, 2)
+        first.close.assert_called_once()
+        second.close.assert_called_once()
+
     def test_invalid_loadout_rejected(self):
         with self.assertRaises(ValueError):
             Prepared(("soul",), [[Rune("amplify", ("hp", "attack", "speed"))]],

@@ -47,10 +47,13 @@ class Prepared:
         if not self.handle:
             raise ValueError("Rust rejected the battle configuration")
 
-    def __del__(self):
+    def close(self):
         if getattr(self, "handle", None):
             self.lib.reborn_free(self.handle)
             self.handle = None
+
+    def __del__(self):
+        self.close()
 
     def run(self, seeds):
         seeds = tuple(seeds)
@@ -84,8 +87,8 @@ def equipment(team, loadout_key, override):
     return tuple(gear)
 
 
-@lru_cache(maxsize=8192)
 def prepared(team, loadout_key, override, label, profile):
+    """Prepare a fresh Rust battle for each batch."""
     from rating_report import PHASE1_LINEUPS
     return Prepared(team, equipment(team, loadout_key, override), PHASE1_LINEUPS[label], profile)
 
@@ -93,4 +96,8 @@ def prepared(team, loadout_key, override, label, profile):
 def battle_values(team, loadouts, override, label, profile, seeds):
     key = tuple((n, tuple(loadouts[n])) for n in team)
     # Both selected layouts and synergy_runes are seed-independent.
-    return prepared(tuple(team), key, override, label, profile).run(seeds)
+    battle = prepared(tuple(team), key, override, label, profile)
+    try:
+        return battle.run(seeds)
+    finally:
+        battle.close()
