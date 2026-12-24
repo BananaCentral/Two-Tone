@@ -30,7 +30,7 @@ use wide_timing::WideTimeline;
 pub const MAX_ALLIES: usize = 4;
 pub const MAX_TEAM: usize = 5;
 pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
-pub const RULES_VERSION: u32 = 19;
+pub const RULES_VERSION: u32 = 20;
 pub const RNG_VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -1174,6 +1174,7 @@ impl<'a, 't> Battle<'a, 't> {
             } else {
                 total
             };
+            let critical = raw > 0 && crit > 0 && self.rng.below(400) < u64::from(crit);
             let mut damage = if strike.damage == Damage::True {
                 if attack == 0 {
                     0
@@ -1182,8 +1183,14 @@ impl<'a, 't> Battle<'a, 't> {
                 }
             } else {
                 let defense = self.effective_defense(actor, target);
-                if self.prep.enemies[actor] == Some(Enemy::Bear) {
-                    defended_ignoring(raw, attack, defense, strike.damage, 25)
+                let defense_ignore = (if critical { 50 } else { 0 })
+                    + if self.prep.enemies[actor] == Some(Enemy::Bear) {
+                        25
+                    } else {
+                        0
+                    };
+                if defense_ignore > 0 {
+                    defended_ignoring(raw, attack, defense, strike.damage, defense_ignore)
                 } else {
                     defended(raw, attack, defense, strike.damage)
                 }
@@ -1194,7 +1201,6 @@ impl<'a, 't> Battle<'a, 't> {
             if self.enemy_state.is_some() {
                 damage = rounded(damage * (100 - self.enemy_fortified(target)), 100);
             }
-            let critical = damage > 0 && crit > 0 && self.rng.below(400) < u64::from(crit);
             if critical {
                 damage = if self.rune_state.is_some() {
                     self.rune_critical_damage(actor, damage)
@@ -1925,6 +1931,93 @@ mod tests {
         );
         assert_eq!(defended(0, 0, t, Damage::Physical), 0);
         assert_eq!(rounded(5, 2), 3);
+    }
+
+    #[test]
+    fn critical_hits_ignore_half_of_both_defenses() {
+        let attacker = UnitSpec {
+            attack: 100,
+            crit_quarters: 400,
+            ..target()
+        };
+        let defender = UnitSpec {
+            hp: 1_000,
+            physical_defense: 40,
+            magical_defense: 20,
+            ..target()
+        };
+        let prep = Prepared::new(&[attacker], &[defender], 10).unwrap();
+        let _roll = FixedRollGuard::new(0);
+
+        for (damage_type, expected_hp) in [
+            (Damage::Physical, 880),
+            (Damage::Magical, 865),
+            (Damage::Mixed, 872),
+        ] {
+            let mut battle = Battle::new(&prep, 0, None);
+            let strike = Strike {
+                damage: damage_type,
+                shape: Shape::Single,
+                quarters: 4,
+                distributed: false,
+            };
+            let hits = battle.resolve_targets(0, strike, &[1], 4, 0);
+            assert!(hits.critical[0], "{damage_type:?} hit should critically strike");
+            assert_eq!(
+                battle.units[1].hp, expected_hp,
+                "{damage_type:?} critical hit should penetrate half of both defenses"
+            );
+        }
+    }
+
+    #[test]
+    fn critical_hits_can_penetrate_defense_that_blocks_normal_damage() {
+        let attacker = UnitSpec {
+            attack: 100,
+            crit_quarters: 400,
+            ..target()
+        };
+        let defender = UnitSpec {
+            hp: 1_000,
+            physical_defense: 150,
+            ..target()
+        };
+        let prep = Prepared::new(&[attacker], &[defender], 10).unwrap();
+        let _roll = FixedRollGuard::new(0);
+        let mut battle = Battle::new(&prep, 0, None);
+        let strike = Strike {
+            damage: Damage::Physical,
+            shape: Shape::Single,
+            quarters: 4,
+            distributed: false,
+        };
+
+        let hits = battle.resolve_targets(0, strike, &[1], 4, 0);
+
+        assert!(hits.critical[0]);
+        assert_eq!(battle.units[1].hp, 962);
+    }
+
+    #[test]
+    fn critical_defense_ignore_adds_to_bears_sharp_claws() {
+        let defender = UnitSpec {
+            hp: 1_000,
+            ..target()
+        };
+        let prep = Prepared::against_enemies(&[defender], &[Enemy::Bear], 10).unwrap();
+        let _roll = FixedRollGuard::new(0);
+        let mut battle = Battle::new(&prep, 0, None);
+        let strike = Strike {
+            damage: Damage::Physical,
+            shape: Shape::Single,
+            quarters: 4,
+            distributed: false,
+        };
+
+        let hits = battle.resolve_targets(1, strike, &[0], 4, 0);
+
+        assert!(hits.critical[0]);
+        assert_eq!(battle.units[0].hp, 911);
     }
 
     #[test]
