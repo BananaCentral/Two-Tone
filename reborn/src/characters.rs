@@ -15,6 +15,7 @@ pub enum Character {
     Angel,
     Aurora,
     Shade,
+    Zero,
 }
 
 fn strike(damage: Damage, shape: Shape, quarters: u8, distributed: bool) -> Strike {
@@ -59,6 +60,9 @@ impl Character {
             (Self::Shade, "skill") => "shade.eclipse",
             (Self::Shade, "basic") => "shade.basic_attack",
             (Self::Shade, _) => "shade.desolated_prison",
+            (Self::Zero, "skill") => "zero.mesh",
+            (Self::Zero, "basic") => "zero.basic_attack",
+            (Self::Zero, _) => "zero.screening",
             _ => "combat.action",
         }
     }
@@ -76,6 +80,7 @@ impl Character {
             Self::Angel => [120, 120, 60, 60, 140, 100],
             Self::Aurora => [140, 60, 100, 100, 200, 0],
             Self::Shade => [140, 100, 60, 60, 140, 100],
+            Self::Zero => [100, 100, 60, 60, 160, 120],
             Self::Generic => return None,
         })
     }
@@ -153,6 +158,13 @@ impl Character {
                 None,
                 strike(Damage::True, Shape::Single, 1, false),
                 110,
+                None,
+            ),
+            Self::Zero => (
+                strike(Damage::Magical, Shape::Aoe, 1, true),
+                None,
+                strike(Damage::Magical, Shape::Aoe, 5, true),
+                80,
                 None,
             ),
             Self::Shade => (
@@ -840,6 +852,13 @@ impl Battle<'_, '_> {
         effect: &'static str,
         basis: super::DamageBasis,
     ) {
+        self.derived_damage_critical(source, target, amount, effect, basis, false);
+    }
+
+    pub(super) fn derived_damage_critical(
+        &mut self, source: usize, target: usize, amount: i64,
+        effect: &'static str, basis: super::DamageBasis, critical: bool,
+    ) {
         if self.units[target].hp <= 0 {
             return;
         }
@@ -856,6 +875,13 @@ impl Battle<'_, '_> {
         } else {
             damage
         };
+        let damage = if critical {
+            if self.rune_state.is_some() {
+                self.rune_critical_damage(source, damage)
+            } else {
+                rounded(damage * 3, 2)
+            }
+        } else { damage };
         let absorbed = self.units[target].shield.min(damage);
         let shield_before = self.units[target].shield;
         let hp_before = self.units[target].hp;
@@ -877,8 +903,10 @@ impl Battle<'_, '_> {
                 final_damage: damage,
                 absorbed,
                 basis: Some(basis),
+                critical,
             },
         );
+        self.mesh_reconcile(target);
         self.trace_shield_change(source, target, shield_before, self.units[target].shield);
         if hp_before > 0 && self.units[target].hp == 0 {
             emit(

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fractions import Fraction
 
-from combat_data import UnitSpec, aurora_spec, angel_spec, dawn_spec, dylan_spec, logan_spec, lily_spec, luna_spec, soul_spec, tsunade_spec, shade_spec
+from combat_data import UnitSpec, aurora_spec, angel_spec, dawn_spec, dylan_spec, logan_spec, lily_spec, luna_spec, soul_spec, tsunade_spec, shade_spec, zero_spec
 
 PHASE1_LINEUPS = {
     "monkeys": ("monkey",) * 5,
@@ -18,7 +18,7 @@ PHASE1_LINEUPS = {
     "bear_tiger_slime_monkey": ("bear", "tiger", "slime", "monkey"),
 }
 PHASE1_ROSTER = (soul_spec, dawn_spec, dylan_spec, luna_spec)
-CHARACTER_FACTORIES = {factory().character: factory for factory in (*PHASE1_ROSTER, logan_spec, tsunade_spec, lily_spec, angel_spec, aurora_spec, shade_spec)}
+CHARACTER_FACTORIES = {factory().character: factory for factory in (*PHASE1_ROSTER, logan_spec, tsunade_spec, lily_spec, angel_spec, aurora_spec, shade_spec, zero_spec)}
 
 
 def rank_ratings(ratings, field="win_rate"):

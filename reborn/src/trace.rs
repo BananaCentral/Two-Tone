@@ -327,7 +327,7 @@ pub fn detailed_trace(
     let mut stack_instances = BTreeMap::<u64, u64>::new();
     let mut duration_values = BTreeMap::<u64, u32>::new();
     let mut last_damage = BTreeMap::<usize, u64>::new();
-    let mut last_status_tick = BTreeMap::<(usize, &'static str), u64>::new();
+    let mut last_status_tick = BTreeMap::<(usize, usize, &'static str), u64>::new();
     let (mut turn, mut cycle) = (0, 1);
     for event in events {
         if let Event::ActionFinished = event {
@@ -715,7 +715,7 @@ pub fn detailed_trace(
                     tick_at,
                 });
                 if transition == "status.ticked" {
-                    last_status_tick.insert((target, mechanic), row.event_id);
+                    last_status_tick.insert((target, source, mechanic), row.event_id);
                 }
             }
             Event::Heal {
@@ -875,6 +875,7 @@ pub fn detailed_trace(
                 final_damage,
                 absorbed,
                 basis,
+                critical,
             } => {
                 row.actor_id = Some(source);
                 row.credit_source_id = Some(source);
@@ -894,6 +895,8 @@ pub fn detailed_trace(
                     .collect();
                 let kind = if effect == "luna.ricochet" {
                     direct.last().and_then(|e| e.damage_type).unwrap_or("mixed")
+                } else if effect == "status.corrosion.tick" {
+                    "magical"
                 } else {
                     "true"
                 };
@@ -902,14 +905,14 @@ pub fn detailed_trace(
                     "domain.health",
                     "effect.damage",
                     "metric.hp_loss",
-                    if matches!(effect, "aurora.radiant_glow" | "bleed") {
+                    if matches!(effect, "aurora.radiant_glow" | "bleed" | "status.corrosion.tick") {
                         "trigger.status_tick"
                     } else {
                         "trigger.reaction"
                     },
                     damage_tag(kind),
                 ]);
-                if matches!(effect, "aurora.radiant_glow" | "bleed") {
+                if matches!(effect, "aurora.radiant_glow" | "bleed" | "status.corrosion.tick") {
                     row.tags.push("effect.dot");
                 }
                 for hit in direct {
@@ -929,15 +932,20 @@ pub fn detailed_trace(
                     row.target_shape = Some("aoe");
                     row.damage_distribution = Some("distributed");
                 }
-                if matches!(effect, "aurora.radiant_glow" | "bleed") {
-                    let status = if effect == "bleed" {
+                if matches!(effect, "aurora.radiant_glow" | "bleed" | "status.corrosion.tick") {
+                    let status = if effect == "status.corrosion.tick" {
+                        "status.corrosion"
+                    } else if effect == "bleed" {
                         "status.bleed"
                     } else {
                         "aurora.glow"
                     };
-                    if let Some(id) = last_status_tick.get(&(target, status)) {
+                    if let Some(id) = last_status_tick.get(&(target, source, status)) {
                         row.caused_by.push(*id);
                     }
+                }
+                if critical {
+                    row.tags.push("effect.critical");
                 }
                 row.amount.insert("applied", hp_lost);
                 row.amount.insert("final_before_hp_cap", final_damage);

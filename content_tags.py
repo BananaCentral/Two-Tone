@@ -173,6 +173,11 @@ def _profile(kind, key, classification, **abilities):
 
 
 CHARACTERS = {
+    "zero": _profile("character", "zero", "role.dps role.support dps.skill_point",
+        filter="stat.attack effect.dot target.self",
+        basic="effect.damage damage.magical target.aoe effect.dot action.basic_attack resource.energy resource.sp",
+        mesh="effect.shield target.team effect.dot action.skill resource.energy resource.sp",
+        screening="effect.damage damage.magical target.aoe effect.dot action.ultimate resource.energy"),
     "shade": _profile("character", "shade", "role.support role.sustain dps.basic_attack dps.follow_up",
         shadow_cast="support.proc_chance stat.critical_chance target.team",
         basic="effect.damage damage.mixed target.aoe effect.action_delay mechanic.chance_proc resource.energy resource.sp action.basic_attack",
@@ -227,6 +232,9 @@ CHARACTERS = {
 # Scaling is ability-scoped. Fixed damage, reflected damage and echoes do not
 # inherit Attack scaling or roll Critical Chance from their source damage.
 CHARACTER_SCALING = {
+    "zero": {"basic": "scaling.attack mechanic.can_crit", "filter": "scaling.attack",
+             "mesh": "scaling.physical_defense scaling.magical_defense",
+             "screening": "scaling.attack mechanic.can_crit"},
     "shade": {"basic": "scaling.attack mechanic.can_crit", "eclipse": "scaling.max_hp"},
     "aurora": {"basic": "scaling.attack mechanic.can_crit",
                "radiant_glow": "scaling.target_max_hp"},
@@ -268,6 +276,7 @@ CHARACTERS = {name: _with_ability_tags(profile, CHARACTER_SCALING[name])
 # Traits are qualitative kit properties. Base-stat traits are computed separately
 # against the shared 100-point baselines so balance edits stay synchronized.
 CHARACTER_TRAITS = {
+    "zero": ("area debuff sustain support", "sp_demand attack_support magical_support"),
     "soul": ("single area follow_up", "sp_demand ally_attacks attack_support basic_support"),
     "dawn": ("resource support", "sustain"),
     "dylan": ("single area", "sp_demand sustain physical_support attack_support"),

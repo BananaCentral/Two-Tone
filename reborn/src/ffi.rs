@@ -7,7 +7,7 @@ use std::{
     slice,
 };
 
-const CHARACTERS: [Character; 10] = [
+const CHARACTERS: [Character; 11] = [
     Character::Soul,
     Character::Dawn,
     Character::Dylan,
@@ -18,6 +18,7 @@ const CHARACTERS: [Character; 10] = [
     Character::Angel,
     Character::Aurora,
     Character::Shade,
+    Character::Zero,
 ];
 const ENEMIES: [Enemy; 6] = [
     Enemy::Monkey,

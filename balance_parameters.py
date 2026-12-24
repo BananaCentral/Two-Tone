@@ -15,6 +15,7 @@ CHARACTER_STATS = {
     "angel": (96, 24, 3, 3, 28, 10),
     "aurora": (112, 12, 5, 5, 40, 0),
     "shade": (112, 20, 3, 3, 28, 10),
+    "zero": (80, 20, 3, 3, 32, 12),
 }
 
 RUNE_TUNING = {
@@ -54,6 +55,10 @@ CHARACTER_TUNING = {
               "hydration_turns": 2, "slow": 25, "slow_turns": 2,
               "tidal_aoe_quarters": 2, "tidal_blast_quarters": 5,
               "tidal_single_quarters": 8, "drain": 25, "ultimate_cost": 100},
+    "zero": {"basic_quarters": 1, "ultimate_quarters": 5, "ultimate_cost": 80,
+             "filter_attack_percent": 2.5, "filter_max": 10, "dot_cap_bonus": 100,
+             "mesh_defense_multiplier": 2, "corrosion_basic": 1,
+             "corrosion_ultimate": 2, "corrosion_mesh": 1},
     "shade": {"basic_quarters": 1, "proc_boost": 25, "delay_chance": 20,
               "delay": 25, "heal": 10, "party_energy": 5, "skill_energy": 10,
               "desolated_prison_turns": 2, "ultimate_cost": 120},

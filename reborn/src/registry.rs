@@ -27,11 +27,11 @@ fn status_tags(id: &str) -> &'static [&'static str] {
         "status.slow" => &["effect.slow"],
         "status.speed_boost" => &["effect.speed_boost"],
         "status.stun" | "logan.taunt" => &["effect.control"],
-        "aurora.glow" | "status.bleed" => &["effect.dot"],
+        "aurora.glow" | "status.bleed" | "status.corrosion" => &["effect.dot"],
         "basic.amplification" | "rune.amplify" | "lily.magic_amp" | "lily.magic_next" => {
             &["effect.amplification"]
         }
-        "shield" => &["effect.shield"],
+        "shield" | "zero.mesh_shield" => &["effect.shield"],
         _ if id.ends_with(".cooldown") => &["effect.cooldown"],
         _ => &["effect.buff"],
     }
@@ -68,6 +68,9 @@ fn status_duration(id: &str) -> &'static str {
         | "rune.amplify"
         | "soul.follow_up_charges"
         | "combat.follow_up_charges" => "until_consumed",
+        "status.corrosion" => "target_turn_start",
+        "zero.mesh_shield" => "until_depleted",
+        "zero.filter" => "permanent",
         "tiger.attack_boost" => "permanent",
         "rune.dark_matter.immunity" => "owner_turn",
         _ if id.ends_with(".cooldown") => "owner_turn",
@@ -129,6 +132,7 @@ const BASIC: &[&str] = &[
     "angel.basic_attack",
     "aurora.basic_attack",
     "shade.basic_attack",
+    "zero.basic_attack",
 ];
 const SKILL: &[&str] = &[
     "soul.enhance",
@@ -141,6 +145,7 @@ const SKILL: &[&str] = &[
     "angel.tidal_wave",
     "aurora.radiant_glow",
     "shade.eclipse",
+    "zero.mesh",
 ];
 const ULTIMATE: &[&str] = &[
     "soul.lethal_slash",
@@ -153,6 +158,7 @@ const ULTIMATE: &[&str] = &[
     "angel.monsoon_spring",
     "aurora.prismatic_field",
     "shade.desolated_prison",
+    "zero.screening",
 ];
 const STATUSES: &[&str] = &[
     "soul.enhance_stacks",
@@ -190,6 +196,9 @@ const STATUSES: &[&str] = &[
     "shade.prison",
     "soul.follow_up_charges",
     "status.bleed",
+    "status.corrosion",
+    "zero.filter",
+    "zero.mesh_shield",
     "status.magical_shred",
     "status.physical_shred",
     "status.vulnerability",
@@ -252,7 +261,14 @@ const SYSTEM_IDS: &[&str] = &[
 /// on each damage event, including the different stages of Tidal Wave.
 pub fn mechanic_definition(id: &str) -> Option<MechanicDefinition> {
     let (list, tags, event_types, duration_policy, ability_type, target_side) =
-        if BASIC.contains(&id) {
+        if id == "status.corrosion.tick" {
+            return Some(MechanicDefinition {
+                id: "status.corrosion.tick", tags: &["effect.dot"], event_types: REACTION, duration_policy: None,
+                ability_type: None, target_side: None, target_shape: None,
+                damage_distribution: None, multiplier_quarters: None,
+                speed_effect_percent: None, action_progress_percent: None,
+            });
+        } else if BASIC.contains(&id) {
             (
                 BASIC,
                 &["trigger.action"][..],
@@ -262,7 +278,7 @@ pub fn mechanic_definition(id: &str) -> Option<MechanicDefinition> {
                 Some("enemy"),
             )
         } else if SKILL.contains(&id) {
-            let side = if matches!(id, "dawn.sponsor" | "logan.blood_shield" | "shade.eclipse") {
+            let side = if matches!(id, "dawn.sponsor" | "logan.blood_shield" | "shade.eclipse" | "zero.mesh") {
                 "ally"
             } else {
                 "enemy"
@@ -340,6 +356,7 @@ pub fn mechanic_definition(id: &str) -> Option<MechanicDefinition> {
         Character::Angel,
         Character::Aurora,
         Character::Shade,
+        Character::Zero,
     ]
     .into_iter()
     .find_map(|character| {

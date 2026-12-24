@@ -223,6 +223,7 @@ impl Battle<'_, '_> {
         let shield_before = self.units[actor].shield;
         let hp_before = self.units[actor].hp;
         self.units[actor].shield -= absorbed;
+        self.mesh_reconcile(actor);
         let lost = self.units[actor].hp.min(damage - absorbed);
         self.units[actor].hp -= lost;
         emit(
@@ -240,6 +241,7 @@ impl Battle<'_, '_> {
                     percent_quarters: 8 * u32::from(stacks),
                     pool: amount,
                 }),
+                critical: false,
             },
         );
         self.trace_shield_change(source, actor, shield_before, self.units[actor].shield);

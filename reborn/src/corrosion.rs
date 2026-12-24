@@ -1,0 +1,279 @@
+//! Source-attributed Corrosion. The cap is shared across all sources per target.
+use super::{rounded, Battle, Damage, DamageBasis, Event, MAX_UNITS};
+
+const CAP: u8 = 10;
+const DURATION: u8 = 2;
+
+#[derive(Clone, Copy, Default)]
+struct SourceStacks {
+    count: u8,
+    token: u64,
+}
+
+#[derive(Default)]
+pub(super) struct CorrosionState {
+    // Indexed by target, then source. Unit indices remain stable for the battle.
+    stacks: [[SourceStacks; MAX_UNITS]; MAX_UNITS],
+    turns: [u8; MAX_UNITS],
+}
+
+impl Battle<'_, '_> {
+    fn trace_corrosion(
+        &mut self,
+        source: usize,
+        target: usize,
+        entry: SourceStacks,
+        change: (u8, u8),
+        transition: &'static str,
+        turns: u8,
+    ) {
+        if entry.token == 0 {
+            return;
+        }
+        super::emit(
+            &mut self.trace,
+            Event::StackStatus {
+                token: entry.token,
+                actor: if transition == "status.ticked" {
+                    target
+                } else {
+                    source
+                },
+                source,
+                target,
+                mechanic: "status.corrosion",
+                tag: "effect.dot",
+                transition,
+                before: i64::from(change.0),
+                after: i64::from(change.1),
+                remaining: u32::from(turns),
+                value: u32::from(DURATION),
+                tick_at: "turn_start",
+            },
+        );
+    }
+
+    pub(super) fn apply_corrosion(&mut self, source: usize, target: usize, count: u8) {
+        if self.units[target].hp <= 0 || count == 0 {
+            return;
+        }
+        let Some(state) = self.corrosion.as_ref() else {
+            return;
+        };
+        let total: u8 = state.stacks[target].iter().map(|s| s.count).sum();
+        let cap = self.dot_cap(CAP);
+        let added = count.min(cap.saturating_sub(total));
+        let old = state.stacks[target][source];
+        let token = if old.count == 0 && added > 0 {
+            self.next_trace_status_token()
+        } else {
+            old.token
+        };
+        let state = self.corrosion.as_mut().unwrap();
+        if added > 0 {
+            state.stacks[target][source] = SourceStacks {
+                count: old.count + added,
+                token,
+            };
+        }
+        // Any positive application refreshes the entire target's Corrosion,
+        // including an application that cannot add stacks at the shared cap.
+        state.turns[target] = DURATION;
+        self.dot_applied();
+        for owner in 0..self.prep.units.len() {
+            let entry = self.corrosion.as_ref().unwrap().stacks[target][owner];
+            if entry.count == 0 {
+                continue;
+            }
+            let before = if owner == source {
+                old.count
+            } else {
+                entry.count
+            };
+            self.trace_corrosion(
+                owner,
+                target,
+                entry,
+                (before, entry.count),
+                if before == 0 {
+                    "status.applied"
+                } else {
+                    "status.refreshed"
+                },
+                DURATION,
+            );
+        }
+    }
+
+    pub(super) fn tick_corrosion(&mut self, target: usize) {
+        let turns = self.corrosion.as_ref().unwrap().turns[target];
+        if turns == 0 {
+            return;
+        }
+        for source in 0..self.prep.units.len() {
+            if self.units[target].hp <= 0 {
+                break;
+            }
+            let entry = self.corrosion.as_ref().unwrap().stacks[target][source];
+            if entry.count == 0 {
+                continue;
+            }
+            self.trace_corrosion(
+                source,
+                target,
+                entry,
+                (entry.count, entry.count),
+                "status.ticked",
+                turns,
+            );
+            // One independent magical damage roll per source, using current stats.
+            let attack = self.effective_attack(source);
+            let raw = rounded(attack * i64::from(entry.count) * 20, 100);
+            let chance = self.critical_chance(source);
+            let critical = raw > 0 && chance > 0 && self.rng.below(400) < u64::from(chance);
+            let defense = self.effective_defense(source, target);
+            let damage = if critical {
+                super::defended_ignoring(raw, attack, defense, Damage::Magical, 50)
+            } else {
+                super::defended(raw, attack, defense, Damage::Magical)
+            };
+            self.derived_damage_critical(
+                source,
+                target,
+                damage,
+                "status.corrosion.tick",
+                DamageBasis {
+                    source_amount: attack,
+                    percent_quarters: u32::from(entry.count) * 80,
+                    pool: raw,
+                },
+                critical,
+            );
+        }
+        let state = self.corrosion.as_mut().unwrap();
+        state.turns[target] -= 1;
+        if state.turns[target] == 0 {
+            let expired = std::mem::take(&mut state.stacks[target]);
+            for (source, entry) in expired.iter().copied().enumerate() {
+                if entry.count > 0 {
+                    self.trace_corrosion(
+                        source,
+                        target,
+                        entry,
+                        (entry.count, 0),
+                        "status.expired",
+                        0,
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{reference_unit, simulate, trace_battle, Ability, Prepared};
+
+    fn unit(attack: i32, crit: u16) -> crate::UnitSpec {
+        let mut u = reference_unit();
+        u.hp = 1000;
+        u.attack = attack;
+        u.magical_defense = 0;
+        u.crit_quarters = crit;
+        u.basic = Ability::Corrosion(1);
+        u.skill = Ability::Corrosion(2);
+        u.ultimate = Ability::Corrosion(3);
+        u
+    }
+
+    #[test]
+    fn cap_is_shared_and_overflow_preserves_existing_sources() {
+        let prep = Prepared::new(&[unit(20, 0), unit(40, 0)], &[unit(20, 0)], 100).unwrap();
+        let mut b = Battle::new(&prep, 0, None);
+        b.apply_corrosion(0, 2, 7);
+        b.apply_corrosion(1, 2, 8);
+        b.apply_corrosion(1, 2, 1);
+        let stacks = &b.corrosion.as_ref().unwrap().stacks[2];
+        assert_eq!((stacks[0].count, stacks[1].count), (7, 3));
+        b.tick_corrosion(2);
+        assert_eq!(b.units[2].hp, 948); // 28 + 24
+    }
+
+    #[test]
+    fn expires_after_two_target_turns_and_refreshes_all_sources_at_cap() {
+        let prep = Prepared::new(&[unit(20, 0), unit(40, 0)], &[unit(20, 0)], 100).unwrap();
+        let mut b = Battle::new(&prep, 0, None);
+        b.apply_corrosion(0, 2, 6);
+        b.apply_corrosion(1, 2, 4);
+        b.tick_corrosion(2);
+        assert_eq!(b.corrosion.as_ref().unwrap().turns[2], 1);
+        b.apply_corrosion(1, 2, 1);
+        let state = b.corrosion.as_ref().unwrap();
+        assert_eq!(state.turns[2], 2);
+        assert_eq!((state.stacks[2][0].count, state.stacks[2][1].count), (6, 4));
+        b.tick_corrosion(2);
+        b.tick_corrosion(2);
+        let state = b.corrosion.as_ref().unwrap();
+        assert_eq!(state.turns[2], 0);
+        assert!(state.stacks[2].iter().all(|s| s.count == 0));
+        let hp = b.units[2].hp;
+        b.tick_corrosion(2);
+        assert_eq!(b.units[2].hp, hp);
+        b.apply_corrosion(1, 2, 2);
+        assert_eq!(b.corrosion.as_ref().unwrap().turns[2], 2);
+        assert_eq!(b.corrosion.as_ref().unwrap().stacks[2][1].count, 2);
+    }
+
+    #[test]
+    fn partial_application_refreshes_every_source() {
+        let prep = Prepared::new(&[unit(20, 0), unit(40, 0)], &[unit(20, 0)], 100).unwrap();
+        let mut b = Battle::new(&prep, 0, None);
+        b.apply_corrosion(0, 2, 8);
+        b.tick_corrosion(2);
+        b.apply_corrosion(1, 2, 5);
+        let state = b.corrosion.as_ref().unwrap();
+        assert_eq!(state.turns[2], 2);
+        assert_eq!((state.stacks[2][0].count, state.stacks[2][1].count), (8, 2));
+    }
+
+    #[test]
+    fn sources_roll_crit_independently_and_use_magical_defense() {
+        let mut target = unit(20, 0);
+        target.magical_defense = 10;
+        let prep = Prepared::new(&[unit(20, 400), unit(40, 0)], &[target], 100).unwrap();
+        let mut b = Battle::new(&prep, 0, None);
+        b.apply_corrosion(0, 2, 5);
+        b.apply_corrosion(1, 2, 5);
+        b.tick_corrosion(2);
+        // Source 0: 20 raw, half defense ignored, 15 * 1.5 => 23 after rounding.
+        // Source 1: 40 raw, 25% magical defense => 30.
+        assert_eq!(b.units[2].hp, 947);
+    }
+
+    #[test]
+    fn corrosion_runs_without_named_kits_and_traces_match() {
+        let prep = Prepared::new(&[unit(20, 400), unit(40, 0)], &[unit(20, 0)], 100).unwrap();
+        let (_, rows) = crate::detailed_trace(&prep, 0, "corrosion-test");
+        assert!(
+            crate::validate_trace(&rows).is_ok(),
+            "{:?}",
+            crate::validate_trace(&rows)
+        );
+        let ticks: Vec<_> = rows
+            .iter()
+            .filter(|e| e.mechanic_id == "status.corrosion.tick" && e.event_type == "health.damage")
+            .collect();
+        assert!(!ticks.is_empty());
+        assert!(ticks.iter().all(|e| e.damage_type == Some("magical")));
+        assert!(ticks
+            .iter()
+            .any(|e| e.credit_source_id == Some(0) && e.tags.contains(&"effect.critical")));
+        assert!(ticks
+            .iter()
+            .any(|e| e.credit_source_id == Some(1) && !e.tags.contains(&"effect.critical")));
+        for seed in 0..20 {
+            assert_eq!(simulate(&prep, seed), trace_battle(&prep, seed).0);
+        }
+    }
+}

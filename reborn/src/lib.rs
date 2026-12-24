@@ -5,6 +5,8 @@ use std::collections::HashMap;
 use std::thread;
 
 mod characters;
+mod corrosion;
+mod zero;
 mod enemies;
 mod extended;
 mod ffi;
@@ -30,7 +32,7 @@ use wide_timing::WideTimeline;
 pub const MAX_ALLIES: usize = 4;
 pub const MAX_TEAM: usize = 5;
 pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
-pub const RULES_VERSION: u32 = 20;
+pub const RULES_VERSION: u32 = 25;
 pub const RNG_VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -73,6 +75,8 @@ pub enum Ability {
         turns: u8,
     },
     StunEnemy(u8),
+    /// Apply this many Corrosion stacks to one random living enemy.
+    Corrosion(u8),
 }
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub struct UnitSpec {
@@ -140,6 +144,7 @@ pub struct Prepared {
     force_timeline: bool,
     characters: Vec<Character>,
     has_characters: bool,
+    has_corrosion: bool,
     enemies: Vec<Option<Enemy>>,
     has_enemies: bool,
     runes: Vec<runes::Loadout>,
@@ -192,6 +197,7 @@ impl Prepared {
                         | Ability::AdvanceAlly(0)
                         | Ability::DelayEnemy(0)
                         | Ability::StunEnemy(0)
+                        | Ability::Corrosion(0)
                         | Ability::SpeedSelf { turns: 0, .. }
                         | Ability::SlowEnemy { turns: 0, .. }
                 ) {
@@ -214,6 +220,7 @@ impl Prepared {
             force_timeline: false,
             characters: vec![Character::Generic; allies.len() + enemies.len()],
             has_characters: false,
+            has_corrosion: allies.iter().chain(enemies).any(|u| [u.basic, u.skill, u.ultimate].iter().any(|a| matches!(a, Ability::Corrosion(_)))),
             enemies: vec![None; allies.len() + enemies.len()],
             has_enemies: false,
             runes: vec![runes::Loadout::default(); allies.len() + enemies.len()],
@@ -271,6 +278,7 @@ impl Prepared {
                 Character::Angel,
                 Character::Aurora,
                 Character::Shade,
+                Character::Zero,
             ] {
                 if roster.iter().filter(|&&c| c == character).count() > 1 {
                     return Err("named characters must be unique on each side");
@@ -285,6 +293,7 @@ impl Prepared {
             return Err("enemy kits cannot also have a character kit");
         }
         self.has_characters = characters.iter().any(|&c| c != Character::Generic);
+        self.has_corrosion |= characters.contains(&Character::Zero);
         self.characters = characters.to_vec();
         Ok(self)
     }
@@ -551,6 +560,7 @@ pub enum Event {
         final_damage: i64,
         absorbed: i64,
         basis: Option<DamageBasis>,
+        critical: bool,
     },
 }
 #[inline(always)]
@@ -667,6 +677,7 @@ struct Battle<'a, 't> {
     character_state: [CharacterState; MAX_UNITS],
     sp_cap: [u32; 2],
     shreds: Vec<extended::Shred>,
+    corrosion: Option<Box<corrosion::CorrosionState>>,
     opportunity: u32,
     enemy_state: Option<Box<enemies::EnemyState>>,
     rune_state: Option<Box<runes::RuneState>>,
@@ -717,6 +728,7 @@ impl<'a, 't> Battle<'a, 't> {
             character_state: [CharacterState::default(); MAX_UNITS],
             sp_cap: [5, 5],
             shreds: Vec::new(),
+            corrosion: prep.has_corrosion.then(|| Box::new(corrosion::CorrosionState::default())),
             opportunity: 0,
             enemy_state: prep
                 .has_enemies
@@ -1248,6 +1260,7 @@ impl<'a, 't> Battle<'a, 't> {
                     critical_multiplier_percent,
                 },
             );
+            self.mesh_on_attack(actor, target, absorbed);
             self.trace_shield_change(actor, target, shield_before, self.units[target].shield);
             if hp_before > 0 && self.units[target].hp == 0 {
                 emit(
@@ -1374,6 +1387,11 @@ impl<'a, 't> Battle<'a, 't> {
                     {
                         self.timing_error = true;
                     }
+                }
+            }
+            Ability::Corrosion(stacks) => {
+                if let Some(target) = self.random_living(1 - side, None) {
+                    self.apply_corrosion(actor, target, stacks);
                 }
             }
             Ability::StunEnemy(turns) => {
@@ -1572,6 +1590,9 @@ impl<'a, 't> Battle<'a, 't> {
             }
             if battle.prep.has_enemies {
                 battle.enemy_start(actor);
+            }
+            if battle.prep.has_corrosion && battle.units[actor].hp > 0 {
+                battle.tick_corrosion(actor);
             }
             if battle.prep.has_characters && battle.units[actor].hp > 0 {
                 battle.extended_start(actor);

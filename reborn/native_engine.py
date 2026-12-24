@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-CHARACTERS = ("soul", "dawn", "dylan", "luna", "logan", "lily", "tsunade", "angel", "aurora", "shade")
+CHARACTERS = ("soul", "dawn", "dylan", "luna", "logan", "lily", "tsunade", "angel", "aurora", "shade", "zero")
 ENEMIES = ("monkey", "goblin", "slime", "tiger", "unicorn", "bear")
 SETS = ("amplify", "recycle", "aftermath", "unity", "dark_matter", "eternal_sun",
         "thorns", "sharpness")

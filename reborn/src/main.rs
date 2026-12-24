@@ -157,6 +157,7 @@ fn main() {
             "angel" => Character::Angel,
             "aurora" => Character::Aurora,
             "shade" => Character::Shade,
+            "zero" => Character::Zero,
             _ => {
                 eprintln!("Unknown character: {}", args[i + 1]);
                 std::process::exit(2);
@@ -189,6 +190,7 @@ fn main() {
             vec![
                 Character::Aurora,
                 Character::Shade,
+                Character::Zero,
                 Character::Soul,
                 Character::Luna,
             ],

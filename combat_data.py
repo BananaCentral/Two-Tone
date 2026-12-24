@@ -255,3 +255,10 @@ def phase1_grunts(kinds: Iterable[str]) -> list[UnitSpec]:
     if not result:
         raise ValueError("A Grunt formation must contain at least one enemy")
     return result
+
+
+def zero_spec(unit_id: str = "zero") -> UnitSpec:
+    return UnitSpec(unit_id, "Zero", "ally", Stats(*CHARACTER_STATS["zero"]),
+                    character="zero", ultimate_cost=CHARACTER_TUNING["zero"]["ultimate_cost"],
+                    basic_damage_type="magical",
+                    basic_multiplier_quarters=CHARACTER_TUNING["zero"]["basic_quarters"])

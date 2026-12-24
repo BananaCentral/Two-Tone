@@ -4,6 +4,9 @@ use super::{emit, rounded, Ability, Battle, Character, Damage, Event, HitSet, Sh
 #[derive(Clone, Copy, Default)]
 pub(super) struct Extra {
     pub(super) veil: u8,
+    pub(super) filter: u8,
+    pub(super) mesh: i64,
+    pub(super) mesh_source: Option<usize>,
     mode: u8,
     hydration: u8,
     field: u8,
@@ -19,7 +22,7 @@ pub(super) struct Extra {
     prison_turn: u32,
     shade_turn: u32,
     shade_seen: u16,
-    glow: u8,
+    pub(super) glow: u8,
     glow_turns: u8,
     glow_source: Option<usize>,
     taunt: u8,
@@ -40,7 +43,7 @@ impl Character {
     pub(super) fn extended(self) -> bool {
         matches!(
             self,
-            Self::Logan | Self::Lily | Self::Tsunade | Self::Angel | Self::Aurora | Self::Shade
+            Self::Logan | Self::Lily | Self::Tsunade | Self::Angel | Self::Aurora | Self::Shade | Self::Zero
         )
     }
 }
@@ -126,6 +129,7 @@ impl Battle<'_, '_> {
         let s = &self.character_state[i].extra;
         for (name, value, duration) in [
             ("aurora.veil", s.veil, 0),
+            ("zero.filter", s.filter, 0),
             ("angel.hydration", s.hydration, u32::from(s.hydration)),
             ("aurora.field", s.field, u32::from(s.field)),
             ("logan.siphon", s.empowered, u32::from(s.empowered)),
@@ -177,8 +181,8 @@ impl Battle<'_, '_> {
             }
         }
         rounded(
-            i64::from(self.prep.units[actor].attack) * (100 + bonus),
-            100,
+            i64::from(self.prep.units[actor].attack) * (200 + 2 * bonus + i64::from(self.character_state[actor].extra.filter) * 5),
+            200,
         )
     }
 
@@ -497,7 +501,7 @@ impl Battle<'_, '_> {
                 self.apply_glow(
                     next,
                     extra.glow_source,
-                    (dest.glow + extra.glow.div_ceil(2)).min(10),
+                    (dest.glow + extra.glow.div_ceil(2)).min(self.dot_cap(10).max(dest.glow)),
                     dest.glow_turns.max(extra.glow_turns),
                 );
                 break;
@@ -610,6 +614,11 @@ impl Battle<'_, '_> {
             if self.rune_state.is_some() {
                 self.rune_basic_end(actor, hits);
             }
+            if self.prep.characters[actor] == Character::Zero {
+                for &t in &hits.targets[..hits.len] {
+                    self.apply_corrosion(actor, t, 1);
+                }
+            }
             match self.prep.characters[actor] {
                 Character::Tsunade if hits.len > 0 => {
                     let t = hits.targets[0];
@@ -672,6 +681,26 @@ impl Battle<'_, '_> {
         let character = self.prep.characters[actor];
         let extra = self.character_state[actor].extra;
         match character {
+            Character::Zero if use_skill && self.sp[side] > 0 => {
+                self.change_sp(side, -1, actor);
+                if self.rune_state.is_some() {
+                    self.rune_skill_begin(actor);
+                }
+                let spec = self.prep.units[actor];
+                let amount = (i64::from(spec.physical_defense) + i64::from(spec.magical_defense)).max(0) * 2;
+                for i in self.prep.range(side) {
+                    if self.units[i].hp > 0 {
+                        let before = self.units[i].shield;
+                        self.units[i].shield += amount;
+                        self.character_state[i].extra.mesh += amount;
+                        self.character_state[i].extra.mesh_source = Some(actor);
+                        self.trace_shield_change(actor, i, before, self.units[i].shield);
+                        emit(&mut self.trace, Event::Shield { target: i, amount });
+                    }
+                }
+                self.energy(actor, 20);
+                return;
+            }
             Character::Logan if use_skill && self.sp[side] > 0 => {
                 let cost = rounded(i64::from(self.prep.units[actor].hp) * 20, 100);
                 if self.units[actor].hp > cost {
@@ -767,8 +796,10 @@ impl Battle<'_, '_> {
                 }
                 for t in self.prep.range(1 - side) {
                     if self.units[t].hp > 0 {
-                        let stacks = (self.character_state[t].extra.glow + 1).min(10);
+                        let old = self.character_state[t].extra.glow;
+                        let stacks = (old + 1).min(self.dot_cap(10).max(old));
                         self.apply_glow(t, Some(actor), stacks, 2);
+                        self.dot_applied();
                     }
                 }
                 self.energy(actor, 20);
@@ -799,6 +830,14 @@ impl Battle<'_, '_> {
         let side = self.prep.side(actor);
         let character = self.prep.characters[actor];
         match character {
+            Character::Zero => {
+                if let Ability::Strike(s) = self.prep.units[actor].ultimate {
+                    let hits = self.character_attack(actor, s, None, u32::from(s.quarters), 0, true);
+                    for &t in &hits.targets[..hits.len] {
+                        self.apply_corrosion(actor, t, 2);
+                    }
+                }
+            }
             Character::Logan | Character::Lily | Character::Tsunade => {
                 if character == Character::Logan {
                     for ally in self.prep.range(side) {
