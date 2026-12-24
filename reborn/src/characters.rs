@@ -78,7 +78,7 @@ impl Character {
             Self::Lily => [100, 80, 60, 100, 160, 100],
             Self::Tsunade => [140, 140, 140, 60, 20, 100],
             Self::Angel => [120, 120, 60, 60, 140, 100],
-            Self::Aurora => [140, 60, 100, 100, 200, 0],
+            Self::Aurora => [160, 0, 100, 100, 240, 0],
             Self::Shade => [140, 100, 60, 60, 140, 100],
             Self::Zero => [100, 100, 60, 60, 160, 120],
             Self::Generic => return None,
@@ -156,13 +156,13 @@ impl Character {
             Self::Aurora => (
                 strike(Damage::True, Shape::Aoe, 2, false),
                 None,
-                strike(Damage::True, Shape::Single, 1, false),
+                strike(Damage::True, Shape::Aoe, 5, false),
                 110,
                 None,
             ),
             Self::Zero => (
                 strike(Damage::Magical, Shape::Aoe, 1, true),
-                Some(strike(Damage::Magical, Shape::Aoe, 3, true)),
+                None,
                 strike(Damage::Magical, Shape::Aoe, 5, true),
                 80,
                 None,
@@ -184,7 +184,7 @@ impl Character {
             crit_quarters: crit,
             basic: Ability::Strike(basic),
             // Non-damaging character actions are handled by the kit.
-            skill: Ability::Strike(skill.unwrap_or(basic)),
+            skill: if self == Self::Zero { Ability::Cleanse } else { Ability::Strike(skill.unwrap_or(basic)) },
             ultimate: Ability::Strike(ult),
             ultimate_cost: cost,
             follow_up: follow,
@@ -450,14 +450,18 @@ impl Battle<'_, '_> {
             .filter(|t| t.active())
             .count();
         let base = self.prep.units[actor].crit_quarters;
-        let base = if self.rune_state.is_some() {
+        let equipped = if self.rune_state.is_some() {
             self.rune_crit_chance(actor, base)
         } else {
             base
         };
+        // Mesh increases the Critical Chance stat by 50% of its base value.
+        // Add it to other stat increases, including Sharpness.
+        let mesh = if self.character_state[actor].extra.mesh_crit > 0 {
+            u32::from(base).div_ceil(2)
+        } else { 0 };
         let shade = self.shade_bonus(actor);
-        let boost = 10;
-        let boosted = (u32::from(base) * (100 + stacks as u32 * boost) + 50) / 100;
+        let boosted = ((u32::from(equipped) + mesh) * (100 + stacks as u32 * 10) + 50) / 100;
         ((boosted * (100 + shade) + 50) / 100).min(400) as u16
     }
 
@@ -801,6 +805,22 @@ impl Battle<'_, '_> {
         }
     }
 
+    pub(super) fn has_character_marks(&self, target: usize) -> bool {
+        let s = &self.character_state[target];
+        s.dylan_mark.active() || s.ricochet.active() || s.exposed.iter().any(|t| t.active())
+    }
+
+    pub(super) fn clear_character_marks(&mut self, source: usize, target: usize) {
+        for kind in [TimedKind::DylanMark, TimedKind::Ricochet, TimedKind::Exposed(0), TimedKind::Exposed(1)] {
+            let slot = self.timed_slot(target, kind);
+            let old = *slot;
+            if old.active() {
+                *slot = Timed::default();
+                self.record_timed(source, target, kind, old, Timed { source: old.source, ..Timed::default() }, "status.removed");
+            }
+        }
+    }
+
     pub(super) fn character_start_turn(&mut self, actor: usize) {
         if self.prep.characters[actor] == Character::Luna {
             self.meteor_launch(actor);
@@ -954,7 +974,42 @@ impl Battle<'_, '_> {
         reactions: bool,
     ) -> HitSet {
         let amp = amp + self.magical_amplification(actor, strike.damage);
-        let hits = self.strike_hits(actor, strike, primary, quarters, amp);
+        let hits = if self.prep.characters[actor] == Character::Aurora {
+            // Aurora's attacks use a percentage of each target's maximum HP.
+            // Here the strike value represents whole percent points.
+            let mut hits = HitSet::default();
+            let mut absorbed = [0; MAX_TEAM];
+            let side = self.prep.side(actor);
+            for target in self.prep.range(1 - side) {
+                if self.units[target].hp <= 0 { continue; }
+                let basis = i64::from(self.prep.units[target].hp);
+                let raw = rounded(basis * i64::from(quarters), 100);
+                let raw = rounded(raw * (100 + i64::from(amp)), 100);
+                let hp_before = self.units[target].hp;
+                let shield_before = self.units[target].shield;
+                self.derived_damage(actor, target, raw, "aurora.hp_attack",
+                    super::DamageBasis {
+                        source_amount: basis,
+                        percent_quarters: quarters * 4,
+                        pool: raw,
+                    });
+                let lost = hp_before - self.units[target].hp;
+                absorbed[hits.len] = shield_before - self.units[target].shield;
+                hits.push(target, lost, false);
+                hits.landed |= lost + absorbed[hits.len - 1] > 0;
+                if target < self.prep.split || self.prep.characters[target] != Character::Generic {
+                    self.change_energy(target, 5, actor);
+                }
+            }
+            if self.rune_state.is_some() {
+                for (&target, &amount) in hits.targets[..hits.len].iter().zip(&absorbed) {
+                    self.rune_reflect(actor, target, amount);
+                }
+            }
+            hits
+        } else {
+            self.strike_hits(actor, strike, primary, quarters, amp)
+        };
         let side = self.prep.side(actor);
         let character = self.prep.characters[actor];
         if character == Character::Dylan {
@@ -987,7 +1042,9 @@ impl Battle<'_, '_> {
                 }
             }
         }
-        self.extended_after_attack(actor, hits);
+        if self.prep.characters[actor] != Character::Aurora {
+            self.extended_after_attack(actor, hits);
+        }
         if !reactions || hits.is_empty() {
             if self.rune_state.is_some() {
                 self.rune_echo(actor, hits);
@@ -1057,7 +1114,7 @@ impl Battle<'_, '_> {
     fn ricochet_reaction(&mut self, actor: usize, hits: HitSet) {
         let side = self.prep.side(actor);
         for ally in self.prep.range(side) {
-            if self.prep.characters[ally] != Character::Luna {
+            if self.prep.characters[ally] != Character::Luna || self.units[ally].hp <= 0 {
                 continue;
             }
             let mut pool = 0;
@@ -1097,6 +1154,20 @@ impl Battle<'_, '_> {
 mod tests {
     use super::*;
     #[test]
+    fn cleanse_removes_marks_and_exposed_but_preserves_critical_buffs() {
+        let prep = setup(&[Character::Zero, Character::Dylan], &[Character::Luna]);
+        let mut b = Battle::new(&prep, 0, None);
+        b.set_timed(2, 1, TimedKind::DylanMark);
+        b.set_timed(2, 1, TimedKind::Ricochet);
+        b.set_timed(2, 1, TimedKind::Exposed(0));
+        b.set_timed(2, 1, TimedKind::Critical(0));
+        assert!(b.has_character_marks(1));
+        b.cleanse(0, 1);
+        assert!(!b.has_character_marks(1));
+        assert!(b.character_state[1].critical[0].active());
+    }
+
+    #[test]
     fn current_roster_stats_and_basic_attacks() {
         use Character::*;
         use Damage::*;
@@ -1110,8 +1181,9 @@ mod tests {
             (Lily, 80, 16, 3, 5, 32, 10, Magical, Aoe, 2, 90),
             (Tsunade, 112, 28, 7, 3, 4, 10, Physical, Single, 3, 100),
             (Angel, 96, 24, 3, 3, 28, 10, Magical, Single, 3, 100),
-            (Aurora, 112, 12, 5, 5, 40, 0, True, Aoe, 2, 110),
+            (Aurora, 128, 0, 5, 5, 48, 0, True, Aoe, 2, 110),
             (Shade, 112, 20, 3, 3, 28, 10, Mixed, Aoe, 1, 120),
+            (Zero, 80, 20, 3, 3, 32, 12, Magical, Aoe, 1, 80),
         ];
         for (character, hp, attack, pd, md, speed, crit, damage, shape, quarters, cost) in expected {
             let spec = character.spec().unwrap();
@@ -1141,8 +1213,9 @@ mod tests {
             (Lily, Some((Magical, Aoe, 3)), Some((Magical, Aoe, 5))),
             (Tsunade, Some((Physical, Blast, 4)), Some((Physical, Aoe, 5))),
             (Angel, None, None),
-            (Aurora, None, None),
+            (Aurora, None, Some((True, Aoe, 5))),
             (Shade, None, None),
+            (Zero, None, Some((Magical, Aoe, 5))),
         ];
         for (character, skill, ultimate) in cases {
             let spec = character.spec().unwrap();

@@ -60,6 +60,8 @@ pub struct Strike {
 pub enum Ability {
     Strike(Strike),
     HealTeam(u16),
+    /// Remove all debuffs, DoTs and marks from one living ally, including self.
+    Cleanse,
     ShieldTeam(u16),
     /// Quarter-percent points of a turn. 400 means 100% of one turn.
     AdvanceSelf(u16),
@@ -144,6 +146,8 @@ pub struct Prepared {
     force_timeline: bool,
     characters: Vec<Character>,
     has_characters: bool,
+    /// Permanent percentage modifiers granted at battle start, in quarter points.
+    passive_speed: Vec<i32>,
     has_corrosion: bool,
     enemies: Vec<Option<Enemy>>,
     has_enemies: bool,
@@ -155,6 +159,13 @@ pub struct Prepared {
 }
 
 const RATE_UNITS_PER_CYCLE: u32 = 40;
+
+fn scaled_speed(base: i32, modifier: i64) -> i32 {
+    let base = i64::from(base);
+    let scaled = base * 400 + base.abs() * modifier;
+    let rounded = if scaled >= 0 { (scaled + 200) / 400 } else { -((-scaled + 200) / 400) };
+    rounded.clamp(-10, i64::from(i32::MAX)) as i32
+}
 
 /// A Speed of 20 earns 40 rate units, or one turn, per cycle.
 fn speed_rate(speed: i32) -> u32 {
@@ -220,6 +231,7 @@ impl Prepared {
             force_timeline: false,
             characters: vec![Character::Generic; allies.len() + enemies.len()],
             has_characters: false,
+            passive_speed: vec![0; allies.len() + enemies.len()],
             has_corrosion: allies.iter().chain(enemies).any(|u| [u.basic, u.skill, u.ultimate].iter().any(|a| matches!(a, Ability::Corrosion(_)))),
             enemies: vec![None; allies.len() + enemies.len()],
             has_enemies: false,
@@ -233,7 +245,7 @@ impl Prepared {
 
     /// Scheduler rate in units of 1/40 turn per fixed cycle.
     fn rate(&self, i: usize) -> u32 {
-        speed_rate(self.units[i].speed)
+        speed_rate(scaled_speed(self.units[i].speed, i64::from(self.passive_speed[i])))
     }
 
     /// Prepare a Phase 1 enemy formation, including its kit behavior.
@@ -295,6 +307,14 @@ impl Prepared {
         self.has_characters = characters.iter().any(|&c| c != Character::Generic);
         self.has_corrosion |= characters.contains(&Character::Zero);
         self.characters = characters.to_vec();
+        self.passive_speed.fill(0);
+        for side in [0, 1] {
+            if self.range(side).any(|i| self.characters[i] == Character::Zero) {
+                for i in self.range(side) {
+                    self.passive_speed[i] = 100; // +25%, including Zero
+                }
+            }
+        }
         Ok(self)
     }
 
@@ -499,6 +519,10 @@ pub enum Event {
         target: usize,
         remaining: u8,
     },
+    StunRemoved {
+        source: usize,
+        target: usize,
+    },
     StunApplied {
         source: usize,
         target: usize,
@@ -697,7 +721,8 @@ impl<'a, 't> Battle<'a, 't> {
             units[i] = Unit {
                 hp: i64::from(spec.hp),
                 energy: if i < prep.split || prep.characters[i] != Character::Generic || prep.reference_benchmark {
-                    rounded(i64::from(spec.ultimate_cost) * 40, 100) as u32
+                    let starting_percent = if prep.characters[i] == Character::Zero { 80 } else { 40 };
+                    rounded(i64::from(spec.ultimate_cost) * starting_percent, 100) as u32
                 } else {
                     0
                 },
@@ -855,21 +880,18 @@ impl<'a, 't> Battle<'a, 't> {
         );
         Some(())
     }
-    /// Percentage modifiers apply to the magnitude of the base stat so a
-    /// slow cannot increase a negative Speed. Tiger's Swift uses base 48.
+    /// Percentage modifiers apply additively to the base stat's magnitude.
     fn current_speed(&self, target: usize) -> i32 {
         let modifier: i64 = self.speed_effects.iter()
             .filter(|e| e.target == target)
             .map(|e| i64::from(e.percent_quarters))
             .sum();
         let (base, bonus) = if self.prep.enemies[target] == Some(Enemy::Tiger) {
-            (48_i64, 200_i64)
+            (48, 200)
         } else {
-            (i64::from(self.prep.units[target].speed), 0)
+            (self.prep.units[target].speed, 0)
         };
-        let scaled = base * 400 + base.abs() * (bonus + modifier);
-        let rounded = if scaled >= 0 { (scaled + 200) / 400 } else { -((-scaled + 200) / 400) };
-        rounded.clamp(-10, i64::from(i32::MAX)) as i32
+        scaled_speed(base, bonus + modifier + i64::from(self.prep.passive_speed[target]))
     }
 
     fn update_speed(&mut self, target: usize) -> Option<()> {
@@ -1386,6 +1408,11 @@ impl<'a, 't> Battle<'a, 't> {
                     {
                         self.timing_error = true;
                     }
+                }
+            }
+            Ability::Cleanse => {
+                if let Some(target) = self.random_living(side, None) {
+                    self.cleanse(actor, target);
                 }
             }
             Ability::Corrosion(stacks) => {

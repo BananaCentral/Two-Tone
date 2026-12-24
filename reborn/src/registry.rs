@@ -24,7 +24,8 @@ fn status_tags(id: &str) -> &'static [&'static str] {
         | "status.vulnerability" => &["effect.debuff"],
         "status.physical_shred" => &["effect.debuff", "effect.shred", "effect.physical_shred"],
         "status.magical_shred" => &["effect.debuff", "effect.shred", "effect.magical_shred"],
-        "zero.mesh_mark" => &["effect.mark"],
+        "zero.screening_field" => &["effect.buff"],
+        "zero.mesh_critical" => &["effect.buff", "effect.critical"],
         "status.slow" => &["effect.slow"],
         "status.speed_boost" => &["effect.speed_boost"],
         "status.stun" | "logan.taunt" => &["effect.control"],
@@ -70,8 +71,8 @@ fn status_duration(id: &str) -> &'static str {
         | "soul.follow_up_charges"
         | "combat.follow_up_charges" => "until_consumed",
         "status.corrosion" => "target_turn_start",
-        "zero.mesh_mark" => "target_turn_end",
-        "zero.filter" => "permanent",
+        "zero.screening_field" => "owner_turn_end",
+        "zero.mesh_critical" => "target_turn_end",
         "tiger.attack_boost" => "permanent",
         "rune.dark_matter.immunity" => "owner_turn",
         _ if id.ends_with(".cooldown") => "owner_turn",
@@ -145,6 +146,7 @@ const SKILL: &[&str] = &[
     "tsunade.body_slam",
     "angel.tidal_wave",
     "aurora.radiant_glow",
+    "aurora.hp_attack",
     "shade.eclipse",
     "zero.mesh",
 ];
@@ -198,8 +200,8 @@ const STATUSES: &[&str] = &[
     "soul.follow_up_charges",
     "status.bleed",
     "status.corrosion",
-    "zero.filter",
-    "zero.mesh_mark",
+    "zero.screening_field",
+    "zero.mesh_critical",
     "status.magical_shred",
     "status.physical_shred",
     "status.vulnerability",
@@ -222,6 +224,7 @@ const REACTIONS: &[&str] = &[
 const EFFECTS: &[&str] = &[
     "angel.hydration",
     "aurora.radiant_glow",
+    "aurora.hp_attack",
     "dawn.investment",
     "dawn.sponsor",
     "dylan.critical_boost",
@@ -238,6 +241,9 @@ const EFFECTS: &[&str] = &[
     "rune.thorns.shield",
     "soul.follow_up.refill",
     "slime.residue",
+    "status.cleanse",
+    "zero.filter",
+    "zero.filter.speed",
     "tsunade.physical_shred",
 ];
 const SYSTEM_IDS: &[&str] = &[

@@ -988,6 +988,17 @@ pub fn detailed_trace(
                     tick_at: "turn_start",
                 });
             }
+            Event::StunRemoved { source, target } => {
+                row.actor_id = Some(source);
+                row.target_id = Some(target);
+                row.mechanic_id = "status.stun";
+                row.event_type = "status.removed";
+                row.tags.extend(["domain.status", "effect.control"]);
+                if let Some(instance) = instances.get(&(target, "status.stun")).copied() {
+                    row.effect_instance_id = Some(instance);
+                    row.caused_by.push(instance);
+                }
+            }
             Event::StunTick {
                 source,
                 target,

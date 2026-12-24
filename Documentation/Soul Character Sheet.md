@@ -11,7 +11,7 @@ Soul is an ally whose Skill builds a damage increase for their next Basic Attack
 
 | Stat | Value | Allocation |
 |---|---:|---:|
-| HP | 100 | 100 |
+| HP | 80 | 100 |
 | Attack | 20 | 100 |
 | Physical Defense | 5 | 100 |
 | Magical Defense | 5 | 100 |

@@ -81,7 +81,6 @@ impl Battle<'_, '_> {
         // Any positive application refreshes the entire target's Corrosion,
         // including an application that cannot add stacks at the shared cap.
         state.turns[target] = DURATION;
-        self.dot_applied(source);
         for owner in 0..self.prep.units.len() {
             let entry = self.corrosion.as_ref().unwrap().stacks[target][owner];
             if entry.count == 0 {
@@ -104,6 +103,21 @@ impl Battle<'_, '_> {
                 },
                 DURATION,
             );
+        }
+    }
+
+    pub(super) fn has_corrosion(&self, target: usize) -> bool {
+        self.corrosion.as_ref().is_some_and(|s| s.turns[target] > 0)
+    }
+
+    pub(super) fn clear_corrosion(&mut self, target: usize) {
+        let Some(state) = self.corrosion.as_mut() else { return; };
+        let entries = std::mem::take(&mut state.stacks[target]);
+        state.turns[target] = 0;
+        for (source, entry) in entries.into_iter().enumerate() {
+            if entry.count > 0 {
+                self.trace_corrosion(source, target, entry, (entry.count, 0), "status.removed", 0);
+            }
         }
     }
 

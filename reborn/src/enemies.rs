@@ -86,6 +86,28 @@ impl EnemyState {
 }
 
 impl Battle<'_, '_> {
+    pub(super) fn has_enemy_debuffs(&self, target: usize) -> bool {
+        self.enemy_state.as_ref().is_some_and(|s| s.bleed[target] > 0 || s.vulnerability.iter().any(|v| v.target == target))
+    }
+
+    pub(super) fn clear_enemy_debuffs(&mut self, target: usize) {
+        let Some(state) = self.enemy_state.as_ref() else { return; };
+        let bleed = state.bleed[target];
+        if bleed > 0 {
+            self.trace_bleed(target, bleed, 0, "status.removed");
+            let state = self.enemy_state.as_mut().unwrap();
+            state.bleed[target] = 0;
+            state.bleed_turns[target] = [0; 3];
+            state.bleed_source[target] = None;
+        }
+        let state = self.enemy_state.as_mut().unwrap();
+        let mut removed = Vec::new();
+        state.vulnerability.retain(|v| {
+            if v.target == target { removed.push(*v); false } else { true }
+        });
+        for v in removed { self.trace_vulnerability(v, "status.removed"); }
+    }
+
     pub(super) fn enemy_statuses(&self, i: usize, out: &mut super::trace::Statuses) {
         if let Some(state) = &self.enemy_state {
             if state.tiger_stacks[i] > 0 {
@@ -124,7 +146,7 @@ impl Battle<'_, '_> {
                 transition,
                 before: i64::from(before),
                 after: i64::from(after),
-                remaining: u32::from(*state.bleed_turns[target].iter().max().unwrap()),
+                remaining: if transition == "status.removed" { 0 } else { u32::from(*state.bleed_turns[target].iter().max().unwrap()) },
                 value: 2,
                 tick_at: "turn_start",
             },
@@ -154,12 +176,12 @@ impl Battle<'_, '_> {
                 } else {
                     25
                 },
-                after: if transition == "status.expired" {
+                after: if matches!(transition, "status.expired" | "status.removed") {
                     0
                 } else {
                     25
                 },
-                remaining: u32::from(v.remaining),
+                remaining: if transition == "status.removed" { 0 } else { u32::from(v.remaining) },
                 value: 2,
                 tick_at: "turn_end",
             },
@@ -502,6 +524,22 @@ impl Battle<'_, '_> {
 mod tests {
     use super::*;
     use crate::{simulate, simulate_parallel, trace_battle, Character, Prepared};
+    #[test]
+    fn cleanse_removes_bleed_and_vulnerability() {
+        let units = [crate::reference_unit()];
+        let prep = crate::Prepared::against_enemies(&units, &[Enemy::Bear], 100).unwrap();
+        let mut b = Battle::new(&prep, 0, None);
+        let state = b.enemy_state.as_mut().unwrap();
+        state.add_bleed(0, 2, 2);
+        state.bleed_source[0] = Some(1);
+        state.vulnerability.push(Vulnerability {
+            target: 0, source: 1, remaining: 2, applied_on_turn: 0, trace_token: 0,
+        });
+        assert!(b.has_enemy_debuffs(0));
+        b.cleanse(0, 0);
+        assert!(!b.has_enemy_debuffs(0));
+    }
+
     #[test]
     fn phase_one_enemy_stats_and_actions() {
         let expected = [

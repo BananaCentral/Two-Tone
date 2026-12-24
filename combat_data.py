@@ -156,7 +156,7 @@ def tsunade_spec(unit_id: str = "tsunade") -> UnitSpec:
 def aurora_spec(unit_id: str = "aurora") -> UnitSpec:
     return UnitSpec(unit_id, "Aurora", "ally", Stats(*CHARACTER_STATS["aurora"]),
                     character="aurora", ultimate_cost=CHARACTER_TUNING["aurora"]["ultimate_cost"],
-                    basic_damage_type="true", basic_multiplier_quarters=CHARACTER_TUNING["aurora"]["basic_quarters"])
+                    basic_damage_type="true", basic_multiplier_quarters=0)
 
 
 def angel_spec(unit_id: str = "angel") -> UnitSpec:

@@ -75,6 +75,7 @@ CATALOG = {
     "effect.action_advance": "Advances action progress",
     "effect.action_delay": "Delays action progress",
     "effect.dark_matter_immunity": "Temporarily prevents Dark Matter from delaying the entity",
+    "effect.cleanse": "Removes debuffs, DoTs and marks",
     "effect.speed_boost": "Increases Speed",
     "effect.slow": "Reduces Speed",
     "effect.fortified": "Reduces incoming damage through Fortified",
@@ -174,9 +175,9 @@ def _profile(kind, key, classification, **abilities):
 
 CHARACTERS = {
     "zero": _profile("character", "zero", "role.dps role.support dps.skill_point",
-        filter="stat.attack effect.dot target.self",
+        filter="effect.dot effect.speed_boost stat.speed target.team support.buffer resource.energy",
         basic="effect.damage damage.magical target.aoe effect.dot action.basic_attack resource.energy resource.sp",
-        mesh="effect.damage damage.magical target.aoe effect.mark action.skill resource.energy resource.sp",
+        mesh="effect.cleanse stat.critical_chance target.ally target.self action.skill resource.energy resource.sp",
         screening="effect.damage damage.magical target.aoe effect.dot action.ultimate resource.energy"),
     "shade": _profile("character", "shade", "role.support role.sustain dps.basic_attack dps.follow_up",
         shadow_cast="support.proc_chance stat.critical_chance target.team",
@@ -187,7 +188,7 @@ CHARACTERS = {
         cosmic_veil="resource.sp action.skill",
         basic="effect.damage damage.true target.aoe action.basic_attack resource.energy resource.sp",
         radiant_glow="effect.dot damage.true target.aoe effect.debuff action.skill resource.energy",
-        prismatic_field="buff.attack effect.attack_boost effect.action_advance trigger.ally_attack target.team action.ultimate resource.energy"),
+        prismatic_field="effect.damage damage.true target.aoe buff.attack effect.attack_boost effect.action_advance trigger.ally_attack target.team action.ultimate resource.energy"),
     "angel": _profile("character", "angel", "role.dps role.support role.sustain dps.basic_attack dps.skill dps.skill_point",
         hydration="effect.heal target.self",
         basic="effect.damage damage.magical target.single effect.debuff effect.slow action.basic_attack resource.energy resource.sp",
@@ -232,12 +233,12 @@ CHARACTERS = {
 # Scaling is ability-scoped. Fixed damage, reflected damage and echoes do not
 # inherit Attack scaling or roll Critical Chance from their source damage.
 CHARACTER_SCALING = {
-    "zero": {"basic": "scaling.attack mechanic.can_crit", "filter": "scaling.attack",
-             "mesh": "scaling.attack mechanic.can_crit",
+    "zero": {"basic": "scaling.attack mechanic.can_crit",
              "screening": "scaling.attack mechanic.can_crit"},
     "shade": {"basic": "scaling.attack mechanic.can_crit", "eclipse": "scaling.max_hp"},
-    "aurora": {"basic": "scaling.attack mechanic.can_crit",
-               "radiant_glow": "scaling.target_max_hp"},
+    "aurora": {"basic": "scaling.target_max_hp",
+               "radiant_glow": "scaling.target_max_hp",
+               "prismatic_field": "scaling.target_max_hp"},
     "angel": {"basic": "scaling.attack mechanic.can_crit",
               "tidal_wave": "scaling.attack mechanic.can_crit",
               "hydration": "scaling.max_hp", "monsoon_spring": "scaling.current_hp"},
@@ -276,7 +277,7 @@ CHARACTERS = {name: _with_ability_tags(profile, CHARACTER_SCALING[name])
 # Traits are qualitative kit properties. Base-stat traits are computed separately
 # against the shared 100-point baselines so balance edits stay synchronized.
 CHARACTER_TRAITS = {
-    "zero": ("area debuff sustain support", "sp_demand attack_support magical_support"),
+    "zero": ("area debuff support", "sp_demand magical_support"),
     "soul": ("single area follow_up", "sp_demand ally_attacks attack_support basic_support"),
     "dawn": ("resource support", "sustain"),
     "dylan": ("single area", "sp_demand sustain physical_support attack_support"),
