@@ -19,8 +19,8 @@ from reborn.native_engine import CHARACTERS, PROFILES, SETS, STATS, BatchPlan, P
 from runes import BASE_VALUES, Rune
 
 ROOT = Path(__file__).resolve().parent
-METHOD_VERSION = 18
-DISCOVERY_BATTLES = 20
+METHOD_VERSION = 19
+DISCOVERY_BATTLES = 25
 TIEBREAK_BATTLES = 5
 REFERENCE_FORMATIONS = {
     "generic_1x": ("generic",) * 5,

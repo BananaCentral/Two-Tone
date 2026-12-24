@@ -176,7 +176,7 @@ CHARACTERS = {
     "zero": _profile("character", "zero", "role.dps role.support dps.skill_point",
         filter="stat.attack effect.dot target.self",
         basic="effect.damage damage.magical target.aoe effect.dot action.basic_attack resource.energy resource.sp",
-        mesh="effect.shield target.team effect.dot action.skill resource.energy resource.sp",
+        mesh="effect.damage damage.magical target.aoe effect.mark action.skill resource.energy resource.sp",
         screening="effect.damage damage.magical target.aoe effect.dot action.ultimate resource.energy"),
     "shade": _profile("character", "shade", "role.support role.sustain dps.basic_attack dps.follow_up",
         shadow_cast="support.proc_chance stat.critical_chance target.team",
@@ -233,7 +233,7 @@ CHARACTERS = {
 # inherit Attack scaling or roll Critical Chance from their source damage.
 CHARACTER_SCALING = {
     "zero": {"basic": "scaling.attack mechanic.can_crit", "filter": "scaling.attack",
-             "mesh": "scaling.physical_defense scaling.magical_defense",
+             "mesh": "scaling.attack mechanic.can_crit",
              "screening": "scaling.attack mechanic.can_crit"},
     "shade": {"basic": "scaling.attack mechanic.can_crit", "eclipse": "scaling.max_hp"},
     "aurora": {"basic": "scaling.attack mechanic.can_crit",

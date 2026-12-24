@@ -32,7 +32,7 @@ use wide_timing::WideTimeline;
 pub const MAX_ALLIES: usize = 4;
 pub const MAX_TEAM: usize = 5;
 pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
-pub const RULES_VERSION: u32 = 25;
+pub const RULES_VERSION: u32 = 27;
 pub const RNG_VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -1260,7 +1260,6 @@ impl<'a, 't> Battle<'a, 't> {
                     critical_multiplier_percent,
                 },
             );
-            self.mesh_on_attack(actor, target, absorbed);
             self.trace_shield_change(actor, target, shield_before, self.units[target].shield);
             if hp_before > 0 && self.units[target].hp == 0 {
                 emit(

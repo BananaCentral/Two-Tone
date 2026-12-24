@@ -5,8 +5,8 @@ use super::{emit, rounded, Ability, Battle, Character, Damage, Event, HitSet, Sh
 pub(super) struct Extra {
     pub(super) veil: u8,
     pub(super) filter: u8,
-    pub(super) mesh: i64,
-    pub(super) mesh_source: Option<usize>,
+    pub(super) mesh: u8,
+    pub(super) mesh_turn: u32,
     mode: u8,
     hydration: u8,
     field: u8,
@@ -130,6 +130,7 @@ impl Battle<'_, '_> {
         for (name, value, duration) in [
             ("aurora.veil", s.veil, 0),
             ("zero.filter", s.filter, 0),
+            ("zero.mesh_mark", s.mesh, u32::from(s.mesh)),
             ("angel.hydration", s.hydration, u32::from(s.hydration)),
             ("aurora.field", s.field, u32::from(s.field)),
             ("logan.siphon", s.empowered, u32::from(s.empowered)),
@@ -181,7 +182,7 @@ impl Battle<'_, '_> {
             }
         }
         rounded(
-            i64::from(self.prep.units[actor].attack) * (200 + 2 * bonus + i64::from(self.character_state[actor].extra.filter) * 5),
+            i64::from(self.prep.units[actor].attack) * (200 + 2 * bonus + i64::from(self.character_state[actor].extra.filter) * 4),
             200,
         )
     }
@@ -501,7 +502,7 @@ impl Battle<'_, '_> {
                 self.apply_glow(
                     next,
                     extra.glow_source,
-                    (dest.glow + extra.glow.div_ceil(2)).min(self.dot_cap(10).max(dest.glow)),
+                    (dest.glow + extra.glow.div_ceil(2)).min(self.dot_cap(extra.glow_source.unwrap_or(next), 10).max(dest.glow)),
                     dest.glow_turns.max(extra.glow_turns),
                 );
                 break;
@@ -513,6 +514,9 @@ impl Battle<'_, '_> {
         self.status_edit(actor, actor, "status.ticked", None, |b| {
             let turn = b.units[actor].turns;
             let extra = &mut b.character_state[actor].extra;
+            if extra.mesh_turn < turn {
+                extra.mesh = extra.mesh.saturating_sub(1);
+            }
             if extra.field_turn < turn {
                 extra.field = extra.field.saturating_sub(1);
             }
@@ -686,16 +690,15 @@ impl Battle<'_, '_> {
                 if self.rune_state.is_some() {
                     self.rune_skill_begin(actor);
                 }
-                let spec = self.prep.units[actor];
-                let amount = (i64::from(spec.physical_defense) + i64::from(spec.magical_defense)).max(0) * 2;
-                for i in self.prep.range(side) {
-                    if self.units[i].hp > 0 {
-                        let before = self.units[i].shield;
-                        self.units[i].shield += amount;
-                        self.character_state[i].extra.mesh += amount;
-                        self.character_state[i].extra.mesh_source = Some(actor);
-                        self.trace_shield_change(actor, i, before, self.units[i].shield);
-                        emit(&mut self.trace, Event::Shield { target: i, amount });
+                if let Ability::Strike(s) = self.prep.units[actor].skill {
+                    let hits = self.character_attack(actor, s, None, u32::from(s.quarters), 0, true);
+                    for &t in &hits.targets[..hits.len] {
+                        if self.units[t].hp > 0 {
+                            self.status_grant(actor, t, "zero.mesh_mark", |b| {
+                                b.character_state[t].extra.mesh = 2;
+                                b.character_state[t].extra.mesh_turn = b.units[t].turns;
+                            });
+                        }
                     }
                 }
                 self.energy(actor, 20);
@@ -797,9 +800,9 @@ impl Battle<'_, '_> {
                 for t in self.prep.range(1 - side) {
                     if self.units[t].hp > 0 {
                         let old = self.character_state[t].extra.glow;
-                        let stacks = (old + 1).min(self.dot_cap(10).max(old));
+                        let stacks = (old + self.dot_stacks(t, 1)).min(self.dot_cap(actor, 10).max(old));
                         self.apply_glow(t, Some(actor), stacks, 2);
-                        self.dot_applied();
+                        self.dot_applied(actor);
                     }
                 }
                 self.energy(actor, 20);

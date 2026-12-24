@@ -55,14 +55,14 @@ class HierarchyTests(unittest.TestCase):
 
     def test_reference_schedule_covers_all_policies_and_keeps_subject_first(self):
         schedule = h.schedule(h.DISCOVERY_BATTLES, 0, reference=True)
-        self.assertEqual({p: sum(row[2] == p for row in schedule) for p in h.PROFILES},
-                         dict(zip(h.PROFILES, (7, 7, 6))))
+        self.assertEqual(sorted(sum(row[2] == p for row in schedule) for p in h.PROFILES),
+                         [8, 8, 9])
         self.assertEqual({row[1] for row in schedule}, set(h.REFERENCE_FORMATIONS))
         extended = h.schedule(h.DISCOVERY_BATTLES + h.TIEBREAK_BATTLES, 0, reference=True)
         for formation in h.REFERENCE_FORMATIONS:
-            self.assertIn(sum(row[1] == formation for row in extended), (8, 9))
+            self.assertIn(sum(row[1] == formation for row in extended), (10,))
         for profile in h.PROFILES:
-            self.assertIn(sum(row[2] == profile for row in extended), (8, 9))
+            self.assertIn(sum(row[2] == profile for row in extended), (10,))
         self.assertEqual(len({row[1:] for row in extended[:9]}), 9)
         self.assertEqual(extended[h.DISCOVERY_BATTLES:],
                          h.schedule(h.TIEBREAK_BATTLES, h.DISCOVERY_BATTLES, reference=True))
@@ -142,7 +142,7 @@ class HierarchyTests(unittest.TestCase):
         try:
             with patch.object(h, "simulate_job", return_value=5):
                 with h.Hierarchy(store, version={"test": 1}) as runner:
-                    self.assertEqual(runner.discover("teammates", "soul")["candidate_count"], 84)
+                    self.assertEqual(runner.discover("teammates", "soul")["candidate_count"], __import__("math").comb(len(h.ROSTER) - 1, 3))
                     self.assertEqual(runner.discover("runes", "soul")["candidate_count"], 36)
         finally:
             store.close()
@@ -175,7 +175,7 @@ class HierarchyTests(unittest.TestCase):
                 self.assertEqual(result["reference_team"],
                                  ["shade", "generic", "generic", "generic"])
                 self.assertNotIn("teammates", result["dependencies"])
-                self.assertTrue(all(r["battles"] == 25 for r in result["top"]))
+                self.assertTrue(all(r["battles"] == h.DISCOVERY_BATTLES + h.TIEBREAK_BATTLES for r in result["top"]))
         finally:
             store.close()
 

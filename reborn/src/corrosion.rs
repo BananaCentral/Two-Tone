@@ -61,8 +61,10 @@ impl Battle<'_, '_> {
             return;
         };
         let total: u8 = state.stacks[target].iter().map(|s| s.count).sum();
-        let cap = self.dot_cap(CAP);
-        let added = count.min(cap.saturating_sub(total));
+        let cap = self.dot_cap(source, CAP);
+        let added = self
+            .dot_stacks(target, count)
+            .min(cap.saturating_sub(total));
         let old = state.stacks[target][source];
         let token = if old.count == 0 && added > 0 {
             self.next_trace_status_token()
@@ -79,7 +81,7 @@ impl Battle<'_, '_> {
         // Any positive application refreshes the entire target's Corrosion,
         // including an application that cannot add stacks at the shared cap.
         state.turns[target] = DURATION;
-        self.dot_applied();
+        self.dot_applied(source);
         for owner in 0..self.prep.units.len() {
             let entry = self.corrosion.as_ref().unwrap().stacks[target][owner];
             if entry.count == 0 {

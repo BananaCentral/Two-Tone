@@ -24,6 +24,7 @@ fn status_tags(id: &str) -> &'static [&'static str] {
         | "status.vulnerability" => &["effect.debuff"],
         "status.physical_shred" => &["effect.debuff", "effect.shred", "effect.physical_shred"],
         "status.magical_shred" => &["effect.debuff", "effect.shred", "effect.magical_shred"],
+        "zero.mesh_mark" => &["effect.mark"],
         "status.slow" => &["effect.slow"],
         "status.speed_boost" => &["effect.speed_boost"],
         "status.stun" | "logan.taunt" => &["effect.control"],
@@ -31,7 +32,7 @@ fn status_tags(id: &str) -> &'static [&'static str] {
         "basic.amplification" | "rune.amplify" | "lily.magic_amp" | "lily.magic_next" => {
             &["effect.amplification"]
         }
-        "shield" | "zero.mesh_shield" => &["effect.shield"],
+        "shield" => &["effect.shield"],
         _ if id.ends_with(".cooldown") => &["effect.cooldown"],
         _ => &["effect.buff"],
     }
@@ -69,7 +70,7 @@ fn status_duration(id: &str) -> &'static str {
         | "soul.follow_up_charges"
         | "combat.follow_up_charges" => "until_consumed",
         "status.corrosion" => "target_turn_start",
-        "zero.mesh_shield" => "until_depleted",
+        "zero.mesh_mark" => "target_turn_end",
         "zero.filter" => "permanent",
         "tiger.attack_boost" => "permanent",
         "rune.dark_matter.immunity" => "owner_turn",
@@ -198,7 +199,7 @@ const STATUSES: &[&str] = &[
     "status.bleed",
     "status.corrosion",
     "zero.filter",
-    "zero.mesh_shield",
+    "zero.mesh_mark",
     "status.magical_shred",
     "status.physical_shred",
     "status.vulnerability",

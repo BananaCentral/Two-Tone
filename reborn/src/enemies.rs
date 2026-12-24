@@ -69,17 +69,18 @@ pub(super) struct Vulnerability {
 pub(super) struct EnemyState {
     tiger_stacks: [u8; super::MAX_UNITS],
     bleed: [u8; super::MAX_UNITS],
-    bleed_turns: [[u8; 2]; super::MAX_UNITS],
+    bleed_turns: [[u8; 3]; super::MAX_UNITS],
     bleed_source: [Option<usize>; super::MAX_UNITS],
     vulnerability: Vec<Vulnerability>,
 }
 
 impl EnemyState {
-    fn add_bleed(&mut self, target: usize) {
-        let turns = &mut self.bleed_turns[target];
-        // Refresh the oldest stack when the two-stack limit is reached.
-        let slot = if turns[0] <= turns[1] { 0 } else { 1 };
-        turns[slot] = 2;
+    fn add_bleed(&mut self, target: usize, count: u8, cap: u8) {
+        let turns = &mut self.bleed_turns[target][..usize::from(cap.min(3))];
+        for _ in 0..count {
+            let slot = turns.iter().enumerate().min_by_key(|(_, t)| **t).unwrap().0;
+            turns[slot] = 2;
+        }
         self.bleed[target] = turns.iter().filter(|&&turns| turns > 0).count() as u8;
     }
 }
@@ -223,7 +224,6 @@ impl Battle<'_, '_> {
         let shield_before = self.units[actor].shield;
         let hp_before = self.units[actor].hp;
         self.units[actor].shield -= absorbed;
-        self.mesh_reconcile(actor);
         let lost = self.units[actor].hp.min(damage - absorbed);
         self.units[actor].hp -= lost;
         emit(
@@ -456,9 +456,11 @@ impl Battle<'_, '_> {
             Enemy::Bear if roll >= 60 => {
                 for &target in &hits.targets[..hits.len] {
                     if self.units[target].hp > 0 {
+                        let count = self.dot_stacks(target, 1);
+                        let cap = self.dot_cap(actor, 2);
                         if self.trace.is_none() {
                             let state = self.enemy_state.as_mut().unwrap();
-                            state.add_bleed(target);
+                            state.add_bleed(target, count, cap);
                             state.bleed_source[target] = Some(actor);
                             continue;
                         }
@@ -474,7 +476,7 @@ impl Battle<'_, '_> {
                             self.next_trace_status_token()
                         };
                         let state = self.enemy_state.as_mut().unwrap();
-                        state.add_bleed(target);
+                        state.add_bleed(target, count, cap);
                         state.bleed_source[target] = Some(actor);
                         self.trace_tokens.as_mut().unwrap().bleed[target] = token;
                         let after = state.bleed[target];
@@ -694,8 +696,8 @@ mod tests {
             applied_on_turn: 0,
             trace_token: 0,
         });
-        state.add_bleed(0);
-        state.add_bleed(0);
+        state.add_bleed(0, 1, 2);
+        state.add_bleed(0, 1, 2);
         state.bleed_source[0] = Some(1);
         assert_eq!(b.vulnerability(0), 25);
         let hp = b.units[0].hp;

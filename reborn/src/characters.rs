@@ -162,7 +162,7 @@ impl Character {
             ),
             Self::Zero => (
                 strike(Damage::Magical, Shape::Aoe, 1, true),
-                None,
+                Some(strike(Damage::Magical, Shape::Aoe, 3, true)),
                 strike(Damage::Magical, Shape::Aoe, 5, true),
                 80,
                 None,
@@ -906,7 +906,6 @@ impl Battle<'_, '_> {
                 critical,
             },
         );
-        self.mesh_reconcile(target);
         self.trace_shield_change(source, target, shield_before, self.units[target].shield);
         if hp_before > 0 && self.units[target].hp == 0 {
             emit(

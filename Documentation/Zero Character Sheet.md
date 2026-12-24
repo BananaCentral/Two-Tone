@@ -8,7 +8,7 @@
 
 ## Passive — Filter
 
-While Zero is alive, Filter doubles the maximum stacks of DoTs from any source. Every DoT application to an entity by any source grants Zero one Filter stack, up to 10. Each Filter stack increases Zero's Attack by 2.5%. Applying a DoT at its cap refreshes it and grants Filter.
+While Zero is alive, Filter increases the maximum stacks of allied DoTs by 50%. Each time Zero applies a DoT to an entity, he gains one Filter stack. Each stack increases his Attack by 2%, up to 10 stacks.
 
 ## Basic attack
 
@@ -16,9 +16,9 @@ Deals distributed AoE magical damage with a 0.25 multiplier. Applies one Corrosi
 
 ## Skill — Mesh
 
-Grants every living ally, including Zero, a shield equal to twice the sum of Zero's Physical Defense and Magical Defense. At base stats this is 12 shield per ally. Restores 20 energy.
+Deals distributed AoE magical damage with a 0.75 multiplier and marks all surviving enemies with Mesh. Marked entities receive double the stacks of any DoT applied to them. Mesh restores 20 energy.
 
-While any Mesh shield remains on an ally, an attack that damages their shield applies one Corrosion stack to the attacker, even when another shield absorbs the hit. Other shields are consumed first for Mesh attribution. The hit that depletes Mesh can trigger the effect.
+The engine uses the standard one-SP skill cost and a two-target-turn mark duration, refreshed on reapplication. These values were unspecified in the kit.
 
 ## Ultimate — Screening
 
@@ -26,4 +26,4 @@ Deals distributed AoE magical damage with a 1.25 multiplier and applies two Corr
 
 ## Engine decisions
 
-Mesh shields stack with other shields and last until depleted. Mesh uses base defense values. Filter is permanent for the battle. Corrosion retains source attribution and its two-target-turn refresh rule. Filter can raise the shared Corrosion cap to 20 and Radiant Glow's cap to 20 regardless of who applies the DoT.
+Filter applies to the DoT source's team. Stack caps round to the nearest whole stack, with halves rounded up. Corrosion retains its source attribution and two-target-turn refresh rule.

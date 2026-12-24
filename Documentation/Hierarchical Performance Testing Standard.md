@@ -27,10 +27,9 @@ Priority describes report orchestration, not the order in which battles run.
 
 ## Independent discovery
 
-Each discovery test starts with **20 battles** per candidate and team context.
-The schedule uses seven basic-focused, seven skill-focused and six balanced
-battles. Candidates tied at a score affecting the shortlist receive
-**5 additional battles**. The combined schedule has eight or nine battles per policy.
+Each discovery test starts with **25 battles** per candidate and team context.
+The schedule uses eight or nine battles per action policy. Candidates tied at a score affecting the shortlist receive
+**5 additional battles**. The combined 30-battle schedule has ten battles per policy.
 Record wins and completed battles and rank by observed win rate. Use the same
 seed schedule, enemy formations and action profiles for competing candidates.
 Rank all candidates by their final win fraction, including the additional
@@ -38,7 +37,7 @@ battles when applicable. Remaining ties use a deterministic ordering.
 Report initial and tie-break counts separately. Small samples can leave ties.
 The extra five battles go to every candidate in a tied group that intersects
 the shortlist, including candidates beyond the cutoff. Untied candidates retain
-their 20-battle results. Treat close rankings as provisional.
+their 25-battle results. Treat close rankings as provisional.
 
 ### Generic reference benchmark
 
@@ -71,23 +70,23 @@ Scale every base stat, including Speed and Critical Chance. Round whole-number
 stats to the nearest integer, with halves rounded up. Critical Chance uses
 quarter-percent units. Ability multipliers, costs and policies remain
 unchanged. The first nine battles cover every scale and action-policy
-pairing. Twenty battles give each scale and policy six or seven appearances.
-At 25 battles each appears eight or nine times.
+pairing. At 25 battles each scale and policy appears eight or nine times.
+At 30 battles each appears ten times.
 
 For each character, run a reference team of that character and three generic
 allies against the same scaled enemy formations used in teammate discovery.
 Report its wins alongside each
-teammate candidate's improvement over the matched reference. A 20-battle
-candidate uses the 20-battle reference, and a tied 25-battle candidate uses the
-25-battle reference. This measures improvement over generic allies.
+teammate candidate's improvement over the matched reference. A 25-battle
+candidate uses the 25-battle reference, and a tied 30-battle candidate uses the
+30-battle reference. This measures improvement over generic allies.
 The reference is reported alongside the team win rate. It does not change
 the ranking of candidates tested against the same schedule.
 
 ### Ideal teammates
 
 For each character, enumerate all distinct teams containing that character.
-With ten characters, four-member teams give 84 combinations per character
-and 210 unique unordered teams overall. All named teammates use their base
+With eleven characters, four-member teams give 120 combinations per character
+and 330 unique unordered teams overall. All named teammates use their base
 stats and abilities without Runes. Share results only when the ordered
 combat configuration and all battle conditions match.
 
@@ -98,7 +97,7 @@ character's contribution.
 Evaluate each unordered team using a deterministic sequence of formation orders
 derived from its alphabetically sorted members. Rotate each circular order
 through all four slots, then advance to the next circular order. The first
-20 seeds place each member in each slot five times. The five tie-break seeds
+24 seeds cover all formation orders. The remaining discovery seed and five tie-break seeds
 continue the sequence. This preserves Blast adjacency and turn-order mechanics
 while balancing slot exposure. All members receive the same team result, which
 can be reused across their discovery lists. Rotate the subject and three
