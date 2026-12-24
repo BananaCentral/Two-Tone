@@ -175,7 +175,7 @@ Use `Battle.apply_reflect` to grant Reflect. Record the granting source, effect 
 
 ## 16. Critical Damage
 
-Every entity has Critical Chance, with a baseline of 10%. When an original attack damage instance resolves, roll independently for each target. A successful roll multiplies final damage by 1.5, after defense, Vulnerability and Fortified and before Shield absorption. Round to the nearest whole number. Critical Chance of 100% or more always succeeds.
+Every entity has Critical Chance, with a baseline of 10%. When an original attack damage instance resolves, roll independently for each target with positive pre-defense damage. A successful roll ignores 50% of the target's remaining Physical and Magical Defense for that hit, then multiplies damage by 1.5 after defense, Vulnerability and Fortified and before Shield absorption. Round to the nearest whole number. Critical Chance of 100% or more always succeeds. Critical defense ignore applies after defense reductions such as shred and penetration. It adds to direct defense ignore such as Bear's Sharp Claws, up to 100%.
 
 Original damage-over-time ticks also roll for Critical Damage using their source's Critical Chance. Derived damage such as Reflect, Echo and Ricochet does not roll again. HP costs and recoil cannot critically hit.
 
