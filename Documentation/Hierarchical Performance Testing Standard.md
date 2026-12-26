@@ -75,3 +75,14 @@ search seeds. Compare their selected builds and win rates on a shared, disjoint
 validation range. Repeat with another validation range. Compare runtime with a
 cold run on the same machine. A larger reference search is still needed to
 estimate how much strength the bounded search misses.
+
+Run the comparison against the retained independent-search reference with
+
+```sh
+python3 calibrate_joint.py --workers 4 --output Reports/joint-calibration.json
+```
+
+This compares two joint discovery seeds and the previous independent selection
+for Dylan, Aurora, Zero and Soul on the same fresh validation schedule with
+unequipped allies. It measures the selected configurations under that common
+condition. It does not establish a global optimum.
