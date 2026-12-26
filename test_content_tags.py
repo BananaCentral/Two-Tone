@@ -86,6 +86,22 @@ class ContentTagTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             rune_compatibility("tiger", ["thorns"] * 4)
 
+    def test_mechanics_match_reborn_kits(self):
+        from content_tags import rune_compatibility, synergy_links
+        aurora = CHARACTERS["aurora"]
+        zero = CHARACTERS["zero"]
+        self.assertNotIn("buff.attack", aurora.tags)
+        self.assertNotIn("mechanic.can_crit", aurora.tags)
+        self.assertIn("support.magical_shred", dict(aurora.abilities)["basic"])
+        self.assertIn("support.critical_chance", dict(zero.abilities)["mesh"])
+        self.assertNotIn("action.skill_attack", zero.tags)
+        self.assertEqual(rune_compatibility("aurora", ["sharpness"] * 4), {})
+        links = synergy_links(("zero", "aurora", "dylan"))
+        self.assertIn(("zero", "aurora", "support.dot_cap", "effect.dot"), links)
+        self.assertIn(("zero", "aurora", "support.dot_stacks", "effect.dot"), links)
+        self.assertIn(("zero", "dylan", "support.critical_chance", "mechanic.can_crit"), links)
+        self.assertNotIn(("zero", "aurora", "support.critical_chance", "mechanic.can_crit"), links)
+
     def test_attack_triggers_and_shred_match_eligible_allies(self):
         from content_tags import synergy_links
         links = synergy_links(("soul", "luna", "lily", "tsunade", "dylan"))
