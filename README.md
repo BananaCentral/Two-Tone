@@ -50,4 +50,4 @@ python3 reborn/rust_toolchain.py run -- cargo clippy --manifest-path reborn/Carg
 
 Rust tests cover current combat rules, roster stats, rune effects, timing and rating policies. Older reports and design notes remain available for historical context.
 
-Character and rune metadata live in `balance_parameters.py` and `content_tags.py`. The Rust combat implementation lives in `reborn/src`. The Python bridge lives in `reborn/native_engine.py`.
+Character and Rune balance values live in `balance_parameters.py`. The Rust combat implementation lives in `reborn/src`. The Python bridge lives in `reborn/native_engine.py`.
