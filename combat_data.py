@@ -77,14 +77,6 @@ class UnitSpec:
     def sharpness_strength(self):
         return self._rune_strengths.get("sharpness", 0)
 
-    @property
-    def content_tags(self) -> frozenset[str]:
-        """Static roster tags, independent of runtime event tags."""
-        from content_tags import REGISTRIES
-        kind = "character" if self.side == "ally" else "enemy"
-        profile = REGISTRIES[kind].get(self.character)
-        return profile.tags if profile else frozenset()
-
     def __post_init__(self) -> None:
         if self.side not in {"ally", "enemy"}:
             raise ValueError("side must be 'ally' or 'enemy'")
