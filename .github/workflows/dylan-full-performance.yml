@@ -1,0 +1,33 @@
+name: Dylan full performance
+on:
+  push:
+    branches: [dylan-balance-buff]
+    paths: [.github/workflows/dylan-full-performance.yml]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify Rust engine
+        run: |
+          python3 reborn/rust_toolchain.py setup
+          python3 reborn/rust_toolchain.py run -- cargo test --manifest-path reborn/Cargo.toml --offline
+          python3 reborn/rust_toolchain.py run -- cargo build --release --offline --manifest-path reborn/Cargo.toml --lib
+      - name: Run full cold performance test
+        run: |
+          python3 reborn/run_rating.py complete --workers 4 --no-cache --output Reports/dylan-full-performance.json
+      - name: Summarize results
+        run: |
+          python3 - <<'PY'
+          import json
+          r=json.load(open('Reports/dylan-full-performance.json'))
+          for k in ('elapsed_seconds','reuse','character_rankings','best_runes_by_character','full_rune_rankings','mixed_rune_rankings'):
+              print(k, json.dumps(r.get(k)))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dylan-full-performance
+          path: Reports/dylan-full-performance.json
