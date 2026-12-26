@@ -1,48 +1,67 @@
-# Hierarchical Performance Testing Standard
+# Joint Performance Testing Standard
 
-## Independent discovery
+## Purpose
 
-Reborn uses the Rust combat engine. The runner tests each candidate for 20
-battles with no extra tie-break battles. Equal win rates remain tied in the
-reported score groups.
+The default performance runner searches teams, Rune sets and stat allocations
+together. Rankings use win rate only. The search is bounded and can miss the
+global optimum.
 
-- **Teammates** — Enumerate every legal team containing the subject. Use base
-  stats without runes. Keep the seven highest-ranked teams.
-- **Rune sets** — Test all 36 full and mixed builds with a fixed stat layout
-  and three generic allies. Keep the top five builds.
-- **Stat allocations** — Test each legal allocation without rune set effects,
-  using three generic allies. Keep three allocations for combined testing.
-  When a tie crosses the cutoff, choose representatives that are farther apart
-  in stat budget units. This spreads the shortlist across the tied group.
-  It does not rank one tied allocation above another. The report records each
-  score group's size and number of representatives. Aurora's diversity
-  comparison uses HP, Speed and both defenses, which directly affect her kit.
-  Attack and Critical Chance remain legal and are tested in every allocation.
+## Search and validation
 
-Discovery uses generic enemies at 1×, 1.25× and 1.5× strength and three action
-policies. Each candidate uses the same seed schedule. Team discovery rotates
-formation slots deterministically.
+1. For each character, construct 216 deterministic initial configurations.
+   The schedule visits all 120 legal teammate combinations and all 36 full
+   and mixed Rune builds. Legal stat layouts are sampled from distinct
+   allocations with unique main stats and the normal stat budget.
+2. Run 20 matched battles per configuration. Keep 30 by win rate and 10
+   diversity-oriented exploration candidates.
+3. Refine those candidates with one-component and two-component mutations.
+   Evaluate the shared 20-battle prefix and 40 additional battles. Cached
+   prefix results can be reused. Choose the best discovered build for each of
+   five distinct teams.
+4. Validate the five selected builds on 300 fresh battles each by default.
+   Average the five team win rates equally. Selection never uses these
+   validation results.
+5. For Rune ratings, test all 36 builds on the five selected teams and their
+   selected stat layouts, using the same validation schedule. This measures
+   Rune performance in those contexts. A Rune's best wearer is based on
+   its pooled win rate across that wearer's five contexts.
 
-## Combined performance
+Every candidate uses the same scenario and action-policy schedule. Half the
+long-run weight goes to the three generic strengths and half to named enemy
+lineups. All three action profiles are represented. Formation order rotates
+through the four slots. Teammates are unequipped during search and validation,
+so results describe the subject's equipment in that setting. The same seeds
+are used across comparisons, although combat paths may diverge.
 
-The full runner also evaluates combinations of the seven discovered teams,
-five rune builds and three stat allocations per character on 90 validation
-battles, for up to 105 configurations. Character scores average the selected
-teams equally. Each team's score pools wins and battles across its tested rune
-and stat combinations. Reports include the individual team results.
-Rune performance compares all 36 builds across the seven teams and three stat
-allocations with fixed equipment for allies, for up to 756 configurations.
+## Commands
 
-These combined scores use the same battles for selection and reporting.
-Independent discovery rankings describe the fixed reference conditions above.
+Build the release library first, then run from the repository root.
 
-## Commands and reuse
+```sh
+python3 reborn/run_rating.py complete --workers 4 --output Reports/joint.json
+python3 reborn/run_rating.py character --name dylan
+python3 reborn/run_rating.py rune --name dylan
+python3 reborn/run_rating.py teammates --name dylan
+python3 reborn/run_rating.py stats --name dylan
+python3 reborn/run_rating.py complete --no-cache
+```
 
-Build the release library and run `python3 reborn/run_rating.py complete`.
-Use `teammates`, `runes` or `stats` for independent discovery, and
-`--name CHARACTER` to limit the subject. Use `--no-cache` for a fresh run.
+The teammates and stats commands show the joint search selections. The rune
+command validates all builds in the selected contexts. The validation budget
+can be changed with `--validation-battles`. Results and stages are cached
+under versioned identities. Use `results --key KEY` to inspect cached stages.
 
-The runner stores versioned results in `.cache/hierarchy.sqlite3` by default.
-Use `results --key STAGE_KEY --limit 20 --offset 0` to inspect alternatives.
-Versions include combat sources, the Rust binary, character and rune data,
-encounters, policies and schedules.
+## Interpretation and limitations
+
+The search provides equal rules and budgets for every character. It samples
+stat allocations and Rune/team pairings, so it cannot guarantee a globally
+best build. A selected build can depend on the discovery seed schedule.
+The automated action profiles still use the existing probabilistic policy.
+The reported win rates describe the benchmark's scenarios and policies.
+For close decisions, repeat with fresh validation seeds or a larger independent
+reference search before changing balance values. The current CLI uses fixed
+validation seeds for reproducibility.
+
+Cache identities include engine, data, policy and search code versions.
+Use `--no-cache` for cold-run timing. Detailed combat traces remain available
+separately for investigating mechanics.
