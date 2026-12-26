@@ -8,6 +8,18 @@ import hierarchical_performance as h
 
 
 class HierarchyTests(unittest.TestCase):
+    def test_presorted_stat_shortlist_matches_general_path(self):
+        rows = [
+            {"candidate": {"units": dict(zip(h.STATS, amounts))}, "wins": wins, "battles": 20}
+            for amounts, wins in [((4, 4, 3, 3, 3, 3), 12),
+                                  ((3, 4, 4, 3, 3, 3), 12),
+                                  ((3, 3, 4, 4, 3, 3), 12),
+                                  ((3, 3, 3, 4, 4, 3), 11)]
+        ]
+        ordered = sorted(rows, key=h.win_rate_order)
+        self.assertEqual(h.shortlist_stat_ties(ordered, 2),
+                         h.shortlist_stat_ties(ordered, 2, presorted=True))
+
     def test_character_score_averages_teams_instead_of_best_build(self):
         rows = [
             {"candidate": {"team": ["a"]}, "wins": 10, "battles": 10},

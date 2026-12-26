@@ -77,9 +77,9 @@ def team_average_order(row):
     return -rate, row["character"]
 
 
-def shortlist_stat_ties(rows, limit, distance_stats=STATS):
+def shortlist_stat_ties(rows, limit, distance_stats=STATS, *, presorted=False):
     """Spread equal-win allocations across stat distributions without changing scores."""
-    ordered = sorted(rows, key=win_rate_order)
+    ordered = rows if presorted else sorted(rows, key=win_rate_order)
     selected = []
     groups = []
     i = 0
@@ -106,6 +106,10 @@ def shortlist_stat_ties(rows, limit, distance_stats=STATS):
                 selected.append(remaining.pop(best))
                 slots -= 1
         i = end
+    if presorted:
+        # Database candidates have unique labels and selected rows retain identity.
+        chosen = {id(r) for r in selected}
+        return selected + [r for r in ordered if id(r) not in chosen], groups
     chosen = {encode(r["candidate"]) for r in selected}
     return selected + [r for r in ordered if encode(r["candidate"]) not in chosen], groups
 
@@ -486,10 +490,12 @@ class Hierarchy:
             for row in rows:
                 row["reference_wins"] = baseline["wins"]
                 row["win_rate_delta"] = round(100 * (row["wins"] - baseline["wins"]) / row["battles"], 2)
-        rows.sort(key=win_rate_order)
+        # Store.rows orders by wins then canonical label. All candidates in
+        # this stage have the same number of battles, so this is already the
+        # exact win-rate ordering used by win_rate_order.
         if kind == "stats":
             rows, tie_groups = shortlist_stat_ties(
-                rows, limit, STAT_TIE_DIVERSITY_STATS.get(name, STATS))
+                rows, limit, STAT_TIE_DIVERSITY_STATS.get(name, STATS), presorted=True)
             manifest["score_groups"] = tie_groups
             manifest["shortlist_policy"] = "Win rate first; spread representatives across tied stat allocations."
         manifest.update(key=key, candidate_count=len(rows), top=rows[:limit])
