@@ -64,7 +64,7 @@ A balance edit should trigger fresh simulations for affected configurations. Reu
 
 ### Rebuild rating selections
 
-- Recompute affected team selection, synergy shortlists, stat allocations and build selection when their inputs change.
+- Recompute affected team selection, Rune selections, stat allocations and build selection when their inputs change.
 - Schedule missing or invalidated battle configurations and seeds. Reuse results only when the complete battle identity matches.
 - Recalculate character and Rune ratings from the resulting valid outcomes. Track coverage and distinguish reused from newly simulated battles.
 - A changed selection may alter ratings for other characters even when their own kits are unchanged.
