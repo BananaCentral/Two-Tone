@@ -72,7 +72,7 @@ impl Character {
         Some(match self {
             Self::Soul => [100, 100, 100, 100, 100, 100],
             Self::Dawn => [80, 160, 60, 140, 160, 0],
-            Self::Dylan => [60, 140, 40, 40, 160, 160],
+            Self::Dylan => [60, 160, 40, 40, 160, 140],
             Self::Luna => [140, 100, 60, 60, 140, 100],
             Self::Logan => [160, 60, 160, 160, 60, 0],
             Self::Lily => [100, 80, 60, 100, 160, 100],
@@ -237,7 +237,6 @@ impl TimedKind {
                     "dylan.critical.2",
                     "dylan.critical.3",
                     "dylan.critical.4",
-                    "dylan.critical.5",
                 ][i],
                 None,
                 "effect.buff",
@@ -266,7 +265,7 @@ pub(super) struct CharacterState {
     dylan_mark: Timed,
     ricochet: Timed,
     exposed: [Timed; 2],
-    critical: [Timed; 5],
+    critical: [Timed; 4],
     pub(super) amplification: u32,
     enhance: u32,
     meteor: u8,
@@ -461,7 +460,7 @@ impl Battle<'_, '_> {
             u32::from(base).div_ceil(2)
         } else { 0 };
         let shade = self.shade_bonus(actor);
-        let boosted = ((u32::from(equipped) + mesh) * (100 + stacks as u32 * 10) + 50) / 100;
+        let boosted = ((u32::from(equipped) + mesh) * (100 + stacks as u32 * 15) + 50) / 100;
         ((boosted * (100 + shade) + 50) / 100).min(400) as u16
     }
 
@@ -728,8 +727,7 @@ impl Battle<'_, '_> {
         }
         if character == Character::Dylan {
             let stacks = self.character_state[actor].critical;
-            let limit = 5;
-            let stacks = &stacks[..limit];
+            let stacks = &stacks[..];
             for (i, stack) in stacks.iter().enumerate().filter(|(_, t)| t.active()) {
                 let _ = stack;
                 self.set_timed(actor, actor, TimedKind::Critical(i));
@@ -740,7 +738,7 @@ impl Battle<'_, '_> {
             {
                 self.set_timed(actor, actor, TimedKind::Critical(i));
             }
-            self.effect(actor, actor, "dylan.critical_boost", 10);
+            self.effect(actor, actor, "dylan.critical_boost", 15);
         }
         self.energy(actor, if character == Character::Dawn { 20 } else { 10 });
         self.change_sp(side, 1, actor);
@@ -1175,7 +1173,7 @@ mod tests {
         let expected = [
             (Soul, 80, 20, 5, 5, 20, 10, True, Single, 3, 100),
             (Dawn, 64, 32, 3, 7, 32, 0, Magical, Single, 4, 80),
-            (Dylan, 48, 28, 2, 2, 32, 16, Physical, Blast, 2, 100),
+            (Dylan, 48, 32, 2, 2, 32, 14, Physical, Blast, 2, 100),
             (Luna, 112, 20, 3, 3, 28, 10, Mixed, Aoe, 3, 100),
             (Logan, 128, 12, 8, 8, 12, 0, Magical, Blast, 2, 100),
             (Lily, 80, 16, 3, 5, 32, 10, Magical, Aoe, 2, 90),
@@ -1283,20 +1281,25 @@ mod tests {
         let attack = strike(Damage::True, Shape::Single, 1, false);
         b.character_attack(0, attack, Some(1), 1, 0, true);
         assert!(b.character_state[1].dylan_mark.active());
+        b.units[1].turns = 1;
+        b.tick_timed(1, TimedKind::DylanMark);
+        assert_eq!(b.character_state[1].dylan_mark.remaining, 1);
+        b.character_attack(0, attack, Some(1), 1, 0, true);
+        assert_eq!(b.character_state[1].dylan_mark.remaining, 1);
         b.units[1].hp = 11;
         b.character_attack(0, attack, Some(1), 1, 0, true);
         assert_eq!(b.units[1].hp, 0);
         b.character_state[0].critical[0].set(2, 0);
-        assert_eq!(b.critical_chance(0), 70);
+        assert_eq!(b.critical_chance(0), 64);
         b.character_state[0].critical[1].set(2, 0);
-        assert_eq!(b.critical_chance(0), 77);
+        assert_eq!(b.critical_chance(0), 73);
         for _ in 0..6 {
             b.sp[0] = 0;
             b.units[1].hp = 10000;
             b.character_turn(0);
         }
-        assert_eq!(b.character_state[0].critical.iter().filter(|t| t.active()).count(), 5);
-        assert_eq!(b.critical_chance(0), 96);
+        assert_eq!(b.character_state[0].critical.iter().filter(|t| t.active()).count(), 4);
+        assert_eq!(b.critical_chance(0), 90);
     }
 
     #[test]
