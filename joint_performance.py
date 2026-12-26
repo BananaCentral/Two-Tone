@@ -147,18 +147,19 @@ def evaluate(engine, kind, name, candidates, schedule, dependencies):
 
 
 def search(engine, name, seed=0):
+    start = seed * 1000
     initial = initial_candidates(name, seed)
-    first = evaluate(engine, "initial", name, initial, matches(INITIAL_BATTLES, 0),
+    first = evaluate(engine, "initial", name, initial, matches(INITIAL_BATTLES, start),
                      {"seed": seed})
     rows = engine.store.rows(first["key"], first["candidate_count"])
     short = diverse_shortlist(rows, f"short:{name}:{seed}")
     refined = mutations(name, short, f"mutate:{name}:{seed}")
     # Reuse the first 20 matches for surviving configurations. New mutations
     # receive the same prefix, then every refinement candidate gets 40 more.
-    prefix = evaluate(engine, "refine_prefix", name, refined, matches(INITIAL_BATTLES, 0),
+    prefix = evaluate(engine, "refine_prefix", name, refined, matches(INITIAL_BATTLES, start),
                       {"initial": first["key"], "seed": seed})
     second = evaluate(engine, "refine", name, refined,
-                      matches(REFINEMENT_BATTLES - INITIAL_BATTLES, INITIAL_BATTLES),
+                      matches(REFINEMENT_BATTLES - INITIAL_BATTLES, start + INITIAL_BATTLES),
                       {"prefix": prefix["key"], "seed": seed})
     early = {identity(r["candidate"]): r for r in
              engine.store.rows(prefix["key"], prefix["candidate_count"])}
@@ -175,21 +176,29 @@ def search(engine, name, seed=0):
             "refined_candidates": len(refined), "selected": selected}
 
 
-def run(engine, names, mode="complete"):
+def run(engine, names, mode="complete", search_seed=0, validation_start=FINAL_START):
+    if not 0 <= search_seed < 1000:
+        raise ValueError("Search seed must be between 0 and 999")
+    discovery_start = search_seed * 1000
+    if validation_start < 0 or validation_start + engine.validation_battles > 2**64:
+        raise ValueError("Invalid validation seed range")
+    if validation_start < discovery_start + REFINEMENT_BATTLES and validation_start + engine.validation_battles > discovery_start:
+        raise ValueError("Discovery and validation seed ranges must not overlap")
     start = perf_counter()
     before = (engine.store.stage_hits, engine.store.hits, engine.store.misses,
               engine.store.requested_battles, engine.store.executed_battles,
               engine.store.reused_battles)
     names = tuple(names)
-    searches = {name: search(engine, name) for name in names}
+    searches = {name: search(engine, name, search_seed) for name in names}
     report = {"version": engine.version, "joint_version": JOINT_VERSION,
               "method": "joint search, independent validation",
+              "search_seed": search_seed, "validation_start": validation_start,
               "discovery": searches, "character": {}, "rune": {}}
     for name, result in searches.items():
         chosen = [r["candidate"] for r in result["selected"]]
         if mode in ("complete", "character"):
             stage = evaluate(engine, "character", name, chosen,
-                             matches(engine.validation_battles, FINAL_START),
+                             matches(engine.validation_battles, validation_start),
                              {"refine": result["refine_key"]})
             rows = engine.store.rows(stage["key"], stage["candidate_count"])
             report["character"][name] = {"key": stage["key"],
