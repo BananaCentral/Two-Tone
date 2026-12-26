@@ -19,6 +19,8 @@ jobs:
           python3 -m unittest test_joint_performance
       - name: Run full cold joint benchmark
         run: python3 reborn/run_rating.py complete --workers 4 --no-cache --output Reports/joint-performance.json
+      - name: Calibrate search methods
+        run: python3 calibrate_joint.py --workers 4 --output Reports/joint-calibration.json
       - name: Summarize
         run: |
           python3 - <<'PY'
@@ -32,4 +34,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: joint-performance
-          path: Reports/joint-performance.json
+          path: |
+            Reports/joint-performance.json
+            Reports/joint-calibration.json
