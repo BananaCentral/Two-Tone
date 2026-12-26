@@ -61,3 +61,20 @@ Reborn uses fixed-duration cycles and independent Speed Efficiency. See the
 [Speed Efficiency Standard](Speed%20Efficiency%20Standard.md) for the
 formula, signed Speed, rounding, modifiers and trace schema changes. Historical
 Python parity fixtures retain their original timing in the test harness.
+
+## Dylan
+
+| Stat | Value |
+|---|---:|
+| HP | 48 |
+| Attack | 32 |
+| Critical Chance | 14 |
+| Physical Defense | 2 |
+| Magical Defense | 2 |
+| Speed | 32 |
+
+Lethality marks each enemy Dylan attacks for two turns. Attacking an already marked enemy does not refresh the mark. After a hit on a marked enemy, execute it if its remaining HP is at or below 10% of maximum, or 15% if that hit critically strikes.
+
+The basic attack deals 0.5× physical Blast damage, restores 10 energy and grants 1 SP. It increases Dylan's Critical Chance stat by 15% for two turns, stacking up to four times. The increase is relative to the stat, with stacks additive. Existing stacks refresh when Dylan uses the basic attack.
+
+First Strike deals 2.0× physical single-target damage against an unmarked enemy and 1.0× against a marked enemy. Ambush deals 1.25× physical AoE damage and advances Dylan's action by 100%. It costs 100 energy.
