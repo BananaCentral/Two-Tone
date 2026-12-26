@@ -20,7 +20,7 @@ from reborn.native_engine import CHARACTERS, PROFILES, SETS, STATS, BatchPlan, P
 from runes import BASE_VALUES, Rune
 
 ROOT = Path(__file__).resolve().parent
-METHOD_VERSION = 28
+METHOD_VERSION = 29
 DISCOVERY_BATTLES = 20
 REFERENCE_FORMATIONS = {
     "generic_1x": ("generic",) * 5,
@@ -167,7 +167,7 @@ def versions():
               "libtwotone_reborn.dylib" if sys.platform == "darwin" else "libtwotone_reborn.so")
     source = {str(p.relative_to(ROOT)): file_hash(p) for p in sorted((ROOT / "reborn/src").glob("*.rs"))}
     source.update({p.name: file_hash(p) for p in
-                   (Path(__file__), ROOT / "reborn/native_engine.py", ROOT / "runes.py",
+                   (Path(__file__), ROOT / "joint_performance.py", ROOT / "reborn/native_engine.py", ROOT / "runes.py",
                     ROOT / "rating_report.py", ROOT / "combat_data.py")})
     return {
         "method": METHOD_VERSION,
@@ -337,19 +337,10 @@ def simulate_job(job):
     groups = defaultdict(list)
     for seed, encounter, profile in matches:
         order = orders[seed % len(orders)] if orders else config
-        groups[order, encounter, profile].append(seed)
-    wins = 0
-    inputs = {}
-    for (order, encounter, profile), seeds in groups.items():
-        if order not in inputs:
-            inputs[order] = prepare_allies(order)
-        enemies = REFERENCE_FORMATIONS.get(encounter) or PHASE1_LINEUPS[encounter]
-        battle = Prepared.from_allies(inputs[order], enemies, profile)
-        try:
-            wins += sum(battle.run(seeds))
-        finally:
-            battle.close()
-    return wins
+        groups[order].append((seed, encounter, profile))
+    # Batch all encounters for each formation order through the native engine.
+    return sum(prepare_allies(order).evaluate(batch_plan(tuple(group)))
+               for order, group in groups.items())
 
 
 class Store:
@@ -630,7 +621,7 @@ def main():
                         choices=("complete", "character", "rune", "teammates", "runes", "stats", "results"))
     parser.add_argument("--name", choices=ROSTER, help="Limit the report to one character")
     parser.add_argument("--workers", type=int, default=default_workers())
-    parser.add_argument("--validation-battles", type=int, default=90)
+    parser.add_argument("--validation-battles", type=int, default=300)
     parser.add_argument("--cache-path", type=Path, default=ROOT / ".cache/hierarchy.sqlite3")
     parser.add_argument("--no-cache", action="store_true")
     parser.add_argument("--output", type=Path)
@@ -651,10 +642,16 @@ def main():
         else:
             library()  # Fail early on missing or incompatible release library.
             with Hierarchy(store, args.workers, args.validation_battles) as hierarchy:
-                if args.test in ("teammates", "runes", "stats"):
-                    result = {n: hierarchy.discover(args.test, n) for n in ((args.name,) if args.name else ROSTER)}
-                else:
-                    result = hierarchy.complete((args.name,) if args.name else ROSTER, args.test)
+                import joint_performance
+                mode = {"teammates": "discovery", "stats": "discovery",
+                        "runes": "rune"}.get(args.test, args.test)
+                result = joint_performance.run(hierarchy, (args.name,) if args.name else ROSTER, mode)
+                if args.test in ("teammates", "stats"):
+                    result["selected"] = {
+                        n: [{"team": r["candidate"]["team"], "sets": r["candidate"]["sets"],
+                             "layout": r["candidate"]["layout"], "win_rate": r["win_rate"]}
+                            for r in d["selected"]]
+                        for n, d in result["discovery"].items()}
             result["elapsed_seconds"] = round(perf_counter() - start, 3)
         content = json.dumps(result, indent=2) + "\n"
         if args.output:
