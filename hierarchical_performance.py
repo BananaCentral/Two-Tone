@@ -622,6 +622,8 @@ def main():
     parser.add_argument("--name", choices=ROSTER, help="Limit the report to one character")
     parser.add_argument("--workers", type=int, default=default_workers())
     parser.add_argument("--validation-battles", type=int, default=300)
+    parser.add_argument("--search-seed", type=int, default=0, help="Joint discovery schedule, 0 to 999")
+    parser.add_argument("--validation-start", type=int, default=1_000_000, help="First validation battle seed")
     parser.add_argument("--cache-path", type=Path, default=ROOT / ".cache/hierarchy.sqlite3")
     parser.add_argument("--no-cache", action="store_true")
     parser.add_argument("--output", type=Path)
@@ -645,7 +647,8 @@ def main():
                 import joint_performance
                 mode = {"teammates": "discovery", "stats": "discovery",
                         "runes": "rune"}.get(args.test, args.test)
-                result = joint_performance.run(hierarchy, (args.name,) if args.name else ROSTER, mode)
+                result = joint_performance.run(hierarchy, (args.name,) if args.name else ROSTER, mode,
+                                               args.search_seed, args.validation_start)
                 if args.test in ("teammates", "stats"):
                     result["selected"] = {
                         n: [{"team": r["candidate"]["team"], "sets": r["candidate"]["sets"],
