@@ -855,7 +855,7 @@ impl Battle<'_, '_> {
                 effect.tick(turn);
             }
         } else {
-            for i in 0..5 {
+            for i in 0..self.character_state[actor].critical.len() {
                 self.tick_timed(actor, TimedKind::Critical(i));
             }
         }
