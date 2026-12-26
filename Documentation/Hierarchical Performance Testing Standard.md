@@ -59,9 +59,19 @@ best build. A selected build can depend on the discovery seed schedule.
 The automated action profiles still use the existing probabilistic policy.
 The reported win rates describe the benchmark's scenarios and policies.
 For close decisions, repeat with fresh validation seeds or a larger independent
-reference search before changing balance values. The current CLI uses fixed
-validation seeds for reproducibility.
+reference search before changing balance values. Use `--search-seed` to repeat discovery with a different candidate sample and
+battle schedule. Use `--validation-start` to select a fresh validation range.
+For example, compare searches with seeds 0 and 1 on the same validation range,
+then repeat with another validation range to check stability.
 
 Cache identities include engine, data, policy and search code versions.
 Use `--no-cache` for cold-run timing. Detailed combat traces remain available
 separately for investigating mechanics.
+
+## Calibration
+
+For a small calibration, run Dylan, Aurora, Zero and Soul with two or more
+search seeds. Compare their selected builds and win rates on a shared, disjoint
+validation range. Repeat with another validation range. Compare runtime with a
+cold run on the same machine. A larger reference search is still needed to
+estimate how much strength the bounded search misses.
