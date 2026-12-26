@@ -19,17 +19,22 @@ from reborn.native_engine import CHARACTERS, PROFILES, SETS, STATS, BatchPlan, P
 from runes import BASE_VALUES, Rune
 
 ROOT = Path(__file__).resolve().parent
-METHOD_VERSION = 19
-DISCOVERY_BATTLES = 25
-TIEBREAK_BATTLES = 5
+METHOD_VERSION = 27
+DISCOVERY_BATTLES = 20
 REFERENCE_FORMATIONS = {
     "generic_1x": ("generic",) * 5,
     "generic_1_25x": ("generic_1_25",) * 4,
     "generic_1_5x": ("generic_1_5",) * 3,
 }
 TOP = 5
-STAT_TOP = 5
+TEAM_TOP = 7
+RUNE_TOP = 5
+STAT_TOP = 3
 CHARACTER_STAT_TOP = 3
+# Tie diversification only. All legal allocations are still tested and ranked.
+STAT_TIE_DIVERSITY_STATS = {
+    "aurora": ("hp", "physical_defense", "magical_defense", "speed"),
+}
 ROSTER = tuple(sorted(CHARACTERS))
 
 
@@ -44,6 +49,39 @@ def digest(value):
 def win_rate_order(row):
     """Rank by the measured fraction before rounding for display."""
     return (-row["wins"] / row["battles"], encode(row.get("candidate", row.get("sets", ()))))
+
+
+def shortlist_stat_ties(rows, limit, distance_stats=STATS):
+    """Spread equal-win allocations across stat distributions without changing scores."""
+    ordered = sorted(rows, key=win_rate_order)
+    selected = []
+    groups = []
+    i = 0
+    while i < len(ordered) and len(selected) < limit:
+        end = i + 1
+        while end < len(ordered) and ordered[end]["wins"] == ordered[i]["wins"]:
+            end += 1
+        group = ordered[i:end]
+        slots = min(limit - len(selected), len(group))
+        groups.append({"wins": group[0]["wins"], "battles": group[0]["battles"],
+                       "rank": i + 1, "count": len(group), "shortlisted": slots})
+        if slots == len(group):
+            selected.extend(group)
+        else:
+            # Distances use allocation units, so each stat has the same budget scale.
+            # This only chooses representatives within an equal-win group.
+            remaining = list(group)
+            while slots:
+                def distance(row):
+                    units = row["candidate"]["units"]
+                    return min((sum(abs(units[s] - other["candidate"]["units"][s])
+                                    for s in distance_stats) for other in selected), default=0)
+                best = max(range(len(remaining)), key=lambda j: distance(remaining[j]))
+                selected.append(remaining.pop(best))
+                slots -= 1
+        i = end
+    chosen = {encode(r["candidate"]) for r in selected}
+    return selected + [r for r in ordered if encode(r["candidate"]) not in chosen], groups
 
 
 def rank_rune_builds(rows_by_character):
@@ -409,55 +447,25 @@ class Hierarchy:
         initial = self.stage(kind + "_initial", name, dependencies, candidates,
                              schedule(DISCOVERY_BATTLES, 0, reference=True), rotate_allies)
         rows = self.store.rows(initial["key"], len(candidates))
-        groups = defaultdict(list)
-        for row in rows:
-            groups[row["wins"]].append(row)
-        # Extend every tied group that affects shortlist positions.
-        position = 0
-        selected = set()
-        for row in rows:
-            tied = groups[row["wins"]]
-            if len(tied) > 1 and position < limit:
-                selected.update(encode(r["candidate"]) for r in tied)
-            position += 1
         manifest = {"kind": kind, "character": name, "versions": self.version,
-                    "dependencies": {"initial": initial["key"]}, "top": limit,
-                    "tiebreak_battles": TIEBREAK_BATTLES}
+                    "dependencies": {"initial": initial["key"]}, "top": limit}
         if reference_team is not None:
             manifest["reference_team"] = reference_team
         key = digest(manifest)
         saved = self.store.manifest(key)
         if saved:
             self.store.stage_hits += 1
-            if "tiebreak" in saved["dependencies"]:
-                tie = self.store.manifest(saved["dependencies"]["tiebreak"])
-                battles = tie["candidate_count"] * TIEBREAK_BATTLES
-                self.store.stage_hits += 1
-                self.store.requested_battles += battles
-                self.store.reused_battles += battles
             return saved
-        extra = {}
-        if selected:
-            matches = schedule(DISCOVERY_BATTLES + TIEBREAK_BATTLES, 0, reference=True)[DISCOVERY_BATTLES:]
-            tie = self.stage(kind + "_tiebreak", name, {"initial": initial["key"]},
-                             ((label, config) for label, config in candidates if encode(label) in selected),
-                             matches, rotate_allies)
-            extra = {encode(r["candidate"]): r for r in self.store.rows(tie["key"], len(selected))}
-            manifest["dependencies"]["tiebreak"] = tie["key"]
-        for row in rows:
-            tie = extra.get(encode(row["candidate"]))
-            row.update(initial_wins=row["wins"], initial_battles=row["battles"],
-                       tiebreak_wins=tie["wins"] if tie else 0,
-                       tiebreak_battles=tie["battles"] if tie else 0)
-            if tie:
-                row["wins"] += tie["wins"]
-                row["battles"] += tie["battles"]
-                row["win_rate"] = round(100 * row["wins"] / row["battles"], 2)
-            if baseline:
-                reference = baseline["initial_wins"] + (baseline["tiebreak_wins"] if tie else 0)
-                row["reference_wins"] = reference
-                row["win_rate_delta"] = round(100 * (row["wins"] - reference) / row["battles"], 2)
+        if baseline:
+            for row in rows:
+                row["reference_wins"] = baseline["wins"]
+                row["win_rate_delta"] = round(100 * (row["wins"] - baseline["wins"]) / row["battles"], 2)
         rows.sort(key=win_rate_order)
+        if kind == "stats":
+            rows, tie_groups = shortlist_stat_ties(
+                rows, limit, STAT_TIE_DIVERSITY_STATS.get(name, STATS))
+            manifest["score_groups"] = tie_groups
+            manifest["shortlist_policy"] = "Win rate first; spread representatives across tied stat allocations."
         manifest.update(key=key, candidate_count=len(rows), top=rows[:limit])
         if baseline:
             manifest["reference"] = baseline
@@ -486,7 +494,7 @@ class Hierarchy:
                 lambda team, layout: reference_configuration(team, name, layout=layout), STAT_TOP)
         if kind == "runes":
             return self.reference_discovery("runes", name, ((s, s) for s in builds()),
-                lambda team, sets: reference_configuration(team, name, sets=sets), TOP)
+                lambda team, sets: reference_configuration(team, name, sets=sets), RUNE_TOP)
         if kind != "teammates":
             raise ValueError("Unknown discovery test")
         reference_config = reference_configuration((name, "generic", "generic", "generic"), name)
@@ -494,19 +502,15 @@ class Hierarchy:
                                   "formations": REFERENCE_FORMATIONS}
         initial = self.stage("teammates_reference_initial", name, reference_dependencies,
                              [("reference", reference_config)], schedule(DISCOVERY_BATTLES, 0, reference=True), True)
-        extra = self.stage("teammates_reference_tiebreak", name, {"initial": initial["key"]},
-                           [("reference", reference_config)],
-                           schedule(DISCOVERY_BATTLES + TIEBREAK_BATTLES, 0, reference=True)[DISCOVERY_BATTLES:], True)
-        baseline = {"initial_wins": initial["top"][0]["wins"], "initial_battles": DISCOVERY_BATTLES,
-                    "tiebreak_wins": extra["top"][0]["wins"], "tiebreak_battles": TIEBREAK_BATTLES,
-                    "keys": [initial["key"], extra["key"]]}
+        baseline = {"wins": initial["top"][0]["wins"], "battles": DISCOVERY_BATTLES,
+                    "keys": [initial["key"]]}
         def candidates():
             for others in combinations((n for n in ROSTER if n != name), 3):
                 t = tuple(sorted((name, *others)))
                 yield t, configuration(t)
         return self.discovery_stage(kind, name, {"equipment": "none", "reference": baseline["keys"],
                                                "formation_order": "balanced_slots_v1"},
-                                    candidates(), baseline=baseline, rotate_allies=True)
+                                    candidates(), limit=TEAM_TOP, baseline=baseline, rotate_allies=True)
 
     def discovery_lists(self, names=ROSTER):
         return {name: {kind: self.discover(kind, name)

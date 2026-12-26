@@ -154,10 +154,10 @@ impl Character {
                 None,
             ),
             Self::Aurora => (
-                strike(Damage::True, Shape::Aoe, 2, false),
+                strike(Damage::True, Shape::Aoe, 1, false),
                 None,
                 strike(Damage::True, Shape::Aoe, 5, false),
-                110,
+                100,
                 None,
             ),
             Self::Zero => (
@@ -1181,7 +1181,7 @@ mod tests {
             (Lily, 80, 16, 3, 5, 32, 10, Magical, Aoe, 2, 90),
             (Tsunade, 112, 28, 7, 3, 4, 10, Physical, Single, 3, 100),
             (Angel, 96, 24, 3, 3, 28, 10, Magical, Single, 3, 100),
-            (Aurora, 128, 0, 5, 5, 48, 0, True, Aoe, 2, 110),
+            (Aurora, 128, 0, 5, 5, 48, 0, True, Aoe, 1, 100),
             (Shade, 112, 20, 3, 3, 28, 10, Mixed, Aoe, 1, 120),
             (Zero, 80, 20, 3, 3, 32, 12, Magical, Aoe, 1, 80),
         ];

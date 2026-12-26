@@ -845,7 +845,7 @@ pub fn detailed_trace(
                     "dawn.sponsor" | "soul.enhance" | "rune.amplify" => {
                         ("domain.status", "effect.amplification")
                     }
-                    "lily.magical_shred" | "tsunade.physical_shred" | "slime.residue" => {
+                    "lily.magical_shred" | "aurora.magical_shred" | "tsunade.physical_shred" | "slime.residue" => {
                         ("domain.status", "effect.debuff")
                     }
                     "rune.thorns.shield" => ("domain.status", "effect.shield"),
@@ -858,7 +858,7 @@ pub fn detailed_trace(
                     _ => ("domain.status", "effect.buff"),
                 };
                 row.tags.extend([domain, effect_tag, "trigger.passive"]);
-                if effect == "lily.magical_shred" {
+                if matches!(effect, "lily.magical_shred" | "aurora.magical_shred") {
                     row.tags.extend(["effect.shred", "effect.magical_shred"]);
                 } else if effect == "tsunade.physical_shred" {
                     row.tags.extend(["effect.shred", "effect.physical_shred"]);

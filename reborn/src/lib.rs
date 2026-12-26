@@ -308,13 +308,6 @@ impl Prepared {
         self.has_corrosion |= characters.contains(&Character::Zero);
         self.characters = characters.to_vec();
         self.passive_speed.fill(0);
-        for side in [0, 1] {
-            if self.range(side).any(|i| self.characters[i] == Character::Zero) {
-                for i in self.range(side) {
-                    self.passive_speed[i] = 100; // +25%, including Zero
-                }
-            }
-        }
         Ok(self)
     }
 

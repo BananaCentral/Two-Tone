@@ -10,9 +10,7 @@
 
 Increases the maximum stacks of every DoT applied by Zero or his allies by 50% while Zero is alive. The increase applies to the DoT's normal stack cap. Round the resulting cap to the nearest whole stack, with halves rounded up. Multiple living Zeros on the same side do not multiply Filter.
 
-Zero starts each battle with 80% of his Ultimate energy capacity. With an 80-energy Ultimate, he starts at 64 energy.
-
-Filter also grants Zero and his entire party 25% Speed permanently from battle start. This Speed bonus remains after Zero is defeated and adds to other Speed modifiers before rounding.
+Zero starts each battle with 80% of his Ultimate energy capacity (64 energy).
 
 ## Basic attack
 
@@ -26,7 +24,7 @@ The engine uses the standard one-SP skill cost. The automatic action policy prio
 
 ## Ultimate — Screening
 
-Deals distributed AoE magical damage with a 1.25 multiplier. Creates a field for two turns. While active, enemies of Zero receive twice the number of stacks from any DoT application, regardless of source. The normal stack cap still applies. Requires 80 energy.
+Deals distributed AoE magical damage with a 1.25 multiplier. Creates a field for two turns. While active, enemies of Zero receive twice the number of stacks from any DoT application, regardless of source. The normal stack cap still applies. On activation, increases the entire party’s Speed by 25% for two target turns. Requires 80 energy.
 
 The engine counts the field's duration on Zero's turns and removes it when he is defeated. Recasting refreshes the duration. Multiple Screening fields do not multiply one another.
 

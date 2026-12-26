@@ -34,6 +34,7 @@ pub(super) struct Shred {
     target: usize,
     source: usize,
     magical: bool,
+    percent: u8,
     remaining: u8,
     trace_token: u64,
 }
@@ -151,9 +152,6 @@ impl Battle<'_, '_> {
             match self.prep.characters[i] {
                 Character::Zero if self.trace.is_some() => {
                     self.effect(i, i, "zero.filter", 50);
-                    for ally in self.prep.range(self.prep.side(i)) {
-                        self.effect(i, ally, "zero.filter.speed", 25);
-                    }
                 }
                 Character::Aurora => self.status_grant(i, i, "aurora.veil", |b| {
                     b.character_state[i].extra.veil = 3;
@@ -203,9 +201,9 @@ impl Battle<'_, '_> {
         for shred in &self.shreds {
             if shred.target == target {
                 if shred.magical {
-                    magical += 25;
+                    magical += i32::from(shred.percent);
                 } else {
-                    physical += 25;
+                    physical += i32::from(shred.percent);
                 }
             }
         }
@@ -263,12 +261,12 @@ impl Battle<'_, '_> {
                 before: if transition == "status.applied" {
                     0
                 } else {
-                    25
+                    i64::from(shred.percent)
                 },
                 after: if matches!(transition, "status.expired" | "status.removed") {
                     0
                 } else {
-                    25
+                    i64::from(shred.percent)
                 },
                 remaining: if transition == "status.removed" { 0 } else { u32::from(shred.remaining) },
                 value: 2,
@@ -305,8 +303,21 @@ impl Battle<'_, '_> {
     }
 
     fn shred(&mut self, source: usize, target: usize, magical: bool) {
+        self.shred_amount(source, target, magical, 25);
+    }
+
+    fn shred_amount(&mut self, source: usize, target: usize, magical: bool, percent: u8) {
         if self.units[target].hp <= 0 {
             return;
+        }
+        if self.prep.characters[source] == Character::Aurora && magical {
+            if let Some(i) = self.shreds.iter().position(|s|
+                s.source == source && s.target == target && s.magical)
+            {
+                self.shreds[i].remaining = 2;
+                self.trace_shred(self.shreds[i], "status.refreshed");
+                return;
+            }
         }
         if !magical {
             let count = self
@@ -330,6 +341,7 @@ impl Battle<'_, '_> {
             target,
             source,
             magical,
+            percent,
             remaining: 2,
             trace_token: self.next_trace_status_token(),
         };
@@ -338,12 +350,14 @@ impl Battle<'_, '_> {
         self.effect(
             source,
             target,
-            if magical {
+            if self.prep.characters[source] == Character::Aurora && magical {
+                "aurora.magical_shred"
+            } else if magical {
                 "lily.magical_shred"
             } else {
                 "tsunade.physical_shred"
             },
-            25,
+            i64::from(percent),
         );
     }
 
@@ -655,6 +669,11 @@ impl Battle<'_, '_> {
                     self.apply_corrosion(actor, t, 1);
                 }
             }
+            if self.prep.characters[actor] == Character::Aurora {
+                for &t in &hits.targets[..hits.len] {
+                    self.shred_amount(actor, t, true, 20);
+                }
+            }
             match self.prep.characters[actor] {
                 Character::Tsunade if hits.len > 0 => {
                     let t = hits.targets[0];
@@ -691,7 +710,7 @@ impl Battle<'_, '_> {
             }
         }
         self.change_sp(side, 1, actor);
-        self.energy(actor, if self.prep.characters[actor] == Character::Aurora { 20 } else { 10 });
+        self.energy(actor, 10);
     }
 
     pub(super) fn shade_eclipse(&mut self, actor: usize) {
@@ -828,6 +847,7 @@ impl Battle<'_, '_> {
                 } else {
                     self.change_sp(side, -1, actor);
                 }
+                self.character_attack(actor, Strike { damage: Damage::True, shape: Shape::Aoe, quarters: 2, distributed: false }, None, 2, 0, true);
                 for t in self.prep.range(1 - side) {
                     if self.units[t].hp > 0 {
                         let old = self.character_state[t].extra.glow;
@@ -866,6 +886,11 @@ impl Battle<'_, '_> {
             Character::Zero => {
                 if let Ability::Strike(s) = self.prep.units[actor].ultimate {
                     self.character_attack(actor, s, None, u32::from(s.quarters), 0, true);
+                }
+                for ally in self.prep.range(side) {
+                    if self.units[ally].hp > 0 && self.speed_effect(actor, ally, 100, 2).is_none() {
+                        self.timing_error = true;
+                    }
                 }
                 self.status_grant(actor, actor, "zero.screening_field", |b| {
                     b.character_state[actor].extra.field = 2;
@@ -968,7 +993,7 @@ impl Battle<'_, '_> {
                     b.character_state[actor].extra.field = 3;
                     b.character_state[actor].extra.field_turn = b.units[actor].turns;
                 });
-                if self.adjust_progress(actor, 100).is_none() {
+                if self.adjust_progress(actor, 200).is_none() {
                     self.timing_error = true;
                 }
             }
@@ -1011,10 +1036,45 @@ mod tests {
         let mut b = Battle::new(&prep, 0, None);
         let initial_energy = b.units[0].energy;
         b.extended_basic(0);
-        assert_eq!((b.units[1].hp, b.units[2].hp), (98, 392));
-        assert_eq!(b.units[0].energy, initial_energy + 20);
+        assert_eq!((b.units[1].hp, b.units[2].hp), (99, 396));
+        assert_eq!(b.units[0].energy, initial_energy + 10);
         b.extended_ultimate(0);
-        assert_eq!((b.units[1].hp, b.units[2].hp), (93, 372));
+        assert_eq!((b.units[1].hp, b.units[2].hp), (94, 376));
+    }
+
+    #[test]
+    fn aurora_basic_refreshes_twenty_percent_magical_shred() {
+        let mut enemy = Character::Soul.spec().unwrap();
+        enemy.hp = 10000;
+        enemy.magical_defense = 100;
+        let prep = Prepared::new(&[Character::Aurora.spec().unwrap()], &[enemy], 100).unwrap()
+            .with_characters(&[Character::Aurora, Character::Soul]).unwrap();
+        let mut b = Battle::new(&prep, 0, None);
+        b.extended_basic(0);
+        assert_eq!(b.effective_defense(0, 1).magical_defense, 80);
+        b.extended_start(1);
+        b.extended_basic(0);
+        assert_eq!(b.effective_defense(0, 1).magical_defense, 80);
+        b.extended_start(1);
+        assert_eq!(b.effective_defense(0, 1).magical_defense, 80);
+        b.extended_start(1);
+        assert_eq!(b.effective_defense(0, 1).magical_defense, 100);
+    }
+
+    #[test]
+    fn aurora_skill_deals_hp_damage_and_applies_glow() {
+        let mut enemy = crate::reference_unit();
+        enemy.hp = 1000;
+        let prep = Prepared::new(&[Character::Aurora.spec().unwrap()], &[enemy], 100).unwrap()
+            .with_characters(&[Character::Aurora, Character::Generic]).unwrap();
+        let mut b = Battle::new(&prep, 0, None);
+        let energy = b.units[0].energy;
+        b.extended_turn(0, true);
+        assert_eq!(b.units[1].hp, 980);
+        assert_eq!(b.character_state[1].extra.glow, 1);
+        assert_eq!(b.character_state[1].extra.glow_turns, 2);
+        assert_eq!(b.character_state[0].extra.veil, 2);
+        assert_eq!(b.units[0].energy, energy + 20);
     }
 
     #[test]

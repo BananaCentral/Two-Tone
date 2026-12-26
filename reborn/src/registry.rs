@@ -147,6 +147,7 @@ const SKILL: &[&str] = &[
     "angel.tidal_wave",
     "aurora.radiant_glow",
     "aurora.hp_attack",
+    "aurora.magical_shred",
     "shade.eclipse",
     "zero.mesh",
 ];
@@ -225,6 +226,7 @@ const EFFECTS: &[&str] = &[
     "angel.hydration",
     "aurora.radiant_glow",
     "aurora.hp_attack",
+    "aurora.magical_shred",
     "dawn.investment",
     "dawn.sponsor",
     "dylan.critical_boost",
@@ -243,7 +245,6 @@ const EFFECTS: &[&str] = &[
     "slime.residue",
     "status.cleanse",
     "zero.filter",
-    "zero.filter.speed",
     "tsunade.physical_shred",
 ];
 const SYSTEM_IDS: &[&str] = &[

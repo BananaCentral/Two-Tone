@@ -150,22 +150,28 @@ mod tests {
         let prep = setup();
         let b = Battle::new(&prep, 0, None);
         assert_eq!(b.units[0].energy, 64);
-        assert_eq!(b.units[1].energy, 44);
+        assert_eq!(b.units[1].energy, 40);
         assert_eq!(b.units[2].energy, 40);
     }
 
     #[test]
-    fn filter_speed_is_permanent_and_mesh_increases_crit_stat() {
+    fn screening_boosts_speed_temporarily_and_mesh_increases_crit_stat() {
         let prep = setup();
         let mut b = Battle::new(&prep, 0, None);
+        assert_eq!(b.current_speed(0), 32);
+        assert_eq!(b.current_speed(1), 48);
+        assert_eq!(b.current_speed(2), prep.units[2].speed);
+        assert_eq!(prep.rate(0), super::super::speed_rate(32));
+        b.extended_ultimate(0);
         assert_eq!(b.current_speed(0), 40);
         assert_eq!(b.current_speed(1), 60);
-        assert_eq!(b.current_speed(2), prep.units[2].speed);
-        assert_eq!(prep.rate(0), super::super::speed_rate(40));
         b.speed_effect(2, 0, -100, 2).unwrap();
         assert_eq!(b.current_speed(0), 32);
-        b.units[0].hp = 0;
-        assert_eq!(b.current_speed(1), 60);
+        b.units[1].turns += 1;
+        b.finish_turn(1).unwrap();
+        b.units[1].turns += 1;
+        b.finish_turn(1).unwrap();
+        assert_eq!(b.current_speed(1), 48);
 
         let mut b = Battle::new(&prep, 0, None);
         b.extended_turn(0, true);

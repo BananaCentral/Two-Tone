@@ -175,10 +175,10 @@ def _profile(kind, key, classification, **abilities):
 
 CHARACTERS = {
     "zero": _profile("character", "zero", "role.dps role.support dps.skill_point",
-        filter="effect.dot effect.speed_boost stat.speed target.team support.buffer resource.energy",
+        filter="effect.dot target.team support.buffer",
         basic="effect.damage damage.magical target.aoe effect.dot action.basic_attack resource.energy resource.sp",
         mesh="effect.cleanse stat.critical_chance target.ally target.self action.skill resource.energy resource.sp",
-        screening="effect.damage damage.magical target.aoe effect.dot action.ultimate resource.energy"),
+        screening="effect.damage damage.magical target.aoe effect.dot effect.speed_boost stat.speed target.team action.ultimate resource.energy"),
     "shade": _profile("character", "shade", "role.support role.sustain dps.basic_attack dps.follow_up",
         shadow_cast="support.proc_chance stat.critical_chance target.team",
         basic="effect.damage damage.mixed target.aoe effect.action_delay mechanic.chance_proc resource.energy resource.sp action.basic_attack",
@@ -186,8 +186,8 @@ CHARACTERS = {
         desolated_prison="trigger.ally_attack effect.damage target.team resource.energy action.ultimate"),
     "aurora": _profile("character", "aurora", "role.support support.buffer support.debuffer",
         cosmic_veil="resource.sp action.skill",
-        basic="effect.damage damage.true target.aoe action.basic_attack resource.energy resource.sp",
-        radiant_glow="effect.dot damage.true target.aoe effect.debuff action.skill resource.energy",
+        basic="effect.damage damage.true target.aoe effect.debuff action.basic_attack resource.energy resource.sp",
+        radiant_glow="effect.damage effect.dot damage.true target.aoe effect.debuff action.skill resource.energy",
         prismatic_field="effect.damage damage.true target.aoe buff.attack effect.attack_boost effect.action_advance trigger.ally_attack target.team action.ultimate resource.energy"),
     "angel": _profile("character", "angel", "role.dps role.support role.sustain dps.basic_attack dps.skill dps.skill_point",
         hydration="effect.heal target.self",

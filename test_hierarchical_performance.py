@@ -56,16 +56,13 @@ class HierarchyTests(unittest.TestCase):
     def test_reference_schedule_covers_all_policies_and_keeps_subject_first(self):
         schedule = h.schedule(h.DISCOVERY_BATTLES, 0, reference=True)
         self.assertEqual(sorted(sum(row[2] == p for row in schedule) for p in h.PROFILES),
-                         [8, 8, 9])
+                         [6, 7, 7])
         self.assertEqual({row[1] for row in schedule}, set(h.REFERENCE_FORMATIONS))
-        extended = h.schedule(h.DISCOVERY_BATTLES + h.TIEBREAK_BATTLES, 0, reference=True)
         for formation in h.REFERENCE_FORMATIONS:
-            self.assertIn(sum(row[1] == formation for row in extended), (10,))
+            self.assertIn(sum(row[1] == formation for row in schedule), (6, 7))
         for profile in h.PROFILES:
-            self.assertIn(sum(row[2] == profile for row in extended), (10,))
-        self.assertEqual(len({row[1:] for row in extended[:9]}), 9)
-        self.assertEqual(extended[h.DISCOVERY_BATTLES:],
-                         h.schedule(h.TIEBREAK_BATTLES, h.DISCOVERY_BATTLES, reference=True))
+            self.assertIn(sum(row[2] == profile for row in schedule), (6, 7))
+        self.assertEqual(len({row[1:] for row in schedule[:9]}), 9)
         units = h.reference_configuration(("angel", "shade", "soul", "tsunade"), "shade")
         self.assertEqual(units[0][0], "shade")
 
@@ -88,7 +85,7 @@ class HierarchyTests(unittest.TestCase):
         def fake(job):
             config, matches = job[:2]
             seen.append(config)
-            self.assertIn(len(matches), (h.DISCOVERY_BATTLES, h.TIEBREAK_BATTLES))
+            self.assertEqual(len(matches), h.DISCOVERY_BATTLES)
             # Prefer allocations with more HP, based on their actual layout.
             shade = next(row for row in config if row[0] == "logan")
             return h.layout_totals(shade[2])[0] // 16 % 5
@@ -99,7 +96,7 @@ class HierarchyTests(unittest.TestCase):
                 with h.Hierarchy(store, version={"test": 1}) as runner:
                     result = runner.discover("stats", "logan")
             self.assertEqual(result["candidate_count"], 8)
-            self.assertEqual(len(result["top"]), 5)
+            self.assertEqual(len(result["top"]), h.STAT_TOP)
             self.assertTrue(all("win_rate" in r for r in result["top"]))
             for config in seen:
                 for name, sets, layout in config:
@@ -113,27 +110,22 @@ class HierarchyTests(unittest.TestCase):
         finally:
             store.close()
 
-    def test_tiebreak_extends_entire_cutoff_group_only(self):
+    def test_discovery_uses_one_equal_length_schedule_even_for_ties(self):
         store = h.Store(None)
-        initial = [5, 4, 4, 4, 4, 4, 3, 2]
         names = h.ROSTER[:8]
         calls = []
         def fake(job):
             config, matches = job
-            i = names.index(config[0][0])
-            calls.append((i, matches[0][0]))
-            return initial[i] if matches[0][0] == 0 else i % 5
+            calls.append(len(matches))
+            return 5
         try:
             with patch.object(h, "simulate_job", side_effect=fake):
                 with h.Hierarchy(store, version={"test": 1}) as runner:
                     result = runner.discovery_stage("test", names[0], {},
                         [(n, ((n, (), ()),)) for n in names])
-            self.assertEqual({i for i, start in calls if start == h.DISCOVERY_BATTLES}, set(range(1, 6)))
-            self.assertEqual(result["top"][0]["candidate"], names[4])
-            self.assertEqual(result["top"][0]["battles"], h.DISCOVERY_BATTLES + h.TIEBREAK_BATTLES)
-            self.assertEqual(result["top"][2]["candidate"], names[0])
-            self.assertEqual(result["top"][2]["battles"], h.DISCOVERY_BATTLES)
-            self.assertEqual(result["top"], sorted(result["top"], key=h.win_rate_order))
+            self.assertEqual(calls, [h.DISCOVERY_BATTLES] * len(names))
+            self.assertTrue(all(r["battles"] == h.DISCOVERY_BATTLES for r in result["top"]))
+            self.assertEqual([r["candidate"] for r in result["top"]], sorted(names)[:h.TOP])
         finally:
             store.close()
 
@@ -175,9 +167,22 @@ class HierarchyTests(unittest.TestCase):
                 self.assertEqual(result["reference_team"],
                                  ["shade", "generic", "generic", "generic"])
                 self.assertNotIn("teammates", result["dependencies"])
-                self.assertTrue(all(r["battles"] == h.DISCOVERY_BATTLES + h.TIEBREAK_BATTLES for r in result["top"]))
+                self.assertTrue(all(r["battles"] == h.DISCOVERY_BATTLES for r in result["top"]))
         finally:
             store.close()
+
+    def test_stat_ties_keep_win_order_and_spread_representatives(self):
+        def row(wins, hp, speed):
+            units = dict.fromkeys(h.STATS, 0)
+            units.update(hp=hp, speed=speed)
+            return {"wins": wins, "battles": 25, "win_rate": wins * 4,
+                    "candidate": {"units": units}}
+        rows = [row(10, 0, 4), row(10, 1, 3), row(10, 4, 0), row(11, 2, 2), row(9, 3, 1)]
+        ranked, groups = h.shortlist_stat_ties(rows, 3)
+        self.assertEqual([r["wins"] for r in ranked[:3]], [11, 10, 10])
+        self.assertEqual(groups[1]["count"], 3)
+        self.assertEqual(groups[1]["shortlisted"], 2)
+        self.assertEqual(ranked, h.shortlist_stat_ties(list(reversed(rows)), 3)[0])
 
     def test_reuse_and_version_invalidation(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -197,13 +202,13 @@ class HierarchyTests(unittest.TestCase):
                 self.assertEqual(calls[0], calls[1])
                 self.assertEqual(calls[2], 2 * calls[0])
 
-    def test_top_five_cross_product_and_matched_rune_contexts(self):
+    def test_shortlist_cross_product_and_matched_rune_contexts(self):
         store = h.Store(None)
         names = h.ROSTER
-        # All five teams include the subject.
+        # All shortlisted teams include the subject.
         subject = names[0]
-        teams = [[subject, *others] for others in list(h.combinations(names[1:], 3))[:5]]
-        sets = list(h.builds())[:5]
+        teams = [[subject, *others] for others in list(h.combinations(names[1:], 3))[:h.TEAM_TOP]]
+        sets = list(h.builds())[:h.RUNE_TOP]
         layouts = [h.layout_for_amounts(a) for a in
                    list(a for a in h.product(range(6), repeat=6) if sum(a) == 20)[:h.STAT_TOP]]
         lists = {n: {"teammates": {"key": n+"t", "top": [{"candidate": t} for t in teams]},
@@ -215,10 +220,10 @@ class HierarchyTests(unittest.TestCase):
                 with h.Hierarchy(store, validation_battles=10, version={"test": 1}) as runner:
                     char = runner.performance("character", subject, lists)
                     rune = runner.performance("rune", subject, lists)
-            self.assertEqual(char["candidate_count"], 75)
-            self.assertEqual(rune["candidate_count"], 900)
-            self.assertEqual(len(store.rows(char["key"], 75)), 75)
-            self.assertEqual(len(store.rows(rune["key"], 900)), 900)
+            self.assertEqual(char["candidate_count"], 105)
+            self.assertEqual(rune["candidate_count"], 756)
+            self.assertEqual(len(store.rows(char["key"], 105)), 105)
+            self.assertEqual(len(store.rows(rune["key"], 756)), 756)
         finally:
             store.close()
 
