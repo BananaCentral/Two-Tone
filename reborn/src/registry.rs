@@ -57,8 +57,7 @@ fn status_duration(id: &str) -> &'static str {
         | "dylan.critical.1"
         | "dylan.critical.2"
         | "dylan.critical.3"
-        | "dylan.critical.4"
-        | "dylan.critical.5" => "target_turn_end",
+        | "dylan.critical.4" => "target_turn_end",
         "aurora.glow" | "status.bleed" | "angel.hydration" => "target_turn_start",
         "aurora.field" | "logan.siphon" | "logan.taunt" | "lily.magic_amp" | "shade.prison"
         | "tsunade.boost.1" | "tsunade.boost.2" => "target_turn_end",
@@ -176,7 +175,6 @@ const STATUSES: &[&str] = &[
     "dylan.critical.2",
     "dylan.critical.3",
     "dylan.critical.4",
-    "dylan.critical.5",
     "dylan.lethality",
     "lily.magic_amp",
     "lily.magic_next",
