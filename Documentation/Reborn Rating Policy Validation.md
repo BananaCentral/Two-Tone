@@ -165,11 +165,10 @@ separate engine-specific cache namespace before it can be enabled safely.
 
 ## Further profiling and seed scaling
 
-Worker profiling identified repeated `stat_shortlist` calls through
-`synergy_runes` as the main avoidable preparation cost. The adapter now
-reuses immutable equipment and preparations across seeds. The selected
-layouts and baseline synergy layouts are seed-independent under the current
-rules. A regression test checks that assumption. The CLI also batches larger
+Worker profiling identified repeated stat shortlist preparation as the main
+avoidable preparation cost. The adapter now reuses immutable equipment and
+preparations across seeds. The selected layouts and reference layouts are
+seed-independent under the rules used for that measurement. A regression test checks that assumption. The CLI also batches larger
 seed counts into larger worker tasks.
 
 Fresh processes with eight workers produced the following cold measurements
