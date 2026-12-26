@@ -24,6 +24,9 @@ CATALOG = {
     "scaling.target_max_hp": "Effect magnitude scales with the target's maximum HP",
     "mechanic.can_crit": "Damage can roll Critical Chance",
     "mechanic.chance_proc": "Ability has a chance-based proc",
+    "support.dot_cap": "Raises allied DoT stack limits",
+    "support.dot_stacks": "Increases DoT stacks applied to enemies",
+    "support.critical_chance": "Increases an ally’s Critical Chance stat",
     "support.proc_chance": "Increases allied chance-based proc rates",
     "mechanic.turn_frequency": "Speed affects action frequency",
     "role.dps": "Primary or secondary damage dealer",
@@ -49,7 +52,7 @@ CATALOG = {
     "support.vulnerability": "Applies Vulnerability to enemies for the party",
 
     "support.debuffer": "Weakens enemies or increases damage taken",
-    "buff.critical_chance": "Increases the wearer's Critical Chance",
+    "buff.critical_chance": "Increases the target’s Critical Chance stat",
     "buff.critical_damage": "Increases the wearer's Critical Damage",
     "buff.attack": "Increases an ally’s Attack stat",
     "buff.basic_attack": "Amplifies the next Basic Attack",
@@ -102,6 +105,7 @@ CATALOG = {
     "target.single": "Single target",
     "target.blast": "Blast targeting",
     "target.aoe": "Area targeting",
+    "target.distributed_aoe": "Area damage divided among living targets",
     "target.ally": "Targets allies",
     "target.enemy": "Targets enemies",
     "target.team": "Affects a team",
@@ -140,7 +144,7 @@ TRAIT_DESCRIPTIONS = {
     "weakness.attack_support": "Benefits from allied Attack buffs",
 }
 CATALOG.update(TRAIT_DESCRIPTIONS)
-TAG_SCHEMA_VERSION = 9
+TAG_SCHEMA_VERSION = 10
 
 
 def _tags(text):
@@ -174,21 +178,21 @@ def _profile(kind, key, classification, **abilities):
 
 
 CHARACTERS = {
-    "zero": _profile("character", "zero", "role.dps role.support dps.skill_point",
-        filter="effect.dot target.team support.buffer",
-        basic="effect.damage damage.magical target.aoe effect.dot action.basic_attack resource.energy resource.sp",
-        mesh="effect.cleanse stat.critical_chance target.ally target.self action.skill resource.energy resource.sp",
-        screening="effect.damage damage.magical target.aoe effect.dot effect.speed_boost stat.speed target.team action.ultimate resource.energy"),
+    "zero": _profile("character", "zero", "role.sub_dps role.support support.buffer dps.basic_attack dps.ultimate",
+        filter="support.dot_cap target.team",
+        basic="effect.damage damage.magical target.aoe target.distributed_aoe effect.dot action.basic_attack resource.energy resource.sp",
+        mesh="effect.cleanse buff.critical_chance support.critical_chance target.ally target.self action.skill action.skill_ally resource.energy resource.sp",
+        screening="effect.damage damage.magical target.aoe target.distributed_aoe effect.speed_boost stat.speed target.team target.enemy support.dot_stacks action.ultimate resource.energy"),
     "shade": _profile("character", "shade", "role.support role.sustain dps.basic_attack dps.follow_up",
         shadow_cast="support.proc_chance stat.critical_chance target.team",
         basic="effect.damage damage.mixed target.aoe effect.action_delay mechanic.chance_proc resource.energy resource.sp action.basic_attack",
         eclipse="effect.heal support.heal target.team target.self resource.energy resource.sp action.skill",
-        desolated_prison="trigger.ally_attack effect.damage target.team resource.energy action.ultimate"),
-    "aurora": _profile("character", "aurora", "role.support support.buffer support.debuffer",
-        cosmic_veil="resource.sp action.skill",
-        basic="effect.damage damage.true target.aoe effect.debuff action.basic_attack resource.energy resource.sp",
-        radiant_glow="effect.damage effect.dot damage.true target.aoe effect.debuff action.skill resource.energy",
-        prismatic_field="effect.damage damage.true target.aoe buff.attack effect.attack_boost effect.action_advance trigger.ally_attack target.team action.ultimate resource.energy"),
+        desolated_prison="trigger.ally_attack target.self resource.energy action.ultimate"),
+    "aurora": _profile("character", "aurora", "role.dps support.debuffer dps.basic_attack dps.skill dps.skill_point dps.ultimate",
+        cosmic_veil="action.skill target.self",
+        basic="effect.damage damage.true target.aoe target.enemy effect.debuff effect.shred effect.magical_shred support.magical_shred action.basic_attack resource.energy resource.sp",
+        radiant_glow="effect.damage effect.dot damage.true target.aoe effect.debuff action.skill action.skill_attack resource.energy",
+        prismatic_field="effect.damage damage.true target.aoe effect.action_advance trigger.ally_attack target.self action.ultimate resource.energy"),
     "angel": _profile("character", "angel", "role.dps role.support role.sustain dps.basic_attack dps.skill dps.skill_point",
         hydration="effect.heal target.self",
         basic="effect.damage damage.magical target.single effect.debuff effect.slow action.basic_attack resource.energy resource.sp",
@@ -210,24 +214,24 @@ CHARACTERS = {
         first_strike="effect.damage damage.physical target.single resource.sp resource.energy action.skill action.skill_attack",
         ambush="effect.damage damage.physical target.aoe effect.action_advance resource.energy action.ultimate"),
     "luna": _profile("character", "luna", "role.dps role.support support.debuffer dps.basic_attack dps.skill dps.skill_point dps.ultimate dps.follow_up",
-        ricochet="effect.mark effect.damage trigger.ally_attack",
-        basic="effect.damage damage.mixed target.aoe resource.energy resource.sp action.basic_attack",
-        exposed="effect.damage damage.mixed target.aoe target.enemy effect.mark effect.debuff effect.vulnerability support.vulnerability resource.sp resource.energy action.skill action.skill_attack",
-        meteor_shower="effect.damage damage.mixed target.aoe resource.energy action.ultimate"),
+        ricochet="effect.mark effect.damage scaling.damage_dealt trigger.ally_attack",
+        basic="effect.damage damage.mixed target.aoe target.distributed_aoe resource.energy resource.sp action.basic_attack",
+        exposed="effect.damage damage.mixed target.aoe target.distributed_aoe target.enemy effect.mark effect.debuff effect.vulnerability support.vulnerability resource.sp resource.energy action.skill action.skill_attack",
+        meteor_shower="effect.damage damage.mixed target.aoe target.distributed_aoe resource.energy action.ultimate"),
     "lily": _profile("character", "lily", "role.dps role.sub_dps dps.basic_attack dps.skill dps.skill_point dps.ultimate",
         diminishing_light="effect.penetration effect.magical_penetration damage.magical",
         basic="effect.damage damage.magical target.aoe resource.energy resource.sp action.basic_attack",
         arcane_acid="effect.damage damage.magical target.aoe target.enemy effect.debuff effect.shred effect.magical_shred support.magical_shred resource.sp resource.energy action.skill action.skill_attack",
         primordial_energy="effect.damage damage.magical target.aoe target.team effect.amplification buff.magical_attack resource.energy action.ultimate"),
     "tsunade": _profile("character", "tsunade", "role.dps dps.basic_attack dps.skill dps.skill_point dps.ultimate",
-        momentum="effect.action_advance",
+        momentum="effect.action_advance target.self",
         basic="effect.damage damage.physical target.single resource.energy resource.sp effect.stun mechanic.chance_proc action.basic_attack",
         body_slam="effect.damage damage.physical target.blast target.enemy effect.debuff effect.shred effect.physical_shred support.physical_shred mechanic.chance_proc resource.sp resource.energy action.skill action.skill_attack",
         thrash="effect.damage damage.physical target.aoe effect.attack_boost mechanic.chance_proc resource.energy action.ultimate"),
     "logan": _profile("character", "logan", "role.support role.sustain role.tank dps.ultimate",
         blood_pact="effect.siphon support.siphon effect.heal target.team target.self",
         basic="effect.damage damage.magical target.blast resource.energy resource.sp action.basic_attack",
-        blood_shield="effect.shield support.shield target.team target.self resource.sp action.skill action.skill_ally",
+        blood_shield="effect.drain effect.shield support.shield target.team target.self resource.sp action.skill action.skill_ally",
         blood_thirst="effect.damage damage.magical target.aoe effect.taunt effect.siphon support.siphon mechanic.chance_proc target.team resource.energy action.ultimate"),
 }
 # Scaling is ability-scoped. Fixed damage, reflected damage and echoes do not
@@ -355,7 +359,7 @@ ENEMIES = {
         basic="effect.damage damage.magical target.single action.basic_attack",
         residue="effect.debuff effect.vulnerability target.enemy"),
     "tiger": _profile("enemy", "tiger", "tier.elite",
-        swift="effect.speed_boost stat.speed scaling.speed target.self",
+        swift="effect.speed_boost stat.speed target.self",
         basic="effect.damage damage.physical target.blast action.basic_attack",
         special="effect.damage damage.physical target.blast action.special_attack effect.attack_boost target.self"),
     "unicorn": _profile("enemy", "unicorn", "tier.elite",
@@ -454,8 +458,9 @@ def rune_compatibility(character, set_ids):
     profile = CHARACTERS[character]
     active = active_rune_sets(set_ids)
     return {key: strength for key, strength in active.items()
-            if (RUNE_TRIGGER_ACTIONS[RUNE_ACTIVATION[key].trigger] is None
-                or RUNE_TRIGGER_ACTIONS[RUNE_ACTIVATION[key].trigger] in profile.tags)}
+            if (key != "sharpness" or "mechanic.can_crit" in profile.tags)
+            and (RUNE_TRIGGER_ACTIONS[RUNE_ACTIVATION[key].trigger] is None
+                 or RUNE_TRIGGER_ACTIONS[RUNE_ACTIVATION[key].trigger] in profile.tags)}
 
 
 def active_rune_sets(set_ids):
@@ -492,11 +497,14 @@ class SynergyRule:
 # Rules identify potential interactions for each ordered character pair.
 # Provider tags must appear on an ability with an eligible target.
 SYNERGIES = (
+    SynergyRule("dot_cap", "support.dot_cap", "effect.dot", frozenset({"target.team"})),
+    SynergyRule("dot_stacks", "support.dot_stacks", "effect.dot", frozenset({"target.enemy"})),
+    SynergyRule("critical_chance", "support.critical_chance", "mechanic.can_crit", frozenset({"target.ally"})),
     SynergyRule("proc_chance", "support.proc_chance", "mechanic.chance_proc",
                 frozenset({"target.team"})),
     SynergyRule("critical_chance_support", "support.proc_chance", "mechanic.can_crit",
                 frozenset({"target.team"})),
-    SynergyRule("attack_buff", "buff.attack", "effect.damage",
+    SynergyRule("attack_buff", "buff.attack", "scaling.attack",
                 frozenset({"target.ally", "target.team"})),
     SynergyRule("physical_shred_mixed_true", "support.physical_shred", "damage.mixed_true",
                 frozenset({"target.enemy"})),
