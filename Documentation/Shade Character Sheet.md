@@ -8,7 +8,7 @@
 
 ## Passive — Shadow Cast
 
-Increase chance-based procs for the entire party by 25%.
+Increase chance-based procs for the entire party by 50% of their base chance. For example, a 20% chance becomes 30%.
 
 ## Basic Attack
 

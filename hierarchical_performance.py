@@ -5,6 +5,7 @@ import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
+from fractions import Fraction
 from hashlib import sha256
 from itertools import combinations, islice, permutations, product
 import json
@@ -19,7 +20,7 @@ from reborn.native_engine import CHARACTERS, PROFILES, SETS, STATS, BatchPlan, P
 from runes import BASE_VALUES, Rune
 
 ROOT = Path(__file__).resolve().parent
-METHOD_VERSION = 27
+METHOD_VERSION = 28
 DISCOVERY_BATTLES = 20
 REFERENCE_FORMATIONS = {
     "generic_1x": ("generic",) * 5,
@@ -49,6 +50,31 @@ def digest(value):
 def win_rate_order(row):
     """Rank by the measured fraction before rounding for display."""
     return (-row["wins"] / row["battles"], encode(row.get("candidate", row.get("sets", ()))))
+
+
+def average_selected_teams(rows):
+    """Give each selected team equal weight across its tested builds."""
+    totals = defaultdict(lambda: [0, 0, 0])
+    for row in rows:
+        team = tuple(row["candidate"]["team"])
+        totals[team][0] += row["wins"]
+        totals[team][1] += row["battles"]
+        totals[team][2] += 1
+    if not totals:
+        raise ValueError("Character scoring requires at least one selected team")
+    rate = sum((Fraction(w, b) for w, b, _ in totals.values()), Fraction()) / len(totals)
+    teams = [{"team": list(t), "wins": w, "battles": b, "configurations": n,
+              "win_rate": round(100 * w / b, 2)}
+             for t, (w, b, n) in sorted(totals.items())]
+    return {"wins": sum(w for w, _, _ in totals.values()),
+            "battles": sum(b for _, b, _ in totals.values()),
+            "win_rate": round(float(100 * rate), 2), "teams": teams,
+            "team_count": len(teams)}
+
+
+def team_average_order(row):
+    rate = sum((Fraction(t["wins"], t["battles"]) for t in row["teams"]), Fraction()) / row["team_count"]
+    return -rate, row["character"]
 
 
 def shortlist_stat_ties(rows, limit, distance_stats=STATS):
@@ -559,12 +585,18 @@ class Hierarchy:
         for name in names:
             for kind in ("character", "rune"):
                 if mode in ("complete", kind):
-                    report[kind][name] = self.performance(kind, name, lists)
+                    manifest = self.performance(kind, name, lists)
+                    if kind == "character":
+                        rows = self.store.rows(manifest["key"], manifest["candidate_count"])
+                        summary = average_selected_teams(rows)
+                        manifest = {k: v for k, v in manifest.items() if k != "top"}
+                        manifest["team_average"] = summary
+                    report[kind][name] = manifest
         if report["character"]:
-            rows = [{"character": n, **manifest["top"][0]}
+            rows = [{"character": n, **manifest["team_average"]}
                     for n, manifest in report["character"].items()]
             report["character_rankings"] = sorted(
-                rows, key=lambda r: (-r["wins"] / r["battles"], r["character"]))
+                rows, key=team_average_order)
         if report["rune"]:
             rankings = rank_rune_builds({
                 name: self.store.rows(manifest["key"], manifest["candidate_count"])

@@ -1122,7 +1122,7 @@ impl Battle<'_, '_> {
             for k in 0..hits.len {
                 let target = hits.targets[k];
                 marked_hit |= self.character_state[target].ricochet.active();
-                pool += rounded(hits.lost[k] * 10, 100);
+                pool += rounded(hits.lost[k] * 15, 100);
             }
             if marked_hit && pool > 0 {
                 let source_amount = if self.trace.is_some() {
@@ -1139,7 +1139,7 @@ impl Battle<'_, '_> {
                             "luna.ricochet",
                             super::DamageBasis {
                                 source_amount,
-                                percent_quarters: 40,
+                                percent_quarters: 60,
                                 pool,
                             },
                         );
@@ -1323,6 +1323,7 @@ mod tests {
                 source: 0,
                 target: 1,
                 effect: "luna.ricochet",
+                basis: Some(crate::DamageBasis { percent_quarters: 60, .. }),
                 ..
             }
         )));

@@ -8,6 +8,18 @@ import hierarchical_performance as h
 
 
 class HierarchyTests(unittest.TestCase):
+    def test_character_score_averages_teams_instead_of_best_build(self):
+        rows = [
+            {"candidate": {"team": ["a"]}, "wins": 10, "battles": 10},
+            {"candidate": {"team": ["a"]}, "wins": 6, "battles": 10},
+            {"candidate": {"team": ["b"]}, "wins": 2, "battles": 10},
+        ]
+        result = h.average_selected_teams(rows)
+        self.assertEqual(result["win_rate"], 50)
+        self.assertEqual(result["team_count"], 2)
+        self.assertEqual(result["teams"][0]["win_rate"], 80)
+        self.assertEqual(result["teams"][1]["win_rate"], 20)
+
     def test_rune_rankings_include_wearers_and_sort_by_rate(self):
         full = ["thorns"] * 4
         mixed = ["unity", "unity", "thorns", "thorns"]

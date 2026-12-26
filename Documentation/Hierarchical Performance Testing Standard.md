@@ -27,7 +27,9 @@ formation slots deterministically.
 
 The full runner also evaluates combinations of the seven discovered teams,
 five rune builds and three stat allocations per character on 90 validation
-battles, for up to 105 configurations. The highest-scoring configuration supplies the character score.
+battles, for up to 105 configurations. Character scores average the selected
+teams equally. Each team's score pools wins and battles across its tested rune
+and stat combinations. Reports include the individual team results.
 Rune performance compares all 36 builds across the seven teams and three stat
 allocations with fixed equipment for allies, for up to 756 configurations.
 

@@ -27,7 +27,7 @@ Allocations follow the Stat Budget Standard.
 
 When Luna attacks an enemy, that enemy receives a Ricochet mark for 2 of its own turns, if it does not already have one. Applying Ricochet again while it is present does not refresh its duration. The attack that applies a new Ricochet mark does not trigger that mark.
 
-When Luna or another ally attacks at least one previously Ricochet-marked enemy, Ricochet activates once for that attack source. Multi-hit, Blast, and AoE attacks from one source cannot activate it multiple times. For each entity hit by the source attack, calculate 10% of the HP that entity actually lost after Defense, Vulnerability, and the HP cap. Round each contribution using the Value Standard, then add the contributions together. Every living Ricochet-marked enemy on the field, including enemies hit by the source attack, receives that resulting amount.
+When Luna or another ally attacks at least one previously Ricochet-marked enemy, Ricochet activates once for that attack source. Multi-hit, Blast, and AoE attacks from one source cannot activate it multiple times. For each entity hit by the source attack, calculate 15% of the HP that entity actually lost after Defense, Vulnerability, and the HP cap. Round each contribution using the Value Standard, then add the contributions together. Every living Ricochet-marked enemy on the field, including enemies hit by the source attack, receives that resulting amount.
 
 Ricochet damage uses the triggering attack's damage type and does not apply Defense a second time. Vulnerability on a Ricochet recipient still increases the damage it takes. Ricochet damage cannot trigger another Ricochet.
 
@@ -59,7 +59,7 @@ At Luna's base Attack, each launch calculates 10 total damage before Defense and
 
 ## Event and tag tracking
 
-Record each Ricochet mark as a lasting `effect.mark`. Record its damage as a separate `luna.ricochet` reaction linked to the ally attack that triggered it. Store the source targets' actual HP loss and the 10% contribution for each target; do not count overkill as Ricochet basis.
+Record each Ricochet mark as a lasting `effect.mark`. Record its damage as a separate `luna.ricochet` reaction linked to the ally attack that triggered it. Store the source targets' actual HP loss and the 15% contribution for each target; do not count overkill as Ricochet basis.
 
 Record each Exposed mark and its corresponding Vulnerability source as separate linked effects, with independent effect instance IDs and matching 2-turn lifecycles. Record the Vulnerability percentage used on every damage event.
 

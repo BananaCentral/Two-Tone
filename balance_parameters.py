@@ -38,7 +38,7 @@ CHARACTER_TUNING = {
               "critical_max_stacks": 5, "first_strike_marked_quarters": 4,
               "first_strike_unmarked_quarters": 8, "ultimate_quarters": 5,
               "execute_threshold": 10, "critical_execute_threshold": 15},
-    "luna": {"basic_quarters": 3, "skill_quarters": 4, "exposed_vulnerability": 20,
+    "luna": {"basic_quarters": 3, "skill_quarters": 4, "ricochet_percent": 15, "exposed_vulnerability": 20,
              "meteor_quarters": 2},
     "logan": {"basic_quarters": 2, "ultimate_quarters": 5, "siphon": 15,
               "empowered_siphon": 20, "siphon_turns": 2,
@@ -60,7 +60,7 @@ CHARACTER_TUNING = {
              "dot_cap_bonus": 50, "corrosion_basic": 1,
              "screening_speed": 25, "starting_energy_percent": 80, "mesh_critical_chance": 50, "mesh_turns": 2, "mesh_energy": 20,
              "screening_dot_multiplier": 2, "screening_turns": 2},
-    "shade": {"basic_quarters": 1, "proc_boost": 25, "delay_chance": 20,
+    "shade": {"basic_quarters": 1, "proc_boost": 50, "delay_chance": 20,
               "delay": 25, "heal": 10, "party_energy": 5, "skill_energy": 10,
               "desolated_prison_turns": 2, "ultimate_cost": 120},
 }

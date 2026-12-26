@@ -2127,13 +2127,13 @@ mod tests {
             .find(|&seed| {
                 let mut rng = Random(seed);
                 rng.below(400);
-                (40..50).contains(&rng.below(400))
+                (40..60).contains(&rng.below(400))
             })
             .unwrap();
         let mut battle = Battle::new(&prep, seed, None);
         battle.units[0].hp = 1;
         battle.units[1].shield = 20;
-        assert_eq!(battle.critical_chance(0), 50);
+        assert_eq!(battle.critical_chance(0), 60);
         let strike = Strike {
             damage: Damage::True,
             shape: Shape::Aoe,

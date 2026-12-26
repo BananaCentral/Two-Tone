@@ -15,7 +15,7 @@ Tags describe potential interactions and support catalog searches. The
 uses measured win rates to select teams, Rune sets and stat allocations.
 All legal candidates are eligible regardless of tag connections.
 
-Shadow Cast increases Logan's taunt targeting chance from 25% to 31% with
+Shadow Cast increases Logan's taunt targeting chance from 25% to 38% with
 one living Shade. The engine applies the same relative chance calculation
 used for other procs.
 

@@ -369,7 +369,7 @@ impl Battle<'_, '_> {
             .range(self.prep.side(actor))
             .filter(|&i| self.prep.characters[i] == Character::Shade && self.units[i].hp > 0)
             .count() as u32
-            * 25
+            * 50
     }
     fn proc_roll(&mut self, actor: usize, chance: u32) -> bool {
         let chance = (chance * (100 + self.shade_bonus(actor)) + 50) / 100;
@@ -1118,7 +1118,7 @@ mod tests {
         let boosted = (0..10_000).filter(|_| battle.taunt_target(2) == Some(0)).count();
         battle.units[1].hp = 0;
         let normal = (0..10_000).filter(|_| battle.taunt_target(2) == Some(0)).count();
-        assert!((2900..3300).contains(&boosted), "{boosted}");
+        assert!((3600..4000).contains(&boosted), "{boosted}");
         assert!((2300..2700).contains(&normal), "{normal}");
     }
 
@@ -1224,7 +1224,8 @@ mod tests {
         let prep = setup(&[Character::Shade, Character::Dylan], &[Character::Logan]);
         let mut events = Vec::new();
         let mut b = Battle::new(&prep, 0, Some(&mut events));
-        assert_eq!(b.critical_chance(1), 80);
+        assert_eq!(b.critical_chance(1), 96);
+        assert_eq!(b.shade_bonus(1), 50);
         b.character_ultimate(0);
         b.opportunity = 10;
         b.character_attack(
