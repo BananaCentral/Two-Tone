@@ -2,7 +2,7 @@
 use super::{rounded, Battle, Character, Damage, Shape, Strike};
 
 impl Battle<'_, '_> {
-    /// One charge per damaging attack action or independent damage tick.
+    /// Each party member can trigger Dew once per turn.
     pub(super) fn autumn_dew(&mut self, attacker: usize, target: Option<usize>) {
         if self.units[attacker].hp <= 0 { return; }
         let side = self.prep.side(attacker);
@@ -11,6 +11,15 @@ impl Battle<'_, '_> {
             if self.prep.characters[autumn] != Character::Autumn
                 || self.units[autumn].hp <= 0 || self.character_state[autumn].extra.dew == 0
             { continue; }
+            let turn = self.opportunity;
+            let bit = 1u64 << attacker;
+            let extra = &mut self.character_state[autumn].extra;
+            if extra.dew_turn != turn {
+                extra.dew_turn = turn;
+                extra.dew_members = 0;
+            }
+            if extra.dew_members & bit != 0 { continue; }
+            extra.dew_members |= bit;
             self.status_edit(autumn, autumn, "status.ticked", None, |b| {
                 b.character_state[autumn].extra.dew -= 1;
             });
@@ -97,7 +106,12 @@ mod tests {
         assert_eq!(b.character_state[0].extra.dew, 4);
         assert_eq!(b.current_speed(1), 35);
         for _ in 0..6 { b.autumn_dew(1, Some(3)); }
-        assert_eq!(b.character_state[0].extra.dew, 0);
+        assert_eq!(b.character_state[0].extra.dew, 4);
+        b.autumn_dew(2, Some(3));
+        assert_eq!(b.character_state[0].extra.dew, 3);
+        b.opportunity += 1;
+        b.autumn_dew(1, Some(3));
+        assert_eq!(b.character_state[0].extra.dew, 2);
     }
 
     #[test]

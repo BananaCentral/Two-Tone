@@ -5,6 +5,8 @@ use super::{emit, rounded, Ability, Battle, Character, Damage, Event, HitSet, Sh
 pub(super) struct Extra {
     pub(super) veil: u8,
     pub(super) dew: u8,
+    pub(super) dew_turn: u32,
+    pub(super) dew_members: u64,
     pub(super) serene_turn: Option<u32>,
     pub(super) autumn_attack: u8,
     pub(super) autumn_attack_turn: u32,

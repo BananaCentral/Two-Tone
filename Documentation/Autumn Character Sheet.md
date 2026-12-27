@@ -8,7 +8,7 @@
 
 ## Passive — Dew
 
-Start with five Dew charges. When Autumn or an ally deals damage to an enemy, consume one charge to heal only the attacker for 5% of Autumn's maximum HP. The attacker gains 25% Speed for two turns. One charge is consumed per damaging attack action or independent damage tick. Charges do not refill.
+Start with five Dew charges. When Autumn or an ally deals damage to an enemy, consume one charge to heal only the attacker for 5% of Autumn's maximum HP. The attacker gains 25% Speed for two turns. Each unique party member can trigger Dew once per turn, even if they hit multiple enemies or attack repeatedly during that turn. Each trigger consumes one charge. Charges do not refill.
 
 ## Basic Attack
 
