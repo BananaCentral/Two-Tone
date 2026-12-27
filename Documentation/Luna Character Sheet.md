@@ -28,8 +28,10 @@ including the attacked enemies. Calculate each contribution from actual HP
 lost, excluding overkill, and round it using the Value Standard. Ricochet
 cannot trigger itself.
 
-For example, if three enemies each lose 100 HP, each living marked enemy
-receives 30 Ricochet damage before applicable recipient modifiers.
+For example, if three enemies each lose 100 HP, each contributes
+100 × 10% = 10 damage. Each living marked enemy receives 10 + 10 + 10 = 30
+Ricochet damage before applicable recipient modifiers, including enemies hit
+by the original attack.
 
 ## Basic Attack
 
