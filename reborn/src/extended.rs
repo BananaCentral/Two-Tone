@@ -822,7 +822,7 @@ impl Battle<'_, '_> {
                 match character {
                     Character::Logan => {
                         for t in self.prep.range(1 - side) {
-                            if self.units[t].hp > 0 {
+                            if self.units[t].hp > 0 && !self.is_immune(t) {
                                 self.status_grant(actor, t, "logan.taunt", |b| {
                                     b.character_state[t].extra.taunt = 3;
                                     b.character_state[t].extra.taunt_turn = b.units[t].turns;

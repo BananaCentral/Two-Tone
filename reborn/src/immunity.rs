@@ -1,4 +1,4 @@
-//! Source-defined protection against debuffs, excluding DoTs and crowd control.
+//! Source-defined protection against debuffs, including slows and taunts.
 use super::Battle;
 
 impl Battle<'_, '_> {
@@ -24,7 +24,7 @@ mod tests {
     use crate::{Ability, Character, Prepared, reference_unit};
 
     #[test]
-    fn immunity_allows_dots_and_crowd_control() {
+    fn immunity_allows_dots_and_stun_but_blocks_slow() {
         let mut source = reference_unit();
         source.skill = Ability::Corrosion(1);
         let prep = Prepared::new(&[source], &[reference_unit()], 100).unwrap();
@@ -33,6 +33,8 @@ mod tests {
         b.apply_corrosion(0, 1, 1);
         assert!(b.has_corrosion(1));
         b.speed_effect(0, 1, -80, 2).unwrap();
+        assert!(b.speed_effects.is_empty());
+        b.speed_effect(1, 1, 100, 2).unwrap();
         assert_eq!(b.speed_effects.len(), 1);
         b.ability(0, Ability::StunEnemy(1), true);
         assert_eq!(b.units[1].stunned, 1);
@@ -77,6 +79,20 @@ mod tests {
         assert!(b.has_corrosion(3));
         assert!(!b.has_character_marks(3));
         assert_eq!(b.aurora_vulnerability(3), 30);
+    }
+
+    #[test]
+    fn immunity_blocks_taunt() {
+        let mut target = Character::Dylan.spec().unwrap();
+        target.hp = 1000;
+        let prep = Prepared::new(&[Character::Logan.spec().unwrap()], &[target], 100).unwrap()
+            .with_characters(&[Character::Logan, Character::Dylan]).unwrap();
+        let mut b = Battle::new(&prep, 0, None);
+        b.grant_immunity(1, 1, 2);
+        b.extended_ultimate(0);
+        let mut statuses = crate::trace::Statuses::new();
+        b.extended_statuses(1, &mut statuses);
+        assert!(!statuses.contains_key(&(1, "logan.taunt")));
     }
 
     #[test]

@@ -33,7 +33,7 @@ use wide_timing::WideTimeline;
 pub const MAX_ALLIES: usize = 4;
 pub const MAX_TEAM: usize = 5;
 pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
-pub const RULES_VERSION: u32 = 44;
+pub const RULES_VERSION: u32 = 45;
 pub const RNG_VERSION: u32 = 1;
 /// Default damage multiplier for a damaging passive, in quarters.
 /// Each passive defines its own trigger and may override this value.
@@ -922,6 +922,7 @@ impl<'a, 't> Battle<'a, 't> {
         percent_quarters: i32,
         turns: u8,
     ) -> Option<()> {
+        if percent_quarters < 0 && self.is_immune(target) { return Some(()); }
         // Reapplying the same source to the same target refreshes its contribution.
         let index = self
             .speed_effects
