@@ -1154,7 +1154,7 @@ mod tests {
 
     #[test]
     fn tidal_wave_hits_each_enemy_for_full_single_target_damage() {
-        let mut prep = setup(&[Character::Angel], &[Character::Soul, Character::Soul]);
+        let mut prep = setup(&[Character::Angel], &[Character::Soul, Character::Aurora]);
         prep.units[0].crit_quarters = 0;
         let mut b = Battle::new(&prep, 0, None);
         b.character_ultimate(0);
