@@ -1231,6 +1231,12 @@ mod tests {
         b.character_ultimate(0);
         assert_eq!(b.units[1].energy, (before + 20).min(100));
         assert_eq!(b.character_state[0].extra.field, 2);
+        assert_eq!(b.current_speed(1), 54);
+        assert_eq!(prep.units[0].ultimate_cost, 100);
+        b.sp[0] = 2;
+        b.units[1].hp -= 20;
+        b.shade_eclipse(0);
+        assert_eq!(b.sp[0], 1);
     }
 
     #[test]

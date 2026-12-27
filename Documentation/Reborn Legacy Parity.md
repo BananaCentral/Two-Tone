@@ -25,7 +25,7 @@ Run the generator without `--check` to refresh fixtures after an intentional Pyt
 - Shred rounds remaining defense after combining reductions. Lily’s penetration remains based on original defense.
 - Aurora’s basic deals true damage.
 - Reflection resolves after all direct hits in an attack.
-- Soul spends at most five SP on Enhance. Logan’s Blood Shield no longer grants energy. Shade’s Eclipse costs one SP outside Desolated Prison.
+- Soul spends at most five SP on Enhance. Logan’s Blood Shield no longer grants energy. Shade’s Eclipse costs one SP. Desolated Prism replaces the older Desolated Prison design.
 
 - Unity now triggers for Logan’s Blood Shield when another ally is present. Two-piece Unity and Thorns retain their fractional percentages. Sharpness is applied before subsequent critical buffs.
 

@@ -1,19 +1,25 @@
 # Reborn Phase 1 Combat Mechanics
 
-**Status:** All ten character handlers implemented in Rust, with targeted mechanic tests. Full legacy parity remains unverified.
+**Status:** All twelve character handlers are implemented in Rust with targeted mechanic tests. Historical Python parity comparisons remain limited to their original fixtures.
 
-## Added kits
+## Current kits
 
-| Character | Shared mechanics exercised |
+| Character | Mechanics exercised |
 |---|---|
-| Logan | HP drain, stacking shields, Siphon, empowered Siphon, Taunt |
-| Lily | Magical Penetration, independent Magical Shred, next-Magical-attack amplification |
-| Tsunade | Action Advance, Stun, Physical Shred, timed Attack Boost |
-| Angel | Turn-start healing, Slow, rotating skill modes, current-HP drain and healing |
-| Aurora | Cosmic Veil, stacking damage over time and transfer on death, timed party Attack Boost |
-| Shade | Proc and critical chance scaling, action delay, healing and energy, per-source automatic attacks |
+| Soul | True-damage Follow Ups, Enhance, charge refill |
+| Dawn | Starting and maximum SP, Basic amplification, ally Action Advance |
+| Dylan | Critical chance scaling, execution, action advance |
+| Luna | Ricochet marks, Exposed vulnerability, Meteor Shower charges |
+| Logan | HP drain, stacking shields, Siphon and empowered Siphon, Bleed, Taunt |
+| Lily | 50% Magical Penetration, 50% Magical Shred, 50% party Magical amplification |
+| Tsunade | Momentum, Physical Penetration, Physical Shred, Attack boost |
+| Angel | Turn-start healing, rotating Pressure Jet modes, Tidal Wave field |
+| Aurora | Cosmic Veil, HP-based True damage, Radiant Glow, DoT transfer, vulnerability field |
+| Shade | Shadow Cast, action delay, Eclipse healing, Desolated Prism Speed and energy |
+| Zero | Filter, Corrosion, Screening DoT application field |
+| Autumn | Dew, Serene Grace healing and Attack, empowered Basic, Rally |
 
-Soul, Dawn, Dylan and Luna remain supported. Use `Character::spec()` for base stats and attach identities with `Prepared::with_characters()`. Each named kit can appear once per side.
+Use `Character::spec()` for base stats and attach identities with `Prepared::with_characters()`. Each named kit can appear once per side. Individual character sheets describe costs, durations, and targeting.
 
 ## Shared timing
 
@@ -23,11 +29,9 @@ Seed 24786 previously reached a timing error in the Phase 1 fixture. A regressio
 
 ## Development policy and scope
 
-The policy prioritizes available skills. Shade uses Eclipse when another ally needs HP or energy, or while Desolated Prison is active. Eclipse is free in this implementation. Named characters can be mirrored on either side for diagnostics.
+Rating uses Basic-focused, Skill-focused, and Balanced profiles. Shade's Eclipse costs 1 SP and heals living allies for 10% of Shade's maximum HP, restoring 20 Energy to Shade. Desolated Prism costs 100 Energy and grants the living party 50% Speed for two turns and 20 Energy. Named characters can be mirrored on either side for diagnostics.
 
-The current balance parameters supply costs and values where older sheets differ, including Lily and Aurora. Angel's Monsoon Spring uses the current-HP drain from her sheet. Timing ties still favor formation order. These choices and the skill policy require review before publishing ratings.
-
-The shared mechanics cover the ten character kits. Rune effects, Phase 1 enemy kits, full causal event records, selection and rating pipelines, persistent caching, and controlled legacy parity remain outstanding. Duplicate named kits on one side are rejected.
+Rune effects, enemy kits, trace records, and the hierarchical rating pipeline are implemented. See the testing standard for discovery and validation settings. Historical parity fixtures do not establish parity for every current mechanic.
 
 ## Verification
 
@@ -40,7 +44,7 @@ cargo run --release --manifest-path reborn/Cargo.toml --offline --bin reborn-ben
 
 Tests cover the new effects, 400 seeds across two roster configurations, serial/parallel agreement, and trace agreement. The original four-kit tests cover another 500 seeds.
 
-## Cold benchmark
+## Historical cold benchmark
 
 The `--roster` fixture runs Logan, Lily, Tsunade and Angel against Aurora, Shade, Soul and Luna. This is a combat development fixture with named characters on both sides. It is not a full rating run or a balance result.
 

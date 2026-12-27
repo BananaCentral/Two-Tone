@@ -16,7 +16,7 @@ uses 50% lowest HP, 30% highest HP and 20% random, with random tie breaking.
 Blast selection maximizes targets and randomly breaks ties. Dawn targets the
 highest-attack eligible ally, breaking ties randomly. Soul selects 1, 3 or 5
 Enhance uses with weights 40, 30 and 20, restricted to affordable counts.
-Shade's active prison and Aurora's free skills have their existing exceptions.
+Aurora's Cosmic Veil and Angel's second Pressure Jet mode allow free skills.
 
 ## Policy experiment
 
