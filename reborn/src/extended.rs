@@ -926,10 +926,10 @@ mod tests {
         let mut b = Battle::new(&prep, 0, None);
         let initial_energy = b.units[0].energy;
         b.extended_basic(0);
-        assert_eq!((b.units[1].hp, b.units[2].hp), (99, 398));
+        assert_eq!((b.units[1].hp, b.units[2].hp), (99, 396));
         assert_eq!(b.units[0].energy, initial_energy + 10);
         b.extended_ultimate(0);
-        assert_eq!((b.units[1].hp, b.units[2].hp), (96, 388));
+        assert_eq!((b.units[1].hp, b.units[2].hp), (94, 376));
     }
 
     #[test]

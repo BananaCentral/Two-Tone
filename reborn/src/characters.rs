@@ -975,13 +975,11 @@ impl Battle<'_, '_> {
             let mut hits = HitSet::default();
             let mut absorbed = [0; MAX_TEAM];
             let side = self.prep.side(actor);
-            let count = self.prep.range(1 - side).filter(|&i| self.units[i].hp > 0).count();
             for target in self.prep.range(1 - side) {
                 if self.units[target].hp <= 0 { continue; }
                 let basis = i64::from(self.prep.units[target].hp);
                 let raw = rounded(basis * i64::from(quarters), 100);
                 let raw = rounded(raw * (100 + i64::from(amp)), 100);
-                let raw = super::damage_share(raw, hits.len, count);
                 let hp_before = self.units[target].hp;
                 let shield_before = self.units[target].shield;
                 self.derived_damage(actor, target, raw, "aurora.hp_attack",
