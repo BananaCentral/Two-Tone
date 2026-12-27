@@ -147,7 +147,7 @@ impl Character {
             ),
             Self::Angel => (
                 strike(Damage::Magical, Shape::Blast, 3),
-                Some(strike(Damage::Magical, Shape::Single, 4)),
+                Some(strike(Damage::Magical, Shape::Blast, 6)),
                 strike(Damage::True, Shape::Single, 1),
                 120,
                 None,
@@ -1185,7 +1185,7 @@ mod tests {
             (Logan, None, Some((Magical, Aoe, 6))),
             (Lily, Some((Magical, Aoe, 3)), Some((Magical, Aoe, 5))),
             (Tsunade, Some((Physical, Blast, 6)), Some((Physical, Aoe, 8))),
-            (Angel, Some((Magical, Single, 4)), None),
+            (Angel, Some((Magical, Blast, 6)), None),
             (Aurora, None, Some((True, Aoe, 5))),
             (Shade, None, None),
             (Zero, None, Some((Magical, Aoe, 5))),

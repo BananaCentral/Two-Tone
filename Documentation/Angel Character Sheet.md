@@ -22,11 +22,10 @@ Each use costs 1 Skill Point and restores 20 Energy. The modes cycle in order.
 
 | Mode | Target | Magical multiplier |
 |---:|---|---:|
-| 1 | Single | 1.0× |
-| 2 | Blast | 1.5× |
-| 3 | AoE | 2.0× |
+| 1 | Blast | 1.5× |
+| 2 | AoE | 2.0× |
 
-After mode three, the next use returns to mode one.
+After mode two, the next use returns to mode one.
 
 ## Ultimate — Tidal Wave
 

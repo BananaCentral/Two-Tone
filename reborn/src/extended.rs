@@ -796,8 +796,7 @@ impl Battle<'_, '_> {
                 }
                 let s = if character == Character::Angel {
                     match extra.mode {
-                        0 => Strike { damage: Damage::Magical, shape: Shape::Single, quarters: 4 },
-                        1 => Strike { damage: Damage::Magical, shape: Shape::Blast, quarters: 6 },
+                        0 => Strike { damage: Damage::Magical, shape: Shape::Blast, quarters: 6 },
                         _ => Strike { damage: Damage::Magical, shape: Shape::Aoe, quarters: 8 },
                     }
                 } else if let Ability::Strike(s) = self.prep.units[actor].skill {
@@ -816,7 +815,7 @@ impl Battle<'_, '_> {
                         self.shred(actor, *t, false);
                     }
                 } else if character == Character::Angel {
-                    self.character_state[actor].extra.mode = (extra.mode + 1) % 3;
+                    self.character_state[actor].extra.mode = (extra.mode + 1) % 2;
                 }
                 self.energy(actor, 20);
                 return;
@@ -1171,7 +1170,7 @@ mod tests {
         b.extended_start(0);
         assert_eq!(b.units[0].hp, 95);
         b.units[0].stunned = 0;
-        for expected in [1, 2, 0] {
+        for expected in [1, 0, 1] {
             b.sp[0] = 5;
             b.extended_turn(0, true);
             assert_eq!(b.character_state[0].extra.mode, expected);
