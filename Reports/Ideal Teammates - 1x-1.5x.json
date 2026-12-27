@@ -1,0 +1,1695 @@
+{
+  "angel": {
+    "candidate_count": 165,
+    "character": "angel",
+    "dependencies": {
+      "initial": "6334a666af8a97e39ba96d39c9aec119e2d695c113e94f99b96c1cf772c18737"
+    },
+    "key": "d9fd2fca2607ab9dcd67876045e4e427dd1a54c0a618e6f03125e8630abeb5b8",
+    "kind": "teammates",
+    "reference": {
+      "battles": 20,
+      "keys": [
+        "294fdd863078e59b77dd5c8c5bcd9984f27993b3f0a6f715917e9ba5379f5c0e"
+      ],
+      "wins": 3
+    },
+    "top": [
+      {
+        "battles": 20,
+        "candidate": [
+          "angel",
+          "dawn",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 3,
+        "win_rate": 100.0,
+        "win_rate_delta": 85.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "angel",
+          "lily",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 3,
+        "win_rate": 100.0,
+        "win_rate_delta": 85.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "angel",
+          "autumn",
+          "dawn",
+          "luna"
+        ],
+        "reference_wins": 3,
+        "win_rate": 95.0,
+        "win_rate_delta": 80.0,
+        "wins": 19
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "angel",
+          "autumn",
+          "dawn",
+          "zero"
+        ],
+        "reference_wins": 3,
+        "win_rate": 95.0,
+        "win_rate_delta": 80.0,
+        "wins": 19
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "angel",
+          "autumn",
+          "lily",
+          "zero"
+        ],
+        "reference_wins": 3,
+        "win_rate": 95.0,
+        "win_rate_delta": 80.0,
+        "wins": 19
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "angel",
+          "autumn",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 3,
+        "win_rate": 95.0,
+        "win_rate_delta": 80.0,
+        "wins": 19
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "angel",
+          "autumn",
+          "shade",
+          "zero"
+        ],
+        "reference_wins": 3,
+        "win_rate": 95.0,
+        "win_rate_delta": 80.0,
+        "wins": 19
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "114165f5e7783cdc08e535fa58a2b40a4a489cf3f039c6814b61013cf2ef44f6",
+      "mechanics": "60e4124805ec96bdc014efcf334bbbfafe5979378743224e6268f2abfdf9f988",
+      "method": 43,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "aurora": {
+    "candidate_count": 165,
+    "character": "aurora",
+    "dependencies": {
+      "initial": "a0f0cc609e7ecb9a2a8ce50bc0d27c3bda3a46773e511a34dc8f41eb4a9b0e9c"
+    },
+    "key": "218e9b298130d7161e087094916677de30a542e84731649918bcc3fce706c6d4",
+    "kind": "teammates",
+    "reference": {
+      "battles": 20,
+      "keys": [
+        "b9eff57d1e03384fe1967bcb0b3f0c68a1fd49bdf906aec7304a24ea44a11b50"
+      ],
+      "wins": 1
+    },
+    "top": [
+      {
+        "battles": 20,
+        "candidate": [
+          "aurora",
+          "autumn",
+          "dawn",
+          "zero"
+        ],
+        "reference_wins": 1,
+        "win_rate": 100.0,
+        "win_rate_delta": 95.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "aurora",
+          "lily",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 1,
+        "win_rate": 100.0,
+        "win_rate_delta": 95.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "aurora",
+          "autumn",
+          "luna",
+          "tsunade"
+        ],
+        "reference_wins": 1,
+        "win_rate": 95.0,
+        "win_rate_delta": 90.0,
+        "wins": 19
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "aurora",
+          "autumn",
+          "soul",
+          "zero"
+        ],
+        "reference_wins": 1,
+        "win_rate": 95.0,
+        "win_rate_delta": 90.0,
+        "wins": 19
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "aurora",
+          "dawn",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 1,
+        "win_rate": 95.0,
+        "win_rate_delta": 90.0,
+        "wins": 19
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "aurora",
+          "dawn",
+          "soul",
+          "zero"
+        ],
+        "reference_wins": 1,
+        "win_rate": 95.0,
+        "win_rate_delta": 90.0,
+        "wins": 19
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "aurora",
+          "dylan",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 1,
+        "win_rate": 95.0,
+        "win_rate_delta": 90.0,
+        "wins": 19
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "114165f5e7783cdc08e535fa58a2b40a4a489cf3f039c6814b61013cf2ef44f6",
+      "mechanics": "60e4124805ec96bdc014efcf334bbbfafe5979378743224e6268f2abfdf9f988",
+      "method": 43,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "autumn": {
+    "candidate_count": 165,
+    "character": "autumn",
+    "dependencies": {
+      "initial": "92fadbf77b4e827d13fe1e85d5d0d181452c9ee6b7e35c6b7e444755e42cfcb7"
+    },
+    "key": "a86851e2d895433040ddf1440257bf176cd0801b925887bec5360ef328766449",
+    "kind": "teammates",
+    "reference": {
+      "battles": 20,
+      "keys": [
+        "9db12865a872e8ab0da543a2e808342118a301c558d12db691e416ae5beb2741"
+      ],
+      "wins": 7
+    },
+    "top": [
+      {
+        "battles": 20,
+        "candidate": [
+          "aurora",
+          "autumn",
+          "dawn",
+          "zero"
+        ],
+        "reference_wins": 7,
+        "win_rate": 100.0,
+        "win_rate_delta": 65.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "dawn",
+          "luna",
+          "soul"
+        ],
+        "reference_wins": 7,
+        "win_rate": 100.0,
+        "win_rate_delta": 65.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "dawn",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 7,
+        "win_rate": 100.0,
+        "win_rate_delta": 65.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "lily",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 7,
+        "win_rate": 100.0,
+        "win_rate_delta": 65.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "lily",
+          "shade",
+          "zero"
+        ],
+        "reference_wins": 7,
+        "win_rate": 100.0,
+        "win_rate_delta": 65.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "lily",
+          "soul",
+          "zero"
+        ],
+        "reference_wins": 7,
+        "win_rate": 100.0,
+        "win_rate_delta": 65.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "logan",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 7,
+        "win_rate": 100.0,
+        "win_rate_delta": 65.0,
+        "wins": 20
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "114165f5e7783cdc08e535fa58a2b40a4a489cf3f039c6814b61013cf2ef44f6",
+      "mechanics": "60e4124805ec96bdc014efcf334bbbfafe5979378743224e6268f2abfdf9f988",
+      "method": 43,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "dawn": {
+    "candidate_count": 165,
+    "character": "dawn",
+    "dependencies": {
+      "initial": "948b5798feaab4aeea3cc493658a8635c89002d9f6f36c0d141067517d1900d6"
+    },
+    "key": "488e553f0edd9e7e29342cc001b3ddb4a3ab74357c0c3991358f6ef758490a5d",
+    "kind": "teammates",
+    "reference": {
+      "battles": 20,
+      "keys": [
+        "2c056d966eae07fb738feaf9d2feafd811f8d0c11f6384ca5e9b684e0904ad2b"
+      ],
+      "wins": 0
+    },
+    "top": [
+      {
+        "battles": 20,
+        "candidate": [
+          "angel",
+          "dawn",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 0,
+        "win_rate": 100.0,
+        "win_rate_delta": 100.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "aurora",
+          "autumn",
+          "dawn",
+          "zero"
+        ],
+        "reference_wins": 0,
+        "win_rate": 100.0,
+        "win_rate_delta": 100.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "dawn",
+          "luna",
+          "soul"
+        ],
+        "reference_wins": 0,
+        "win_rate": 100.0,
+        "win_rate_delta": 100.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "dawn",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 0,
+        "win_rate": 100.0,
+        "win_rate_delta": 100.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "dawn",
+          "luna",
+          "shade",
+          "tsunade"
+        ],
+        "reference_wins": 0,
+        "win_rate": 100.0,
+        "win_rate_delta": 100.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "dawn",
+          "luna",
+          "shade",
+          "zero"
+        ],
+        "reference_wins": 0,
+        "win_rate": 100.0,
+        "win_rate_delta": 100.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "dawn",
+          "luna",
+          "soul",
+          "tsunade"
+        ],
+        "reference_wins": 0,
+        "win_rate": 100.0,
+        "win_rate_delta": 100.0,
+        "wins": 20
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "114165f5e7783cdc08e535fa58a2b40a4a489cf3f039c6814b61013cf2ef44f6",
+      "mechanics": "60e4124805ec96bdc014efcf334bbbfafe5979378743224e6268f2abfdf9f988",
+      "method": 43,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "dylan": {
+    "candidate_count": 165,
+    "character": "dylan",
+    "dependencies": {
+      "initial": "294f2519a75b74c4fdf6725a01baa71e240151826d2502dab6b325c9cfa5d36e"
+    },
+    "key": "a660de5d8b3953dc93fabae893c31dbc0a979097c43a2daf7eca43a50e633e5b",
+    "kind": "teammates",
+    "reference": {
+      "battles": 20,
+      "keys": [
+        "c026709dab2d6d333f36096086548f2a6a95cb7411bcb4c64d7114f7cbf27bd4"
+      ],
+      "wins": 4
+    },
+    "top": [
+      {
+        "battles": 20,
+        "candidate": [
+          "dylan",
+          "lily",
+          "tsunade",
+          "zero"
+        ],
+        "reference_wins": 4,
+        "win_rate": 100.0,
+        "win_rate_delta": 80.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "dylan",
+          "luna",
+          "tsunade",
+          "zero"
+        ],
+        "reference_wins": 4,
+        "win_rate": 100.0,
+        "win_rate_delta": 80.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "angel",
+          "dylan",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 4,
+        "win_rate": 95.0,
+        "win_rate_delta": 75.0,
+        "wins": 19
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "aurora",
+          "dylan",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 4,
+        "win_rate": 95.0,
+        "win_rate_delta": 75.0,
+        "wins": 19
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "dawn",
+          "dylan",
+          "zero"
+        ],
+        "reference_wins": 4,
+        "win_rate": 95.0,
+        "win_rate_delta": 75.0,
+        "wins": 19
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "dylan",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 4,
+        "win_rate": 95.0,
+        "win_rate_delta": 75.0,
+        "wins": 19
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "dylan",
+          "soul",
+          "zero"
+        ],
+        "reference_wins": 4,
+        "win_rate": 95.0,
+        "win_rate_delta": 75.0,
+        "wins": 19
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "114165f5e7783cdc08e535fa58a2b40a4a489cf3f039c6814b61013cf2ef44f6",
+      "mechanics": "60e4124805ec96bdc014efcf334bbbfafe5979378743224e6268f2abfdf9f988",
+      "method": 43,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "lily": {
+    "candidate_count": 165,
+    "character": "lily",
+    "dependencies": {
+      "initial": "0ed15fa303ae5c7a51729ce9a175879d9f6b4b434c7043bb7bb1e125dd528c87"
+    },
+    "key": "bb7aac92c4ec291e388a46eec6c71ac143d7924f37c810bccad5e466720fe5f1",
+    "kind": "teammates",
+    "reference": {
+      "battles": 20,
+      "keys": [
+        "e98a1f9bb640e17811ff71f8a6eb6d322f981866dc17da9f65bb4525ff6dc4ca"
+      ],
+      "wins": 1
+    },
+    "top": [
+      {
+        "battles": 20,
+        "candidate": [
+          "angel",
+          "lily",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 1,
+        "win_rate": 100.0,
+        "win_rate_delta": 95.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "aurora",
+          "lily",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 1,
+        "win_rate": 100.0,
+        "win_rate_delta": 95.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "lily",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 1,
+        "win_rate": 100.0,
+        "win_rate_delta": 95.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "lily",
+          "shade",
+          "zero"
+        ],
+        "reference_wins": 1,
+        "win_rate": 100.0,
+        "win_rate_delta": 95.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "lily",
+          "soul",
+          "zero"
+        ],
+        "reference_wins": 1,
+        "win_rate": 100.0,
+        "win_rate_delta": 95.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "dylan",
+          "lily",
+          "tsunade",
+          "zero"
+        ],
+        "reference_wins": 1,
+        "win_rate": 100.0,
+        "win_rate_delta": 95.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "angel",
+          "autumn",
+          "lily",
+          "zero"
+        ],
+        "reference_wins": 1,
+        "win_rate": 95.0,
+        "win_rate_delta": 90.0,
+        "wins": 19
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "114165f5e7783cdc08e535fa58a2b40a4a489cf3f039c6814b61013cf2ef44f6",
+      "mechanics": "60e4124805ec96bdc014efcf334bbbfafe5979378743224e6268f2abfdf9f988",
+      "method": 43,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "logan": {
+    "candidate_count": 165,
+    "character": "logan",
+    "dependencies": {
+      "initial": "ab726e06433f414b9f3e49b8fdfac4a11dc2087ff36cd029af97ab28db001573"
+    },
+    "key": "e6134d71100305c4786f3c2f083b98e6861e3d755721161cbf8306ccfbbf8997",
+    "kind": "teammates",
+    "reference": {
+      "battles": 20,
+      "keys": [
+        "0eb99cb385f6f978c7f56d6153933a9f7c2a428efad4a984556cff8915758f8a"
+      ],
+      "wins": 2
+    },
+    "top": [
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "logan",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 2,
+        "win_rate": 100.0,
+        "win_rate_delta": 90.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "aurora",
+          "logan",
+          "luna",
+          "tsunade"
+        ],
+        "reference_wins": 2,
+        "win_rate": 95.0,
+        "win_rate_delta": 85.0,
+        "wins": 19
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "dawn",
+          "logan",
+          "luna"
+        ],
+        "reference_wins": 2,
+        "win_rate": 95.0,
+        "win_rate_delta": 85.0,
+        "wins": 19
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "dawn",
+          "logan",
+          "tsunade"
+        ],
+        "reference_wins": 2,
+        "win_rate": 95.0,
+        "win_rate_delta": 85.0,
+        "wins": 19
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "lily",
+          "logan",
+          "zero"
+        ],
+        "reference_wins": 2,
+        "win_rate": 95.0,
+        "win_rate_delta": 85.0,
+        "wins": 19
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "logan",
+          "tsunade",
+          "zero"
+        ],
+        "reference_wins": 2,
+        "win_rate": 95.0,
+        "win_rate_delta": 85.0,
+        "wins": 19
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "dawn",
+          "logan",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 2,
+        "win_rate": 95.0,
+        "win_rate_delta": 85.0,
+        "wins": 19
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "114165f5e7783cdc08e535fa58a2b40a4a489cf3f039c6814b61013cf2ef44f6",
+      "mechanics": "60e4124805ec96bdc014efcf334bbbfafe5979378743224e6268f2abfdf9f988",
+      "method": 43,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "luna": {
+    "candidate_count": 165,
+    "character": "luna",
+    "dependencies": {
+      "initial": "9829398e7d7cdccf4bd540c4152d0eb1116d0bca767a7527e4817083bff916b9"
+    },
+    "key": "a32da42b4e3341d296ba86cfd72748dd78eb103952b06e45ca3d267d3a99d6fd",
+    "kind": "teammates",
+    "reference": {
+      "battles": 20,
+      "keys": [
+        "348567c84084fbfacf3a141158baf553170dafdb292119ba6e97cd7cb1405f4f"
+      ],
+      "wins": 8
+    },
+    "top": [
+      {
+        "battles": 20,
+        "candidate": [
+          "angel",
+          "dawn",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 8,
+        "win_rate": 100.0,
+        "win_rate_delta": 60.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "angel",
+          "lily",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 8,
+        "win_rate": 100.0,
+        "win_rate_delta": 60.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "aurora",
+          "lily",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 8,
+        "win_rate": 100.0,
+        "win_rate_delta": 60.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "dawn",
+          "luna",
+          "soul"
+        ],
+        "reference_wins": 8,
+        "win_rate": 100.0,
+        "win_rate_delta": 60.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "dawn",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 8,
+        "win_rate": 100.0,
+        "win_rate_delta": 60.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "lily",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 8,
+        "win_rate": 100.0,
+        "win_rate_delta": 60.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "logan",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 8,
+        "win_rate": 100.0,
+        "win_rate_delta": 60.0,
+        "wins": 20
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "114165f5e7783cdc08e535fa58a2b40a4a489cf3f039c6814b61013cf2ef44f6",
+      "mechanics": "60e4124805ec96bdc014efcf334bbbfafe5979378743224e6268f2abfdf9f988",
+      "method": 43,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "shade": {
+    "candidate_count": 165,
+    "character": "shade",
+    "dependencies": {
+      "initial": "5bc8ef4773b89981c51f02a5e25ebb4a5a5b495e612268d9f88828c229af9446"
+    },
+    "key": "7db62e3edbb6303cd6e4df3d2b7ce988b61addaf5e60ca1d0db46311b3fb8709",
+    "kind": "teammates",
+    "reference": {
+      "battles": 20,
+      "keys": [
+        "8b57f9af8c389e2503adb08a6ba7c3269583abb11d25509a615dbc13224d4e66"
+      ],
+      "wins": 1
+    },
+    "top": [
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "lily",
+          "shade",
+          "zero"
+        ],
+        "reference_wins": 1,
+        "win_rate": 100.0,
+        "win_rate_delta": 95.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "luna",
+          "shade",
+          "tsunade"
+        ],
+        "reference_wins": 1,
+        "win_rate": 100.0,
+        "win_rate_delta": 95.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "dawn",
+          "luna",
+          "shade",
+          "tsunade"
+        ],
+        "reference_wins": 1,
+        "win_rate": 100.0,
+        "win_rate_delta": 95.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "dawn",
+          "luna",
+          "shade",
+          "zero"
+        ],
+        "reference_wins": 1,
+        "win_rate": 100.0,
+        "win_rate_delta": 95.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "luna",
+          "shade",
+          "soul",
+          "zero"
+        ],
+        "reference_wins": 1,
+        "win_rate": 100.0,
+        "win_rate_delta": 95.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "luna",
+          "shade",
+          "tsunade",
+          "zero"
+        ],
+        "reference_wins": 1,
+        "win_rate": 100.0,
+        "win_rate_delta": 95.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "angel",
+          "autumn",
+          "shade",
+          "zero"
+        ],
+        "reference_wins": 1,
+        "win_rate": 95.0,
+        "win_rate_delta": 90.0,
+        "wins": 19
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "114165f5e7783cdc08e535fa58a2b40a4a489cf3f039c6814b61013cf2ef44f6",
+      "mechanics": "60e4124805ec96bdc014efcf334bbbfafe5979378743224e6268f2abfdf9f988",
+      "method": 43,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "soul": {
+    "candidate_count": 165,
+    "character": "soul",
+    "dependencies": {
+      "initial": "6590edd5cef3b9d090b38ea77c25f18fbcc25892ef8e3f58677f03fb65d3acee"
+    },
+    "key": "afe2afb61da17f30fa1eeffc1f70e5bf7fe7e43849096170b1ab819da61e5dda",
+    "kind": "teammates",
+    "reference": {
+      "battles": 20,
+      "keys": [
+        "34142df33245cd94a2562f577e5a2b781eab991dc8ca8e59716ba14d5af2e094"
+      ],
+      "wins": 3
+    },
+    "top": [
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "dawn",
+          "luna",
+          "soul"
+        ],
+        "reference_wins": 3,
+        "win_rate": 100.0,
+        "win_rate_delta": 85.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "lily",
+          "soul",
+          "zero"
+        ],
+        "reference_wins": 3,
+        "win_rate": 100.0,
+        "win_rate_delta": 85.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "luna",
+          "soul",
+          "tsunade"
+        ],
+        "reference_wins": 3,
+        "win_rate": 100.0,
+        "win_rate_delta": 85.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "luna",
+          "soul",
+          "zero"
+        ],
+        "reference_wins": 3,
+        "win_rate": 100.0,
+        "win_rate_delta": 85.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "soul",
+          "tsunade",
+          "zero"
+        ],
+        "reference_wins": 3,
+        "win_rate": 100.0,
+        "win_rate_delta": 85.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "dawn",
+          "luna",
+          "soul",
+          "tsunade"
+        ],
+        "reference_wins": 3,
+        "win_rate": 100.0,
+        "win_rate_delta": 85.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "dawn",
+          "soul",
+          "tsunade",
+          "zero"
+        ],
+        "reference_wins": 3,
+        "win_rate": 100.0,
+        "win_rate_delta": 85.0,
+        "wins": 20
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "114165f5e7783cdc08e535fa58a2b40a4a489cf3f039c6814b61013cf2ef44f6",
+      "mechanics": "60e4124805ec96bdc014efcf334bbbfafe5979378743224e6268f2abfdf9f988",
+      "method": 43,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "tsunade": {
+    "candidate_count": 165,
+    "character": "tsunade",
+    "dependencies": {
+      "initial": "678831d01a6bc40b89cafcd174cff79e6e813d3bc3acc05331bde452246ec637"
+    },
+    "key": "734b122595a8591fb941ba8a4b78f08cfaa2ae1f2452a8c8a7834891cbe49916",
+    "kind": "teammates",
+    "reference": {
+      "battles": 20,
+      "keys": [
+        "c0cee1cec1f11c74e0adf15e787523d54eeeb608c5e63fbe7e351b81b70337f1"
+      ],
+      "wins": 7
+    },
+    "top": [
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "luna",
+          "shade",
+          "tsunade"
+        ],
+        "reference_wins": 7,
+        "win_rate": 100.0,
+        "win_rate_delta": 65.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "luna",
+          "soul",
+          "tsunade"
+        ],
+        "reference_wins": 7,
+        "win_rate": 100.0,
+        "win_rate_delta": 65.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "soul",
+          "tsunade",
+          "zero"
+        ],
+        "reference_wins": 7,
+        "win_rate": 100.0,
+        "win_rate_delta": 65.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "dawn",
+          "luna",
+          "shade",
+          "tsunade"
+        ],
+        "reference_wins": 7,
+        "win_rate": 100.0,
+        "win_rate_delta": 65.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "dawn",
+          "luna",
+          "soul",
+          "tsunade"
+        ],
+        "reference_wins": 7,
+        "win_rate": 100.0,
+        "win_rate_delta": 65.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "dawn",
+          "luna",
+          "tsunade",
+          "zero"
+        ],
+        "reference_wins": 7,
+        "win_rate": 100.0,
+        "win_rate_delta": 65.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "dawn",
+          "soul",
+          "tsunade",
+          "zero"
+        ],
+        "reference_wins": 7,
+        "win_rate": 100.0,
+        "win_rate_delta": 65.0,
+        "wins": 20
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "114165f5e7783cdc08e535fa58a2b40a4a489cf3f039c6814b61013cf2ef44f6",
+      "mechanics": "60e4124805ec96bdc014efcf334bbbfafe5979378743224e6268f2abfdf9f988",
+      "method": 43,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "zero": {
+    "candidate_count": 165,
+    "character": "zero",
+    "dependencies": {
+      "initial": "baa9d01342e11e20a018c53c2892fc9c9bc2697f5ad934f0fc56d151c0b9c678"
+    },
+    "key": "5ae59c36372d74305241e539289b76a3906664de559b1ef847fa411232fd7cba",
+    "kind": "teammates",
+    "reference": {
+      "battles": 20,
+      "keys": [
+        "301ce6dc1e3ed3691391066c7041c8f5daa3d7c320a1252671df93f41683948d"
+      ],
+      "wins": 6
+    },
+    "top": [
+      {
+        "battles": 20,
+        "candidate": [
+          "angel",
+          "dawn",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 6,
+        "win_rate": 100.0,
+        "win_rate_delta": 70.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "angel",
+          "lily",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 6,
+        "win_rate": 100.0,
+        "win_rate_delta": 70.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "aurora",
+          "autumn",
+          "dawn",
+          "zero"
+        ],
+        "reference_wins": 6,
+        "win_rate": 100.0,
+        "win_rate_delta": 70.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "aurora",
+          "lily",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 6,
+        "win_rate": 100.0,
+        "win_rate_delta": 70.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "dawn",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 6,
+        "win_rate": 100.0,
+        "win_rate_delta": 70.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "lily",
+          "luna",
+          "zero"
+        ],
+        "reference_wins": 6,
+        "win_rate": 100.0,
+        "win_rate_delta": 70.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": [
+          "autumn",
+          "lily",
+          "shade",
+          "zero"
+        ],
+        "reference_wins": 6,
+        "win_rate": 100.0,
+        "win_rate_delta": 70.0,
+        "wins": 20
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "114165f5e7783cdc08e535fa58a2b40a4a489cf3f039c6814b61013cf2ef44f6",
+      "mechanics": "60e4124805ec96bdc014efcf334bbbfafe5979378743224e6268f2abfdf9f988",
+      "method": 43,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "elapsed_seconds": 0.287
+}

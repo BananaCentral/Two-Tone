@@ -20,7 +20,7 @@ from reborn.native_engine import CHARACTERS, PROFILES, SETS, STATS, BatchPlan, P
 from runes import BASE_VALUES, Rune
 
 ROOT = Path(__file__).resolve().parent
-METHOD_VERSION = 42
+METHOD_VERSION = 43
 DISCOVERY_BATTLES = 20
 # Higher-strength tiers use smaller formations.
 REFERENCE_FORMATIONS = {
@@ -28,12 +28,17 @@ REFERENCE_FORMATIONS = {
     "generic_1_5x": ("generic_1_5",) * 4,
     "generic_2x": ("generic_2",) * 3,
 }
+TEAMMATE_FORMATIONS = {
+    "generic_1x": ("generic",) * 5,
+    "generic_1_25x_teammates": ("generic_1_25",) * 4,
+    "generic_1_5x_teammates": ("generic_1_5",) * 3,
+}
 PERFORMANCE_FORMATIONS = {
     "generic_2x_performance": ("generic_2",) * 5,
     "generic_2_25x": ("generic_2_25",) * 4,
     "generic_2_5x": ("generic_2_5",) * 3,
 }
-GENERIC_FORMATIONS = REFERENCE_FORMATIONS | PERFORMANCE_FORMATIONS
+GENERIC_FORMATIONS = REFERENCE_FORMATIONS | TEAMMATE_FORMATIONS | PERFORMANCE_FORMATIONS
 TOP = 5
 TEAM_TOP = 7
 RUNE_TOP = 5
@@ -212,7 +217,7 @@ def versions():
         "runes": {n: source["reborn/src/runes.rs"] for n in SETS},
         "mechanics": digest(source),
         "binary": file_hash(ROOT / "reborn/target/release" / binary),
-        "encounters": digest((PHASE1_LINEUPS, REFERENCE_FORMATIONS, PERFORMANCE_FORMATIONS)),
+        "encounters": digest((PHASE1_LINEUPS, REFERENCE_FORMATIONS, TEAMMATE_FORMATIONS, PERFORMANCE_FORMATIONS)),
         "profiles": digest(PROFILES),
     }
 
@@ -317,16 +322,17 @@ def freeze_layout(layout):
     return tuple(tuple(piece) for piece in layout)
 
 
-def schedule(count, start, reference=False, performance=False):
+def schedule(count, start, reference=False, performance=False, teammates=False):
     """Matched seeds, encounters and policies for every candidate in a stage."""
     if count < 1 or start < 0 or start + count > 2**64:
         raise ValueError("Invalid seed schedule")
-    if reference and performance:
-        raise ValueError("Choose either discovery or performance encounters")
+    if reference and performance or teammates and not reference:
+        raise ValueError("Choose a single encounter schedule; teammates requires reference")
     if reference or performance:
         # Cover every scale/policy pairing in nine battles. Rotate evenly
         # across scales and policies as the sample grows.
-        formations = tuple(PERFORMANCE_FORMATIONS if performance else REFERENCE_FORMATIONS)
+        formations = tuple(TEAMMATE_FORMATIONS if teammates else
+                           PERFORMANCE_FORMATIONS if performance else REFERENCE_FORMATIONS)
         return tuple((start + i, formations[(start + i) % 3],
                       PROFILES[((start + i) + (start + i) // 3) % 3])
                      for i in range(count))
@@ -514,7 +520,7 @@ class Hierarchy:
                         rotate_allies=False, reference_team=None):
         candidates = list(candidates)
         initial = self.stage(kind + "_initial", name, dependencies, candidates,
-                             schedule(DISCOVERY_BATTLES, 0, reference=True), rotate_allies)
+                             schedule(DISCOVERY_BATTLES, 0, reference=True, teammates=kind == "teammates"), rotate_allies)
         rows = self.store.rows(initial["key"], len(candidates))
         manifest = {"kind": kind, "character": name, "versions": self.version,
                     "dependencies": {"initial": initial["key"]}, "top": limit}
@@ -570,9 +576,9 @@ class Hierarchy:
             raise ValueError("Unknown discovery test")
         reference_config = reference_configuration((name, "generic", "generic", "generic"), name)
         reference_dependencies = {"unit": "shared baseline", "team": "subject plus three generic allies",
-                                  "formations": REFERENCE_FORMATIONS}
+                                  "formations": TEAMMATE_FORMATIONS}
         initial = self.stage("teammates_reference_initial", name, reference_dependencies,
-                             [("reference", reference_config)], schedule(DISCOVERY_BATTLES, 0, reference=True), True)
+                             [("reference", reference_config)], schedule(DISCOVERY_BATTLES, 0, reference=True, teammates=True), True)
         baseline = {"wins": initial["top"][0]["wins"], "battles": DISCOVERY_BATTLES,
                     "keys": [initial["key"]]}
         def candidates():
