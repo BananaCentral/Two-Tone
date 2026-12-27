@@ -88,6 +88,7 @@ impl Battle<'_, '_> {
     }
 
     pub(super) fn transfer_bleed(&mut self, target: usize, next: usize) {
+        if self.is_immune(next) { return; }
         let Some(state) = self.enemy_state.as_ref() else { return; };
         let count = state.bleed[target];
         let Some(source) = state.bleed_source[target] else { return; };
@@ -443,7 +444,7 @@ impl Battle<'_, '_> {
             Enemy::Monkey => {
                 if self.rng.below(100) < 15 {
                     let target = primary;
-                    if self.units[target].hp > 0 && self.units[target].stunned == 0 {
+                    if self.units[target].hp > 0 && self.units[target].stunned == 0 && !self.is_immune(target) {
                         self.units[target].stunned = 1;
                         self.units[target].stun_source = Some(actor);
                         emit(
@@ -469,7 +470,7 @@ impl Battle<'_, '_> {
                 }
             }
             Enemy::Slime => {
-                if self.units[primary].hp > 0 {
+                if self.units[primary].hp > 0 && !self.is_immune(primary) {
                     let turn = self.units[primary].turns;
                     let vulnerability = Vulnerability {
                         target: primary,
@@ -518,7 +519,7 @@ impl Battle<'_, '_> {
             }
             Enemy::Bear if roll >= 60 => {
                 for &target in &hits.targets[..hits.len] {
-                    if self.units[target].hp > 0 {
+                    if self.units[target].hp > 0 && !self.is_immune(target) {
                         let count = self.dot_stacks(target, 1);
                         let cap = self.dot_cap(actor, 2);
                         if self.trace.is_none() {

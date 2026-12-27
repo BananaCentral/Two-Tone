@@ -6,6 +6,7 @@ use std::thread;
 
 mod characters;
 mod corrosion;
+mod immunity;
 mod zero;
 mod enemies;
 mod extended;
@@ -32,7 +33,7 @@ use wide_timing::WideTimeline;
 pub const MAX_ALLIES: usize = 4;
 pub const MAX_TEAM: usize = 5;
 pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
-pub const RULES_VERSION: u32 = 43;
+pub const RULES_VERSION: u32 = 44;
 pub const RNG_VERSION: u32 = 1;
 /// Default damage multiplier for a damaging passive, in quarters.
 /// Each passive defines its own trigger and may override this value.
@@ -79,6 +80,8 @@ pub enum Ability {
         turns: u8,
     },
     StunEnemy(u8),
+    /// Prevent new debuffs on the user for this many target turns.
+    ImmunitySelf(u8),
     /// Apply this many Corrosion stacks to one random living enemy.
     Corrosion(u8),
 }
@@ -210,6 +213,7 @@ impl Prepared {
                         | Ability::AdvanceAlly(0)
                         | Ability::DelayEnemy(0)
                         | Ability::StunEnemy(0)
+                        | Ability::ImmunitySelf(0)
                         | Ability::Corrosion(0)
                         | Ability::SpeedSelf { turns: 0, .. }
                         | Ability::SlowEnemy { turns: 0, .. }
@@ -396,6 +400,8 @@ struct Unit {
     charges: u8,
     stunned: u8,
     stun_source: Option<usize>,
+    immunity: u8,
+    immunity_applied_on_turn: u32,
 }
 #[derive(Clone, Copy, Debug)]
 struct SpeedEffect {
@@ -849,6 +855,7 @@ impl<'a, 't> Battle<'a, 't> {
         Some(())
     }
     fn adjust_progress(&mut self, target: usize, quarters: i32) -> Option<()> {
+        if quarters < 0 && self.is_immune(target) { return Some(()); }
         if self.wide_mode {
             self.ensure_wide_timeline();
             let before = self.trace_progress(target);
@@ -916,6 +923,7 @@ impl<'a, 't> Battle<'a, 't> {
         percent_quarters: i32,
         turns: u8,
     ) -> Option<()> {
+        if percent_quarters < 0 && self.is_immune(target) { return Some(()); }
         // Reapplying the same source to the same target refreshes its contribution.
         let index = self
             .speed_effects
@@ -962,6 +970,13 @@ impl<'a, 't> Battle<'a, 't> {
         self.update_speed(target)
     }
     fn finish_turn(&mut self, actor: usize) -> Option<()> {
+        if self.units[actor].immunity > 0
+            && self.units[actor].immunity_applied_on_turn < self.units[actor].turns
+        {
+            self.status_edit(actor, actor, "status.ticked", None, |b| {
+                b.units[actor].immunity -= 1;
+            });
+        }
         let mut expired = false;
         let turn = self.units[actor].turns;
         if self.trace.is_some() {
@@ -1426,10 +1441,11 @@ impl<'a, 't> Battle<'a, 't> {
                     self.apply_corrosion(actor, target, stacks);
                 }
             }
+            Ability::ImmunitySelf(turns) => self.grant_immunity(actor, actor, turns),
             Ability::StunEnemy(turns) => {
                 if let Some(target) = self.random_living(1 - side, None) {
                     // An existing stun prevents a second stun from stacking.
-                    if self.units[target].stunned == 0 {
+                    if self.units[target].stunned == 0 && !self.is_immune(target) {
                         self.units[target].stunned = turns;
                         self.units[target].stun_source = Some(actor);
                         emit(

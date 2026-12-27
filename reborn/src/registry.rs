@@ -31,6 +31,7 @@ fn status_tags(id: &str) -> &'static [&'static str] {
         "basic.amplification" | "rune.amplify" | "lily.magic_amp" => {
             &["effect.amplification"]
         }
+        "status.immunity" => &["effect.buff"],
         "shield" => &["effect.shield"],
         _ if id.ends_with(".cooldown") => &["effect.cooldown"],
         _ => &["effect.buff"],
@@ -40,6 +41,7 @@ fn status_tags(id: &str) -> &'static [&'static str] {
 fn status_duration(id: &str) -> &'static str {
     match id {
         "shield" => "until_depleted",
+        "status.immunity" => "target_turn_end",
         "angel.tidal_field" => "target_turn_end",
         "dylan.lethality"
         | "luna.ricochet"
@@ -204,6 +206,7 @@ const STATUSES: &[&str] = &[
     "status.slow",
     "status.speed_boost",
     "status.stun",
+    "status.immunity",
     "tiger.attack_boost",
     "tsunade.penetration",
     "tsunade.boost.1",

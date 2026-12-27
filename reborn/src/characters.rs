@@ -363,6 +363,7 @@ impl Battle<'_, '_> {
 
     #[inline]
     fn set_timed(&mut self, source: usize, target: usize, kind: TimedKind) {
+        if !matches!(kind, TimedKind::Critical(_)) && self.is_immune(target) { return; }
         let turn = self.units[target].turns;
         if self.trace.is_none() {
             self.timed_slot(target, kind).set(2, turn);

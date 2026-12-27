@@ -91,6 +91,10 @@ impl Battle<'_, '_> {
 
     fn status_values(&self, target: usize) -> Statuses {
         let mut out = Statuses::new();
+        let immunity = self.units[target].immunity;
+        if immunity > 0 {
+            out.insert((target, "status.immunity"), (i64::from(immunity), u32::from(immunity)));
+        }
         self.character_statuses(target, &mut out);
         self.extended_statuses(target, &mut out);
         self.enemy_statuses(target, &mut out);
