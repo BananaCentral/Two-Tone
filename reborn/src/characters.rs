@@ -18,12 +18,11 @@ pub enum Character {
     Zero,
 }
 
-fn strike(damage: Damage, shape: Shape, quarters: u8, distributed: bool) -> Strike {
+fn strike(damage: Damage, shape: Shape, quarters: u8) -> Strike {
     Strike {
         damage,
         shape,
         quarters,
-        distributed,
     }
 }
 
@@ -98,79 +97,79 @@ impl Character {
         let (basic, skill, ult, cost, follow) = match self {
             Self::Generic => return None,
             Self::Soul => (
-                strike(Damage::True, Shape::Single, 3, false),
+                strike(Damage::True, Shape::Single, 3),
                 None,
-                strike(Damage::True, Shape::Aoe, 5, false),
+                strike(Damage::True, Shape::Aoe, 5),
                 100,
-                Some(strike(Damage::True, Shape::Single, 1, true)),
+                Some(strike(Damage::True, Shape::Single, 1)),
             ),
             Self::Dawn => (
-                strike(Damage::Magical, Shape::Single, 4, false),
+                strike(Damage::Magical, Shape::Single, 4),
                 None,
-                strike(Damage::True, Shape::Single, 1, false),
+                strike(Damage::True, Shape::Single, 1),
                 80,
                 None,
             ),
             Self::Dylan => (
-                strike(Damage::Physical, Shape::Blast, 2, false),
-                Some(strike(Damage::Physical, Shape::Single, 8, false)),
-                strike(Damage::Physical, Shape::Aoe, 5, false),
+                strike(Damage::Physical, Shape::Blast, 2),
+                Some(strike(Damage::Physical, Shape::Single, 8)),
+                strike(Damage::Physical, Shape::Aoe, 5),
                 100,
                 None,
             ),
             Self::Luna => (
-                strike(Damage::Mixed, Shape::Aoe, 3, true),
-                Some(strike(Damage::Mixed, Shape::Aoe, 4, true)),
-                strike(Damage::Mixed, Shape::Aoe, 2, true),
+                strike(Damage::Mixed, Shape::Aoe, 3),
+                Some(strike(Damage::Mixed, Shape::Aoe, 4)),
+                strike(Damage::Mixed, Shape::Aoe, 2),
                 100,
                 None,
             ),
             Self::Logan => (
-                strike(Damage::Magical, Shape::Blast, 2, false),
+                strike(Damage::Magical, Shape::Blast, 2),
                 None,
-                strike(Damage::Magical, Shape::Aoe, 5, false),
+                strike(Damage::Magical, Shape::Aoe, 5),
                 100,
                 None,
             ),
             Self::Lily => (
-                strike(Damage::Magical, Shape::Aoe, 2, false),
-                Some(strike(Damage::Magical, Shape::Aoe, 3, false)),
-                strike(Damage::Magical, Shape::Aoe, 5, false),
+                strike(Damage::Magical, Shape::Aoe, 2),
+                Some(strike(Damage::Magical, Shape::Aoe, 3)),
+                strike(Damage::Magical, Shape::Aoe, 5),
                 90,
                 None,
             ),
             Self::Tsunade => (
-                strike(Damage::Physical, Shape::Single, 3, false),
-                Some(strike(Damage::Physical, Shape::Blast, 4, false)),
-                strike(Damage::Physical, Shape::Aoe, 5, false),
+                strike(Damage::Physical, Shape::Single, 3),
+                Some(strike(Damage::Physical, Shape::Blast, 4)),
+                strike(Damage::Physical, Shape::Aoe, 5),
                 100,
                 None,
             ),
             Self::Angel => (
-                strike(Damage::Magical, Shape::Single, 3, false),
-                Some(strike(Damage::Magical, Shape::Aoe, 2, false)),
-                strike(Damage::True, Shape::Single, 1, false),
+                strike(Damage::Magical, Shape::Single, 3),
+                Some(strike(Damage::Magical, Shape::Aoe, 2)),
+                strike(Damage::True, Shape::Single, 1),
                 100,
                 None,
             ),
             Self::Aurora => (
-                strike(Damage::True, Shape::Aoe, 1, false),
+                strike(Damage::True, Shape::Aoe, 1),
                 None,
-                strike(Damage::True, Shape::Aoe, 5, false),
+                strike(Damage::True, Shape::Aoe, 5),
                 100,
                 None,
             ),
             Self::Zero => (
-                strike(Damage::Magical, Shape::Aoe, 1, true),
+                strike(Damage::Magical, Shape::Aoe, 1),
                 None,
-                strike(Damage::Magical, Shape::Aoe, 5, true),
+                strike(Damage::Magical, Shape::Aoe, 5),
                 80,
                 None,
             ),
             Self::Shade => (
-                strike(Damage::Mixed, Shape::Aoe, 1, false),
+                strike(Damage::Mixed, Shape::Aoe, 1),
                 None,
-                strike(Damage::True, Shape::Single, 1, false),
+                strike(Damage::True, Shape::Single, 1),
                 120,
                 None,
             ),
@@ -642,7 +641,7 @@ impl Battle<'_, '_> {
                         };
                         let mut strike = match self.prep.units[actor].skill {
                             Ability::Strike(s) => s,
-                            _ => strike(Damage::Physical, Shape::Single, 8, false),
+                            _ => strike(Damage::Physical, Shape::Single, 8),
                         };
                         strike.shape = Shape::Single;
                         self.character_attack(actor, strike, Some(target), quarters, 0, true);
@@ -980,11 +979,13 @@ impl Battle<'_, '_> {
             let mut hits = HitSet::default();
             let mut absorbed = [0; MAX_TEAM];
             let side = self.prep.side(actor);
+            let count = self.prep.range(1 - side).filter(|&i| self.units[i].hp > 0).count();
             for target in self.prep.range(1 - side) {
                 if self.units[target].hp <= 0 { continue; }
                 let basis = i64::from(self.prep.units[target].hp);
                 let raw = rounded(basis * i64::from(quarters), 100);
                 let raw = rounded(raw * (100 + i64::from(amp)), 100);
+                let raw = super::damage_share(raw, hits.len, count);
                 let hp_before = self.units[target].hp;
                 let shield_before = self.units[target].shield;
                 self.derived_damage(actor, target, raw, "aurora.hp_attack",
@@ -1100,7 +1101,6 @@ impl Battle<'_, '_> {
                         Shape::Aoe
                     },
                     1,
-                    true,
                 );
                 let follow_hits = self.resolve_targets(ally, follow, &targets[..count], 1, 0);
                 self.extended_after_attack(ally, follow_hits);
@@ -1130,20 +1130,27 @@ impl Battle<'_, '_> {
                 } else {
                     0
                 };
+                let mut targets = [0usize; MAX_TEAM];
+                let mut count = 0;
                 for target in self.prep.range(1 - side) {
                     if self.units[target].hp > 0 && self.character_state[target].ricochet.active() {
-                        self.derived_damage(
-                            ally,
-                            target,
-                            pool,
-                            "luna.ricochet",
-                            super::DamageBasis {
-                                source_amount,
-                                percent_quarters: 60,
-                                pool,
-                            },
-                        );
+                        targets[count] = target;
+                        count += 1;
                     }
+                }
+                for (position, &target) in targets[..count].iter().enumerate() {
+                    let share = super::damage_share(pool, position, count);
+                    self.derived_damage(
+                        ally,
+                        target,
+                        share,
+                        "luna.ricochet",
+                        super::DamageBasis {
+                            source_amount,
+                            percent_quarters: 60,
+                            pool,
+                        },
+                    );
                 }
             }
         }
@@ -1280,7 +1287,7 @@ mod tests {
         let prep = setup(&[Character::Dylan], &[Character::Soul]);
         let mut b = Battle::new(&prep, 2, None);
         b.units[1].hp = 1000;
-        let attack = strike(Damage::True, Shape::Single, 1, false);
+        let attack = strike(Damage::True, Shape::Single, 1);
         b.character_attack(0, attack, Some(1), 1, 0, true);
         assert!(b.character_state[1].dylan_mark.active());
         b.units[1].hp = 11;
@@ -1306,7 +1313,7 @@ mod tests {
         {
             let mut battle = Battle::new(&prep, 7, Some(&mut events));
             battle.units[1].hp = 1000;
-            let attack = strike(Damage::True, Shape::Single, 4, false);
+            let attack = strike(Damage::True, Shape::Single, 4);
             battle.character_attack(0, attack, Some(1), 4, 0, true);
             assert!(!battle.trace.as_ref().unwrap().iter().any(|e| matches!(
                 e,
@@ -1342,7 +1349,7 @@ mod tests {
             b.units[4].hp = 1000;
             b.character_attack(
                 1,
-                strike(Damage::True, Shape::Aoe, 4, false),
+                strike(Damage::True, Shape::Aoe, 4),
                 None,
                 4,
                 0,
@@ -1352,7 +1359,7 @@ mod tests {
             assert!(b.character_state[4].ricochet.active());
             b.character_attack(
                 2,
-                strike(Damage::True, Shape::Aoe, 4, false),
+                strike(Damage::True, Shape::Aoe, 4),
                 None,
                 4,
                 0,

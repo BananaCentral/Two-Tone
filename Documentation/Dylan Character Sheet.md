@@ -12,7 +12,7 @@ Attacks mark enemies for two of their turns. Attacking a marked enemy at or belo
 
 ## Basic Attack
 
-Deal full Physical Blast damage at 0.5×. Increase Dylan’s Critical Chance stat by 10% for two turns, stacking up to five times. Restore 10 Energy and 1 Skill Point.
+Deal Physical Blast damage at 0.5×. Increase Dylan’s Critical Chance stat by 10% for two turns, stacking up to five times. Restore 10 Energy and 1 Skill Point.
 
 ## Skill — First Strike
 
@@ -20,4 +20,4 @@ Deal single-target Physical damage at 2.0× against an unmarked enemy or 1.0× a
 
 ## Ultimate — Ambush
 
-Cost 100 Energy. Deal full AoE Physical damage at 1.25× and advance Dylan's action by 100%.
+Cost 100 Energy. Deal AoE Physical damage at 1.25× and advance Dylan's action by 100%.

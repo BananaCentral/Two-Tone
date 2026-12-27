@@ -12,15 +12,15 @@ At battle start, advance Tsunade's action by 25%. When she attacks with her Basi
 
 ## Basic Attack
 
-Full single-target Physical damage, 0.75×. Has a 40% chance to Stun the target for one turn. Restores 10 Energy and 1 SP.
+single-target Physical damage, 0.75×. Has a 40% chance to Stun the target for one turn. Restores 10 Energy and 1 SP.
 
 ## Skill — Body Slam
 
-Full Blast Physical damage, 1.0×. Has a 40% chance to apply 25% Physical Shred for two target turns, stacking up to twice. Costs 1 SP and restores 20 Energy.
+Blast Physical damage, 1.0×. Has a 40% chance to apply 25% Physical Shred for two target turns, stacking up to twice. Costs 1 SP and restores 20 Energy.
 
 ## Ultimate — Thrash
 
-Full AoE Physical damage, 1.25×. After dealing damage, has a 40% chance to increase Tsunade's Attack by 20% for two Tsunade turns, stacking up to twice. Costs 100 Energy.
+AoE Physical damage, 1.25×. After dealing damage, has a 40% chance to increase Tsunade's Attack by 20% for two Tsunade turns, stacking up to twice. Costs 100 Energy.
 
 ## Implementation details
 

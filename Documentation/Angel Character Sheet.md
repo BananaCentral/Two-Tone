@@ -14,7 +14,7 @@ After Monsoon Spring, Hydration heals 10% of maximum HP on Angel's next two turn
 
 ## Basic Attack
 
-Deal full single-target Magical damage with a 0.75 multiplier. Apply 25% Slow for two target turns. Restore 10 Energy and 1 shared Skill Point.
+Deal single-target Magical damage with a 0.75 multiplier. Apply 25% Slow for two target turns. Restore 10 Energy and 1 shared Skill Point.
 
 Slow reduces Speed. Each source refreshes its own duration on reapplication. Separate sources add together, with effective Speed floored at 1.
 
@@ -24,8 +24,8 @@ Each use costs 1 Skill Point and restores 20 Energy. The mode advances after use
 
 | Mode | Target | Magical damage multiplier |
 |---:|---|---:|
-| 1 | Full AoE | 0.5 |
-| 2 | Full Blast | 1.25 |
+| 1 | AoE | 0.5 |
+| 2 | Blast | 1.25 |
 | 3 | Single | 2.0 |
 
 ## Ultimate — Monsoon Spring

@@ -180,3 +180,25 @@ Every entity has Critical Chance, with a baseline of 10%. When an original attac
 Original damage-over-time ticks also roll for Critical Damage using their source's Critical Chance. Derived damage such as Reflect, Echo and Ricochet does not roll again. HP costs and recoil cannot critically hit.
 
 A Rune can allocate Critical Chance as one of its three distinct stats. Each allocation grants 25% of the baseline stat value. Percentages, including Critical Chance, round to the nearest 0.25 percentage points. A Critical Chance allocation grants 2.5 percentage points. Damage events record whether the hit was critical and the multiplier.
+
+## Targeting and shared damage
+
+Single-target attacks apply the entire damage pool to one target. Blast hits the
+selected target and adjacent living targets. AoE hits all living enemies. Both
+split the damage pool evenly among the targets hit, assigning integer remainders
+in formation order. Apply per-target defenses and critical hits after splitting.
+Target-specific HP scaling uses each target's maximum HP before division by the
+number of targets hit. Separate status applications and damage over time ticks
+remain per target.
+
+## Shared baseline ability multipliers
+
+| Ability | Multiplier |
+| --- | --- |
+| Damaging passive | 0.5× |
+| Basic | 1.0× |
+| Single-target skill | 1.5× |
+| Single-target ultimate | 2.0× |
+
+Passive triggers and kit-specific overrides are defined by the character.
+The generic reference unit has no automatic passive trigger.

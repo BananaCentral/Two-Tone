@@ -10,7 +10,6 @@ pub struct MechanicDefinition {
     pub ability_type: Option<&'static str>,
     pub target_side: Option<&'static str>,
     pub target_shape: Option<&'static str>,
-    pub damage_distribution: Option<&'static str>,
     pub multiplier_quarters: Option<u32>,
     pub speed_effect_percent: Option<i32>,
     pub action_progress_percent: Option<i32>,
@@ -273,7 +272,7 @@ pub fn mechanic_definition(id: &str) -> Option<MechanicDefinition> {
             return Some(MechanicDefinition {
                 id: "status.corrosion.tick", tags: &["effect.dot"], event_types: REACTION, duration_policy: None,
                 ability_type: None, target_side: None, target_shape: None,
-                damage_distribution: None, multiplier_quarters: None,
+                multiplier_quarters: None,
                 speed_effect_percent: None, action_progress_percent: None,
             });
         } else if BASIC.contains(&id) {
@@ -395,7 +394,6 @@ pub fn mechanic_definition(id: &str) -> Option<MechanicDefinition> {
             Shape::Blast => "blast",
             Shape::Aoe => "aoe",
         }),
-        damage_distribution: strike.map(|s| if s.distributed { "distributed" } else { "full" }),
         multiplier_quarters: strike.map(|s| u32::from(s.quarters)),
         speed_effect_percent: None,
         action_progress_percent: match id {

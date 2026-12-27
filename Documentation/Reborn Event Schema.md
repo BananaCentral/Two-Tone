@@ -1,5 +1,7 @@
 # Reborn event schema
 
+Schema version 3 removes the damage distribution field and its tags. Target shape remains available.
+
 ## Interfaces
 
 - `detailed_trace` returns a result and structured events for one seeded battle.

@@ -1,0 +1,13 @@
+name: Shared damage verification
+on:
+  push:
+    branches: [shared-damage-baseline]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test Rust engine
+        run: python3 reborn/rust_toolchain.py run cargo test --release --offline --manifest-path reborn/Cargo.toml
+      - name: Test Python integration
+        run: python3 -m unittest discover -q

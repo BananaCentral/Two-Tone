@@ -16,17 +16,17 @@ For example, a target with 20 Magical Defense and 25% Magical Shred has 15 Defen
 
 ## Basic Attack
 
-Deals full AoE Magical damage at 0.5×. Restores 10 Energy and 1 shared SP. Magical is the assumed Basic Attack damage type.
+Deals AoE Magical damage at 0.5×. Restores 10 Energy and 1 shared SP. Magical is the assumed Basic Attack damage type.
 
 ## Skill — Arcane Acid
 
-Costs 1 SP. Deals full AoE Magical damage at 0.75×, then applies 25% Magical Shred to each surviving target for two of that target's turns. Restores 20 Energy. Shred instances follow the standard stacking rules.
+Costs 1 SP. Deals AoE Magical damage at 0.75×, then applies 25% Magical Shred to each surviving target for two of that target's turns. Restores 20 Energy. Shred instances follow the standard stacking rules.
 
 ## Ultimate — Primordial Energy
 
-Costs 90 Energy. Deals full AoE Magical damage at 1.25×, then amplifies Lily's Magical damage by 25% for two Lily turns. Each other living ally receives 25% amplification on their next Magical attack.
+Costs 90 Energy. Deals AoE Magical damage at 1.25×, then amplifies Lily's Magical damage by 25% for two Lily turns. Each other living ally receives 25% amplification on their next Magical attack.
 
-The ally buff lasts until a Magical attack is used. Physical, Mixed and True attacks leave it in place. A full AoE Magical attack benefits on every target and consumes the buff once. Reapplying the buff from the same Lily refreshes it without stacking.
+The ally buff lasts until a Magical attack is used. Physical, Mixed and True attacks leave it in place. A AoE Magical attack benefits on every target and consumes the buff once. Reapplying the buff from the same Lily refreshes it without stacking.
 
 Reusing the Ultimate refreshes the existing amplification duration. The turn in which Lily applies it does not consume its duration. Stunned turns count toward expiration.
 

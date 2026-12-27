@@ -800,19 +800,16 @@ impl Battle<'_, '_> {
                             damage: Damage::Magical,
                             shape: Shape::Aoe,
                             quarters: 2,
-                            distributed: false,
                         },
                         1 => Strike {
                             damage: Damage::Magical,
                             shape: Shape::Blast,
                             quarters: 5,
-                            distributed: false,
                         },
                         _ => Strike {
                             damage: Damage::Magical,
                             shape: Shape::Single,
                             quarters: 8,
-                            distributed: false,
                         },
                     }
                 } else if let Ability::Strike(s) = self.prep.units[actor].skill {
@@ -847,7 +844,7 @@ impl Battle<'_, '_> {
                 } else {
                     self.change_sp(side, -1, actor);
                 }
-                self.character_attack(actor, Strike { damage: Damage::True, shape: Shape::Aoe, quarters: 2, distributed: false }, None, 2, 0, true);
+                self.character_attack(actor, Strike { damage: Damage::True, shape: Shape::Aoe, quarters: 2 }, None, 2, 0, true);
                 for t in self.prep.range(1 - side) {
                     if self.units[t].hp > 0 {
                         let old = self.character_state[t].extra.glow;
@@ -1036,10 +1033,10 @@ mod tests {
         let mut b = Battle::new(&prep, 0, None);
         let initial_energy = b.units[0].energy;
         b.extended_basic(0);
-        assert_eq!((b.units[1].hp, b.units[2].hp), (99, 396));
+        assert_eq!((b.units[1].hp, b.units[2].hp), (99, 398));
         assert_eq!(b.units[0].energy, initial_energy + 10);
         b.extended_ultimate(0);
-        assert_eq!((b.units[1].hp, b.units[2].hp), (94, 376));
+        assert_eq!((b.units[1].hp, b.units[2].hp), (96, 388));
     }
 
     #[test]
@@ -1161,7 +1158,6 @@ mod tests {
                 damage: Damage::Physical,
                 shape: Shape::Single,
                 quarters: 3,
-                distributed: false,
             },
             Some(1),
             3,
@@ -1234,7 +1230,6 @@ mod tests {
                 damage: Damage::True,
                 shape: Shape::Single,
                 quarters: 1,
-                distributed: false,
             },
             Some(2),
             1,
@@ -1248,7 +1243,6 @@ mod tests {
                 damage: Damage::True,
                 shape: Shape::Single,
                 quarters: 1,
-                distributed: false,
             },
             Some(2),
             1,

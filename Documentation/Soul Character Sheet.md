@@ -31,7 +31,7 @@ Soul starts battle with 5 Follow Up charges. Each charge allows one Follow Up pr
 - The Follow Up targets the enemy or enemies struck by the triggering ally attack.
 - Each proc consumes one charge.
 - Follow Up deals True damage at a 0.25 multiplier based on Soul's Attack.
-- If one enemy is targeted, it takes full damage. If multiple enemies are targeted, the damage is distributed evenly according to the Targeting and Damage Multiplier Standard.
+- Damage is divided evenly among the targets hit. A single target receives the entire amount.
 - Lethal Slash refills Follow Up charges after its damage resolves, up to the maximum of 5.
 
 At Soul's base Attack of 20, one Follow Up has 5 total damage before any distribution across multiple targets.
@@ -46,7 +46,7 @@ The Basic Attack grants 10 Ultimate energy and 1 shared Skill Point by default. 
 
 ### Enhance thresholds
 
-Enhance activations increase this Basic Attack's damage and can change its target shape. The Basic Attack retains its 0.75 base multiplier for every target shape. Enhanced multi-target attacks deal full damage to each target; their damage is not distributed.
+Enhance activations increase this Basic Attack's damage and can change its target shape. The Basic Attack retains its 0.75 base multiplier for every target shape. Enhanced multi-target attacks divide damage among the targets hit.
 
 | Enhance activations since the previous Basic Attack | Target shape | Damage multiplier per target |
 |---:|---|---:|
@@ -77,7 +77,7 @@ Soul may activate Enhance only during their own turn. Each activation:
 - Restores 20 Ultimate energy.
 - Does not consume Soul's turn.
 
-Soul may activate Enhance repeatedly during the same turn while the ally team has enough Skill Points. There is a five-activation cap. At three activations, Basic Attack becomes full Blast. At five, it becomes full AoE. The accumulated damage increase resets when Soul uses Basic Attack.
+Soul may activate Enhance repeatedly during the same turn while the ally team has enough Skill Points. There is a five-activation cap. At three activations, Basic Attack becomes Blast. At five, it becomes AoE. The accumulated damage increase resets when Soul uses Basic Attack.
 
 ## Ultimate — Lethal Slash
 
@@ -85,7 +85,7 @@ Soul may activate Enhance repeatedly during the same turn while the ally team ha
 
 Lethal Slash requires 100 Ultimate energy. Soul may activate it at any time when they have the required energy and are not stunned or downed. Ultimate activation does not consume Soul's normal turn.
 
-Lethal Slash deals True AoE damage with a 1.25 multiplier. It deals full damage to every enemy hit. At base Attack, this is 25 damage per enemy before other modifiers.
+Lethal Slash deals True AoE damage with a 1.25 multiplier. At base Attack, this is 25 damage shared among enemies hit before other modifiers.
 
 After Lethal Slash's damage resolves, Soul's Follow Up charges refill to 5. Soul's Ultimate attack does not trigger Follow Up.
 

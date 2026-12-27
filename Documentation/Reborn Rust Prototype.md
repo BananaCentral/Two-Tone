@@ -10,7 +10,7 @@ See [Phase 1 Combat Mechanics](Reborn%20Phase%201%20Combat%20Mechanics.md) for t
 
 The dependency-free Rust crate implements seeded, headless battles for teams of one to four units per side. It prepares immutable specs once and stores mutable battle state in a fixed-size array.
 
-The prototype supports turn ordering with Speed changes, Action Advance and Delay, Stun, shared Skill Points, energy and ultimates, single/Blast/AoE strikes, full and distributed damage, Physical/Magical/Mixed/True damage, critical hits, team healing and shields, and charge-limited allied follow-ups. Tracing uses the same resolution path as outcome-only simulation.
+The prototype supports turn ordering with Speed changes, Action Advance and Delay, Stun, shared Skill Points, energy and ultimates, single/Blast/AoE strikes, damage shared across targets, Physical/Magical/Mixed/True damage, critical hits, team healing and shields, and charge-limited allied follow-ups. Tracing uses the same resolution path as outcome-only simulation.
 
 The runner executes independent seeds on scoped threads and returns results in seed order. The bounded in-memory result cache compares complete prepared inputs and seeds. Changed inputs invalidate matching entries automatically. When full, the cache clears on a request with missing results. The cache is process-local. Bump the rules or RNG version when their behavior changes. Persistent cache identities will also need an engine version.
 

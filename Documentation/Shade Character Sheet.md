@@ -12,7 +12,7 @@ Increase chance-based procs for the entire party by 50% of their base chance. Fo
 
 ## Basic Attack
 
-Deal full AoE Mixed damage at 0.25×. Have a 20% chance to delay enemies by 25%. Restore 10 Energy and 1 SP.
+Deal AoE Mixed damage at 0.25×. Have a 20% chance to delay enemies by 25%. Restore 10 Energy and 1 SP.
 
 ## Skill — Eclipse
 

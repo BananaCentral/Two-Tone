@@ -189,7 +189,7 @@ mod tests {
     fn zero_specs_and_trace_match() {
         let s = Character::Zero.spec().unwrap();
         assert!(matches!(s.basic, Ability::Strike(Strike {
-            damage: Damage::Magical, shape: Shape::Aoe, quarters: 1, distributed: true
+            damage: Damage::Magical, shape: Shape::Aoe, quarters: 1
         })));
         assert!(matches!(s.ultimate, Ability::Strike(Strike { quarters: 5, .. })));
         assert_eq!(s.ultimate_cost, 80);

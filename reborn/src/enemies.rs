@@ -26,13 +26,11 @@ impl Enemy {
             damage,
             shape,
             quarters,
-            distributed: false,
         });
         let special = Ability::Strike(Strike {
             damage,
             shape: Shape::Blast,
             quarters: 4,
-            distributed: false,
         });
         UnitSpec {
             hp,
@@ -47,7 +45,6 @@ impl Enemy {
                 damage,
                 shape: Shape::Aoe,
                 quarters: 7,
-                distributed: false,
             }),
             ultimate_cost: 100,
             follow_up: None,

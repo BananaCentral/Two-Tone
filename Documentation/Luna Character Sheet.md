@@ -35,7 +35,7 @@ Ricochet damage uses the triggering attack's damage type and does not apply Defe
 
 **Mechanic ID:** `luna.basic_attack`
 
-Deals distributed AoE Mixed damage with a 0.75 multiplier. At Luna's base Attack of 20, this calculates 15 total damage before Defense, then splits it as evenly as possible among living enemies.
+Deals AoE Mixed damage with a 0.75 multiplier. At Luna's base Attack of 20, this calculates 15 total damage before Defense, then splits it as evenly as possible among living enemies.
 
 The Basic Attack restores 10 Ultimate energy and grants 1 shared Skill Point by default.
 
@@ -43,7 +43,7 @@ The Basic Attack restores 10 Ultimate energy and grants 1 shared Skill Point by 
 
 **Mechanic ID:** `luna.exposed`
 
-Costs 1 shared Skill Point, restores 20 Ultimate energy, and deals distributed AoE Mixed damage with a 1.0 multiplier. At base Attack, this calculates 20 total damage before Defense.
+Costs 1 shared Skill Point, restores 20 Ultimate energy, and deals AoE Mixed damage with a 1.0 multiplier. At base Attack, this calculates 20 total damage before Defense.
 
 After its damage resolves, Exposed applies an Exposed mark to each surviving enemy hit. Each mark stack lasts 2 of that enemy's turns and grants a separate 20% Vulnerability source. The Exposed mark is `effect.mark`; the Vulnerability it grants is a separate `effect.debuff`.
 
@@ -53,7 +53,7 @@ Exposed stacks up to 2 times. If below the limit, another use adds one stack wit
 
 **Mechanic ID:** `luna.meteor_shower`
 
-Requires 100 Ultimate energy. Luna may activate it at any time when she is not stunned or downed. Activation refills its charges to 3, then immediately launches an automatic distributed AoE Mixed attack with a 0.5 multiplier. That launch consumes one charge.
+Requires 100 Ultimate energy. Luna may activate it at any time when she is not stunned or downed. Activation refills its charges to 3, then immediately launches an automatic AoE Mixed attack with a 0.5 multiplier. That launch consumes one charge.
 
 At Luna's base Attack, each launch calculates 10 total damage before Defense and distributes it across living enemies. The remaining 2 charges launch automatically at the start of Luna's next 2 turns, one launch per turn, until no charges remain. These launches do not consume Luna's normal turns.
 

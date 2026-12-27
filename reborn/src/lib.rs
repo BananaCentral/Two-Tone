@@ -32,8 +32,11 @@ use wide_timing::WideTimeline;
 pub const MAX_ALLIES: usize = 4;
 pub const MAX_TEAM: usize = 5;
 pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
-pub const RULES_VERSION: u32 = 27;
+pub const RULES_VERSION: u32 = 28;
 pub const RNG_VERSION: u32 = 1;
+/// Default damage multiplier for a damaging passive, in quarters.
+/// Each passive defines its own trigger and may override this value.
+pub const BASE_PASSIVE_MULTIPLIER_QUARTERS: u8 = 2;
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum Damage {
@@ -54,7 +57,6 @@ pub struct Strike {
     pub damage: Damage,
     pub shape: Shape,
     pub quarters: u8,
-    pub distributed: bool,
 }
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum Ability {
@@ -102,7 +104,7 @@ pub struct UnitSpec {
 /// Neutral benchmark unit using the shared 600-point baseline.
 pub fn reference_unit() -> UnitSpec {
     let strike = |shape, quarters| Ability::Strike(Strike {
-        damage: Damage::Mixed, shape, quarters, distributed: false,
+        damage: Damage::Mixed, shape, quarters,
     });
     UnitSpec {
         hp: i32::from(RuneStat::Hp.baseline()),
@@ -112,8 +114,8 @@ pub fn reference_unit() -> UnitSpec {
         speed: i32::from(RuneStat::Speed.baseline()),
         crit_quarters: RuneStat::CriticalChance.baseline(),
         basic: strike(Shape::Single, 4),
-        skill: strike(Shape::Blast, 5),
-        ultimate: strike(Shape::Aoe, 6),
+        skill: strike(Shape::Single, 6),
+        ultimate: strike(Shape::Single, 8),
         ultimate_cost: 100,
         follow_up: None,
         follow_up_charges: 0,
@@ -483,7 +485,6 @@ pub enum Event {
         target: usize,
         damage: Damage,
         shape: Shape,
-        distributed: bool,
         quarters: u32,
         calculated: i64,
         after_defense: i64,
@@ -587,6 +588,12 @@ fn emit(trace: &mut Option<&mut Vec<Event>>, event: Event) {
     }
 }
 // Positive integer nearest rounding, halves upward.
+/// Split a nonnegative pool in formation order, preserving its integer total.
+fn damage_share(pool: i64, position: usize, count: usize) -> i64 {
+    debug_assert!(count > 0 && position < count);
+    pool / count as i64 + i64::from((position as i64) < pool % count as i64)
+}
+
 fn rounded(n: i64, d: i64) -> i64 {
     (n + d / 2) / d
 }
@@ -1196,11 +1203,7 @@ impl<'a, 't> Battle<'a, 't> {
         let mut absorbed_by_target = [0; MAX_TEAM];
         let mut hits = HitSet::default();
         for (position, &target) in targets[..n].iter().enumerate() {
-            let raw = if strike.distributed && n > 1 {
-                total / n as i64 + i64::from((position as i64) < total % n as i64)
-            } else {
-                total
-            };
+            let raw = damage_share(total, position, n);
             let critical = raw > 0 && crit > 0 && self.rng.below(400) < u64::from(crit);
             let mut damage = if strike.damage == Damage::True {
                 if attack == 0 {
@@ -1260,7 +1263,6 @@ impl<'a, 't> Battle<'a, 't> {
                     target,
                     damage: strike.damage,
                     shape: strike.shape,
-                    distributed: strike.distributed,
                     quarters,
                     calculated: raw,
                     after_defense,
@@ -1879,6 +1881,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn shared_damage_preserves_pool_in_formation_order() {
+        assert_eq!(damage_share(20, 0, 3), 7);
+        assert_eq!(damage_share(20, 1, 3), 7);
+        assert_eq!(damage_share(20, 2, 3), 6);
+        assert_eq!(damage_share(20, 0, 1), 20);
+        assert_eq!(damage_share(1, 2, 3), 0);
+    }
+
+    #[test]
     fn reference_units_use_shared_baselines_and_exclude_named_enemies() {
         let unit = reference_unit();
         assert_eq!(
@@ -1887,8 +1898,8 @@ mod tests {
             (80, 20, 5, 5, 20, 40)
         );
         assert!(matches!(unit.basic, Ability::Strike(Strike { shape: Shape::Single, quarters: 4, .. })));
-        assert!(matches!(unit.skill, Ability::Strike(Strike { shape: Shape::Blast, quarters: 5, .. })));
-        assert!(matches!(unit.ultimate, Ability::Strike(Strike { shape: Shape::Aoe, quarters: 6, .. })));
+        assert!(matches!(unit.skill, Ability::Strike(Strike { shape: Shape::Single, quarters: 6, .. })));
+        assert!(matches!(unit.ultimate, Ability::Strike(Strike { shape: Shape::Single, quarters: 8, .. })));
         for (quarters, expected) in [(4, (80, 20, 5, 5, 20, 40)),
                                      (5, (100, 25, 6, 6, 25, 50)),
                                      (6, (120, 30, 8, 8, 30, 60))] {
@@ -1999,7 +2010,6 @@ mod tests {
                 damage: damage_type,
                 shape: Shape::Single,
                 quarters: 4,
-                distributed: false,
             };
             let hits = battle.resolve_targets(0, strike, &[1], 4, 0);
             assert!(hits.critical[0], "{damage_type:?} hit should critically strike");
@@ -2029,7 +2039,6 @@ mod tests {
             damage: Damage::Physical,
             shape: Shape::Single,
             quarters: 4,
-            distributed: false,
         };
 
         let hits = battle.resolve_targets(0, strike, &[1], 4, 0);
@@ -2051,7 +2060,6 @@ mod tests {
             damage: Damage::Physical,
             shape: Shape::Single,
             quarters: 4,
-            distributed: false,
         };
 
         let hits = battle.resolve_targets(1, strike, &[0], 4, 0);
@@ -2138,7 +2146,6 @@ mod tests {
             damage: Damage::True,
             shape: Shape::Aoe,
             quarters: 4,
-            distributed: false,
         };
         let hits = battle.resolve_targets(0, strike, &[1, 2], 4, 0);
         assert_eq!(battle.units[0].hp, 0);
@@ -2189,7 +2196,6 @@ mod tests {
                 damage: Damage::True,
                 shape: Shape::Single,
                 quarters: 2,
-                distributed: false,
             }),
             follow_up_charges: 2,
             ..target()
@@ -2205,7 +2211,6 @@ mod tests {
                 damage: Damage::True,
                 shape: Shape::Single,
                 quarters: 2,
-                distributed: false,
             };
             battle.ability(0, Ability::Strike(strike), true);
             assert_eq!(battle.units[1].energy, 100);

@@ -5,7 +5,6 @@ fn unit() -> UnitSpec {
         damage: Damage::Physical,
         shape: Shape::Single,
         quarters: 4,
-        distributed: false,
     });
     UnitSpec {
         hp: 100,
@@ -107,7 +106,6 @@ fn shield_absorbs_and_follow_up_does_not_recurse() {
             damage: Damage::True,
             shape: Shape::Single,
             quarters: 2,
-            distributed: false,
         }),
         follow_up_charges: 2,
         ..unit()

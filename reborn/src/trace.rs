@@ -51,7 +51,6 @@ pub struct DetailedEvent {
     pub duration: Option<Duration>,
     pub damage_type: Option<&'static str>,
     pub target_shape: Option<&'static str>,
-    pub damage_distribution: Option<&'static str>,
     pub multiplier_quarters: Option<u32>,
 }
 
@@ -365,7 +364,7 @@ pub fn detailed_trace(
             continue;
         }
         let mut row = DetailedEvent {
-            schema_version: 2,
+            schema_version: 3,
             battle_id: battle_id.to_owned(),
             event_id: out.len() as u64 + 1,
             sequence: out.len() as u64 + 1,
@@ -390,7 +389,6 @@ pub fn detailed_trace(
             duration: None,
             damage_type: None,
             target_shape: None,
-            damage_distribution: None,
             multiplier_quarters: None,
         };
         let mut begin = false;
@@ -455,7 +453,6 @@ pub fn detailed_trace(
                 target,
                 damage,
                 shape,
-                distributed,
                 quarters,
                 calculated,
                 after_defense,
@@ -487,7 +484,6 @@ pub fn detailed_trace(
                     .unwrap_or("attack.damage");
                 row.damage_type = Some(damage_name(damage));
                 row.target_shape = Some(shape_name(shape));
-                row.damage_distribution = Some(if distributed { "distributed" } else { "full" });
                 row.multiplier_quarters = Some(quarters);
                 row.tags
                     .extend(["domain.health", "effect.damage", "metric.hp_loss"]);
@@ -503,11 +499,6 @@ pub fn detailed_trace(
                     Shape::Single => "target.single",
                     Shape::Blast => "target.blast",
                     Shape::Aoe => "target.aoe",
-                });
-                row.tags.push(if distributed {
-                    "distribution.distributed"
-                } else {
-                    "distribution.full"
                 });
                 row.tags.push("trigger.action");
                 if critical {
@@ -922,7 +913,6 @@ pub fn detailed_trace(
                 }
                 if effect == "luna.ricochet" {
                     row.target_shape = Some("aoe");
-                    row.damage_distribution = Some("full");
                     if let Some(id) = instances.get(&(target, "luna.ricochet")) {
                         if !row.caused_by.contains(id) {
                             row.caused_by.push(*id);
@@ -930,7 +920,6 @@ pub fn detailed_trace(
                     }
                 } else if effect == "rune.aftermath" {
                     row.target_shape = Some("aoe");
-                    row.damage_distribution = Some("distributed");
                 }
                 if matches!(effect, "aurora.radiant_glow" | "bleed" | "status.corrosion.tick") {
                     let status = if effect == "status.corrosion.tick" {
@@ -1114,8 +1103,6 @@ pub fn validate_trace(events: &[DetailedEvent]) -> Result<(), String> {
         "damage.magical",
         "damage.mixed",
         "damage.true",
-        "distribution.full",
-        "distribution.distributed",
         "effect.buff",
         "effect.control",
         "effect.cooldown",
@@ -1163,7 +1150,7 @@ pub fn validate_trace(events: &[DetailedEvent]) -> Result<(), String> {
     for (index, event) in events.iter().enumerate() {
         let fail = |message: &str| Err(format!("event {}: {message}", index + 1));
         let id = index as u64 + 1;
-        if event.schema_version != 2 || event.event_id != id || event.sequence != id {
+        if event.schema_version != 3 || event.event_id != id || event.sequence != id {
             return fail("invalid schema version or sequence");
         }
         if event.battle_id != first.battle_id {
@@ -1295,13 +1282,7 @@ pub fn validate_trace(events: &[DetailedEvent]) -> Result<(), String> {
                     Some("aoe") => "target.aoe",
                     _ => return fail("invalid ability shape"),
                 };
-                let distribution = match event.damage_distribution {
-                    Some("full") => "distribution.full",
-                    Some("distributed") => "distribution.distributed",
-                    _ => return fail("invalid ability distribution"),
-                };
                 if !event.tags.contains(&shape)
-                    || !event.tags.contains(&distribution)
                     || event.multiplier_quarters == Some(0)
                 {
                     return fail("ability metadata and tags disagree");
@@ -1443,7 +1424,7 @@ impl DetailedEvent {
             "\"tags\":[{}],\"caused_by\":[{}],\"amount\":{{{}}},\"state_change\":{},\"duration\":{},",
             "\"effect_instance_id\":{},\"rotation_value\":{},\"action_progress\":{},",
             "\"progress_before\":{},\"progress_after\":{},",
-            "\"damage_type\":{},\"target_shape\":{},\"damage_distribution\":{},\"multiplier_quarters\":{}}}"),
+            "\"damage_type\":{},\"target_shape\":{},\"multiplier_quarters\":{}}}"),
             self.schema_version, json_string(&self.battle_id), self.event_id, self.sequence,
             self.turn_id, self.cycle_id, self.cycle_number,
             json_string(self.event_type), json_string(self.mechanic_id), optional_number(self.actor_id),
@@ -1451,7 +1432,7 @@ impl DetailedEvent {
             change, duration, self.effect_instance_id.map(|n| n.to_string()).unwrap_or_else(|| "null".into()),
             ratio(&self.rotation_value), ratio(&self.action_progress),
             ratio(&self.progress_before), ratio(&self.progress_after), optional_string(self.damage_type),
-            optional_string(self.target_shape), optional_string(self.damage_distribution),
+            optional_string(self.target_shape),
             self.multiplier_quarters.map(|n| n.to_string()).unwrap_or_else(|| "null".into()))
     }
 }

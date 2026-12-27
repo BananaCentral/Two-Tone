@@ -14,7 +14,7 @@ Zero starts each battle with 80% of his Ultimate energy capacity (64 energy).
 
 ## Basic attack
 
-Deals distributed AoE magical damage with a 0.25 multiplier. Applies one Corrosion stack to each affected enemy. Restores 10 energy and one skill point.
+Deals AoE magical damage with a 0.25 multiplier. Applies one Corrosion stack to each affected enemy. Restores 10 energy and one skill point.
 
 ## Skill — Mesh
 
@@ -24,7 +24,7 @@ The engine uses the standard one-SP skill cost. The automatic action policy prio
 
 ## Ultimate — Screening
 
-Deals distributed AoE magical damage with a 1.25 multiplier. Creates a field for two turns. While active, enemies of Zero receive twice the number of stacks from any DoT application, regardless of source. The normal stack cap still applies. On activation, increases the entire party’s Speed by 25% for two target turns. Requires 80 energy.
+Deals AoE magical damage with a 1.25 multiplier. Creates a field for two turns. While active, enemies of Zero receive twice the number of stacks from any DoT application, regardless of source. The normal stack cap still applies. On activation, increases the entire party’s Speed by 25% for two target turns. Requires 80 energy.
 
 The engine counts the field's duration on Zero's turns and removes it when he is defeated. Recasting refreshes the duration. Multiple Screening fields do not multiply one another.
 

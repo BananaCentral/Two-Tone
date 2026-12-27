@@ -4,12 +4,11 @@ use twotone_reborn::{
     RuneSet, RuneStat, Shape, Strike, UnitSpec,
 };
 
-fn strike(damage: Damage, shape: Shape, quarters: u8, distributed: bool) -> Ability {
+fn strike(damage: Damage, shape: Shape, quarters: u8) -> Ability {
     Ability::Strike(Strike {
         damage,
         shape,
         quarters,
-        distributed,
     })
 }
 
@@ -22,9 +21,9 @@ fn fixture() -> (Vec<UnitSpec>, Vec<UnitSpec>) {
         magical_defense: 4,
         speed: 25,
         crit_quarters: 40,
-        basic: strike(Damage::Physical, Shape::Single, 4, false),
-        skill: strike(Damage::Physical, Shape::Blast, 5, false),
-        ultimate: strike(Damage::Magical, Shape::Aoe, 6, false),
+        basic: strike(Damage::Physical, Shape::Single, 4),
+        skill: strike(Damage::Physical, Shape::Blast, 5),
+        ultimate: strike(Damage::Magical, Shape::Aoe, 6),
         ultimate_cost: 100,
         follow_up: None,
         follow_up_charges: 0,
@@ -54,7 +53,6 @@ fn fixture() -> (Vec<UnitSpec>, Vec<UnitSpec>) {
                 damage: Damage::True,
                 shape: Shape::Single,
                 quarters: 2,
-                distributed: false,
             }),
             follow_up_charges: 5,
             ..base
