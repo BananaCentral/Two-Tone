@@ -79,7 +79,6 @@ impl Battle<'_, '_> {
     }
 
     fn apply_glow(&mut self, target: usize, source: Option<usize>, stacks: u8, turns: u8) {
-        if self.is_immune(target) { return; }
         if self.trace.is_none() {
             let dest = &mut self.character_state[target].extra;
             dest.glow = stacks;
@@ -823,7 +822,7 @@ impl Battle<'_, '_> {
                 match character {
                     Character::Logan => {
                         for t in self.prep.range(1 - side) {
-                            if self.units[t].hp > 0 && !self.is_immune(t) {
+                            if self.units[t].hp > 0 {
                                 self.status_grant(actor, t, "logan.taunt", |b| {
                                     b.character_state[t].extra.taunt = 3;
                                     b.character_state[t].extra.taunt_turn = b.units[t].turns;

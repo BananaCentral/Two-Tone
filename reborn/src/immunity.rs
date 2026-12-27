@@ -1,4 +1,4 @@
-//! Source-defined protection against new debuffs.
+//! Source-defined protection against debuffs, excluding DoTs and crowd control.
 use super::Battle;
 
 impl Battle<'_, '_> {
@@ -24,23 +24,20 @@ mod tests {
     use crate::{Ability, Character, Prepared, reference_unit};
 
     #[test]
-    fn immunity_blocks_new_debuffs_and_expires_on_target_turns() {
+    fn immunity_allows_dots_and_crowd_control() {
         let mut source = reference_unit();
         source.skill = Ability::Corrosion(1);
         let prep = Prepared::new(&[source], &[reference_unit()], 100).unwrap();
         let mut b = Battle::new(&prep, 0, None);
-        b.apply_corrosion(0, 1, 1);
-        assert!(b.has_corrosion(1));
         b.grant_immunity(1, 1, 2);
         b.apply_corrosion(0, 1, 1);
-        assert!(b.has_corrosion(1)); // Existing DoTs remain.
+        assert!(b.has_corrosion(1));
         b.speed_effect(0, 1, -80, 2).unwrap();
-        assert!(b.speed_effects.is_empty());
+        assert_eq!(b.speed_effects.len(), 1);
         b.ability(0, Ability::StunEnemy(1), true);
-        assert_eq!(b.units[1].stunned, 0);
+        assert_eq!(b.units[1].stunned, 1);
         b.ability(0, Ability::DelayEnemy(100), true);
-        b.speed_effect(1, 1, 100, 2).unwrap();
-        assert_eq!(b.speed_effects.len(), 1); // Buffs still work.
+        assert!(b.is_immune(1));
         b.finish_turn(1).unwrap();
         assert!(b.is_immune(1));
         b.units[1].turns += 1;
@@ -49,8 +46,6 @@ mod tests {
         b.units[1].turns += 1;
         b.finish_turn(1).unwrap();
         assert!(!b.is_immune(1));
-        b.ability(0, Ability::StunEnemy(1), true);
-        assert_eq!(b.units[1].stunned, 1);
     }
 
     #[test]
@@ -60,23 +55,39 @@ mod tests {
         b.ability(0, Ability::ImmunitySelf(3), true);
         b.grant_immunity(1, 0, 1);
         assert_eq!(b.units[0].immunity, 3);
-        b.clear_corrosion(0);
+        b.cleanse(1, 0);
         assert!(b.is_immune(0));
     }
 
     #[test]
-    fn immunity_blocks_character_marks_and_dot_applications() {
+    fn immunity_blocks_marks_but_allows_glow_and_corrosion() {
         let allies = [Character::Aurora.spec().unwrap(), Character::Zero.spec().unwrap(),
             Character::Luna.spec().unwrap()];
-        let enemies = [Character::Dylan.spec().unwrap()];
+        let mut target = Character::Dylan.spec().unwrap();
+        target.hp = 1000;
+        let enemies = [target];
         let prep = Prepared::new(&allies, &enemies, 100).unwrap()
             .with_characters(&[Character::Aurora, Character::Zero, Character::Luna, Character::Dylan]).unwrap();
         let mut b = Battle::new(&prep, 0, None);
         b.grant_immunity(3, 3, 2);
         b.extended_turn(0, true);
         b.extended_turn(1, true);
-        b.character_ultimate(2);
-        assert!(!b.has_corrosion(3));
+        b.extended_ultimate(0);
+        b.character_turn(2);
+        assert!(b.has_corrosion(3));
         assert!(!b.has_character_marks(3));
+        assert_eq!(b.aurora_vulnerability(3), 30);
+    }
+
+    #[test]
+    fn immunity_blocks_shred() {
+        let prep = Prepared::new(&[Character::Lily.spec().unwrap()],
+            &[Character::Dylan.spec().unwrap()], 100).unwrap()
+            .with_characters(&[Character::Lily, Character::Dylan]).unwrap();
+        let mut b = Battle::new(&prep, 0, None);
+        b.grant_immunity(1, 1, 2);
+        let before = b.effective_defense(0, 1).magical_defense;
+        b.extended_turn(0, true);
+        assert_eq!(b.effective_defense(0, 1).magical_defense, before);
     }
 }

@@ -855,7 +855,6 @@ impl<'a, 't> Battle<'a, 't> {
         Some(())
     }
     fn adjust_progress(&mut self, target: usize, quarters: i32) -> Option<()> {
-        if quarters < 0 && self.is_immune(target) { return Some(()); }
         if self.wide_mode {
             self.ensure_wide_timeline();
             let before = self.trace_progress(target);
@@ -923,7 +922,6 @@ impl<'a, 't> Battle<'a, 't> {
         percent_quarters: i32,
         turns: u8,
     ) -> Option<()> {
-        if percent_quarters < 0 && self.is_immune(target) { return Some(()); }
         // Reapplying the same source to the same target refreshes its contribution.
         let index = self
             .speed_effects
@@ -1445,7 +1443,7 @@ impl<'a, 't> Battle<'a, 't> {
             Ability::StunEnemy(turns) => {
                 if let Some(target) = self.random_living(1 - side, None) {
                     // An existing stun prevents a second stun from stacking.
-                    if self.units[target].stunned == 0 && !self.is_immune(target) {
+                    if self.units[target].stunned == 0 {
                         self.units[target].stunned = turns;
                         self.units[target].stun_source = Some(actor);
                         emit(

@@ -54,7 +54,7 @@ impl Battle<'_, '_> {
     }
 
     pub(super) fn apply_corrosion(&mut self, source: usize, target: usize, count: u8) {
-        if self.units[target].hp <= 0 || count == 0 || self.is_immune(target) {
+        if self.units[target].hp <= 0 || count == 0 {
             return;
         }
         let Some(state) = self.corrosion.as_ref() else {
@@ -108,7 +108,6 @@ impl Battle<'_, '_> {
 
     /// Transfer half the total stacks without applying Screening a second time.
     pub(super) fn transfer_corrosion(&mut self, target: usize, next: usize) {
-        if self.is_immune(next) { self.clear_corrosion(target); return; }
         let Some(state) = self.corrosion.as_ref() else { return; };
         let entries = state.stacks[target];
         let turns = state.turns[target];

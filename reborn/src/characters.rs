@@ -1016,7 +1016,7 @@ impl Battle<'_, '_> {
             }
             if character == Character::Luna {
                 for &target in &hits.targets[..hits.len] {
-                    if self.units[target].hp > 0 && !self.character_state[target].ricochet.active()
+                    if self.units[target].hp > 0 && !self.character_state[target].ricochet.active() && !self.is_immune(target)
                     {
                         self.set_timed(actor, target, TimedKind::Ricochet);
                         self.effect(actor, target, "luna.ricochet.mark", 2);
@@ -1028,7 +1028,7 @@ impl Battle<'_, '_> {
         self.ricochet_reaction(actor, hits);
         if character == Character::Luna {
             for &target in &hits.targets[..hits.len] {
-                if self.units[target].hp > 0 && !self.character_state[target].ricochet.active() {
+                if self.units[target].hp > 0 && !self.character_state[target].ricochet.active() && !self.is_immune(target) {
                     self.set_timed(actor, target, TimedKind::Ricochet);
                     self.effect(actor, target, "luna.ricochet.mark", 2);
                 }
