@@ -11,7 +11,7 @@ SETS = ("amplify", "recycle", "aftermath", "unity", "dark_matter", "eternal_sun"
         "thorns", "sharpness")
 STATS = ("hp", "attack", "physical_defense", "magical_defense", "speed", "critical_chance")
 PROFILES = ("basic_focused", "skill_focused", "balanced")
-GENERIC_ENEMIES = {"generic": 255, "generic_1_25": 254, "generic_1_5": 253}
+GENERIC_ENEMIES = {"generic": 255, "generic_1_5": 253, "generic_2": 252}
 CHARACTER_IDS = {name: i for i, name in enumerate(CHARACTERS)} | {"generic": 255}
 SET_IDS = {name: i for i, name in enumerate(SETS)} | {"neutral": 255}
 STAT_IDS = {name: i for i, name in enumerate(STATS)}

@@ -51,7 +51,7 @@ class HierarchyTests(unittest.TestCase):
 
     def test_discovery_enemy_counts_by_scale(self):
         self.assertEqual(list(h.REFERENCE_FORMATIONS.values()),
-                         [("generic",) * 5, ("generic_1_25",) * 4, ("generic_1_5",) * 3])
+                         [("generic",) * 5, ("generic_1_5",) * 4, ("generic_2",) * 3])
         schedule = h.schedule(25, 0, reference=True)
         self.assertEqual({row[1] for row in schedule}, set(h.REFERENCE_FORMATIONS))
         self.assertEqual(schedule[20:], h.schedule(5, 20, reference=True))

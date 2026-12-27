@@ -97,13 +97,13 @@ pub unsafe extern "C" fn reborn_prepare(
             })
             .collect::<Option<Vec<_>>>()?;
         let foe_ids = slice::from_raw_parts(enemies, foes);
-        // 255, 254 and 253 encode generic 1x, 1.25x and 1.5x respectively.
-        let reference = foe_ids.iter().all(|&i| i >= 253);
+        // 255, 253 and 252 encode generic 1x, 1.5x and 2x respectively.
+        let reference = foe_ids.iter().all(|&i| i >= 252);
         let reference_foes = if reference {
             Some(foe_ids.iter().map(|&i| match i {
                 255 => crate::reference_enemy(4),
-                254 => crate::reference_enemy(5),
                 253 => crate::reference_enemy(6),
+                252 => crate::reference_enemy(8),
                 _ => None,
             })
                 .collect::<Option<Vec<_>>>()?)
