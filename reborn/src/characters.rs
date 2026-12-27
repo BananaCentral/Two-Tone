@@ -35,7 +35,7 @@ impl Character {
             (Self::Dawn, "skill") => "dawn.sponsor",
             (Self::Dawn, "basic") => "dawn.basic_attack",
             (Self::Dawn, _) => "dawn.investment_ultimate",
-            (Self::Dylan, "skill") => "dylan.first_strike",
+            (Self::Dylan, "skill") => "dylan.lethal_strike",
             (Self::Dylan, "basic") => "dylan.basic_attack",
             (Self::Dylan, _) => "dylan.ambush",
             (Self::Luna, "skill") => "luna.exposed",
@@ -71,7 +71,7 @@ impl Character {
         Some(match self {
             Self::Soul => [100, 100, 100, 100, 100, 100],
             Self::Dawn => [80, 160, 60, 140, 160, 0],
-            Self::Dylan => [60, 140, 40, 40, 160, 160],
+            Self::Dylan => [60, 180, 40, 40, 180, 100],
             Self::Luna => [140, 100, 60, 60, 140, 100],
             Self::Logan => [160, 60, 160, 160, 60, 0],
             Self::Lily => [100, 80, 60, 100, 160, 100],
@@ -111,9 +111,9 @@ impl Character {
                 None,
             ),
             Self::Dylan => (
-                strike(Damage::Physical, Shape::Blast, 2),
-                Some(strike(Damage::Physical, Shape::Single, 8)),
-                strike(Damage::Physical, Shape::Aoe, 5),
+                strike(Damage::Physical, Shape::Blast, 4),
+                Some(strike(Damage::Physical, Shape::Single, 6)),
+                strike(Damage::Physical, Shape::Aoe, 8),
                 100,
                 None,
             ),
@@ -635,11 +635,7 @@ impl Battle<'_, '_> {
                             .or_else(|| self.random_living(1 - side, None))
                     };
                     if let Some(target) = target {
-                        let quarters = if self.character_state[target].dylan_mark.active() {
-                            4
-                        } else {
-                            8
-                        };
+                        let quarters = 6;
                         let mut strike = match self.prep.units[actor].skill {
                             Ability::Strike(s) => s,
                             _ => strike(Damage::Physical, Shape::Single, 8),
@@ -725,22 +721,6 @@ impl Battle<'_, '_> {
         let hits = self.character_attack(actor, basic, target, quarters, amp, true);
         if self.rune_state.is_some() {
             self.rune_basic_end(actor, hits);
-        }
-        if character == Character::Dylan {
-            let stacks = self.character_state[actor].critical;
-            let limit = 5;
-            let stacks = &stacks[..limit];
-            for (i, stack) in stacks.iter().enumerate().filter(|(_, t)| t.active()) {
-                let _ = stack;
-                self.set_timed(actor, actor, TimedKind::Critical(i));
-            }
-            if let Some(i) = stacks.iter().position(|t| !t.active()) {
-                self.set_timed(actor, actor, TimedKind::Critical(i));
-            } else if let Some((i, _)) = stacks.iter().enumerate().min_by_key(|(_, t)| t.remaining)
-            {
-                self.set_timed(actor, actor, TimedKind::Critical(i));
-            }
-            self.effect(actor, actor, "dylan.critical_boost", 10);
         }
         self.energy(actor, if character == Character::Dawn { 20 } else { 10 });
         self.change_sp(side, 1, actor);
@@ -1017,30 +997,16 @@ impl Battle<'_, '_> {
         if character == Character::Dylan {
             for k in 0..hits.len {
                 let target = hits.targets[k];
-                if self.units[target].hp <= 0 {
-                    continue;
-                }
-                if self.character_state[target].dylan_mark.active() {
-                    let threshold = if hits.critical[k] { 15 } else { 10 };
-                    if self.units[target].hp * 100
-                        <= i64::from(self.prep.units[target].hp) * threshold
-                    {
-                        let lost = self.units[target].hp;
-                        self.units[target].hp = 0;
-                        self.extended_death(target);
-                        emit(
-                            &mut self.trace,
-                            Event::Knockout {
-                                source: actor,
-                                target,
-                                execute: true,
-                                hp_before: lost,
-                            },
-                        );
-                    }
-                } else {
-                    self.set_timed(actor, target, TimedKind::DylanMark);
-                    self.effect(actor, target, "dylan.lethality.mark", 2);
+                let threshold = if hits.critical[k] { 10 } else { 5 };
+                if self.units[target].hp > 0
+                    && self.units[target].hp * 100 <= i64::from(self.prep.units[target].hp) * threshold
+                {
+                    let lost = self.units[target].hp;
+                    self.units[target].hp = 0;
+                    self.extended_death(target);
+                    emit(&mut self.trace, Event::Knockout {
+                        source: actor, target, execute: true, hp_before: lost,
+                    });
                 }
             }
         }
@@ -1182,7 +1148,7 @@ mod tests {
         let expected = [
             (Soul, 80, 20, 5, 5, 20, 10, True, Single, 3, 100),
             (Dawn, 64, 32, 3, 7, 32, 0, Magical, Single, 4, 80),
-            (Dylan, 48, 28, 2, 2, 32, 16, Physical, Blast, 2, 100),
+            (Dylan, 48, 36, 2, 2, 36, 10, Physical, Blast, 4, 100),
             (Luna, 112, 20, 3, 3, 28, 10, Mixed, Aoe, 4, 100),
             (Logan, 128, 12, 8, 8, 12, 0, Magical, Blast, 4, 100),
             (Lily, 80, 16, 3, 5, 32, 10, Magical, Aoe, 2, 90),
@@ -1214,7 +1180,7 @@ mod tests {
         let cases = [
             (Soul, None, Some((True, Aoe, 5))),
             (Dawn, None, None),
-            (Dylan, Some((Physical, Single, 8)), Some((Physical, Aoe, 5))),
+            (Dylan, Some((Physical, Single, 6)), Some((Physical, Aoe, 8))),
             (Luna, Some((Mixed, Aoe, 6)), Some((Mixed, Aoe, 4))),
             (Logan, None, Some((Magical, Aoe, 6))),
             (Lily, Some((Magical, Aoe, 3)), Some((Magical, Aoe, 5))),
@@ -1283,27 +1249,12 @@ mod tests {
     }
 
     #[test]
-    fn dylan_marks_execute_and_relative_critical_boost() {
+    fn dylan_executes_on_the_first_hit_at_the_threshold() {
         let prep = setup(&[Character::Dylan], &[Character::Soul]);
         let mut b = Battle::new(&prep, 2, None);
-        b.units[1].hp = 1000;
-        let attack = strike(Damage::True, Shape::Single, 1);
-        b.character_attack(0, attack, Some(1), 1, 0, true);
-        assert!(b.character_state[1].dylan_mark.active());
-        b.units[1].hp = 11;
-        b.character_attack(0, attack, Some(1), 1, 0, true);
+        b.units[1].hp = 4;
+        b.character_attack(0, strike(Damage::True, Shape::Single, 1), Some(1), 1, 0, true);
         assert_eq!(b.units[1].hp, 0);
-        b.character_state[0].critical[0].set(2, 0);
-        assert_eq!(b.critical_chance(0), 70);
-        b.character_state[0].critical[1].set(2, 0);
-        assert_eq!(b.critical_chance(0), 77);
-        for _ in 0..6 {
-            b.sp[0] = 0;
-            b.units[1].hp = 10000;
-            b.character_turn(0);
-        }
-        assert_eq!(b.character_state[0].critical.iter().filter(|t| t.active()).count(), 5);
-        assert_eq!(b.critical_chance(0), 96);
     }
 
     #[test]

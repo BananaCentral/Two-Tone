@@ -3,21 +3,28 @@
 ## Base stats
 
 | HP | Attack | Critical Chance | Physical Defense | Magical Defense | Speed |
-|---:|---:|---:|---:|---:|---:|
-| 48 | 28 | 16% | 2 | 2 | 32 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 48 | 36 | 10% | 2 | 2 | 36 |
 
-## Passive — Lethality
+## Passive — Execution
 
-Attacks mark enemies for two of their turns. Attacking a marked enemy at or below 10% maximum HP executes it, or 15% if that attack critically strikes. Attacking an already marked enemy does not refresh the mark.
+After Dylan attacks, execute each surviving target at or below 5% maximum HP.
+If that hit critically strikes, the threshold is 10%. No mark is required.
 
 ## Basic Attack
 
-Deal Physical Blast damage at 0.5×. Increase Dylan’s Critical Chance stat by 10% for two turns, stacking up to five times. Restore 10 Energy and 1 Skill Point.
+Deal 1.0× Physical Blast damage using 200% of Dylan's Critical Chance stat.
+Restore 10 Energy and 1 Skill Point.
 
-## Skill — First Strike
+## Skill — Lethal Strike
 
-Deal single-target Physical damage at 2.0× against an unmarked enemy or 1.0× against a marked enemy. Costs 1 Skill Point and restores 20 Energy under the shared Skill rules.
+Deal 1.5× Physical single-target damage using 300% of Dylan's Critical Chance
+stat. Cost 1 Skill Point and restore 20 Energy.
 
 ## Ultimate — Ambush
 
-Cost 100 Energy. Deal AoE Physical damage at 1.25× and advance Dylan's action by 100%.
+Cost 100 Energy. Deal 2.0× Physical AoE damage using 400% of Dylan's Critical
+Chance stat and advance Dylan's action by 100%.
+
+Ability Critical Chance multipliers apply to the equipped and buffed stat,
+with the resulting chance capped at 100%.

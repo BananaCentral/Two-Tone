@@ -1,0 +1,11 @@
+name: Dylan verification
+on:
+  push:
+    branches: [dylan-execution-update]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 reborn/rust_toolchain.py run cargo test --release --offline --manifest-path reborn/Cargo.toml
+      - run: python3 -m unittest discover -q

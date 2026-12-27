@@ -138,7 +138,7 @@ const BASIC: &[&str] = &[
 const SKILL: &[&str] = &[
     "soul.enhance",
     "dawn.sponsor",
-    "dylan.first_strike",
+    "dylan.lethal_strike",
     "luna.exposed",
     "logan.blood_shield",
     "lily.arcane_acid",
