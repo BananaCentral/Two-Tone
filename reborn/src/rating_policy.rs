@@ -26,9 +26,6 @@ impl Battle<'_, '_> {
         let side = self.prep.side(actor);
         let character = self.prep.characters[actor];
         let extra = self.character_state[actor].extra;
-        if character == Character::Shade && extra.prison > 0 {
-            return true;
-        }
         let free = character == Character::Aurora && extra.veil > 0;
         let can_skill = (free || self.sp[side] > 0)
             && (character != Character::Logan
