@@ -190,7 +190,7 @@ impl Battle<'_, '_> {
     #[inline]
     pub(super) fn shredded_defenses(&self, target: usize) -> super::Defenses {
         let mut spec = super::Defenses::from(self.prep.units[target]);
-        if self.shreds.is_empty() {
+        if self.is_immune(target) || self.shreds.is_empty() {
             return spec;
         }
         let mut physical = 0;

@@ -65,7 +65,7 @@ mod tests {
     }
 
     #[test]
-    fn immunity_blocks_marks_but_allows_glow_and_corrosion() {
+    fn immunity_allows_marks_and_dots_but_suppresses_vulnerability() {
         let allies = [Character::Aurora.spec().unwrap(), Character::Zero.spec().unwrap(),
             Character::Luna.spec().unwrap()];
         let mut target = Character::Dylan.spec().unwrap();
@@ -80,8 +80,11 @@ mod tests {
         b.extended_ultimate(0);
         b.character_turn(2);
         assert!(b.has_corrosion(3));
-        assert!(!b.has_character_marks(3));
+        assert!(b.has_character_marks(3));
         assert_eq!(b.aurora_vulnerability(3), 30);
+        assert_eq!(b.vulnerability_tenths(3), 0);
+        b.units[3].immunity = 0;
+        assert!(b.vulnerability_tenths(3) >= 30);
     }
 
     #[test]
@@ -99,14 +102,22 @@ mod tests {
     }
 
     #[test]
-    fn immunity_blocks_shred() {
-        let prep = Prepared::new(&[Character::Lily.spec().unwrap()],
-            &[Character::Dylan.spec().unwrap()], 100).unwrap()
+    fn immunity_suppresses_existing_shred_and_blocks_new_shred() {
+        let mut target = Character::Dylan.spec().unwrap();
+        target.hp = 1000;
+        target.magical_defense = 20;
+        let prep = Prepared::new(&[Character::Lily.spec().unwrap()], &[target], 100).unwrap()
             .with_characters(&[Character::Lily, Character::Dylan]).unwrap();
         let mut b = Battle::new(&prep, 0, None);
-        b.grant_immunity(1, 1, 2);
         let before = b.effective_defense(0, 1).magical_defense;
         b.extended_turn(0, true);
+        let shredded = b.effective_defense(0, 1).magical_defense;
+        assert!(shredded < before);
+        b.grant_immunity(1, 1, 2);
         assert_eq!(b.effective_defense(0, 1).magical_defense, before);
+        b.extended_turn(0, true);
+        assert_eq!(b.effective_defense(0, 1).magical_defense, before);
+        b.units[1].immunity = 0;
+        assert_eq!(b.effective_defense(0, 1).magical_defense, shredded);
     }
 }

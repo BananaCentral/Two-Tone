@@ -363,7 +363,6 @@ impl Battle<'_, '_> {
 
     #[inline]
     fn set_timed(&mut self, source: usize, target: usize, kind: TimedKind) {
-        if !matches!(kind, TimedKind::Critical(_)) && self.is_immune(target) { return; }
         let turn = self.units[target].turns;
         if self.trace.is_none() {
             self.timed_slot(target, kind).set(2, turn);
@@ -430,6 +429,7 @@ impl Battle<'_, '_> {
 
     /// Vulnerability in tenths of a percentage point.
     pub(super) fn vulnerability_tenths(&self, target: usize) -> i64 {
+        if self.is_immune(target) { return 0; }
         let exposed = self.character_state[target]
             .exposed
             .iter()
@@ -1016,7 +1016,7 @@ impl Battle<'_, '_> {
             }
             if character == Character::Luna {
                 for &target in &hits.targets[..hits.len] {
-                    if self.units[target].hp > 0 && !self.character_state[target].ricochet.active() && !self.is_immune(target)
+                    if self.units[target].hp > 0 && !self.character_state[target].ricochet.active()
                     {
                         self.set_timed(actor, target, TimedKind::Ricochet);
                         self.effect(actor, target, "luna.ricochet.mark", 2);
