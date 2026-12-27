@@ -146,7 +146,6 @@ const SKILL: &[&str] = &[
     "angel.pressure_jet",
     "aurora.radiant_glow",
     "aurora.hp_attack",
-    "aurora.magical_shred",
     "shade.eclipse",
     "zero.mesh",
 ];
@@ -226,7 +225,6 @@ const EFFECTS: &[&str] = &[
     "angel.hydration",
     "aurora.radiant_glow",
     "aurora.hp_attack",
-    "aurora.magical_shred",
     "dawn.investment",
     "dawn.sponsor",
     "dylan.critical_boost",

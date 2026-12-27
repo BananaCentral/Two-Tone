@@ -162,11 +162,21 @@ impl Battle<'_, '_> {
         }
     }
 
+    pub(super) fn aurora_vulnerability(&self, target: usize) -> i64 {
+        let extra = self.character_state[target].extra;
+        match extra.glow_source {
+            Some(source) if self.prep.characters[source] == Character::Aurora
+                && self.units[source].hp > 0 && self.character_state[source].extra.field > 0 =>
+                i64::from(extra.glow) * 30,
+            _ => 0,
+        }
+    }
+
     pub(super) fn effective_attack(&self, actor: usize) -> i64 {
         if !self.prep.has_characters && self.enemy_state.is_none() {
             return i64::from(self.prep.units[actor].attack);
         }
-        let mut bonus = self.enemy_attack_bonus(actor)
+        let bonus = self.enemy_attack_bonus(actor)
             + self.character_state[actor]
                 .extra
                 .boost
@@ -174,14 +184,6 @@ impl Battle<'_, '_> {
                 .filter(|&&n| n > 0)
                 .count() as i64
                 * 25;
-        for i in self.prep.range(self.prep.side(actor)) {
-            if self.prep.characters[i] == Character::Aurora
-                && self.units[i].hp > 0
-                && self.character_state[i].extra.field > 0
-            {
-                bonus += 25;
-            }
-        }
         rounded(
             i64::from(self.prep.units[actor].attack) * (200 + 2 * bonus),
             200,
@@ -315,15 +317,6 @@ impl Battle<'_, '_> {
         if self.units[target].hp <= 0 {
             return;
         }
-        if self.prep.characters[source] == Character::Aurora && magical {
-            if let Some(i) = self.shreds.iter().position(|s|
-                s.source == source && s.target == target && s.magical)
-            {
-                self.shreds[i].remaining = 2;
-                self.trace_shred(self.shreds[i], "status.refreshed");
-                return;
-            }
-        }
         if !magical {
             let count = self
                 .shreds
@@ -355,9 +348,7 @@ impl Battle<'_, '_> {
         self.effect(
             source,
             target,
-            if self.prep.characters[source] == Character::Aurora && magical {
-                "aurora.magical_shred"
-            } else if magical {
+            if magical {
                 "lily.magical_shred"
             } else {
                 "tsunade.physical_shred"
@@ -598,7 +589,6 @@ impl Battle<'_, '_> {
         if !self.prep.has_characters || hits.is_empty() {
             return;
         }
-        let side = self.prep.side(actor);
         if self.prep.characters[actor] == Character::Tsunade
             && self.adjust_progress(actor, 80).is_none()
         {
@@ -612,17 +602,7 @@ impl Battle<'_, '_> {
                 self.timing_error = true;
             }
         }
-        for ally in self.prep.range(side) {
-            if ally == actor || self.units[ally].hp <= 0 {
-                continue;
-            }
-            if self.prep.characters[ally] == Character::Aurora
-                && self.character_state[ally].extra.field > 0
-                && self.adjust_progress(ally, 100).is_none()
-            {
-                self.timing_error = true;
-            }
-        }
+
     }
 
     pub(super) fn extended_basic(&mut self, actor: usize) {
@@ -649,7 +629,9 @@ impl Battle<'_, '_> {
             }
             if self.prep.characters[actor] == Character::Aurora {
                 for &t in &hits.targets[..hits.len] {
-                    self.shred_amount(actor, t, true, 20);
+                    if self.units[t].hp > 0 && self.speed_effect(actor, t, -80, 2).is_none() {
+                        self.timing_error = true;
+                    }
                 }
             }
             match self.prep.characters[actor] {
@@ -896,12 +878,10 @@ impl Battle<'_, '_> {
                     b.character_state[actor].extra.veil = 3;
                 });
                 self.status_grant(actor, actor, "aurora.field", |b| {
-                    b.character_state[actor].extra.field = 3;
+                    b.character_state[actor].extra.field = 2;
                     b.character_state[actor].extra.field_turn = b.units[actor].turns;
                 });
-                if self.adjust_progress(actor, 200).is_none() {
-                    self.timing_error = true;
-                }
+
             }
             Character::Shade => {
                 self.status_grant(actor, actor, "shade.prism", |b| {
@@ -957,22 +937,18 @@ mod tests {
     }
 
     #[test]
-    fn aurora_basic_refreshes_twenty_percent_magical_shred() {
-        let mut enemy = Character::Soul.spec().unwrap();
+    fn aurora_basic_slows_and_refreshes() {
+        let mut enemy = crate::reference_unit();
         enemy.hp = 10000;
-        enemy.magical_defense = 100;
-        let prep = Prepared::new(&[Character::Aurora.spec().unwrap()], &[enemy], 100).unwrap()
-            .with_characters(&[Character::Aurora, Character::Soul]).unwrap();
+        let prep = Prepared::new(&[Character::Aurora.spec().unwrap()], &[enemy], 100)
+            .unwrap().with_characters(&[Character::Aurora, Character::Generic]).unwrap();
         let mut b = Battle::new(&prep, 0, None);
         b.extended_basic(0);
-        assert_eq!(b.effective_defense(0, 1).magical_defense, 80);
-        b.extended_start(1);
+        assert_eq!(b.speed_effects.len(), 1);
+        assert_eq!(b.speed_effects[0].percent_quarters, -80);
+        assert_eq!(b.speed_effects[0].remaining, 2);
         b.extended_basic(0);
-        assert_eq!(b.effective_defense(0, 1).magical_defense, 80);
-        b.extended_start(1);
-        assert_eq!(b.effective_defense(0, 1).magical_defense, 80);
-        b.extended_start(1);
-        assert_eq!(b.effective_defense(0, 1).magical_defense, 100);
+        assert_eq!(b.speed_effects.len(), 1);
     }
 
     #[test]
@@ -1141,24 +1117,24 @@ mod tests {
     }
 
     #[test]
-    fn aurora_glow_transfers_and_field_advances() {
+    fn aurora_glow_transfers_and_field_amplifies_vulnerability() {
         let prep = setup(
             &[Character::Aurora, Character::Lily],
             &[Character::Soul, Character::Dylan],
         );
         let mut b = Battle::new(&prep, 0, None);
         b.extended_turn(0, true);
-        assert_eq!(b.character_state[0].extra.veil, 2);
-        assert_eq!(b.character_state[2].extra.glow, 1);
         b.extended_turn(0, true);
+        assert_eq!(b.vulnerability_tenths(3), 0);
+        b.character_ultimate(0);
+        assert_eq!(b.character_state[0].extra.field, 2);
+        assert_eq!(b.vulnerability_tenths(3), 60);
         b.units[2].hp = 0;
         b.extended_death(2);
         assert_eq!(b.character_state[3].extra.glow, 3);
-        b.character_ultimate(0);
-        assert_eq!(b.effective_attack(1), 20);
-        assert_eq!(b.character_state[0].extra.field, 3);
+        assert_eq!(b.vulnerability_tenths(3), 90);
         b.units[0].hp = 0;
-        assert_eq!(b.effective_attack(1), 16);
+        assert_eq!(b.vulnerability_tenths(3), 0);
     }
 
     #[test]

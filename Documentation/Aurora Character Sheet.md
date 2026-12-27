@@ -8,18 +8,18 @@
 
 ## Passive — Cosmic Veil
 
-Start battle with 3 Cosmic Veil stacks. Using Radiant Glow consumes one stack instead of a shared Skill Point while stacks remain. Prismatic Field restores the stack count to 3.
+Start with three Cosmic Veil stacks, with a maximum of three. Using Radiant Glow consumes one stack instead of a shared Skill Point while stacks remain. Prismatic Field refills the stacks. Aurora's abilities cannot critically strike.
 
 ## Basic Attack
 
-Deal AoE True damage equal to 1% of each target’s maximum HP. Apply 20% Magical Shred to each surviving target for two target turns. Reapplying Aurora’s shred refreshes its duration. Restore 10 Energy and 1 Skill Point. Aurora’s abilities cannot critically strike.
+Deal AoE True damage equal to 1% of each target's maximum HP. Apply a 20% Speed slow to surviving targets for two target turns. Restore 10 Energy and 1 Skill Point.
 
 ## Skill — Radiant Glow
 
-Deal AoE True damage equal to 2% of each target’s maximum HP, then apply one stack of Radiant Glow to every surviving enemy. Each stack deals 1% of the target’s current maximum HP as True damage at the start of its turn. Stacks cap at 10. Every application refreshes the duration to two target turns, including at maximum stacks. Restore 20 Energy.
+Deal AoE True damage equal to 2% of each target's maximum HP. Apply one Radiant Glow stack to each surviving enemy, subject to the shared DoT stack cap rules. Each stack deals 1% of the target's maximum HP as True damage at the start of its turn. The base cap is 10 stacks. Each application refreshes the two-target-turn duration, including at the cap. Restore 20 Energy.
 
-When a marked enemy dies, half its stacks transfer to the next living enemy in formation order, wrapping to the beginning. Half stacks round to the nearest whole stack, with halves rounded up. Existing stacks combine up to the cap, and the longer remaining duration is retained. Each Aurora tracks her own stacks.
+When a marked enemy dies, half its stacks transfer to the next living enemy in formation order, wrapping around. Half stacks round up. The transferred stacks combine up to the cap and retain the longer duration.
 
 ## Ultimate — Prismatic Field
 
-Cost 100 Energy. Deal AoE True damage equal to 5% of each target’s maximum HP. Advance Aurora by 50% and create a field that increases the party’s Attack by 25% for three Aurora turns. Each attack by another ally advances Aurora by 25%, once per attack action. Aurora’s own attacks do not trigger this effect. Reusing the Ultimate refreshes the field. The field ends if Aurora is downed.
+Cost 100 Energy. Deal AoE True damage equal to 5% of each target's maximum HP, refill Cosmic Veil to three stacks and create a field for two Aurora turns. While the field is active, each Radiant Glow stack from Aurora makes its target take 3% more damage. Existing stacks count while the field is active. The field ends if Aurora is defeated.

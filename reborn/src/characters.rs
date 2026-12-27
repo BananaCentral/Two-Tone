@@ -435,6 +435,7 @@ impl Battle<'_, '_> {
             .filter(|t| t.active())
             .count() as i64
             * 125;
+        let exposed = exposed + self.aurora_vulnerability(target);
         // Residue is only applied by Phase 1 enemies to the allied side.
         if self.enemy_state.is_some() && target < self.prep.split {
             exposed + 10 * self.enemy_vulnerability(target)
@@ -444,6 +445,7 @@ impl Battle<'_, '_> {
     }
 
     pub(super) fn critical_chance(&self, actor: usize) -> u16 {
+        if self.prep.characters[actor] == Character::Aurora { return 0; }
         let stacks = self.character_state[actor]
             .critical
             .iter()
