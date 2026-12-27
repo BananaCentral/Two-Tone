@@ -8,7 +8,7 @@
 
 ## Passive — Dew
 
-Start with five Dew charges. When Autumn or an ally deals damage to an enemy, consume one charge to heal only the attacker for 5% of Autumn's maximum HP. The attacker gains 25% Speed for two turns. Each unique party member can trigger Dew once per turn, even if they hit multiple enemies or attack repeatedly during that turn. Each trigger consumes one charge. Charges do not refill.
+Start with five Dew charges. When an ally other than Autumn deals damage to an enemy, consume one charge to heal only the attacker for 5% of Autumn's maximum HP. The attacker gains 25% Speed for two turns. Each unique ally can trigger Dew once per turn, even if they hit multiple enemies or attack repeatedly during that turn. Autumn cannot trigger Dew. Rally refills Dew to five charges without resetting the per-turn trigger limit.
 
 ## Basic Attack
 
@@ -22,6 +22,6 @@ Cost 1 Skill Point. Heal Autumn and adjacent living allies in formation for 10% 
 
 ## Ultimate — Rally
 
-Cost 100 Energy. Heal each living party member for 10% of their maximum HP, grant each 10 Energy and apply Immunity for two target turns.
+Cost 100 Energy. Refill Dew to five charges. Heal each living party member for 10% of their maximum HP, grant each 10 Energy and apply Immunity for two target turns.
 
 Immunity prevents shred, vulnerability, taunts, slows and action delay. Marks, DoTs and stun still work.

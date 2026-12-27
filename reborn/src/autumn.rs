@@ -4,7 +4,7 @@ use super::{rounded, Battle, Character, Damage, Shape, Strike};
 impl Battle<'_, '_> {
     /// Each party member can trigger Dew once per turn.
     pub(super) fn autumn_dew(&mut self, attacker: usize, target: Option<usize>) {
-        if self.units[attacker].hp <= 0 { return; }
+        if self.units[attacker].hp <= 0 || self.prep.characters[attacker] == Character::Autumn { return; }
         let side = self.prep.side(attacker);
         if target.is_some_and(|t| self.prep.side(t) == side) { return; }
         for autumn in self.prep.range(side) {
@@ -71,6 +71,9 @@ impl Battle<'_, '_> {
     }
 
     pub(super) fn autumn_rally(&mut self, actor: usize) {
+        self.status_grant(actor, actor, "autumn.dew", |b| {
+            b.character_state[actor].extra.dew = 5;
+        });
         for i in self.prep.range(self.prep.side(actor)) {
             if self.units[i].hp <= 0 { continue; }
             self.heal(actor, i, rounded(i64::from(self.prep.units[i].hp) * 10, 100));
@@ -112,6 +115,28 @@ mod tests {
         b.opportunity += 1;
         b.autumn_dew(1, Some(3));
         assert_eq!(b.character_state[0].extra.dew, 2);
+    }
+
+    #[test]
+    fn autumn_cannot_trigger_dew_and_rally_refills_it() {
+        let prep = setup();
+        let mut b = Battle::new(&prep, 0, None);
+        b.units[0].hp -= 20;
+        b.autumn_dew(0, Some(3));
+        b.autumn_dew(0, None);
+        assert_eq!(b.character_state[0].extra.dew, 5);
+        assert_eq!(b.units[0].hp, 76);
+        assert_eq!(b.current_speed(0), 60);
+        b.autumn_dew(1, Some(3));
+        b.character_state[0].extra.dew = 0;
+        b.autumn_rally(0);
+        assert_eq!(b.character_state[0].extra.dew, 5);
+        // Refilling charges does not reset an ally's once-per-turn trigger.
+        b.autumn_dew(1, Some(3));
+        assert_eq!(b.character_state[0].extra.dew, 5);
+        b.opportunity += 1;
+        b.autumn_dew(1, Some(3));
+        assert_eq!(b.character_state[0].extra.dew, 4);
     }
 
     #[test]
