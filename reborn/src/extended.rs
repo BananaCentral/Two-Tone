@@ -16,8 +16,6 @@ pub(super) struct Extra {
     hydration: u8,
     pub(super) field: u8,
     field_turn: u32,
-    empowered: u8,
-    empower_turn: u32,
     boost: [u8; 2],
     boost_turn: [u32; 2],
     magic_amp: u8,
@@ -136,7 +134,6 @@ impl Battle<'_, '_> {
             ("angel.hydration", s.hydration, u32::from(s.hydration)),
             ("angel.tidal_field", if self.prep.characters[i] == Character::Angel { s.field } else { 0 }, u32::from(s.field)),
             ("aurora.field", if self.prep.characters[i] == Character::Aurora { s.field } else { 0 }, u32::from(s.field)),
-            ("logan.siphon", s.empowered, u32::from(s.empowered)),
             ("lily.magic_amp", s.magic_amp, u32::from(s.magic_amp)),
             ("shade.prism", if self.prep.characters[i] == Character::Shade { s.field } else { 0 }, u32::from(s.field)),
             ("logan.taunt", s.taunt, u32::from(s.taunt)),
@@ -427,13 +424,8 @@ impl Battle<'_, '_> {
             return;
         }
         for i in self.prep.range(self.prep.side(actor)) {
-            if self.prep.characters[i] == Character::Logan && self.units[i].hp > 0 {
-                let percent = if self.character_state[actor].extra.empowered > 0 {
-                    20
-                } else {
-                    15
-                };
-                self.heal(i, actor, rounded(lost * percent, 100));
+            if self.prep.characters[i] == Character::Logan {
+                self.heal(i, actor, rounded(lost * 10, 100));
             }
         }
     }
@@ -571,9 +563,6 @@ impl Battle<'_, '_> {
             }
             if extra.magic_turn < turn {
                 extra.magic_amp = extra.magic_amp.saturating_sub(1);
-            }
-            if extra.empower_turn < turn {
-                extra.empowered = extra.empowered.saturating_sub(1);
             }
             if extra.taunt_turn < turn {
                 extra.taunt = extra.taunt.saturating_sub(1);
@@ -833,16 +822,6 @@ impl Battle<'_, '_> {
                 });
             }
             Character::Logan | Character::Lily | Character::Tsunade => {
-                if character == Character::Logan {
-                    for ally in self.prep.range(side) {
-                        if self.units[ally].hp > 0 {
-                            self.status_grant(actor, ally, "logan.siphon", |b| {
-                                b.character_state[ally].extra.empowered = 2;
-                                b.character_state[ally].extra.empower_turn = b.units[ally].turns;
-                            });
-                        }
-                    }
-                }
                 if let Ability::Strike(s) = self.prep.units[actor].ultimate {
                     self.character_attack(actor, s, None, u32::from(s.quarters), 0, true);
                 }
@@ -851,7 +830,7 @@ impl Battle<'_, '_> {
                         for t in self.prep.range(1 - side) {
                             if self.units[t].hp > 0 && !self.is_immune(t) {
                                 self.status_grant(actor, t, "logan.taunt", |b| {
-                                    b.character_state[t].extra.taunt = 3;
+                                    b.character_state[t].extra.taunt = 2;
                                     b.character_state[t].extra.taunt_turn = b.units[t].turns;
                                     b.character_state[t].extra.taunt_source = Some(actor);
                                 });
@@ -1006,15 +985,50 @@ mod tests {
         assert_eq!(b.units[0].shield, 26);
         assert_eq!(b.units[1].shield, 26);
         b.siphon(0, 100);
-        assert_eq!(b.units[0].hp, 117);
+        assert_eq!(b.units[0].hp, 112);
         b.character_ultimate(0);
-        assert_eq!(b.character_state[2].extra.taunt, 3);
-        assert_eq!(b.character_state[0].extra.empowered, 2);
+        assert_eq!(b.character_state[2].extra.taunt, 2);
+        assert_eq!(b.enemy_state.as_ref().unwrap().bleed[2], 1);
         b.units[0].hp = 100;
         b.siphon(0, 100);
-        assert_eq!(b.units[0].hp, 120);
+        assert_eq!(b.units[0].hp, 110);
         b.units[0].hp = 0;
         assert_eq!(b.taunt_target(2), None);
+    }
+
+    #[test]
+    fn logan_attacks_apply_bleed_even_through_immunity() {
+        let prep = setup(&[Character::Logan, Character::Lily], &[Character::Dylan, Character::Soul]);
+        let mut b = Battle::new(&prep, 0, None);
+        b.units[2].immunity = 2;
+        b.units[3].immunity = 2;
+        b.character_ultimate(0);
+        let state = b.enemy_state.as_ref().unwrap();
+        assert_eq!((state.bleed[2], state.bleed[3]), (1, 1));
+        assert_eq!(b.character_state[2].extra.taunt, 0);
+        assert_eq!(b.character_state[3].extra.taunt, 0);
+        b.enemy_start(2);
+        assert_eq!(b.enemy_state.as_ref().unwrap().bleed[2], 0);
+        assert_eq!(b.enemy_state.as_ref().unwrap().bleed[3], 1);
+    }
+
+    #[test]
+    fn logan_basic_bleeds_each_hit_and_siphon_stays_at_ten_percent() {
+        let prep = setup(&[Character::Logan, Character::Lily], &[Character::Dylan, Character::Soul]);
+        let mut b = Battle::new(&prep, 0, None);
+        b.extended_basic(0);
+        let state = b.enemy_state.as_ref().unwrap();
+        assert_eq!((state.bleed[2], state.bleed[3]), (1, 1));
+        b.units[1].hp = 20;
+        b.siphon(1, 100);
+        assert_eq!(b.units[1].hp, 30);
+        b.character_ultimate(0);
+        b.units[1].hp = 20;
+        b.siphon(1, 100);
+        assert_eq!(b.units[1].hp, 30);
+        b.units[0].hp = 0;
+        b.siphon(1, 100);
+        assert_eq!(b.units[1].hp, 40);
     }
 
     #[test]

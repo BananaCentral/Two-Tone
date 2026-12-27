@@ -65,7 +65,7 @@ pub(super) struct Vulnerability {
 #[derive(Default)]
 pub(super) struct EnemyState {
     tiger_stacks: [u8; super::MAX_UNITS],
-    bleed: [u8; super::MAX_UNITS],
+    pub(super) bleed: [u8; super::MAX_UNITS],
     bleed_source: [Option<usize>; super::MAX_UNITS],
     vulnerability: Vec<Vulnerability>,
 }
@@ -79,6 +79,35 @@ impl EnemyState {
 impl Battle<'_, '_> {
     pub(super) fn has_enemy_debuffs(&self, target: usize) -> bool {
         self.enemy_state.as_ref().is_some_and(|s| s.vulnerability.iter().any(|v| v.target == target))
+    }
+
+    /// Apply one Bleed stack to a surviving target. DoTs bypass Immunity.
+    pub(super) fn apply_bleed(&mut self, source: usize, target: usize) {
+        if self.units[target].hp <= 0 || self.enemy_state.is_none() {
+            return;
+        }
+        let count = self.dot_stacks(target, 1);
+        let cap = self.dot_cap(source, 10);
+        let old = self.enemy_state.as_ref().unwrap().bleed[target];
+        let old_source = self.enemy_state.as_ref().unwrap().bleed_source[target];
+        let same = old > 0 && old_source == Some(source);
+        if self.trace.is_some() && old > 0 && !same {
+            self.trace_bleed(target, old, 0, "status.removed");
+        }
+        let token = if self.trace.is_some() && !same {
+            self.next_trace_status_token()
+        } else {
+            self.trace_tokens.as_ref().map_or(0, |t| t.bleed[target])
+        };
+        let state = self.enemy_state.as_mut().unwrap();
+        state.add_bleed(target, count, cap);
+        state.bleed_source[target] = Some(source);
+        let after = state.bleed[target];
+        if let Some(tokens) = self.trace_tokens.as_mut() {
+            tokens.bleed[target] = token;
+        }
+        self.trace_bleed(target, if same { old } else { 0 }, after,
+            if same { "status.refreshed" } else { "status.applied" });
     }
 
     pub(super) fn transfer_bleed(&mut self, target: usize, next: usize) {
@@ -459,42 +488,7 @@ impl Battle<'_, '_> {
             }
             Enemy::Bear if roll >= 60 => {
                 for &target in &hits.targets[..hits.len] {
-                    if self.units[target].hp > 0 {
-                        let count = self.dot_stacks(target, 1);
-                        let cap = self.dot_cap(actor, 10);
-                        if self.trace.is_none() {
-                            let state = self.enemy_state.as_mut().unwrap();
-                            state.add_bleed(target, count, cap);
-                            state.bleed_source[target] = Some(actor);
-                            continue;
-                        }
-                        let old = self.enemy_state.as_ref().unwrap().bleed[target];
-                        let old_source = self.enemy_state.as_ref().unwrap().bleed_source[target];
-                        let same = old > 0 && old_source == Some(actor);
-                        if old > 0 && !same {
-                            self.trace_bleed(target, old, 0, "status.removed");
-                        }
-                        let token = if same {
-                            self.trace_tokens.as_ref().unwrap().bleed[target]
-                        } else {
-                            self.next_trace_status_token()
-                        };
-                        let state = self.enemy_state.as_mut().unwrap();
-                        state.add_bleed(target, count, cap);
-                        state.bleed_source[target] = Some(actor);
-                        self.trace_tokens.as_mut().unwrap().bleed[target] = token;
-                        let after = state.bleed[target];
-                        self.trace_bleed(
-                            target,
-                            if same { old } else { 0 },
-                            after,
-                            if same {
-                                "status.refreshed"
-                            } else {
-                                "status.applied"
-                            },
-                        );
-                    }
+                    self.apply_bleed(actor, target);
                 }
             }
             _ => {}

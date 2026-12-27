@@ -950,6 +950,11 @@ impl Battle<'_, '_> {
             },
         );
         let hits = self.character_attack_inner(actor, strike, primary, quarters, amp, reactions);
+        if self.prep.characters[actor] == Character::Logan {
+            for &target in &hits.targets[..hits.len] {
+                self.apply_bleed(actor, target);
+            }
+        }
         emit(&mut self.trace, Event::ActionFinished);
         hits
     }

@@ -34,7 +34,7 @@ use wide_timing::WideTimeline;
 pub const MAX_ALLIES: usize = 4;
 pub const MAX_TEAM: usize = 5;
 pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
-pub const RULES_VERSION: u32 = 47;
+pub const RULES_VERSION: u32 = 48;
 pub const RNG_VERSION: u32 = 1;
 /// Default damage multiplier for a damaging passive, in quarters.
 /// Each passive defines its own trigger and may override this value.
@@ -762,8 +762,7 @@ impl<'a, 't> Battle<'a, 't> {
             shreds: Vec::new(),
             corrosion: prep.has_corrosion.then(|| Box::new(corrosion::CorrosionState::default())),
             opportunity: 0,
-            enemy_state: prep
-                .has_enemies
+            enemy_state: (prep.has_enemies || prep.characters.contains(&Character::Logan))
                 .then(|| Box::new(enemies::EnemyState::default())),
             rune_state: prep
                 .has_runes
@@ -1637,7 +1636,7 @@ impl<'a, 't> Battle<'a, 't> {
             if battle.prep.has_characters {
                 battle.character_start_statuses(actor);
             }
-            if battle.prep.has_enemies {
+            if battle.enemy_state.is_some() {
                 battle.enemy_start(actor);
             }
             if battle.prep.has_corrosion && battle.units[actor].hp > 0 {

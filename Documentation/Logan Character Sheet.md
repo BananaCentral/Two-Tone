@@ -3,7 +3,7 @@
 **Status:** Approved design  
 **Scope:** Base stats, Blood Pact, Basic Attack, Blood Shield, and Blood Thirst
 
-Logan supports the party through Siphon and Shields. Blood Thirst directs enemy targeting toward him.
+Logan supports the party through Siphon and Shields, and applies Bleed with his attacks. Blood Thirst directs enemy targeting toward him.
 
 ## Base stats
 
@@ -21,7 +21,9 @@ Logan supports the party through Siphon and Shields. Blood Thirst directs enemy 
 
 **Mechanic ID:** `logan.blood_pact`
 
-All allies on the field, including Logan, permanently gain 15% Siphon on damage they deal. Blood Thirst increases Siphon to 20% for two turns. Resolve Siphon using actual HP lost, excluding overkill, under the Phase 1 Mechanics Standard.
+All allies on the field, including Logan, permanently gain 10% Siphon on damage they deal. The effect persists after Logan is defeated. Resolve Siphon using actual HP lost, excluding overkill.
+
+Whenever Logan attacks, he applies one Bleed stack to each surviving target hit. Bleed is a DoT, and Immunity does not block it. See [Bleed](Bleed.md) for damage, timing, consumption, and the stack cap.
 
 ## Basic Attack
 
@@ -45,7 +47,7 @@ Shields stack and last until depleted by default.
 
 Costs 100 energy. Deals AoE Magical Damage at a 1.5× multiplier.
 
-Blood Thirst applies 25% Taunt to every enemy on the field for three turns. Reapplying Blood Thirst refreshes Logan's existing Taunt duration on each affected enemy. It does not add another Taunt roll.
+Blood Thirst applies 25% Taunt to every enemy on the field for two turns. Reapplying Blood Thirst refreshes Logan's existing Taunt duration on each affected enemy. It does not add another Taunt roll.
 
 ## Event and tag tracking
 
@@ -53,4 +55,4 @@ Record Siphon healing, Drain paid, Shields granted and absorbed, and Taunt appli
 
 ## Implementation status
 
-Logan's combat hooks and regression tests are implemented. The event log records healing, Shields and Taunt.
+Logan's combat hooks and regression tests are implemented. The event log records healing, Shields, Bleed and Taunt.
