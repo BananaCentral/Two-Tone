@@ -364,7 +364,7 @@ pub fn detailed_trace(
             continue;
         }
         let mut row = DetailedEvent {
-            schema_version: 3,
+            schema_version: 4,
             battle_id: battle_id.to_owned(),
             event_id: out.len() as u64 + 1,
             sequence: out.len() as u64 + 1,
@@ -519,10 +519,10 @@ pub fn detailed_trace(
                     ("calculated", calculated),
                     ("prevented", (calculated - after_defense).max(0)),
                     ("after_defense", after_defense),
-                    ("vulnerability_percent", vulnerability),
+                    ("vulnerability_tenths_percent", vulnerability),
                     (
                         "vulnerability_bonus",
-                        super::rounded(after_defense * (100 + vulnerability), 100) - after_defense,
+                        super::rounded(after_defense * (1000 + vulnerability), 1000) - after_defense,
                     ),
                     ("final_before_hp_cap", final_damage),
                     ("applied", lost),
@@ -1150,7 +1150,7 @@ pub fn validate_trace(events: &[DetailedEvent]) -> Result<(), String> {
     for (index, event) in events.iter().enumerate() {
         let fail = |message: &str| Err(format!("event {}: {message}", index + 1));
         let id = index as u64 + 1;
-        if event.schema_version != 3 || event.event_id != id || event.sequence != id {
+        if event.schema_version != 4 || event.event_id != id || event.sequence != id {
             return fail("invalid schema version or sequence");
         }
         if event.battle_id != first.battle_id {

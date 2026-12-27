@@ -118,16 +118,16 @@ impl Character {
                 None,
             ),
             Self::Luna => (
-                strike(Damage::Mixed, Shape::Aoe, 3),
-                Some(strike(Damage::Mixed, Shape::Aoe, 4)),
-                strike(Damage::Mixed, Shape::Aoe, 2),
+                strike(Damage::Mixed, Shape::Aoe, 4),
+                Some(strike(Damage::Mixed, Shape::Aoe, 6)),
+                strike(Damage::Mixed, Shape::Aoe, 4),
                 100,
                 None,
             ),
             Self::Logan => (
-                strike(Damage::Magical, Shape::Blast, 2),
+                strike(Damage::Magical, Shape::Blast, 4),
                 None,
-                strike(Damage::Magical, Shape::Aoe, 5),
+                strike(Damage::Magical, Shape::Aoe, 6),
                 100,
                 None,
             ),
@@ -352,8 +352,8 @@ impl Battle<'_, '_> {
                     parent: Some(kind.names().0),
                     tag: "effect.debuff",
                     transition,
-                    before: i64::from(old.remaining > 0) * 20,
-                    after: i64::from(new.remaining > 0) * 20,
+                    before: i64::from(old.remaining > 0) * 125,
+                    after: i64::from(new.remaining > 0) * 125,
                     remaining: u32::from(new.remaining),
                     tick_at,
                 },
@@ -427,16 +427,17 @@ impl Battle<'_, '_> {
         );
     }
 
-    pub(super) fn vulnerability(&self, target: usize) -> i64 {
+    /// Vulnerability in tenths of a percentage point.
+    pub(super) fn vulnerability_tenths(&self, target: usize) -> i64 {
         let exposed = self.character_state[target]
             .exposed
             .iter()
             .filter(|t| t.active())
             .count() as i64
-            * 20;
+            * 125;
         // Residue is only applied by Phase 1 enemies to the allied side.
         if self.enemy_state.is_some() && target < self.prep.split {
-            exposed + self.enemy_vulnerability(target)
+            exposed + 10 * self.enemy_vulnerability(target)
         } else {
             exposed
         }
@@ -669,7 +670,7 @@ impl Battle<'_, '_> {
                                     self.set_timed(actor, target, TimedKind::Exposed(i));
                                 }
                             }
-                            self.effect(actor, target, "luna.exposed", 20);
+                            self.effect(actor, target, "luna.exposed", 125);
                         }
                     }
                     self.energy(actor, 20);
@@ -888,7 +889,7 @@ impl Battle<'_, '_> {
                 mechanic: effect,
             },
         );
-        let damage = rounded(amount * (100 + self.vulnerability(target)), 100);
+        let damage = rounded(amount * (1000 + self.vulnerability_tenths(target)), 1000);
         let damage = if self.enemy_state.is_some() {
             rounded(damage * (100 - self.enemy_fortified(target)), 100)
         } else {
@@ -1122,7 +1123,7 @@ impl Battle<'_, '_> {
             for k in 0..hits.len {
                 let target = hits.targets[k];
                 marked_hit |= self.character_state[target].ricochet.active();
-                pool += rounded(hits.lost[k] * 15, 100);
+                pool += rounded(hits.lost[k] * 10, 100);
             }
             if marked_hit && pool > 0 {
                 let source_amount = if self.trace.is_some() {
@@ -1138,16 +1139,15 @@ impl Battle<'_, '_> {
                         count += 1;
                     }
                 }
-                for (position, &target) in targets[..count].iter().enumerate() {
-                    let share = super::damage_share(pool, position, count);
+                for &target in &targets[..count] {
                     self.derived_damage(
                         ally,
                         target,
-                        share,
+                        pool,
                         "luna.ricochet",
                         super::DamageBasis {
                             source_amount,
-                            percent_quarters: 60,
+                            percent_quarters: 40,
                             pool,
                         },
                     );
@@ -1269,17 +1269,17 @@ mod tests {
         b.units[1].hp = 1000;
         b.sp[0] = 5;
         b.character_turn(0);
-        assert_eq!(b.vulnerability(1), 20);
+        assert_eq!(b.vulnerability_tenths(1), 125);
         b.units[1].turns = 1;
         b.character_start_statuses(1);
         b.character_turn(0);
-        assert_eq!(b.vulnerability(1), 40);
+        assert_eq!(b.vulnerability_tenths(1), 250);
         b.units[1].turns = 2;
         b.character_start_statuses(1);
-        assert_eq!(b.vulnerability(1), 20);
+        assert_eq!(b.vulnerability_tenths(1), 125);
         b.units[1].turns = 3;
         b.character_start_statuses(1);
-        assert_eq!(b.vulnerability(1), 0);
+        assert_eq!(b.vulnerability_tenths(1), 0);
     }
 
     #[test]
@@ -1307,6 +1307,24 @@ mod tests {
     }
 
     #[test]
+    fn ricochet_grants_ten_percent_per_hit_to_each_marked_enemy() {
+        let prep = setup(&[Character::Luna], &[Character::Dylan, Character::Soul, Character::Logan]);
+        let mut b = Battle::new(&prep, 0, None);
+        for target in 1..=3 {
+            b.units[target].hp = 1000;
+            b.set_timed(0, target, TimedKind::Ricochet);
+        }
+        let mut hits = HitSet::default();
+        for target in 1..=3 {
+            hits.push(target, 100, false);
+        }
+        b.ricochet_reaction(0, hits);
+        for target in 1..=3 {
+            assert_eq!(b.units[target].hp, 970);
+        }
+    }
+
+    #[test]
     fn luna_triggers_existing_ricochet_without_triggering_new_marks() {
         let prep = setup(&[Character::Luna], &[Character::Dylan]);
         let mut events = Vec::new();
@@ -1330,7 +1348,7 @@ mod tests {
                 source: 0,
                 target: 1,
                 effect: "luna.ricochet",
-                basis: Some(crate::DamageBasis { percent_quarters: 60, .. }),
+                basis: Some(crate::DamageBasis { percent_quarters: 40, .. }),
                 ..
             }
         )));

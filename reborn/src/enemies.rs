@@ -231,7 +231,7 @@ impl Battle<'_, '_> {
         self.trace_bleed(actor, before, remaining, "status.ticked");
         let stacks = before;
         let amount = rounded(i64::from(self.prep.units[actor].hp) * 2, 100) * i64::from(stacks);
-        let damage = rounded(amount * (100 + self.vulnerability(actor)), 100);
+        let damage = rounded(amount * (1000 + self.vulnerability_tenths(actor)), 1000);
         let damage = rounded(damage * (100 - self.enemy_fortified(actor)), 100);
         let crit = self.critical_chance(source);
         let damage = if damage > 0 && crit > 0 && self.rng.below(400) < u64::from(crit) {
@@ -734,16 +734,16 @@ mod tests {
         state.add_bleed(0, 1, 2);
         state.add_bleed(0, 1, 2);
         state.bleed_source[0] = Some(1);
-        assert_eq!(b.vulnerability(0), 25);
+        assert_eq!(b.vulnerability_tenths(0), 250);
         let hp = b.units[0].hp;
         b.enemy_start(0);
         assert!(b.units[0].hp < hp);
         b.units[0].turns = 1;
         b.enemy_finish(0);
-        assert_eq!(b.vulnerability(0), 25);
+        assert_eq!(b.vulnerability_tenths(0), 250);
         b.units[0].turns = 2;
         b.enemy_finish(0);
-        assert_eq!(b.vulnerability(0), 0);
+        assert_eq!(b.vulnerability_tenths(0), 0);
         assert_eq!(b.enemy_state.as_ref().unwrap().bleed[0], 2);
         b.enemy_start(0);
         assert_eq!(b.enemy_state.as_ref().unwrap().bleed[0], 0);

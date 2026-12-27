@@ -1,6 +1,6 @@
 # Reborn event schema
 
-Schema version 3 removes the damage distribution field and its tags. Target shape remains available.
+Schema version 4 records vulnerability in tenths of a percentage point using `vulnerability_tenths_percent`. Exposed linked status values use the same units. Version 3 removes the damage distribution field and its tags. Target shape remains available.
 
 ## Interfaces
 

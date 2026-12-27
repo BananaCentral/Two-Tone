@@ -21,13 +21,13 @@ Logan supports the party through Siphon and Shields. Blood Thirst directs enemy 
 
 **Mechanic ID:** `logan.blood_pact`
 
-All allies on the field, including Logan, permanently gain 15% Siphon on damage they deal. Resolve Siphon using actual HP lost, excluding overkill, under the Phase 1 Mechanics Standard.
+All allies on the field, including Logan, permanently gain 15% Siphon on damage they deal. Blood Thirst increases Siphon to 20% for two turns. Resolve Siphon using actual HP lost, excluding overkill, under the Phase 1 Mechanics Standard.
 
 ## Basic Attack
 
 **Mechanic ID:** `logan.basic_attack`
 
-Deals Blast Magical Damage at a 0.5× multiplier. Restores 10 energy and grants 1 shared Skill Point.
+Deals Blast Magical Damage at a 1.0× multiplier. Restores 10 energy and grants 1 shared Skill Point.
 
 ## Skill — Blood Shield
 
@@ -43,7 +43,7 @@ Shields stack and last until depleted by default.
 
 **Mechanic ID:** `logan.blood_thirst`
 
-Costs 100 energy. Deals AoE Magical Damage at a 1.25× multiplier.
+Costs 100 energy. Deals AoE Magical Damage at a 1.5× multiplier.
 
 Blood Thirst applies 25% Taunt to every enemy on the field for three turns. Reapplying Blood Thirst refreshes Logan's existing Taunt duration on each affected enemy. It does not add another Taunt roll.
 

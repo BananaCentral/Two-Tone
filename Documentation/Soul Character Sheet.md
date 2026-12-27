@@ -1,6 +1,6 @@
 # Soul — Character Sheet
 
-**Status:** Approved v1.0  
+**Status:** Approved design  
 **Scope:** Soul's base stats, Passive, Basic Attack, Skill, and Ultimate
 
 ## Character overview
@@ -48,13 +48,13 @@ The Basic Attack grants 10 Ultimate energy and 1 shared Skill Point by default. 
 
 Enhance activations increase this Basic Attack's damage and can change its target shape. The Basic Attack retains its 0.75 base multiplier for every target shape. Enhanced multi-target attacks divide damage among the targets hit.
 
-| Enhance activations since the previous Basic Attack | Target shape | Damage multiplier per target |
+| Enhance activations since the previous Basic Attack | Target shape | Total damage multiplier |
 |---:|---|---:|
 | 0 | Single | 0.75 |
 | 1 | Single | 1.50 |
 | 2 | Single | 2.25 |
 | 3–4 | Blast | 3.00–3.75 |
-| 5 or more | AoE | 4.50 or greater |
+| 5 | AoE | 4.50 |
 
 Each activation immediately restores 20 Energy and adds 100% Basic Attack damage. Percentage increases stack additively under the Value Standard. If `n` is the number of Enhance activations since Soul's previous Basic Attack:
 

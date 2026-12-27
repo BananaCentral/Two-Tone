@@ -32,7 +32,7 @@ use wide_timing::WideTimeline;
 pub const MAX_ALLIES: usize = 4;
 pub const MAX_TEAM: usize = 5;
 pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
-pub const RULES_VERSION: u32 = 28;
+pub const RULES_VERSION: u32 = 29;
 pub const RNG_VERSION: u32 = 1;
 /// Default damage multiplier for a damaging passive, in quarters.
 /// Each passive defines its own trigger and may override this value.
@@ -1226,8 +1226,8 @@ impl<'a, 't> Battle<'a, 't> {
                 }
             };
             let after_defense = damage;
-            let vulnerability = self.vulnerability(target);
-            damage = rounded(damage * (100 + vulnerability), 100);
+            let vulnerability = self.vulnerability_tenths(target);
+            damage = rounded(damage * (1000 + vulnerability), 1000);
             if self.enemy_state.is_some() {
                 damage = rounded(damage * (100 - self.enemy_fortified(target)), 100);
             }
