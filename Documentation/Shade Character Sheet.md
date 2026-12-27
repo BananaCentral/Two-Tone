@@ -8,16 +8,16 @@
 
 ## Passive — Shadow Cast
 
-Increase chance-based procs for the entire party by 50% of their base chance. For example, a 20% chance becomes 30%.
+Increase all chance-based procs and the critical chance stat for the entire party, including Shade, by 50% of their original chance. For example, 20% becomes 30% and 10% critical chance becomes 15%.
 
 ## Basic Attack
 
-Deal AoE Mixed damage at 0.25×. Have a 20% chance to delay enemies by 25%. Restore 10 Energy and 1 SP.
+Deal AoE Mixed damage at 0.75×. Have a 20% chance to action delay enemies by 25%. Restore 10 Energy and 1 SP.
 
 ## Skill — Eclipse
 
-Heal every living ally, including Shade, for 10% of Shade's maximum HP. Grant each 5 Energy and restore 10 Energy to Shade. Costs 1 SP unless Desolated Prison is active.
+Heal every living ally, including Shade, for 10% of Shade's maximum HP. Restore 20 Energy to Shade. Costs 1 SP.
 
-## Ultimate — Desolated Prison
+## Ultimate — Desolated Prism
 
-Costs 120 Energy. For two turns, Shade automatically uses his Basic Attack when an ally attacks, up to once per ally per turn. Shade cannot use his Basic Attack manually during this period. Eclipse costs no SP.
+Create a field that increases the entire party's Speed by 50% for two turns. Grant all allies, including Shade, 20 Energy. Requires 100 Energy.

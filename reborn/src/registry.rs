@@ -60,7 +60,7 @@ fn status_duration(id: &str) -> &'static str {
         | "dylan.critical.4"
         | "dylan.critical.5" => "target_turn_end",
         "aurora.glow" | "status.bleed" | "angel.hydration" => "target_turn_start",
-        "aurora.field" | "logan.siphon" | "logan.taunt" | "lily.magic_amp" | "shade.prison"
+        "aurora.field" | "logan.siphon" | "logan.taunt" | "lily.magic_amp" | "shade.prism"
         | "tsunade.boost.1" | "tsunade.boost.2" | "tsunade.penetration" => "target_turn_end",
         "soul.enhance_stacks"
         | "aurora.veil"
@@ -160,7 +160,7 @@ const ULTIMATE: &[&str] = &[
     "tsunade.thrash",
     "angel.tidal_wave",
     "aurora.prismatic_field",
-    "shade.desolated_prison",
+    "shade.desolated_prism",
     "zero.screening",
 ];
 const STATUSES: &[&str] = &[
@@ -196,7 +196,7 @@ const STATUSES: &[&str] = &[
     "rune.thorns.cooldown",
     "rune.sharpness.cooldown",
     "rune.dark_matter.immunity",
-    "shade.prison",
+    "shade.prism",
     "soul.follow_up_charges",
     "status.bleed",
     "status.corrosion",
@@ -305,7 +305,7 @@ pub fn mechanic_definition(id: &str) -> Option<MechanicDefinition> {
                 "dawn.investment_ultimate"
                     | "angel.tidal_wave"
                     | "aurora.prismatic_field"
-                    | "shade.desolated_prison"
+                    | "shade.desolated_prism"
             ) {
                 "ally"
             } else {

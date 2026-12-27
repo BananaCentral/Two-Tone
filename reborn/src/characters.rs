@@ -58,7 +58,7 @@ impl Character {
             (Self::Aurora, _) => "aurora.prismatic_field",
             (Self::Shade, "skill") => "shade.eclipse",
             (Self::Shade, "basic") => "shade.basic_attack",
-            (Self::Shade, _) => "shade.desolated_prison",
+            (Self::Shade, _) => "shade.desolated_prism",
             (Self::Zero, "skill") => "zero.mesh",
             (Self::Zero, "basic") => "zero.basic_attack",
             (Self::Zero, _) => "zero.screening",
@@ -167,10 +167,10 @@ impl Character {
                 None,
             ),
             Self::Shade => (
-                strike(Damage::Mixed, Shape::Aoe, 1),
+                strike(Damage::Mixed, Shape::Aoe, 3),
                 None,
                 strike(Damage::True, Shape::Single, 1),
-                120,
+                100,
                 None,
             ),
         };
@@ -546,9 +546,8 @@ impl Battle<'_, '_> {
         let character = self.prep.characters[actor];
         if self.trace.is_some() {
             let side = self.prep.side(actor);
-            let free = (character == Character::Aurora
-                && self.character_state[actor].extra.veil > 0)
-                || (character == Character::Shade && self.character_state[actor].extra.prison > 0);
+            let free = character == Character::Aurora
+                && self.character_state[actor].extra.veil > 0;
             let eligible = (free || self.sp[side] > 0)
                 && (character != Character::Logan
                     || self.units[actor].hp
@@ -558,7 +557,7 @@ impl Battle<'_, '_> {
                         .prep
                         .range(side)
                         .any(|i| i != actor && self.units[i].hp > 0));
-            let skill = (use_skill && eligible) || (character == Character::Shade && free);
+            let skill = use_skill && eligible;
             emit(
                 &mut self.trace,
                 Event::ActionStarted {
@@ -1155,7 +1154,7 @@ mod tests {
             (Tsunade, 112, 28, 7, 3, 4, 10, Physical, Single, 4, 100),
             (Angel, 96, 24, 4, 4, 24, 8, Magical, Blast, 3, 120),
             (Aurora, 128, 0, 5, 5, 48, 0, True, Aoe, 1, 100),
-            (Shade, 112, 20, 3, 3, 28, 10, Mixed, Aoe, 1, 120),
+            (Shade, 112, 20, 3, 3, 28, 10, Mixed, Aoe, 3, 100),
             (Zero, 80, 20, 3, 3, 32, 12, Magical, Aoe, 1, 80),
         ];
         for (character, hp, attack, pd, md, speed, crit, damage, shape, quarters, cost) in expected {

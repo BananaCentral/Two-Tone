@@ -18,10 +18,6 @@ pub(super) struct Extra {
     boost_turn: [u32; 2],
     magic_amp: u8,
     magic_turn: u32,
-    pub(super) prison: u8,
-    prison_turn: u32,
-    shade_turn: u32,
-    shade_seen: u16,
     pub(super) glow: u8,
     glow_turns: u8,
     glow_source: Option<usize>,
@@ -137,7 +133,7 @@ impl Battle<'_, '_> {
             ("aurora.field", if self.prep.characters[i] == Character::Aurora { s.field } else { 0 }, u32::from(s.field)),
             ("logan.siphon", s.empowered, u32::from(s.empowered)),
             ("lily.magic_amp", s.magic_amp, u32::from(s.magic_amp)),
-            ("shade.prison", s.prison, u32::from(s.prison)),
+            ("shade.prism", if self.prep.characters[i] == Character::Shade { s.field } else { 0 }, u32::from(s.field)),
             ("logan.taunt", s.taunt, u32::from(s.taunt)),
             ("tsunade.penetration", s.penetration, u32::from(s.penetration)),
             ("tsunade.boost.1", s.boost[0], u32::from(s.boost[0])),
@@ -574,9 +570,6 @@ impl Battle<'_, '_> {
             if extra.magic_turn < turn {
                 extra.magic_amp = extra.magic_amp.saturating_sub(1);
             }
-            if extra.prison_turn < turn {
-                extra.prison = extra.prison.saturating_sub(1);
-            }
             if extra.empower_turn < turn {
                 extra.empowered = extra.empowered.saturating_sub(1);
             }
@@ -606,26 +599,6 @@ impl Battle<'_, '_> {
             return;
         }
         let side = self.prep.side(actor);
-        for ally in self.prep.range(side) {
-            if ally == actor || self.units[ally].hp <= 0 {
-                continue;
-            }
-            if self.prep.characters[ally] == Character::Shade
-                && self.units[ally].stunned == 0
-                && self.character_state[ally].extra.prison > 0
-            {
-                let extra = &mut self.character_state[ally].extra;
-                if extra.shade_turn != self.opportunity {
-                    extra.shade_turn = self.opportunity;
-                    extra.shade_seen = 0;
-                }
-                let bit = 1u16 << actor;
-                if extra.shade_seen & bit == 0 {
-                    extra.shade_seen |= bit;
-                    self.extended_basic(ally);
-                }
-            }
-        }
         if self.prep.characters[actor] == Character::Tsunade
             && self.adjust_progress(actor, 80).is_none()
         {
@@ -706,9 +679,7 @@ impl Battle<'_, '_> {
 
     pub(super) fn shade_eclipse(&mut self, actor: usize) {
         let side = self.prep.side(actor);
-        if self.character_state[actor].extra.prison == 0 {
-            self.change_sp(side, -1, actor);
-        }
+        self.change_sp(side, -1, actor);
         if self.rune_state.is_some() {
             self.rune_skill_begin(actor);
         }
@@ -716,10 +687,12 @@ impl Battle<'_, '_> {
         for i in self.prep.range(side) {
             if self.units[i].hp > 0 {
                 self.heal(actor, i, amount);
-                self.change_energy(i, 5, actor);
             }
         }
-        self.energy(actor, 10);
+        self.energy(actor, 20);
+        if self.rune_state.is_some() {
+            self.rune_skill_end(actor);
+        }
     }
 
     pub(super) fn extended_turn(&mut self, actor: usize, use_skill: bool) {
@@ -833,21 +806,9 @@ impl Battle<'_, '_> {
                 self.energy(actor, 20);
                 return;
             }
-            Character::Shade => {
-                let useful = self.prep.range(side).any(|i| {
-                    i != actor
-                        && self.units[i].hp > 0
-                        && (self.units[i].hp < i64::from(self.prep.units[i].hp)
-                            || self.units[i].energy < u32::from(self.prep.units[i].ultimate_cost))
-                });
-                if extra.prison > 0
-                    || (use_skill
-                        && self.sp[side] > 0
-                        && (self.prep.rating_profile.is_some() || useful))
-                {
-                    self.shade_eclipse(actor);
-                    return;
-                }
+            Character::Shade if use_skill && self.sp[side] > 0 => {
+                self.shade_eclipse(actor);
+                return;
             }
             _ => {}
         }
@@ -943,10 +904,18 @@ impl Battle<'_, '_> {
                 }
             }
             Character::Shade => {
-                self.status_grant(actor, actor, "shade.prison", |b| {
-                    b.character_state[actor].extra.prison = 2;
-                    b.character_state[actor].extra.prison_turn = b.units[actor].turns;
+                self.status_grant(actor, actor, "shade.prism", |b| {
+                    b.character_state[actor].extra.field = 2;
+                    b.character_state[actor].extra.field_turn = b.units[actor].turns;
                 });
+                for i in self.prep.range(side) {
+                    if self.units[i].hp > 0 {
+                        if self.speed_effect(actor, i, 200, 2).is_none() {
+                            self.timing_error = true;
+                        }
+                        self.change_energy(i, 20, actor);
+                    }
+                }
             }
             _ => unreachable!(),
         }
@@ -1193,41 +1162,15 @@ mod tests {
     }
 
     #[test]
-    fn shade_boosts_chance_and_prison_reacts_once_per_source() {
+    fn shade_boosts_chance_and_grants_party_speed_and_energy() {
         let prep = setup(&[Character::Shade, Character::Dylan], &[Character::Logan]);
-        let mut events = Vec::new();
-        let mut b = Battle::new(&prep, 0, Some(&mut events));
+        let mut b = Battle::new(&prep, 0, None);
         assert_eq!(b.critical_chance(1), 60);
         assert_eq!(b.shade_bonus(1), 50);
+        let before = b.units[1].energy;
         b.character_ultimate(0);
-        b.opportunity = 10;
-        b.character_attack(
-            1,
-            Strike {
-                damage: Damage::True,
-                shape: Shape::Single,
-                quarters: 1,
-            },
-            Some(2),
-            1,
-            0,
-            true,
-        );
-        let hp = b.units[2].hp;
-        b.character_attack(
-            1,
-            Strike {
-                damage: Damage::True,
-                shape: Shape::Single,
-                quarters: 1,
-            },
-            Some(2),
-            1,
-            0,
-            true,
-        );
-        assert_eq!(b.character_state[0].extra.shade_seen, 1 << 1);
-        assert!(b.units[2].hp < hp);
+        assert_eq!(b.units[1].energy, (before + 20).min(100));
+        assert_eq!(b.character_state[0].extra.field, 2);
     }
 
     #[test]
