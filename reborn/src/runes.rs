@@ -12,9 +12,10 @@ pub enum RuneSet {
     EternalSun,
     Thorns,
     Sharpness,
+    GuidingLight,
 }
 
-const COOLDOWN_NAMES: [&str; 8] = [
+const COOLDOWN_NAMES: [&str; 9] = [
     "rune.amplify.cooldown",
     "rune.recycle.cooldown",
     "rune.aftermath.cooldown",
@@ -23,6 +24,7 @@ const COOLDOWN_NAMES: [&str; 8] = [
     "rune.eternal_sun.cooldown",
     "rune.thorns.cooldown",
     "rune.sharpness.cooldown",
+    "rune.guiding_light.cooldown",
 ];
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -65,7 +67,7 @@ impl RuneStat {
 
 #[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
 pub(super) struct Loadout {
-    strength: [u8; 8],
+    strength: [u8; 9],
 }
 
 impl Loadout {
@@ -87,7 +89,7 @@ impl Prepared {
             if runes.len() > 4 {
                 return Err("a unit can equip at most four runes");
             }
-            let mut counts = [0u8; 8];
+            let mut counts = [0u8; 9];
             let mut main_stats = 0u8;
             for rune in runes {
                 let main_bit = 1u8 << rune.stats[0] as usize;
@@ -155,7 +157,7 @@ impl Prepared {
 
 #[derive(Clone, Copy, Default)]
 struct Wearer {
-    ready_at: [u32; 8],
+    ready_at: [u32; 9],
     amplify: u8,
     dark_immunity_turn: Option<u32>,
 }
@@ -263,6 +265,15 @@ impl Battle<'_, '_> {
                 w.amplify = w.amplify.saturating_add(count).min(3);
             });
             self.effect(actor, actor, "rune.amplify", i64::from(count));
+        }
+        if self.units[actor].hp > 0 && self.rune_ready(actor, RuneSet::GuidingLight) {
+            // Speed effects use quarter-percent points. Half strength is 12.5%.
+            let bonus = self.prep.runes[actor].value(RuneSet::GuidingLight, 100);
+            if self.speed_effect(actor, actor, bonus as i32, 2).is_none() {
+                self.timing_error = true;
+            }
+            self.effect(actor, actor, "rune.guiding_light", i64::from(bonus));
+            self.rune_cooldown(actor, RuneSet::GuidingLight, 2);
         }
         if self.rune_ready(actor, RuneSet::EternalSun) {
             let energy = self.prep.runes[actor].value(RuneSet::EternalSun, 20);
@@ -525,6 +536,36 @@ mod tests {
         assert_eq!(b.units[0].energy, 40);
     }
     #[test]
+    fn guiding_light_boosts_speed_and_respects_owner_turn_cooldown() {
+        for (pieces, bonus) in [(2, 50), (4, 100)] {
+            let p = prepared(RuneSet::GuidingLight, pieces);
+            let mut b = Battle::new(&p, 0, None);
+            let base = b.current_speed(0);
+            b.units[0].turns = 1;
+            b.rune_skill_begin(0);
+            b.rune_skill_end(0);
+            assert_eq!(b.speed_effects[0].percent_quarters, bonus);
+            assert!(b.current_speed(0) > base);
+            assert!(!b.rune_ready(0, RuneSet::GuidingLight));
+            b.finish_turn(0).unwrap();
+            assert_eq!(b.speed_effects[0].remaining, 2);
+            for turn in 2..=3 {
+                b.units[0].turns = turn;
+                b.rune_skill_begin(0);
+                b.rune_skill_end(0);
+                assert!(!b.rune_ready(0, RuneSet::GuidingLight));
+                b.finish_turn(0).unwrap();
+            }
+            assert!(b.speed_effects.is_empty());
+            assert_eq!(b.current_speed(0), base);
+            b.units[0].turns = 4;
+            assert!(b.rune_ready(0, RuneSet::GuidingLight));
+            b.rune_skill_begin(0);
+            b.rune_skill_end(0);
+            assert_eq!(b.speed_effects[0].percent_quarters, bonus);
+        }
+    }
+    #[test]
     fn triggers_and_cooldowns() {
         let p = prepared(RuneSet::Amplify, 4);
         let mut b = Battle::new(&p, 1, None);
@@ -571,6 +612,7 @@ mod tests {
             RuneSet::EternalSun,
             RuneSet::Thorns,
             RuneSet::Sharpness,
+            RuneSet::GuidingLight,
         ] {
             let p = prepared(set, 4);
             let seeds: Vec<_> = (0..100).collect();

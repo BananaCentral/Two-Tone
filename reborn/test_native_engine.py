@@ -110,7 +110,8 @@ class NativeEngineTests(unittest.TestCase):
     def test_generic_enemy_tiers(self):
         for enemies in (("generic",) * 4,
                         ("generic_1_25",) * 4,
-                        ("generic_1_5",) * 4):
+                        ("generic_1_5",) * 4,
+                        ("generic_1_75",) * 4):
             for profile in ("basic_focused", "skill_focused", "balanced"):
                 battle = Prepared(("shade", "generic", "generic", "generic"),
                                   [()] * 4, enemies, profile)

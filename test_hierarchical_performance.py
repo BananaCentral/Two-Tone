@@ -56,6 +56,28 @@ class HierarchyTests(unittest.TestCase):
         self.assertEqual({row[1] for row in schedule}, set(h.REFERENCE_FORMATIONS))
         self.assertEqual(schedule[20:], h.schedule(5, 20, reference=True))
 
+    def test_performance_and_discovery_use_separate_encounter_scales(self):
+        self.assertEqual(list(h.PERFORMANCE_FORMATIONS.values()),
+                         [("generic_1_25",) * 4, ("generic_1_5",) * 4,
+                          ("generic_1_75",) * 4])
+        for start in (0, 10000):
+            matches = h.schedule(90, start, performance=True)
+            self.assertEqual({m[1] for m in matches}, set(h.PERFORMANCE_FORMATIONS))
+            self.assertEqual({m[1:] for m in matches[:9]},
+                             set(h.product(h.PERFORMANCE_FORMATIONS, h.PROFILES)))
+            with patch.object(h, "BatchPlan") as plan:
+                h.batch_plan.cache_clear()
+                h.batch_plan(matches)
+                groups = plan.call_args.args[0]
+                self.assertEqual({enemies for enemies, _, _ in groups},
+                                 set(h.PERFORMANCE_FORMATIONS.values()))
+            h.batch_plan.cache_clear()
+        discovery = h.schedule(90, 0, reference=True)
+        self.assertEqual({m[1] for m in discovery}, set(h.REFERENCE_FORMATIONS))
+        self.assertNotIn("generic_1_75x", {m[1] for m in discovery})
+        with self.assertRaises(ValueError):
+            h.schedule(20, 0, reference=True, performance=True)
+
     def test_teammate_discovery_balances_and_reuses_formation_orders(self):
         team = h.ROSTER[:4]
         config = h.configuration(team)
@@ -91,7 +113,7 @@ class HierarchyTests(unittest.TestCase):
         self.assertEqual(units[0][0], "shade")
 
     def test_builds_and_constructed_allocations_are_legal(self):
-        self.assertEqual(len(list(h.builds())), 36)
+        self.assertEqual(len(list(h.builds())), 45)
         for amounts in h.product(range(6), repeat=6):
             if sum(amounts) != 20:
                 continue
@@ -159,7 +181,7 @@ class HierarchyTests(unittest.TestCase):
             with patch.object(h, "simulate_job", return_value=5):
                 with h.Hierarchy(store, version={"test": 1}) as runner:
                     self.assertEqual(runner.discover("teammates", "soul")["candidate_count"], __import__("math").comb(len(h.ROSTER) - 1, 3))
-                    self.assertEqual(runner.discover("runes", "soul")["candidate_count"], 36)
+                    self.assertEqual(runner.discover("runes", "soul")["candidate_count"], 45)
         finally:
             store.close()
 
@@ -245,9 +267,9 @@ class HierarchyTests(unittest.TestCase):
                     char = runner.performance("character", subject, lists)
                     rune = runner.performance("rune", subject, lists)
             self.assertEqual(char["candidate_count"], 105)
-            self.assertEqual(rune["candidate_count"], 756)
+            self.assertEqual(rune["candidate_count"], 945)
             self.assertEqual(len(store.rows(char["key"], 105)), 105)
-            self.assertEqual(len(store.rows(rune["key"], 756)), 756)
+            self.assertEqual(len(store.rows(rune["key"], 945)), 945)
         finally:
             store.close()
 
@@ -273,7 +295,7 @@ class HierarchyTests(unittest.TestCase):
                     first = runner.complete(("logan",))
                     second = runner.complete(("logan",))
             self.assertEqual(first["character_rankings"], second["character_rankings"])
-            self.assertEqual(len(first["rune_rankings"]), 36)
+            self.assertEqual(len(first["rune_rankings"]), 45)
             self.assertEqual(second["reuse"]["executed_battles"], 0)
             self.assertEqual(second["reuse"]["requested_battles"], second["reuse"]["reused_battles"])
             self.assertIn("teammates", first["discovery"]["logan"])

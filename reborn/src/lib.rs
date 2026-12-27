@@ -34,7 +34,7 @@ use wide_timing::WideTimeline;
 pub const MAX_ALLIES: usize = 4;
 pub const MAX_TEAM: usize = 5;
 pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
-pub const RULES_VERSION: u32 = 50;
+pub const RULES_VERSION: u32 = 51;
 pub const RNG_VERSION: u32 = 1;
 /// Default damage multiplier for a damaging passive, in quarters.
 /// Each passive defines its own trigger and may override this value.
@@ -128,7 +128,7 @@ pub fn reference_unit() -> UnitSpec {
 
 /// Generic encounter scales in quarters, retaining the same ability kit.
 pub fn reference_enemy(scale_quarters: u8) -> Option<UnitSpec> {
-    if !matches!(scale_quarters, 4..=6) {
+    if !matches!(scale_quarters, 4..=7) {
         return None;
     }
     let mut unit = reference_unit();
@@ -1929,7 +1929,8 @@ mod tests {
         assert!(matches!(unit.ultimate, Ability::Strike(Strike { shape: Shape::Aoe, quarters: 8, .. })));
         for (quarters, expected) in [(4, (80, 20, 5, 5, 20, 40)),
                                      (5, (100, 25, 6, 6, 25, 50)),
-                                     (6, (120, 30, 8, 8, 30, 60))] {
+                                     (6, (120, 30, 8, 8, 30, 60)),
+                                     (7, (140, 35, 9, 9, 35, 70))] {
             let scaled = reference_enemy(quarters).unwrap();
             assert_eq!((scaled.hp, scaled.attack, scaled.physical_defense,
                         scaled.magical_defense, scaled.speed, scaled.crit_quarters),
@@ -1937,7 +1938,7 @@ mod tests {
             assert_eq!((scaled.basic, scaled.skill, scaled.ultimate, scaled.ultimate_cost),
                        (unit.basic, unit.skill, unit.ultimate, unit.ultimate_cost));
         }
-        assert!(reference_enemy(3).is_none() && reference_enemy(7).is_none());
+        assert!(reference_enemy(3).is_none() && reference_enemy(8).is_none());
         let generic = Prepared::new(&[unit], &[unit], 100).unwrap()
             .with_reference_benchmark(RatingProfile::Balanced).unwrap();
         assert!(generic.reference_benchmark);

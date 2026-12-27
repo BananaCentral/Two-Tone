@@ -137,6 +137,7 @@ fn main() {
             "eternal_sun" => RuneSet::EternalSun,
             "thorns" => RuneSet::Thorns,
             "sharpness" => RuneSet::Sharpness,
+            "guiding_light" => RuneSet::GuidingLight,
             _ => {
                 eprintln!("Unknown rune: {}", args[i + 1]);
                 std::process::exit(2);

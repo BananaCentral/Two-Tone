@@ -8,7 +8,7 @@ reported score groups.
 
 - **Teammates** — Enumerate every legal team containing the subject. Use base
   stats without runes. Keep the seven highest-ranked teams.
-- **Rune sets** — Test all 36 full and mixed builds with a fixed stat layout
+- **Rune sets** — Test all 45 full and mixed builds with a fixed stat layout
   and three generic allies. Keep the top five builds.
 - **Stat allocations** — Test each legal allocation without rune set effects,
   using three generic allies. Keep three allocations for combined testing.
@@ -25,13 +25,18 @@ formation slots deterministically.
 
 ## Combined performance
 
+Character and rune performance use generic enemies at 1.25×, 1.5× and 1.75×
+strength. Each tier contains four enemies with the same generic ability kit.
+The three action policies and tiers rotate across matched seeds. Discovery
+continues to use its 1×, 1.25× and 1.5× reference formations.
+
 The full runner also evaluates combinations of the seven discovered teams,
 five rune builds and three stat allocations per character on 90 validation
 battles, for up to 105 configurations. Character scores average the selected
 teams equally. Each team's score pools wins and battles across its tested rune
 and stat combinations. Reports include the individual team results.
-Rune performance compares all 36 builds across the seven teams and three stat
-allocations with fixed equipment for allies, for up to 756 configurations.
+Rune performance compares all 45 builds across the seven teams and three stat
+allocations with fixed equipment for allies, for up to 945 configurations.
 
 These combined scores use the same battles for selection and reporting.
 Independent discovery rankings describe the fixed reference conditions above.

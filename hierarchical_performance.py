@@ -20,13 +20,19 @@ from reborn.native_engine import CHARACTERS, PROFILES, SETS, STATS, BatchPlan, P
 from runes import BASE_VALUES, Rune
 
 ROOT = Path(__file__).resolve().parent
-METHOD_VERSION = 31
+METHOD_VERSION = 32
 DISCOVERY_BATTLES = 20
 REFERENCE_FORMATIONS = {
     "generic_1x": ("generic",) * 5,
     "generic_1_25x": ("generic_1_25",) * 4,
     "generic_1_5x": ("generic_1_5",) * 3,
 }
+PERFORMANCE_FORMATIONS = {
+    "generic_1_25x": ("generic_1_25",) * 4,
+    "generic_1_5x": ("generic_1_5",) * 4,
+    "generic_1_75x": ("generic_1_75",) * 4,
+}
+GENERIC_FORMATIONS = REFERENCE_FORMATIONS | PERFORMANCE_FORMATIONS
 TOP = 5
 TEAM_TOP = 7
 RUNE_TOP = 5
@@ -174,7 +180,7 @@ def versions():
         "runes": {n: source["reborn/src/runes.rs"] for n in SETS},
         "mechanics": digest(source),
         "binary": file_hash(ROOT / "reborn/target/release" / binary),
-        "encounters": digest(PHASE1_LINEUPS),
+        "encounters": digest((PHASE1_LINEUPS, REFERENCE_FORMATIONS, PERFORMANCE_FORMATIONS)),
         "profiles": digest(PROFILES),
     }
 
@@ -279,14 +285,16 @@ def freeze_layout(layout):
     return tuple(tuple(piece) for piece in layout)
 
 
-def schedule(count, start, reference=False):
+def schedule(count, start, reference=False, performance=False):
     """Matched seeds, encounters and policies for every candidate in a stage."""
     if count < 1 or start < 0 or start + count > 2**64:
         raise ValueError("Invalid seed schedule")
-    if reference:
+    if reference and performance:
+        raise ValueError("Choose either discovery or performance encounters")
+    if reference or performance:
         # Cover every scale/policy pairing in nine battles. Rotate evenly
         # across scales and policies as the sample grows.
-        formations = tuple(REFERENCE_FORMATIONS)
+        formations = tuple(PERFORMANCE_FORMATIONS if performance else REFERENCE_FORMATIONS)
         return tuple((start + i, formations[(start + i) % 3],
                       PROFILES[((start + i) + (start + i) // 3) % 3])
                      for i in range(count))
@@ -314,7 +322,7 @@ def batch_plan(matches):
     for seed, encounter, profile in matches:
         groups[encounter, profile].append(seed)
     return BatchPlan(tuple(
-        (REFERENCE_FORMATIONS.get(encounter) or PHASE1_LINEUPS[encounter], profile, seeds)
+        (GENERIC_FORMATIONS.get(encounter) or PHASE1_LINEUPS[encounter], profile, seeds)
         for (encounter, profile), seeds in groups.items()))
 
 
@@ -342,7 +350,7 @@ def simulate_job(job):
     for (order, encounter, profile), seeds in groups.items():
         if order not in inputs:
             inputs[order] = prepare_allies(order)
-        enemies = REFERENCE_FORMATIONS.get(encounter) or PHASE1_LINEUPS[encounter]
+        enemies = GENERIC_FORMATIONS.get(encounter) or PHASE1_LINEUPS[encounter]
         battle = Prepared.from_allies(inputs[order], enemies, profile)
         try:
             wins += sum(battle.run(seeds))
@@ -574,7 +582,7 @@ class Hierarchy:
                 layout = freeze_layout(stat["layout"])
                 label = {"team": t, "sets": s, "layout": layout}
                 yield label, configuration(t, name, s, layout, allies)
-        return self.stage(kind, name, deps, candidates(), schedule(self.validation_battles, 10000))
+        return self.stage(kind, name, deps, candidates(), schedule(self.validation_battles, 10000, performance=True))
 
     def complete(self, names=ROSTER, mode="complete"):
         before = (self.store.stage_hits, self.store.hits, self.store.misses,

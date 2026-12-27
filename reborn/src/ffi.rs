@@ -29,7 +29,7 @@ const ENEMIES: [Enemy; 6] = [
     Enemy::Unicorn,
     Enemy::Bear,
 ];
-const RUNES: [RuneSet; 8] = [
+const RUNES: [RuneSet; 9] = [
     RuneSet::Amplify,
     RuneSet::Recycle,
     RuneSet::Aftermath,
@@ -38,6 +38,7 @@ const RUNES: [RuneSet; 8] = [
     RuneSet::EternalSun,
     RuneSet::Thorns,
     RuneSet::Sharpness,
+    RuneSet::GuidingLight,
 ];
 const STATS: [RuneStat; 6] = [
     RuneStat::Hp,
@@ -50,7 +51,7 @@ const STATS: [RuneStat; 6] = [
 
 #[no_mangle]
 pub extern "C" fn reborn_abi_version() -> u32 {
-    8
+    10
 }
 
 fn add_bonus(unit: &mut crate::UnitSpec, stat: RuneStat, bonus: u16) {
@@ -98,13 +99,14 @@ pub unsafe extern "C" fn reborn_prepare(
             })
             .collect::<Option<Vec<_>>>()?;
         let foe_ids = slice::from_raw_parts(enemies, foes);
-        // 255, 254 and 253 encode generic 1x, 1.25x and 1.5x respectively.
-        let reference = foe_ids.iter().all(|&i| i >= 253);
+        // 255 through 252 encode generic 1x through 1.75x in quarter steps.
+        let reference = foe_ids.iter().all(|&i| i >= 252);
         let reference_foes = if reference {
             Some(foe_ids.iter().map(|&i| match i {
                 255 => crate::reference_enemy(4),
                 254 => crate::reference_enemy(5),
                 253 => crate::reference_enemy(6),
+                252 => crate::reference_enemy(7),
                 _ => None,
             })
                 .collect::<Option<Vec<_>>>()?)
