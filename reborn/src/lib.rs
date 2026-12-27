@@ -32,7 +32,7 @@ use wide_timing::WideTimeline;
 pub const MAX_ALLIES: usize = 4;
 pub const MAX_TEAM: usize = 5;
 pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
-pub const RULES_VERSION: u32 = 31;
+pub const RULES_VERSION: u32 = 32;
 pub const RNG_VERSION: u32 = 1;
 /// Default damage multiplier for a damaging passive, in quarters.
 /// Each passive defines its own trigger and may override this value.
@@ -1200,7 +1200,7 @@ impl<'a, 't> Battle<'a, 't> {
         let total = rounded(total * (100 + i64::from(amplification)), 100);
         // Reflection resolves after all direct hits in the reference engine.
         let crit = if self.prep.characters[actor] == Character::Dylan {
-            ((u32::from(self.critical_chance(actor)) * 5 + 1) / 2).min(400) as u16
+            self.critical_chance(actor).saturating_mul(2).min(400)
         } else {
             self.critical_chance(actor)
         };

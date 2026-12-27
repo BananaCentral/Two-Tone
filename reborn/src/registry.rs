@@ -60,7 +60,7 @@ fn status_duration(id: &str) -> &'static str {
         | "dylan.critical.5" => "target_turn_end",
         "aurora.glow" | "status.bleed" | "angel.hydration" => "target_turn_start",
         "aurora.field" | "logan.siphon" | "logan.taunt" | "lily.magic_amp" | "shade.prison"
-        | "tsunade.boost.1" | "tsunade.boost.2" => "target_turn_end",
+        | "tsunade.boost.1" | "tsunade.boost.2" | "tsunade.penetration" => "target_turn_end",
         "soul.enhance_stacks"
         | "aurora.veil"
         | "basic.amplification"
@@ -209,6 +209,7 @@ const STATUSES: &[&str] = &[
     "status.speed_boost",
     "status.stun",
     "tiger.attack_boost",
+    "tsunade.penetration",
     "tsunade.boost.1",
     "tsunade.boost.2",
     "shield",

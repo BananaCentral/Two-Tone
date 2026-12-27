@@ -5,6 +5,8 @@ use super::{emit, rounded, Ability, Battle, Character, Damage, Event, HitSet, Sh
 pub(super) struct Extra {
     pub(super) veil: u8,
     mode: u8,
+    penetration: u8,
+    penetration_turn: u32,
     hydration: u8,
     pub(super) mesh_crit: u8,
     mesh_crit_turn: u32,
@@ -138,6 +140,7 @@ impl Battle<'_, '_> {
             ("lily.magic_next", u8::from(s.magic_next), 0),
             ("shade.prison", s.prison, u32::from(s.prison)),
             ("logan.taunt", s.taunt, u32::from(s.taunt)),
+            ("tsunade.penetration", s.penetration, u32::from(s.penetration)),
             ("tsunade.boost.1", s.boost[0], u32::from(s.boost[0])),
             ("tsunade.boost.2", s.boost[1], u32::from(s.boost[1])),
         ] {
@@ -175,7 +178,7 @@ impl Battle<'_, '_> {
                 .iter()
                 .filter(|&&n| n > 0)
                 .count() as i64
-                * 20;
+                * 25;
         for i in self.prep.range(self.prep.side(actor)) {
             if self.prep.characters[i] == Character::Aurora
                 && self.units[i].hp > 0
@@ -232,6 +235,13 @@ impl Battle<'_, '_> {
                 rounded(n, 100)
             };
             spec.magical_defense -= reduction as i32;
+        }
+        if self.prep.characters[actor] == Character::Tsunade
+            && self.character_state[actor].extra.penetration > 0
+        {
+            let base = i64::from(self.prep.units[target].physical_defense);
+            let reduction = if base < 0 { -rounded(-base * 25, 100) } else { rounded(base * 25, 100) };
+            spec.physical_defense -= reduction as i32;
         }
         spec
     }
@@ -560,6 +570,9 @@ impl Battle<'_, '_> {
         self.status_edit(actor, actor, "status.ticked", None, |b| {
             let turn = b.units[actor].turns;
             let extra = &mut b.character_state[actor].extra;
+            if extra.penetration_turn < turn {
+                extra.penetration = extra.penetration.saturating_sub(1);
+            }
             if extra.mesh_crit_turn < turn {
                 extra.mesh_crit = extra.mesh_crit.saturating_sub(1);
             }
@@ -676,21 +689,13 @@ impl Battle<'_, '_> {
             }
             match self.prep.characters[actor] {
                 Character::Tsunade if hits.len > 0 => {
-                    let t = hits.targets[0];
-                    if self.units[t].hp > 0
-                        && self.units[t].stunned == 0
-                        && self.proc_roll(actor, 40)
-                    {
-                        self.units[t].stunned = 1;
-                        self.units[t].stun_source = Some(actor);
-                        emit(
-                            &mut self.trace,
-                            Event::StunApplied {
-                                source: actor,
-                                target: t,
-                                turns: 1,
-                            },
-                        );
+                    if self.proc_roll(actor, 25) {
+                        self.status_grant(actor, actor, "tsunade.penetration", |b| {
+                            let turn = b.units[actor].turns;
+                            let extra = &mut b.character_state[actor].extra;
+                            extra.penetration = 2;
+                            extra.penetration_turn = turn;
+                        });
                     }
                 }
                 Character::Angel if hits.len > 0 => {
@@ -823,7 +828,7 @@ impl Battle<'_, '_> {
                     for t in &hits.targets[..hits.len] {
                         self.shred(actor, *t, true);
                     }
-                } else if character == Character::Tsunade && self.proc_roll(actor, 40) {
+                } else if character == Character::Tsunade && self.proc_roll(actor, 25) {
                     for t in &hits.targets[..hits.len] {
                         self.shred(actor, *t, false);
                     }
@@ -933,36 +938,12 @@ impl Battle<'_, '_> {
                             }
                         }
                     }
-                    Character::Tsunade if self.proc_roll(actor, 40) => {
-                        for (i, name) in ["tsunade.boost.1", "tsunade.boost.2"]
-                            .into_iter()
-                            .enumerate()
-                        {
-                            if self.character_state[actor].extra.boost[i] > 0 {
-                                self.status_grant(actor, actor, name, |b| {
-                                    let extra = &mut b.character_state[actor].extra;
-                                    extra.boost_turn[i] = b.units[actor].turns;
-                                    extra.boost[i] = 2;
-                                });
-                            }
-                        }
-                        if let Some(i) = self.character_state[actor]
-                            .extra
-                            .boost
-                            .iter()
-                            .position(|&n| n == 0)
-                        {
-                            self.status_grant(
-                                actor,
-                                actor,
-                                ["tsunade.boost.1", "tsunade.boost.2"][i],
-                                |b| {
-                                    b.character_state[actor].extra.boost[i] = 2;
-                                    b.character_state[actor].extra.boost_turn[i] =
-                                        b.units[actor].turns;
-                                },
-                            );
-                        }
+                    Character::Tsunade if self.proc_roll(actor, 25) => {
+                        self.status_grant(actor, actor, "tsunade.boost.1", |b| {
+                            let extra = &mut b.character_state[actor].extra;
+                            extra.boost[0] = 2;
+                            extra.boost_turn[0] = b.units[actor].turns;
+                        });
                     }
                     _ => {}
                 }
@@ -1140,6 +1121,16 @@ mod tests {
         assert_eq!(b.magical_amplification(1, Damage::Physical), 0);
         assert_eq!(b.magical_amplification(1, Damage::Magical), 25);
         assert_eq!(b.magical_amplification(1, Damage::Magical), 0);
+    }
+
+    #[test]
+    fn tsunade_penetration_and_attack_boost() {
+        let prep = setup(&[Character::Tsunade], &[Character::Soul]);
+        let mut b = Battle::new(&prep, 0, None);
+        b.character_state[0].extra.penetration = 2;
+        assert_eq!(b.effective_defense(0, 1).physical_defense, 4);
+        b.character_state[0].extra.boost[0] = 2;
+        assert_eq!(b.effective_attack(0), 35);
     }
 
     #[test]
