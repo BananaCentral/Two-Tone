@@ -32,7 +32,7 @@ use wide_timing::WideTimeline;
 pub const MAX_ALLIES: usize = 4;
 pub const MAX_TEAM: usize = 5;
 pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
-pub const RULES_VERSION: u32 = 30;
+pub const RULES_VERSION: u32 = 31;
 pub const RNG_VERSION: u32 = 1;
 /// Default damage multiplier for a damaging passive, in quarters.
 /// Each passive defines its own trigger and may override this value.

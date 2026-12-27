@@ -119,7 +119,7 @@ impl Character {
             ),
             Self::Luna => (
                 strike(Damage::Mixed, Shape::Aoe, 4),
-                Some(strike(Damage::Mixed, Shape::Aoe, 6)),
+                Some(strike(Damage::Mixed, Shape::Aoe, 5)),
                 strike(Damage::Mixed, Shape::Aoe, 4),
                 100,
                 None,
@@ -1181,7 +1181,7 @@ mod tests {
             (Soul, None, Some((True, Aoe, 5))),
             (Dawn, None, None),
             (Dylan, Some((Physical, Single, 6)), Some((Physical, Aoe, 8))),
-            (Luna, Some((Mixed, Aoe, 6)), Some((Mixed, Aoe, 4))),
+            (Luna, Some((Mixed, Aoe, 5)), Some((Mixed, Aoe, 4))),
             (Logan, None, Some((Magical, Aoe, 6))),
             (Lily, Some((Magical, Aoe, 3)), Some((Magical, Aoe, 5))),
             (Tsunade, Some((Physical, Blast, 4)), Some((Physical, Aoe, 5))),

@@ -43,7 +43,7 @@ Deals AoE Mixed damage at 1.0×. Restores 10 Energy and grants 1 shared Skill Po
 
 **Mechanic ID:** `luna.exposed`
 
-Costs 1 Skill Point, restores 20 Energy and deals AoE Mixed damage at 1.5×.
+Costs 1 Skill Point, restores 20 Energy and deals AoE Mixed damage at 1.25×.
 Each surviving enemy hit receives an Exposed mark for two target turns.
 Each stack grants 12.5% Vulnerability, up to two stacks and 25% total.
 At the cap, applying Exposed refreshes both stacks.
