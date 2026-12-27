@@ -4,7 +4,7 @@
 
 | HP | Attack | Critical Chance | Physical Defense | Magical Defense | Speed |
 |---:|---:|---:|---:|---:|---:|
-| 96 | 24 | 10% | 3 | 3 | 28 |
+| 96 | 24 | 8% | 4 | 4 | 24 |
 
 ## Passive — Hydration
 
@@ -14,8 +14,7 @@ the duration. Healing also occurs on stunned turns.
 
 ## Basic Attack
 
-Deal 0.75× Blast Magical damage. Apply 25% Slow for two target turns to
-each surviving target hit. Restore 10 Energy and 1 Skill Point.
+Deal 0.75× Blast Magical damage. Restore 10 Energy and 1 Skill Point.
 
 ## Skill — Pressure Jet
 

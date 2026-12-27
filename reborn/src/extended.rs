@@ -699,13 +699,6 @@ impl Battle<'_, '_> {
                         });
                     }
                 }
-                Character::Angel if hits.len > 0 => {
-                    for &t in &hits.targets[..hits.len] {
-                        if self.units[t].hp > 0 && self.speed_effect(actor, t, -100, 2).is_none() {
-                            self.timing_error = true;
-                        }
-                    }
-                }
                 Character::Shade if self.proc_roll(actor, 20) => {
                     for t in &hits.targets[..hits.len] {
                         if self.units[*t].hp > 0 && self.adjust_progress(*t, -100).is_none() {
