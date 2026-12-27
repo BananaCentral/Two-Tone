@@ -20,7 +20,7 @@ from reborn.native_engine import CHARACTERS, PROFILES, SETS, STATS, BatchPlan, P
 from runes import BASE_VALUES, Rune
 
 ROOT = Path(__file__).resolve().parent
-METHOD_VERSION = 43
+METHOD_VERSION = 44
 DISCOVERY_BATTLES = 20
 # Higher-strength tiers use smaller formations.
 REFERENCE_FORMATIONS = {
@@ -30,9 +30,10 @@ REFERENCE_FORMATIONS = {
 }
 TEAMMATE_FORMATIONS = {
     "generic_1x": ("generic",) * 5,
-    "generic_1_25x_teammates": ("generic_1_25",) * 4,
-    "generic_1_5x_teammates": ("generic_1_5",) * 3,
+    "generic_1_25x": ("generic_1_25",) * 4,
+    "generic_1_5x_small": ("generic_1_5",) * 3,
 }
+RUNE_DISCOVERY_FORMATIONS = TEAMMATE_FORMATIONS
 PERFORMANCE_FORMATIONS = {
     "generic_2x_performance": ("generic_2",) * 5,
     "generic_2_25x": ("generic_2_25",) * 4,
@@ -322,16 +323,18 @@ def freeze_layout(layout):
     return tuple(tuple(piece) for piece in layout)
 
 
-def schedule(count, start, reference=False, performance=False, teammates=False):
+def schedule(count, start, reference=False, performance=False, teammates=False, runes=False):
     """Matched seeds, encounters and policies for every candidate in a stage."""
     if count < 1 or start < 0 or start + count > 2**64:
         raise ValueError("Invalid seed schedule")
-    if reference and performance or teammates and not reference:
-        raise ValueError("Choose a single encounter schedule; teammates requires reference")
+    if (reference and performance or (teammates or runes) and not reference
+            or teammates and runes):
+        raise ValueError("Choose a single encounter schedule; discovery options require reference")
     if reference or performance:
         # Cover every scale/policy pairing in nine battles. Rotate evenly
         # across scales and policies as the sample grows.
         formations = tuple(TEAMMATE_FORMATIONS if teammates else
+                           RUNE_DISCOVERY_FORMATIONS if runes else
                            PERFORMANCE_FORMATIONS if performance else REFERENCE_FORMATIONS)
         return tuple((start + i, formations[(start + i) % 3],
                       PROFILES[((start + i) + (start + i) // 3) % 3])
@@ -520,7 +523,8 @@ class Hierarchy:
                         rotate_allies=False, reference_team=None):
         candidates = list(candidates)
         initial = self.stage(kind + "_initial", name, dependencies, candidates,
-                             schedule(DISCOVERY_BATTLES, 0, reference=True, teammates=kind == "teammates"), rotate_allies)
+                             schedule(DISCOVERY_BATTLES, 0, reference=True, teammates=kind == "teammates",
+                                      runes=kind == "runes"), rotate_allies)
         rows = self.store.rows(initial["key"], len(candidates))
         manifest = {"kind": kind, "character": name, "versions": self.version,
                     "dependencies": {"initial": initial["key"]}, "top": limit}

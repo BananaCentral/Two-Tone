@@ -73,6 +73,16 @@ class HierarchyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             h.schedule(20, 0, teammates=True)
 
+    def test_rune_discovery_uses_requested_enemy_tiers(self):
+        self.assertEqual(list(h.RUNE_DISCOVERY_FORMATIONS.values()),
+                         [("generic",) * 5, ("generic_1_25",) * 4, ("generic_1_5",) * 3])
+        matches = h.schedule(20, 0, reference=True, runes=True)
+        self.assertEqual({m[1] for m in matches}, set(h.RUNE_DISCOVERY_FORMATIONS))
+        self.assertEqual({m[1:] for m in matches[:9]},
+                         set(h.product(h.RUNE_DISCOVERY_FORMATIONS, h.PROFILES)))
+        with self.assertRaises(ValueError):
+            h.schedule(20, 0, reference=True, teammates=True, runes=True)
+
     def test_performance_and_discovery_use_requested_encounter_scales(self):
         self.assertEqual(list(h.PERFORMANCE_FORMATIONS.values()),
                          [("generic_2",) * 5, ("generic_2_25",) * 4,

@@ -1,0 +1,974 @@
+{
+  "full_sets": [
+    {
+      "set": "dark_matter",
+      "wins": 193,
+      "battles": 240,
+      "win_rate": 80.42
+    },
+    {
+      "set": "thorns",
+      "wins": 165,
+      "battles": 240,
+      "win_rate": 68.75
+    },
+    {
+      "set": "guiding_light",
+      "wins": 162,
+      "battles": 240,
+      "win_rate": 67.5
+    },
+    {
+      "set": "sharpness",
+      "wins": 162,
+      "battles": 240,
+      "win_rate": 67.5
+    },
+    {
+      "set": "unity",
+      "wins": 161,
+      "battles": 240,
+      "win_rate": 67.08
+    },
+    {
+      "set": "amplify",
+      "wins": 160,
+      "battles": 240,
+      "win_rate": 66.67
+    },
+    {
+      "set": "eternal_sun",
+      "wins": 160,
+      "battles": 240,
+      "win_rate": 66.67
+    },
+    {
+      "set": "recycle",
+      "wins": 160,
+      "battles": 240,
+      "win_rate": 66.67
+    },
+    {
+      "set": "aftermath",
+      "wins": 159,
+      "battles": 240,
+      "win_rate": 66.25
+    }
+  ],
+  "best_by_character": [
+    {
+      "character": "dylan",
+      "win_rate": 100.0,
+      "wins": 20,
+      "battles": 20,
+      "builds": [
+        [
+          "aftermath",
+          "aftermath",
+          "aftermath",
+          "aftermath"
+        ],
+        [
+          "aftermath",
+          "aftermath",
+          "dark_matter",
+          "dark_matter"
+        ],
+        [
+          "aftermath",
+          "aftermath",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        [
+          "aftermath",
+          "aftermath",
+          "guiding_light",
+          "guiding_light"
+        ],
+        [
+          "aftermath",
+          "aftermath",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "aftermath",
+          "aftermath",
+          "thorns",
+          "thorns"
+        ],
+        [
+          "aftermath",
+          "aftermath",
+          "unity",
+          "unity"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "aftermath",
+          "aftermath"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "amplify",
+          "amplify"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "dark_matter",
+          "dark_matter"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "guiding_light",
+          "guiding_light"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "recycle",
+          "recycle"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "thorns",
+          "thorns"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "unity",
+          "unity"
+        ],
+        [
+          "dark_matter",
+          "dark_matter",
+          "dark_matter",
+          "dark_matter"
+        ],
+        [
+          "dark_matter",
+          "dark_matter",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        [
+          "dark_matter",
+          "dark_matter",
+          "guiding_light",
+          "guiding_light"
+        ],
+        [
+          "dark_matter",
+          "dark_matter",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "dark_matter",
+          "dark_matter",
+          "thorns",
+          "thorns"
+        ],
+        [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        [
+          "eternal_sun",
+          "eternal_sun",
+          "guiding_light",
+          "guiding_light"
+        ],
+        [
+          "eternal_sun",
+          "eternal_sun",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "eternal_sun",
+          "eternal_sun",
+          "thorns",
+          "thorns"
+        ],
+        [
+          "recycle",
+          "recycle",
+          "aftermath",
+          "aftermath"
+        ],
+        [
+          "recycle",
+          "recycle",
+          "dark_matter",
+          "dark_matter"
+        ],
+        [
+          "recycle",
+          "recycle",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        [
+          "recycle",
+          "recycle",
+          "guiding_light",
+          "guiding_light"
+        ],
+        [
+          "recycle",
+          "recycle",
+          "recycle",
+          "recycle"
+        ],
+        [
+          "recycle",
+          "recycle",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "recycle",
+          "recycle",
+          "thorns",
+          "thorns"
+        ],
+        [
+          "recycle",
+          "recycle",
+          "unity",
+          "unity"
+        ],
+        [
+          "sharpness",
+          "sharpness",
+          "guiding_light",
+          "guiding_light"
+        ],
+        [
+          "sharpness",
+          "sharpness",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "thorns",
+          "thorns",
+          "guiding_light",
+          "guiding_light"
+        ],
+        [
+          "thorns",
+          "thorns",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "thorns",
+          "thorns",
+          "thorns",
+          "thorns"
+        ],
+        [
+          "unity",
+          "unity",
+          "dark_matter",
+          "dark_matter"
+        ],
+        [
+          "unity",
+          "unity",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        [
+          "unity",
+          "unity",
+          "guiding_light",
+          "guiding_light"
+        ],
+        [
+          "unity",
+          "unity",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "unity",
+          "unity",
+          "thorns",
+          "thorns"
+        ],
+        [
+          "unity",
+          "unity",
+          "unity",
+          "unity"
+        ]
+      ]
+    },
+    {
+      "character": "luna",
+      "win_rate": 100.0,
+      "wins": 20,
+      "battles": 20,
+      "builds": [
+        [
+          "aftermath",
+          "aftermath",
+          "dark_matter",
+          "dark_matter"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "dark_matter",
+          "dark_matter"
+        ],
+        [
+          "dark_matter",
+          "dark_matter",
+          "dark_matter",
+          "dark_matter"
+        ],
+        [
+          "dark_matter",
+          "dark_matter",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "dark_matter",
+          "dark_matter",
+          "thorns",
+          "thorns"
+        ],
+        [
+          "recycle",
+          "recycle",
+          "dark_matter",
+          "dark_matter"
+        ],
+        [
+          "unity",
+          "unity",
+          "dark_matter",
+          "dark_matter"
+        ]
+      ]
+    },
+    {
+      "character": "tsunade",
+      "win_rate": 100.0,
+      "wins": 20,
+      "battles": 20,
+      "builds": [
+        [
+          "aftermath",
+          "aftermath",
+          "aftermath",
+          "aftermath"
+        ],
+        [
+          "aftermath",
+          "aftermath",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "aftermath",
+          "aftermath",
+          "thorns",
+          "thorns"
+        ],
+        [
+          "aftermath",
+          "aftermath",
+          "unity",
+          "unity"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "aftermath",
+          "aftermath"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "dark_matter",
+          "dark_matter",
+          "dark_matter",
+          "dark_matter"
+        ],
+        [
+          "recycle",
+          "recycle",
+          "aftermath",
+          "aftermath"
+        ],
+        [
+          "recycle",
+          "recycle",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "sharpness",
+          "sharpness",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "thorns",
+          "thorns",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "thorns",
+          "thorns",
+          "thorns",
+          "thorns"
+        ],
+        [
+          "unity",
+          "unity",
+          "sharpness",
+          "sharpness"
+        ]
+      ]
+    },
+    {
+      "character": "angel",
+      "win_rate": 95.0,
+      "wins": 19,
+      "battles": 20,
+      "builds": [
+        [
+          "dark_matter",
+          "dark_matter",
+          "dark_matter",
+          "dark_matter"
+        ]
+      ]
+    },
+    {
+      "character": "autumn",
+      "win_rate": 95.0,
+      "wins": 19,
+      "battles": 20,
+      "builds": [
+        [
+          "dark_matter",
+          "dark_matter",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        [
+          "unity",
+          "unity",
+          "dark_matter",
+          "dark_matter"
+        ]
+      ]
+    },
+    {
+      "character": "soul",
+      "win_rate": 95.0,
+      "wins": 19,
+      "battles": 20,
+      "builds": [
+        [
+          "aftermath",
+          "aftermath",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "dark_matter",
+          "dark_matter",
+          "dark_matter",
+          "dark_matter"
+        ],
+        [
+          "dark_matter",
+          "dark_matter",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        [
+          "dark_matter",
+          "dark_matter",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "dark_matter",
+          "dark_matter",
+          "thorns",
+          "thorns"
+        ],
+        [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        [
+          "eternal_sun",
+          "eternal_sun",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "eternal_sun",
+          "eternal_sun",
+          "thorns",
+          "thorns"
+        ],
+        [
+          "recycle",
+          "recycle",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "unity",
+          "unity",
+          "sharpness",
+          "sharpness"
+        ]
+      ]
+    },
+    {
+      "character": "zero",
+      "win_rate": 95.0,
+      "wins": 19,
+      "battles": 20,
+      "builds": [
+        [
+          "aftermath",
+          "aftermath",
+          "aftermath",
+          "aftermath"
+        ],
+        [
+          "aftermath",
+          "aftermath",
+          "dark_matter",
+          "dark_matter"
+        ],
+        [
+          "aftermath",
+          "aftermath",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        [
+          "aftermath",
+          "aftermath",
+          "guiding_light",
+          "guiding_light"
+        ],
+        [
+          "aftermath",
+          "aftermath",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "aftermath",
+          "aftermath",
+          "thorns",
+          "thorns"
+        ],
+        [
+          "aftermath",
+          "aftermath",
+          "unity",
+          "unity"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "aftermath",
+          "aftermath"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "amplify",
+          "amplify"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "dark_matter",
+          "dark_matter"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "guiding_light",
+          "guiding_light"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "recycle",
+          "recycle"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "thorns",
+          "thorns"
+        ],
+        [
+          "amplify",
+          "amplify",
+          "unity",
+          "unity"
+        ],
+        [
+          "dark_matter",
+          "dark_matter",
+          "dark_matter",
+          "dark_matter"
+        ],
+        [
+          "dark_matter",
+          "dark_matter",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        [
+          "dark_matter",
+          "dark_matter",
+          "guiding_light",
+          "guiding_light"
+        ],
+        [
+          "dark_matter",
+          "dark_matter",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "dark_matter",
+          "dark_matter",
+          "thorns",
+          "thorns"
+        ],
+        [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        [
+          "eternal_sun",
+          "eternal_sun",
+          "guiding_light",
+          "guiding_light"
+        ],
+        [
+          "eternal_sun",
+          "eternal_sun",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "eternal_sun",
+          "eternal_sun",
+          "thorns",
+          "thorns"
+        ],
+        [
+          "guiding_light",
+          "guiding_light",
+          "guiding_light",
+          "guiding_light"
+        ],
+        [
+          "recycle",
+          "recycle",
+          "aftermath",
+          "aftermath"
+        ],
+        [
+          "recycle",
+          "recycle",
+          "dark_matter",
+          "dark_matter"
+        ],
+        [
+          "recycle",
+          "recycle",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        [
+          "recycle",
+          "recycle",
+          "guiding_light",
+          "guiding_light"
+        ],
+        [
+          "recycle",
+          "recycle",
+          "recycle",
+          "recycle"
+        ],
+        [
+          "recycle",
+          "recycle",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "recycle",
+          "recycle",
+          "thorns",
+          "thorns"
+        ],
+        [
+          "recycle",
+          "recycle",
+          "unity",
+          "unity"
+        ],
+        [
+          "sharpness",
+          "sharpness",
+          "guiding_light",
+          "guiding_light"
+        ],
+        [
+          "sharpness",
+          "sharpness",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "thorns",
+          "thorns",
+          "guiding_light",
+          "guiding_light"
+        ],
+        [
+          "thorns",
+          "thorns",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "thorns",
+          "thorns",
+          "thorns",
+          "thorns"
+        ],
+        [
+          "unity",
+          "unity",
+          "dark_matter",
+          "dark_matter"
+        ],
+        [
+          "unity",
+          "unity",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        [
+          "unity",
+          "unity",
+          "guiding_light",
+          "guiding_light"
+        ],
+        [
+          "unity",
+          "unity",
+          "sharpness",
+          "sharpness"
+        ],
+        [
+          "unity",
+          "unity",
+          "thorns",
+          "thorns"
+        ],
+        [
+          "unity",
+          "unity",
+          "unity",
+          "unity"
+        ]
+      ]
+    },
+    {
+      "character": "lily",
+      "win_rate": 85.0,
+      "wins": 17,
+      "battles": 20,
+      "builds": [
+        [
+          "dark_matter",
+          "dark_matter",
+          "dark_matter",
+          "dark_matter"
+        ]
+      ]
+    },
+    {
+      "character": "logan",
+      "win_rate": 70.0,
+      "wins": 14,
+      "battles": 20,
+      "builds": [
+        [
+          "thorns",
+          "thorns",
+          "guiding_light",
+          "guiding_light"
+        ],
+        [
+          "unity",
+          "unity",
+          "dark_matter",
+          "dark_matter"
+        ],
+        [
+          "unity",
+          "unity",
+          "thorns",
+          "thorns"
+        ]
+      ]
+    },
+    {
+      "character": "dawn",
+      "win_rate": 60.0,
+      "wins": 12,
+      "battles": 20,
+      "builds": [
+        [
+          "dark_matter",
+          "dark_matter",
+          "dark_matter",
+          "dark_matter"
+        ],
+        [
+          "unity",
+          "unity",
+          "dark_matter",
+          "dark_matter"
+        ]
+      ]
+    },
+    {
+      "character": "shade",
+      "win_rate": 60.0,
+      "wins": 12,
+      "battles": 20,
+      "builds": [
+        [
+          "dark_matter",
+          "dark_matter",
+          "eternal_sun",
+          "eternal_sun"
+        ]
+      ]
+    },
+    {
+      "character": "aurora",
+      "win_rate": 40.0,
+      "wins": 8,
+      "battles": 20,
+      "builds": [
+        [
+          "dark_matter",
+          "dark_matter",
+          "dark_matter",
+          "dark_matter"
+        ]
+      ]
+    }
+  ],
+  "settings": {
+    "characters": 12,
+    "builds": 45,
+    "battles_per_build": 20,
+    "formations": {
+      "generic_1x": [
+        "generic",
+        "generic",
+        "generic",
+        "generic",
+        "generic"
+      ],
+      "generic_1_25x": [
+        "generic_1_25",
+        "generic_1_25",
+        "generic_1_25",
+        "generic_1_25"
+      ],
+      "generic_1_5x_small": [
+        "generic_1_5",
+        "generic_1_5",
+        "generic_1_5"
+      ]
+    }
+  },
+  "elapsed_seconds": 0.168
+}
