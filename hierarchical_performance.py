@@ -15,12 +15,12 @@ import sqlite3
 from time import perf_counter
 
 from battle_executor import default_workers
-from rating_report import CHARACTER_FACTORIES, PHASE1_LINEUPS
+from benchmark_config import PHASE1_LINEUPS
 from reborn.native_engine import CHARACTERS, PROFILES, SETS, STATS, BatchPlan, Prepared, PreparedAllies, library
 from runes import BASE_VALUES, Rune
 
 ROOT = Path(__file__).resolve().parent
-METHOD_VERSION = 28
+METHOD_VERSION = 29
 DISCOVERY_BATTLES = 20
 REFERENCE_FORMATIONS = {
     "generic_1x": ("generic",) * 5,
@@ -161,18 +161,17 @@ def file_hash(path):
 
 def versions():
     """Conservative engine fingerprint plus separately inspectable data versions."""
-    from balance_parameters import CHARACTER_STATS, CHARACTER_TUNING, RUNE_TUNING
     import sys
     binary = ("twotone_reborn.dll" if sys.platform == "win32" else
               "libtwotone_reborn.dylib" if sys.platform == "darwin" else "libtwotone_reborn.so")
     source = {str(p.relative_to(ROOT)): file_hash(p) for p in sorted((ROOT / "reborn/src").glob("*.rs"))}
     source.update({p.name: file_hash(p) for p in
                    (Path(__file__), ROOT / "reborn/native_engine.py", ROOT / "runes.py",
-                    ROOT / "rating_report.py", ROOT / "combat_data.py")})
+                    ROOT / "benchmark_config.py")})
     return {
         "method": METHOD_VERSION,
-        "characters": {n: digest((CHARACTER_STATS[n], CHARACTER_TUNING[n])) for n in ROSTER},
-        "runes": {n: digest(RUNE_TUNING[n]) for n in SETS},
+        "characters": {n: digest([source["reborn/src/characters.rs"], source["reborn/src/extended.rs"], source["reborn/src/zero.rs"]]) for n in ROSTER},
+        "runes": {n: source["reborn/src/runes.rs"] for n in SETS},
         "mechanics": digest(source),
         "binary": file_hash(ROOT / "reborn/target/release" / binary),
         "encounters": digest(PHASE1_LINEUPS),

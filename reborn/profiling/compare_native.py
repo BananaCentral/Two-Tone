@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import reborn.native_engine as engine
 from benchmark_config import PROBE_TEAMS as TEAMS
-from rating_report import PHASE1_LINEUPS
+from benchmark_config import PHASE1_LINEUPS
 from runes import Rune
 
 

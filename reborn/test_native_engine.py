@@ -4,7 +4,7 @@ import unittest
 
 from reborn.native_engine import BatchPlan, Prepared, PreparedAllies, ROOT, library
 from benchmark_config import PROBE_TEAMS as TEAMS
-from rating_report import PHASE1_LINEUPS
+from benchmark_config import PHASE1_LINEUPS
 from runes import Rune
 
 

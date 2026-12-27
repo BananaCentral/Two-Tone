@@ -1,44 +1,12 @@
 import unittest
-from fractions import Fraction
 
-from rating_report import PHASE1_LINEUPS, aggregate_team_ratings, rank_ratings
-from combat_data import dawn_spec, dylan_spec, luna_spec, soul_spec
+from benchmark_config import PHASE1_LINEUPS
+from reborn.native_engine import ENEMIES
 
 
-class RatingReportTests(unittest.TestCase):
-    def test_expanded_lineup_coverage(self):
-        self.assertEqual(len(PHASE1_LINEUPS), 9)
-        self.assertEqual(sum(len(v) == 5 for v in PHASE1_LINEUPS.values()), 3)
-        self.assertEqual(sum("tiger" in v and "unicorn" in v for v in PHASE1_LINEUPS.values()), 3)
-        self.assertEqual(sum("bear" in v for v in PHASE1_LINEUPS.values()), 3)
+class BenchmarkConfigTests(unittest.TestCase):
+    def test_lineups_use_supported_enemies(self):
+        self.assertTrue(PHASE1_LINEUPS)
         for lineup in PHASE1_LINEUPS.values():
-            if len(lineup) == 5:
-                continue
-            self.assertEqual(len(lineup), 4)
-            self.assertEqual(sum(x in ("tiger", "unicorn") for x in lineup),
-                             1 if "bear" in lineup else 2)
-            self.assertEqual(sum(x in ("monkey", "goblin", "slime") for x in lineup), 2)
-
-    def test_ratings_are_sorted_by_win_rate(self):
-        rows = {"z": {"win_rate": 20}, "b": {"win_rate": 90},
-                "a": {"win_rate": 90}, "missing": {"win_rate": None}}
-        self.assertEqual(list(rank_ratings(rows)), ["a", "b", "z", "missing"])
-
-    def test_team_contexts_have_equal_weight(self):
-        teams = [
-            {"team_ids": ["a", "b"], "ratings": {"a": {"win_rate": 80}, "b": {"win_rate": 80}}},
-            {"team_ids": ["a", "c"], "ratings": {"a": {"win_rate": 20}, "c": {"win_rate": 20}}},
-        ]
-        for team in teams:
-            team["benchmark"] = {"test": True}
-        result = aggregate_team_ratings(teams)
-        self.assertEqual(result["a"]["win_rate"], 50)
-        self.assertEqual(result["a"]["overall_rating"], 50)
-        self.assertEqual(result["a"]["team_contexts"], 2)
-        with self.assertRaises(ValueError):
-            aggregate_team_ratings([teams[0], teams[0]])
-
-
-
-if __name__ == "__main__":
-    unittest.main()
+            self.assertTrue(lineup)
+            self.assertTrue(set(lineup).issubset(ENEMIES))

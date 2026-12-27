@@ -2,11 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
-from fractions import Fraction
-from typing import Iterable
-
-from combat_data import Stats, UnitSpec, round_value
+from dataclasses import dataclass
 
 STAT_NAMES = ("hp", "attack", "physical_defense", "magical_defense", "speed", "critical_chance")
 BASE_VALUES = dict(zip(STAT_NAMES, (80, 20, 5, 5, 20, 10)))
@@ -31,43 +27,7 @@ class Rune:
         for slot, stat in enumerate(self.stats):
             percent = 40 if slot == 0 else 20
             result[stat] = (BASE_VALUES[stat] * percent / 100 if stat == "critical_chance"
-                            else round_value(Fraction(BASE_VALUES[stat] * percent, 100)))
+                            else (BASE_VALUES[stat] * percent + 50) // 100)
         return result
 
 
-@dataclass(frozen=True)
-class EquippedRunes:
-    unit: UnitSpec
-    bonuses: dict[str, int]
-    set_strengths: dict[str, int]
-
-
-def equip_runes(unit: UnitSpec, runes: Iterable[Rune]) -> EquippedRunes:
-    """Add Rune stats to a fresh spec and report active set strengths.
-
-    Active set strengths are attached to the equipped unit for combat resolution.
-    """
-    runes = list(runes)
-    if len(runes) > 4:
-        raise ValueError("A character can equip at most four Runes")
-    if len({rune.stats[0] for rune in runes}) != len(runes):
-        raise ValueError("Equipped Runes must have distinct main stats")
-    bonuses = dict.fromkeys(STAT_NAMES, 0)
-    counts: dict[str, int] = {}
-    for rune in runes:
-        for stat, value in rune.bonuses().items():
-            bonuses[stat] += value
-        counts[rune.set_id] = counts.get(rune.set_id, 0) + 1
-    strengths = {key: (100 if count == 4 else 50)
-                 for key, count in counts.items() if count >= 2}
-    stats = Stats(*(getattr(unit.stats, stat) + bonuses[stat] for stat in STAT_NAMES))
-    normalized = {key.strip().lower().replace(" ", "_"): value for key, value in strengths.items()}
-    return EquippedRunes(replace(unit, stats=stats, rune_set_strengths=tuple(sorted(normalized.items()))),
-                         bonuses, strengths)
-
-
-def scale_effect(value: int, strength_percent: int) -> int:
-    """Scale a numeric set effect, rounding to a whole gameplay value."""
-    if strength_percent not in (50, 100):
-        raise ValueError("Set strength must be 50 or 100")
-    return round_value(Fraction(value * strength_percent, 100))
