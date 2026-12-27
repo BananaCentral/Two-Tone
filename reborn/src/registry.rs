@@ -29,7 +29,7 @@ fn status_tags(id: &str) -> &'static [&'static str] {
         "status.speed_boost" => &["effect.speed_boost"],
         "status.stun" | "logan.taunt" => &["effect.control"],
         "aurora.glow" | "status.bleed" | "status.corrosion" => &["effect.dot"],
-        "basic.amplification" | "rune.amplify" | "lily.magic_amp" | "lily.magic_next" => {
+        "basic.amplification" | "rune.amplify" | "lily.magic_amp" => {
             &["effect.amplification"]
         }
         "shield" => &["effect.shield"],
@@ -65,7 +65,6 @@ fn status_duration(id: &str) -> &'static str {
         "soul.enhance_stacks"
         | "aurora.veil"
         | "basic.amplification"
-        | "lily.magic_next"
         | "luna.meteor"
         | "rune.amplify"
         | "soul.follow_up_charges"
@@ -180,7 +179,6 @@ const STATUSES: &[&str] = &[
     "dylan.critical.5",
     "dylan.lethality",
     "lily.magic_amp",
-    "lily.magic_next",
     "logan.siphon",
     "logan.taunt",
     "luna.exposed.1",

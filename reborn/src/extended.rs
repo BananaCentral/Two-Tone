@@ -17,7 +17,6 @@ pub(super) struct Extra {
     boost: [u8; 2],
     boost_turn: [u32; 2],
     magic_amp: u8,
-    magic_next: bool,
     magic_turn: u32,
     pub(super) prison: u8,
     prison_turn: u32,
@@ -138,7 +137,6 @@ impl Battle<'_, '_> {
             ("aurora.field", if self.prep.characters[i] == Character::Aurora { s.field } else { 0 }, u32::from(s.field)),
             ("logan.siphon", s.empowered, u32::from(s.empowered)),
             ("lily.magic_amp", s.magic_amp, u32::from(s.magic_amp)),
-            ("lily.magic_next", u8::from(s.magic_next), 0),
             ("shade.prison", s.prison, u32::from(s.prison)),
             ("logan.taunt", s.taunt, u32::from(s.taunt)),
             ("tsunade.penetration", s.penetration, u32::from(s.penetration)),
@@ -405,14 +403,7 @@ impl Battle<'_, '_> {
             return 0;
         }
         let extra = self.character_state[actor].extra;
-        let mut amp = if extra.magic_amp > 0 { 25 } else { 0 };
-        if extra.magic_next {
-            amp += 25;
-            self.status_edit(actor, actor, "status.removed", None, |b| {
-                b.character_state[actor].extra.magic_next = false
-            });
-        }
-        amp
+        if extra.magic_amp > 0 { 25 } else { 0 }
     }
 
     pub(super) fn heal(&mut self, source: usize, target: usize, amount: i64) {
@@ -908,14 +899,11 @@ impl Battle<'_, '_> {
                         }
                     }
                     Character::Lily => {
-                        self.status_grant(actor, actor, "lily.magic_amp", |b| {
-                            b.character_state[actor].extra.magic_amp = 2;
-                            b.character_state[actor].extra.magic_turn = b.units[actor].turns;
-                        });
                         for i in self.prep.range(side) {
-                            if i != actor && self.units[i].hp > 0 {
-                                self.status_grant(actor, i, "lily.magic_next", |b| {
-                                    b.character_state[i].extra.magic_next = true;
+                            if self.units[i].hp > 0 {
+                                self.status_grant(actor, i, "lily.magic_amp", |b| {
+                                    b.character_state[i].extra.magic_amp = 2;
+                                    b.character_state[i].extra.magic_turn = b.units[i].turns;
                                 });
                             }
                         }
@@ -1099,6 +1087,12 @@ mod tests {
         b.character_ultimate(0);
         assert_eq!(b.magical_amplification(1, Damage::Physical), 0);
         assert_eq!(b.magical_amplification(1, Damage::Magical), 25);
+        assert_eq!(b.magical_amplification(1, Damage::Magical), 25);
+        b.units[1].turns += 1;
+        b.extended_finish(1);
+        assert_eq!(b.magical_amplification(1, Damage::Magical), 25);
+        b.units[1].turns += 1;
+        b.extended_finish(1);
         assert_eq!(b.magical_amplification(1, Damage::Magical), 0);
     }
 
