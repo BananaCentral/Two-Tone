@@ -20,20 +20,16 @@ from reborn.native_engine import CHARACTERS, PROFILES, SETS, STATS, BatchPlan, P
 from runes import BASE_VALUES, Rune
 
 ROOT = Path(__file__).resolve().parent
-METHOD_VERSION = 44
+METHOD_VERSION = 45
 DISCOVERY_BATTLES = 20
 # Higher-strength tiers use smaller formations.
 REFERENCE_FORMATIONS = {
     "generic_1x": ("generic",) * 5,
-    "generic_1_5x": ("generic_1_5",) * 4,
-    "generic_2x": ("generic_2",) * 3,
-}
-TEAMMATE_FORMATIONS = {
-    "generic_1x": ("generic",) * 5,
     "generic_1_25x": ("generic_1_25",) * 4,
     "generic_1_5x_small": ("generic_1_5",) * 3,
 }
-RUNE_DISCOVERY_FORMATIONS = TEAMMATE_FORMATIONS
+TEAMMATE_FORMATIONS = REFERENCE_FORMATIONS
+RUNE_DISCOVERY_FORMATIONS = REFERENCE_FORMATIONS
 PERFORMANCE_FORMATIONS = {
     "generic_2x_performance": ("generic_2",) * 5,
     "generic_2_25x": ("generic_2_25",) * 4,

@@ -19,10 +19,10 @@ reported score groups.
   comparison uses HP, Speed and both defenses, which directly affect her kit.
   Attack and Critical Chance remain legal and are tested in every allocation.
 
-Teammate discovery uses five generic enemies at 1×, four at 1.25×, and three
-at 1.5×. Rune discovery uses the same tiers. Stat discovery uses five at 1×,
-four at 1.5×, and three at 2×. All discovery stages use three action policies. Each candidate uses the same seed schedule. Team discovery
-rotates formation slots deterministically.
+Teammate, rune, and stat discovery use five generic enemies at 1×, four at
+1.25×, and three at 1.5×. All discovery stages use three action policies.
+Each candidate uses the same seed schedule. Team discovery rotates formation
+slots deterministically.
 
 ## Combined performance
 

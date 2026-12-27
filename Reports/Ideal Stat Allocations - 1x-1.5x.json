@@ -1,0 +1,2482 @@
+{
+  "angel": {
+    "candidate_count": 2247,
+    "character": "angel",
+    "dependencies": {
+      "initial": "5d733f89335280c7cd47099f66ee5b0e66e94004208d048002df57b0aaa09327"
+    },
+    "key": "76f3c90074f71290567650e27eb458f6afb0f4cafa79fdb2ae26e65654437f91",
+    "kind": "stats",
+    "reference_team": [
+      "angel",
+      "generic",
+      "generic",
+      "generic"
+    ],
+    "score_groups": [
+      {
+        "battles": 20,
+        "count": 123,
+        "rank": 1,
+        "shortlisted": 3,
+        "wins": 17
+      }
+    ],
+    "shortlist_policy": "Win rate first; spread representatives across tied stat allocations.",
+    "top": [
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 12,
+            "critical_chance": 10.0,
+            "hp": 80,
+            "magical_defense": 0,
+            "physical_defense": 2,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "physical_defense",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "attack",
+              "hp",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "speed",
+              "hp",
+              "physical_defense",
+              "critical_chance"
+            ],
+            [
+              "critical_chance",
+              "hp",
+              "attack",
+              "speed"
+            ]
+          ],
+          "units": {
+            "attack": 3,
+            "critical_chance": 5,
+            "hp": 5,
+            "magical_defense": 0,
+            "physical_defense": 2,
+            "speed": 5
+          }
+        },
+        "win_rate": 85.0,
+        "wins": 17
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 16,
+            "critical_chance": 0.0,
+            "hp": 80,
+            "magical_defense": 3,
+            "physical_defense": 5,
+            "speed": 12
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "physical_defense",
+              "speed"
+            ],
+            [
+              "attack",
+              "hp",
+              "physical_defense",
+              "speed"
+            ],
+            [
+              "physical_defense",
+              "hp",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "magical_defense",
+              "hp",
+              "attack",
+              "physical_defense"
+            ]
+          ],
+          "units": {
+            "attack": 4,
+            "critical_chance": 0,
+            "hp": 5,
+            "magical_defense": 3,
+            "physical_defense": 5,
+            "speed": 3
+          }
+        },
+        "win_rate": 85.0,
+        "wins": 17
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 16,
+            "critical_chance": 4.0,
+            "hp": 64,
+            "magical_defense": 5,
+            "physical_defense": 0,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "attack",
+              "hp",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "magical_defense",
+              "hp",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "speed",
+              "attack",
+              "magical_defense",
+              "critical_chance"
+            ]
+          ],
+          "units": {
+            "attack": 4,
+            "critical_chance": 2,
+            "hp": 4,
+            "magical_defense": 5,
+            "physical_defense": 0,
+            "speed": 5
+          }
+        },
+        "win_rate": 85.0,
+        "wins": 17
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "c89ef4c6e028c168dc519f1f1337aa26f1d76507830ade718e7576f67912996b",
+      "mechanics": "df8340bd2926d6c5659a4c1ab944605707fc571aa736044b3d21257da2455829",
+      "method": 45,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "aurora": {
+    "candidate_count": 2247,
+    "character": "aurora",
+    "dependencies": {
+      "initial": "be4389cdcff59ba2d5e8be70aac106c7e0c93dc9c1f9f6f70740c750e1bc6127"
+    },
+    "key": "c74d482c9f0e3cffb67f52c76ed9b31b508d188cd72d733abee4967b8358983c",
+    "kind": "stats",
+    "reference_team": [
+      "aurora",
+      "generic",
+      "generic",
+      "generic"
+    ],
+    "score_groups": [
+      {
+        "battles": 20,
+        "count": 30,
+        "rank": 1,
+        "shortlisted": 3,
+        "wins": 5
+      }
+    ],
+    "shortlist_policy": "Win rate first; spread representatives across tied stat allocations.",
+    "top": [
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 0,
+            "critical_chance": 4.0,
+            "hp": 80,
+            "magical_defense": 5,
+            "physical_defense": 5,
+            "speed": 12
+          },
+          "layout": [
+            [
+              "hp",
+              "physical_defense",
+              "magical_defense",
+              "critical_chance"
+            ],
+            [
+              "physical_defense",
+              "hp",
+              "magical_defense",
+              "critical_chance"
+            ],
+            [
+              "magical_defense",
+              "hp",
+              "physical_defense",
+              "speed"
+            ],
+            [
+              "speed",
+              "hp",
+              "physical_defense",
+              "magical_defense"
+            ]
+          ],
+          "units": {
+            "attack": 0,
+            "critical_chance": 2,
+            "hp": 5,
+            "magical_defense": 5,
+            "physical_defense": 5,
+            "speed": 3
+          }
+        },
+        "win_rate": 25.0,
+        "wins": 5
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 0,
+            "critical_chance": 8.0,
+            "hp": 80,
+            "magical_defense": 3,
+            "physical_defense": 5,
+            "speed": 12
+          },
+          "layout": [
+            [
+              "hp",
+              "physical_defense",
+              "magical_defense",
+              "critical_chance"
+            ],
+            [
+              "physical_defense",
+              "hp",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "magical_defense",
+              "hp",
+              "physical_defense",
+              "critical_chance"
+            ],
+            [
+              "speed",
+              "hp",
+              "physical_defense",
+              "critical_chance"
+            ]
+          ],
+          "units": {
+            "attack": 0,
+            "critical_chance": 4,
+            "hp": 5,
+            "magical_defense": 3,
+            "physical_defense": 5,
+            "speed": 3
+          }
+        },
+        "win_rate": 25.0,
+        "wins": 5
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 0,
+            "critical_chance": 8.0,
+            "hp": 80,
+            "magical_defense": 4,
+            "physical_defense": 4,
+            "speed": 12
+          },
+          "layout": [
+            [
+              "hp",
+              "physical_defense",
+              "magical_defense",
+              "critical_chance"
+            ],
+            [
+              "physical_defense",
+              "hp",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "magical_defense",
+              "hp",
+              "physical_defense",
+              "critical_chance"
+            ],
+            [
+              "speed",
+              "hp",
+              "magical_defense",
+              "critical_chance"
+            ]
+          ],
+          "units": {
+            "attack": 0,
+            "critical_chance": 4,
+            "hp": 5,
+            "magical_defense": 4,
+            "physical_defense": 4,
+            "speed": 3
+          }
+        },
+        "win_rate": 25.0,
+        "wins": 5
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "c89ef4c6e028c168dc519f1f1337aa26f1d76507830ade718e7576f67912996b",
+      "mechanics": "df8340bd2926d6c5659a4c1ab944605707fc571aa736044b3d21257da2455829",
+      "method": 45,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "autumn": {
+    "candidate_count": 2247,
+    "character": "autumn",
+    "dependencies": {
+      "initial": "04d5a248ce276141df95299c061ddfd9a8e4570077009fc01f3a82478954310d"
+    },
+    "key": "609fafe0878ad5423542625b541473a6b584af14483eccf94040817b83be9df9",
+    "kind": "stats",
+    "reference_team": [
+      "autumn",
+      "generic",
+      "generic",
+      "generic"
+    ],
+    "score_groups": [
+      {
+        "battles": 20,
+        "count": 6,
+        "rank": 1,
+        "shortlisted": 3,
+        "wins": 19
+      }
+    ],
+    "shortlist_policy": "Win rate first; spread representatives across tied stat allocations.",
+    "top": [
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 20,
+            "critical_chance": 0.0,
+            "hp": 80,
+            "magical_defense": 0,
+            "physical_defense": 5,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "physical_defense",
+              "speed"
+            ],
+            [
+              "attack",
+              "hp",
+              "physical_defense",
+              "speed"
+            ],
+            [
+              "physical_defense",
+              "hp",
+              "attack",
+              "speed"
+            ],
+            [
+              "speed",
+              "hp",
+              "attack",
+              "physical_defense"
+            ]
+          ],
+          "units": {
+            "attack": 5,
+            "critical_chance": 0,
+            "hp": 5,
+            "magical_defense": 0,
+            "physical_defense": 5,
+            "speed": 5
+          }
+        },
+        "win_rate": 95.0,
+        "wins": 19
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 20,
+            "critical_chance": 0.0,
+            "hp": 80,
+            "magical_defense": 5,
+            "physical_defense": 0,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "attack",
+              "hp",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "magical_defense",
+              "hp",
+              "attack",
+              "speed"
+            ],
+            [
+              "speed",
+              "hp",
+              "attack",
+              "magical_defense"
+            ]
+          ],
+          "units": {
+            "attack": 5,
+            "critical_chance": 0,
+            "hp": 5,
+            "magical_defense": 5,
+            "physical_defense": 0,
+            "speed": 5
+          }
+        },
+        "win_rate": 95.0,
+        "wins": 19
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 20,
+            "critical_chance": 0.0,
+            "hp": 80,
+            "magical_defense": 2,
+            "physical_defense": 3,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "attack",
+              "hp",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "physical_defense",
+              "hp",
+              "attack",
+              "speed"
+            ],
+            [
+              "speed",
+              "hp",
+              "attack",
+              "physical_defense"
+            ]
+          ],
+          "units": {
+            "attack": 5,
+            "critical_chance": 0,
+            "hp": 5,
+            "magical_defense": 2,
+            "physical_defense": 3,
+            "speed": 5
+          }
+        },
+        "win_rate": 95.0,
+        "wins": 19
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "c89ef4c6e028c168dc519f1f1337aa26f1d76507830ade718e7576f67912996b",
+      "mechanics": "df8340bd2926d6c5659a4c1ab944605707fc571aa736044b3d21257da2455829",
+      "method": 45,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "dawn": {
+    "candidate_count": 2247,
+    "character": "dawn",
+    "dependencies": {
+      "initial": "f37b4728a2186a451d90b39cd05fd8822ece444c7eb4c875e0782732998d9ed6"
+    },
+    "key": "8b12a917fe0cb46bcc78ceff00336fd32dae45d9a54ebb5e1794110a6e7cfb85",
+    "kind": "stats",
+    "reference_team": [
+      "dawn",
+      "generic",
+      "generic",
+      "generic"
+    ],
+    "score_groups": [
+      {
+        "battles": 20,
+        "count": 1,
+        "rank": 1,
+        "shortlisted": 1,
+        "wins": 13
+      },
+      {
+        "battles": 20,
+        "count": 22,
+        "rank": 2,
+        "shortlisted": 2,
+        "wins": 12
+      }
+    ],
+    "shortlist_policy": "Win rate first; spread representatives across tied stat allocations.",
+    "top": [
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 20,
+            "critical_chance": 10.0,
+            "hp": 80,
+            "magical_defense": 0,
+            "physical_defense": 0,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "attack",
+              "hp",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "speed",
+              "hp",
+              "attack",
+              "critical_chance"
+            ],
+            [
+              "critical_chance",
+              "hp",
+              "attack",
+              "speed"
+            ]
+          ],
+          "units": {
+            "attack": 5,
+            "critical_chance": 5,
+            "hp": 5,
+            "magical_defense": 0,
+            "physical_defense": 0,
+            "speed": 5
+          }
+        },
+        "win_rate": 65.0,
+        "wins": 13
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 20,
+            "critical_chance": 0.0,
+            "hp": 80,
+            "magical_defense": 0,
+            "physical_defense": 5,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "physical_defense",
+              "speed"
+            ],
+            [
+              "attack",
+              "hp",
+              "physical_defense",
+              "speed"
+            ],
+            [
+              "physical_defense",
+              "hp",
+              "attack",
+              "speed"
+            ],
+            [
+              "speed",
+              "hp",
+              "attack",
+              "physical_defense"
+            ]
+          ],
+          "units": {
+            "attack": 5,
+            "critical_chance": 0,
+            "hp": 5,
+            "magical_defense": 0,
+            "physical_defense": 5,
+            "speed": 5
+          }
+        },
+        "win_rate": 60.0,
+        "wins": 12
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 20,
+            "critical_chance": 0.0,
+            "hp": 80,
+            "magical_defense": 5,
+            "physical_defense": 0,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "attack",
+              "hp",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "magical_defense",
+              "hp",
+              "attack",
+              "speed"
+            ],
+            [
+              "speed",
+              "hp",
+              "attack",
+              "magical_defense"
+            ]
+          ],
+          "units": {
+            "attack": 5,
+            "critical_chance": 0,
+            "hp": 5,
+            "magical_defense": 5,
+            "physical_defense": 0,
+            "speed": 5
+          }
+        },
+        "win_rate": 60.0,
+        "wins": 12
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "c89ef4c6e028c168dc519f1f1337aa26f1d76507830ade718e7576f67912996b",
+      "mechanics": "df8340bd2926d6c5659a4c1ab944605707fc571aa736044b3d21257da2455829",
+      "method": 45,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "dylan": {
+    "candidate_count": 2247,
+    "character": "dylan",
+    "dependencies": {
+      "initial": "30c96682ee0e863867942887cbbd6537c63f6a09b3e6f4ff7ed549f026ddb58f"
+    },
+    "key": "cd7bb415ca31cdcafc8487de69f649838880047f6b097b92686acfb30ed9bba7",
+    "kind": "stats",
+    "reference_team": [
+      "dylan",
+      "generic",
+      "generic",
+      "generic"
+    ],
+    "score_groups": [
+      {
+        "battles": 20,
+        "count": 1414,
+        "rank": 1,
+        "shortlisted": 3,
+        "wins": 20
+      }
+    ],
+    "shortlist_policy": "Win rate first; spread representatives across tied stat allocations.",
+    "top": [
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 0,
+            "critical_chance": 10.0,
+            "hp": 32,
+            "magical_defense": 4,
+            "physical_defense": 5,
+            "speed": 16
+          },
+          "layout": [
+            [
+              "hp",
+              "physical_defense",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "physical_defense",
+              "magical_defense",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "magical_defense",
+              "physical_defense",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "critical_chance",
+              "physical_defense",
+              "magical_defense",
+              "speed"
+            ]
+          ],
+          "units": {
+            "attack": 0,
+            "critical_chance": 5,
+            "hp": 2,
+            "magical_defense": 4,
+            "physical_defense": 5,
+            "speed": 4
+          }
+        },
+        "win_rate": 100.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 20,
+            "critical_chance": 0.0,
+            "hp": 80,
+            "magical_defense": 5,
+            "physical_defense": 0,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "attack",
+              "hp",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "magical_defense",
+              "hp",
+              "attack",
+              "speed"
+            ],
+            [
+              "speed",
+              "hp",
+              "attack",
+              "magical_defense"
+            ]
+          ],
+          "units": {
+            "attack": 5,
+            "critical_chance": 0,
+            "hp": 5,
+            "magical_defense": 5,
+            "physical_defense": 0,
+            "speed": 5
+          }
+        },
+        "win_rate": 100.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 20,
+            "critical_chance": 10.0,
+            "hp": 80,
+            "magical_defense": 0,
+            "physical_defense": 3,
+            "speed": 8
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "attack",
+              "hp",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "physical_defense",
+              "hp",
+              "attack",
+              "critical_chance"
+            ],
+            [
+              "critical_chance",
+              "hp",
+              "attack",
+              "physical_defense"
+            ]
+          ],
+          "units": {
+            "attack": 5,
+            "critical_chance": 5,
+            "hp": 5,
+            "magical_defense": 0,
+            "physical_defense": 3,
+            "speed": 2
+          }
+        },
+        "win_rate": 100.0,
+        "wins": 20
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "c89ef4c6e028c168dc519f1f1337aa26f1d76507830ade718e7576f67912996b",
+      "mechanics": "df8340bd2926d6c5659a4c1ab944605707fc571aa736044b3d21257da2455829",
+      "method": 45,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "lily": {
+    "candidate_count": 2247,
+    "character": "lily",
+    "dependencies": {
+      "initial": "96a9714df886e8e8756355b047900dc481673770a085835138e51c5b66007c7f"
+    },
+    "key": "3c086929ed075dc252961aa2c316b7828f5fae9ffc24d9c749e8e3177a61504e",
+    "kind": "stats",
+    "reference_team": [
+      "lily",
+      "generic",
+      "generic",
+      "generic"
+    ],
+    "score_groups": [
+      {
+        "battles": 20,
+        "count": 239,
+        "rank": 1,
+        "shortlisted": 3,
+        "wins": 18
+      }
+    ],
+    "shortlist_policy": "Win rate first; spread representatives across tied stat allocations.",
+    "top": [
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 20,
+            "critical_chance": 0.0,
+            "hp": 16,
+            "magical_defense": 4,
+            "physical_defense": 5,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "attack",
+              "physical_defense",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "physical_defense",
+              "attack",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "magical_defense",
+              "attack",
+              "physical_defense",
+              "speed"
+            ],
+            [
+              "speed",
+              "hp",
+              "attack",
+              "physical_defense"
+            ]
+          ],
+          "units": {
+            "attack": 5,
+            "critical_chance": 0,
+            "hp": 1,
+            "magical_defense": 4,
+            "physical_defense": 5,
+            "speed": 5
+          }
+        },
+        "win_rate": 90.0,
+        "wins": 18
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 20,
+            "critical_chance": 10.0,
+            "hp": 80,
+            "magical_defense": 0,
+            "physical_defense": 0,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "attack",
+              "hp",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "speed",
+              "hp",
+              "attack",
+              "critical_chance"
+            ],
+            [
+              "critical_chance",
+              "hp",
+              "attack",
+              "speed"
+            ]
+          ],
+          "units": {
+            "attack": 5,
+            "critical_chance": 5,
+            "hp": 5,
+            "magical_defense": 0,
+            "physical_defense": 0,
+            "speed": 5
+          }
+        },
+        "win_rate": 90.0,
+        "wins": 18
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 20,
+            "critical_chance": 0.0,
+            "hp": 80,
+            "magical_defense": 5,
+            "physical_defense": 0,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "attack",
+              "hp",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "magical_defense",
+              "hp",
+              "attack",
+              "speed"
+            ],
+            [
+              "speed",
+              "hp",
+              "attack",
+              "magical_defense"
+            ]
+          ],
+          "units": {
+            "attack": 5,
+            "critical_chance": 0,
+            "hp": 5,
+            "magical_defense": 5,
+            "physical_defense": 0,
+            "speed": 5
+          }
+        },
+        "win_rate": 90.0,
+        "wins": 18
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "c89ef4c6e028c168dc519f1f1337aa26f1d76507830ade718e7576f67912996b",
+      "mechanics": "df8340bd2926d6c5659a4c1ab944605707fc571aa736044b3d21257da2455829",
+      "method": 45,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "logan": {
+    "candidate_count": 2247,
+    "character": "logan",
+    "dependencies": {
+      "initial": "706a9d9084c466a4834a31074067bcbc8c47057a2ba92dd26bfd22644ba73f91"
+    },
+    "key": "5f1c74f8a115837722a794de1ed9e68684396df28ef6f65e4ef4bffa94f72e13",
+    "kind": "stats",
+    "reference_team": [
+      "logan",
+      "generic",
+      "generic",
+      "generic"
+    ],
+    "score_groups": [
+      {
+        "battles": 20,
+        "count": 161,
+        "rank": 1,
+        "shortlisted": 3,
+        "wins": 18
+      }
+    ],
+    "shortlist_policy": "Win rate first; spread representatives across tied stat allocations.",
+    "top": [
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 12,
+            "critical_chance": 10.0,
+            "hp": 80,
+            "magical_defense": 0,
+            "physical_defense": 2,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "physical_defense",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "attack",
+              "hp",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "speed",
+              "hp",
+              "physical_defense",
+              "critical_chance"
+            ],
+            [
+              "critical_chance",
+              "hp",
+              "attack",
+              "speed"
+            ]
+          ],
+          "units": {
+            "attack": 3,
+            "critical_chance": 5,
+            "hp": 5,
+            "magical_defense": 0,
+            "physical_defense": 2,
+            "speed": 5
+          }
+        },
+        "win_rate": 90.0,
+        "wins": 18
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 20,
+            "critical_chance": 0.0,
+            "hp": 64,
+            "magical_defense": 3,
+            "physical_defense": 5,
+            "speed": 12
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "physical_defense",
+              "speed"
+            ],
+            [
+              "attack",
+              "hp",
+              "physical_defense",
+              "speed"
+            ],
+            [
+              "physical_defense",
+              "attack",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "magical_defense",
+              "hp",
+              "attack",
+              "physical_defense"
+            ]
+          ],
+          "units": {
+            "attack": 5,
+            "critical_chance": 0,
+            "hp": 4,
+            "magical_defense": 3,
+            "physical_defense": 5,
+            "speed": 3
+          }
+        },
+        "win_rate": 90.0,
+        "wins": 18
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 16,
+            "critical_chance": 2.0,
+            "hp": 80,
+            "magical_defense": 5,
+            "physical_defense": 0,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "attack",
+              "hp",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "magical_defense",
+              "hp",
+              "attack",
+              "speed"
+            ],
+            [
+              "speed",
+              "hp",
+              "magical_defense",
+              "critical_chance"
+            ]
+          ],
+          "units": {
+            "attack": 4,
+            "critical_chance": 1,
+            "hp": 5,
+            "magical_defense": 5,
+            "physical_defense": 0,
+            "speed": 5
+          }
+        },
+        "win_rate": 90.0,
+        "wins": 18
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "c89ef4c6e028c168dc519f1f1337aa26f1d76507830ade718e7576f67912996b",
+      "mechanics": "df8340bd2926d6c5659a4c1ab944605707fc571aa736044b3d21257da2455829",
+      "method": 45,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "luna": {
+    "candidate_count": 2247,
+    "character": "luna",
+    "dependencies": {
+      "initial": "ed2ce2a744ef244ce76379ca158f9ef29417d5b1eb5c7b4f40e31bec03847c6d"
+    },
+    "key": "fdb37e98b42b2230d241505a5846f7fe920782db71f47ec9125d958d8a268b04",
+    "kind": "stats",
+    "reference_team": [
+      "luna",
+      "generic",
+      "generic",
+      "generic"
+    ],
+    "score_groups": [
+      {
+        "battles": 20,
+        "count": 72,
+        "rank": 1,
+        "shortlisted": 3,
+        "wins": 20
+      }
+    ],
+    "shortlist_policy": "Win rate first; spread representatives across tied stat allocations.",
+    "top": [
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 20,
+            "critical_chance": 0.0,
+            "hp": 16,
+            "magical_defense": 4,
+            "physical_defense": 5,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "attack",
+              "physical_defense",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "physical_defense",
+              "attack",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "magical_defense",
+              "attack",
+              "physical_defense",
+              "speed"
+            ],
+            [
+              "speed",
+              "hp",
+              "attack",
+              "physical_defense"
+            ]
+          ],
+          "units": {
+            "attack": 5,
+            "critical_chance": 0,
+            "hp": 1,
+            "magical_defense": 4,
+            "physical_defense": 5,
+            "speed": 5
+          }
+        },
+        "win_rate": 100.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 20,
+            "critical_chance": 10.0,
+            "hp": 80,
+            "magical_defense": 0,
+            "physical_defense": 0,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "attack",
+              "hp",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "speed",
+              "hp",
+              "attack",
+              "critical_chance"
+            ],
+            [
+              "critical_chance",
+              "hp",
+              "attack",
+              "speed"
+            ]
+          ],
+          "units": {
+            "attack": 5,
+            "critical_chance": 5,
+            "hp": 5,
+            "magical_defense": 0,
+            "physical_defense": 0,
+            "speed": 5
+          }
+        },
+        "win_rate": 100.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 20,
+            "critical_chance": 2.0,
+            "hp": 80,
+            "magical_defense": 5,
+            "physical_defense": 1,
+            "speed": 12
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "physical_defense",
+              "magical_defense"
+            ],
+            [
+              "attack",
+              "hp",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "magical_defense",
+              "hp",
+              "attack",
+              "critical_chance"
+            ],
+            [
+              "speed",
+              "hp",
+              "attack",
+              "magical_defense"
+            ]
+          ],
+          "units": {
+            "attack": 5,
+            "critical_chance": 1,
+            "hp": 5,
+            "magical_defense": 5,
+            "physical_defense": 1,
+            "speed": 3
+          }
+        },
+        "win_rate": 100.0,
+        "wins": 20
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "c89ef4c6e028c168dc519f1f1337aa26f1d76507830ade718e7576f67912996b",
+      "mechanics": "df8340bd2926d6c5659a4c1ab944605707fc571aa736044b3d21257da2455829",
+      "method": 45,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "shade": {
+    "candidate_count": 2247,
+    "character": "shade",
+    "dependencies": {
+      "initial": "aaab8cbe8831f217fea2758ac0db1d96133abac63ee27dd14c8825aeacd1e52c"
+    },
+    "key": "95a8dc7b370153212f5a52262b7d6876f35982407ef513c528f45d6f7d778f42",
+    "kind": "stats",
+    "reference_team": [
+      "shade",
+      "generic",
+      "generic",
+      "generic"
+    ],
+    "score_groups": [
+      {
+        "battles": 20,
+        "count": 114,
+        "rank": 1,
+        "shortlisted": 3,
+        "wins": 13
+      }
+    ],
+    "shortlist_policy": "Win rate first; spread representatives across tied stat allocations.",
+    "top": [
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 16,
+            "critical_chance": 0.0,
+            "hp": 64,
+            "magical_defense": 2,
+            "physical_defense": 5,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "physical_defense",
+              "speed"
+            ],
+            [
+              "attack",
+              "hp",
+              "physical_defense",
+              "speed"
+            ],
+            [
+              "physical_defense",
+              "hp",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "speed",
+              "attack",
+              "physical_defense",
+              "magical_defense"
+            ]
+          ],
+          "units": {
+            "attack": 4,
+            "critical_chance": 0,
+            "hp": 4,
+            "magical_defense": 2,
+            "physical_defense": 5,
+            "speed": 5
+          }
+        },
+        "win_rate": 65.0,
+        "wins": 13
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 20,
+            "critical_chance": 10.0,
+            "hp": 80,
+            "magical_defense": 0,
+            "physical_defense": 0,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "attack",
+              "hp",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "speed",
+              "hp",
+              "attack",
+              "critical_chance"
+            ],
+            [
+              "critical_chance",
+              "hp",
+              "attack",
+              "speed"
+            ]
+          ],
+          "units": {
+            "attack": 5,
+            "critical_chance": 5,
+            "hp": 5,
+            "magical_defense": 0,
+            "physical_defense": 0,
+            "speed": 5
+          }
+        },
+        "win_rate": 65.0,
+        "wins": 13
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 16,
+            "critical_chance": 2.0,
+            "hp": 80,
+            "magical_defense": 5,
+            "physical_defense": 0,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "attack",
+              "hp",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "magical_defense",
+              "hp",
+              "attack",
+              "speed"
+            ],
+            [
+              "speed",
+              "hp",
+              "magical_defense",
+              "critical_chance"
+            ]
+          ],
+          "units": {
+            "attack": 4,
+            "critical_chance": 1,
+            "hp": 5,
+            "magical_defense": 5,
+            "physical_defense": 0,
+            "speed": 5
+          }
+        },
+        "win_rate": 65.0,
+        "wins": 13
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "c89ef4c6e028c168dc519f1f1337aa26f1d76507830ade718e7576f67912996b",
+      "mechanics": "df8340bd2926d6c5659a4c1ab944605707fc571aa736044b3d21257da2455829",
+      "method": 45,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "soul": {
+    "candidate_count": 2247,
+    "character": "soul",
+    "dependencies": {
+      "initial": "33530279ce4ce11c95f1d0d46d518b6475d05e901494a3afea36570840c986ab"
+    },
+    "key": "dc06c82d50fc7099d14012c6896e5375a4e0d418f594640d0378a9aa44b20937",
+    "kind": "stats",
+    "reference_team": [
+      "soul",
+      "generic",
+      "generic",
+      "generic"
+    ],
+    "score_groups": [
+      {
+        "battles": 20,
+        "count": 69,
+        "rank": 1,
+        "shortlisted": 3,
+        "wins": 20
+      }
+    ],
+    "shortlist_policy": "Win rate first; spread representatives across tied stat allocations.",
+    "top": [
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 16,
+            "critical_chance": 0.0,
+            "hp": 80,
+            "magical_defense": 1,
+            "physical_defense": 5,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "physical_defense",
+              "speed"
+            ],
+            [
+              "attack",
+              "hp",
+              "physical_defense",
+              "speed"
+            ],
+            [
+              "physical_defense",
+              "hp",
+              "attack",
+              "speed"
+            ],
+            [
+              "speed",
+              "hp",
+              "physical_defense",
+              "magical_defense"
+            ]
+          ],
+          "units": {
+            "attack": 4,
+            "critical_chance": 0,
+            "hp": 5,
+            "magical_defense": 1,
+            "physical_defense": 5,
+            "speed": 5
+          }
+        },
+        "win_rate": 100.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 16,
+            "critical_chance": 10.0,
+            "hp": 48,
+            "magical_defense": 3,
+            "physical_defense": 0,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "magical_defense",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "attack",
+              "magical_defense",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "speed",
+              "attack",
+              "magical_defense",
+              "critical_chance"
+            ],
+            [
+              "critical_chance",
+              "hp",
+              "attack",
+              "speed"
+            ]
+          ],
+          "units": {
+            "attack": 4,
+            "critical_chance": 5,
+            "hp": 3,
+            "magical_defense": 3,
+            "physical_defense": 0,
+            "speed": 5
+          }
+        },
+        "win_rate": 100.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 20,
+            "critical_chance": 2.0,
+            "hp": 80,
+            "magical_defense": 5,
+            "physical_defense": 1,
+            "speed": 12
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "physical_defense",
+              "magical_defense"
+            ],
+            [
+              "attack",
+              "hp",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "magical_defense",
+              "hp",
+              "attack",
+              "critical_chance"
+            ],
+            [
+              "speed",
+              "hp",
+              "attack",
+              "magical_defense"
+            ]
+          ],
+          "units": {
+            "attack": 5,
+            "critical_chance": 1,
+            "hp": 5,
+            "magical_defense": 5,
+            "physical_defense": 1,
+            "speed": 3
+          }
+        },
+        "win_rate": 100.0,
+        "wins": 20
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "c89ef4c6e028c168dc519f1f1337aa26f1d76507830ade718e7576f67912996b",
+      "mechanics": "df8340bd2926d6c5659a4c1ab944605707fc571aa736044b3d21257da2455829",
+      "method": 45,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "tsunade": {
+    "candidate_count": 2247,
+    "character": "tsunade",
+    "dependencies": {
+      "initial": "3b70acea9c03c62dd62f879eff61f3aa8a6ee8f50b861750bdfb2eacfe3cd0f0"
+    },
+    "key": "b4746b9e4c3ad9c6920d2eb90b2665edff9a7ed31a0db6c00b00e949eb53a976",
+    "kind": "stats",
+    "reference_team": [
+      "tsunade",
+      "generic",
+      "generic",
+      "generic"
+    ],
+    "score_groups": [
+      {
+        "battles": 20,
+        "count": 318,
+        "rank": 1,
+        "shortlisted": 3,
+        "wins": 20
+      }
+    ],
+    "shortlist_policy": "Win rate first; spread representatives across tied stat allocations.",
+    "top": [
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 12,
+            "critical_chance": 10.0,
+            "hp": 64,
+            "magical_defense": 0,
+            "physical_defense": 5,
+            "speed": 12
+          },
+          "layout": [
+            [
+              "hp",
+              "physical_defense",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "attack",
+              "physical_defense",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "physical_defense",
+              "hp",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "critical_chance",
+              "hp",
+              "attack",
+              "physical_defense"
+            ]
+          ],
+          "units": {
+            "attack": 3,
+            "critical_chance": 5,
+            "hp": 4,
+            "magical_defense": 0,
+            "physical_defense": 5,
+            "speed": 3
+          }
+        },
+        "win_rate": 100.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 20,
+            "critical_chance": 0.0,
+            "hp": 80,
+            "magical_defense": 5,
+            "physical_defense": 0,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "attack",
+              "hp",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "magical_defense",
+              "hp",
+              "attack",
+              "speed"
+            ],
+            [
+              "speed",
+              "hp",
+              "attack",
+              "magical_defense"
+            ]
+          ],
+          "units": {
+            "attack": 5,
+            "critical_chance": 0,
+            "hp": 5,
+            "magical_defense": 5,
+            "physical_defense": 0,
+            "speed": 5
+          }
+        },
+        "win_rate": 100.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 16,
+            "critical_chance": 6.0,
+            "hp": 32,
+            "magical_defense": 3,
+            "physical_defense": 3,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "magical_defense",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "attack",
+              "magical_defense",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "physical_defense",
+              "attack",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "speed",
+              "attack",
+              "physical_defense",
+              "critical_chance"
+            ]
+          ],
+          "units": {
+            "attack": 4,
+            "critical_chance": 3,
+            "hp": 2,
+            "magical_defense": 3,
+            "physical_defense": 3,
+            "speed": 5
+          }
+        },
+        "win_rate": 100.0,
+        "wins": 20
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "c89ef4c6e028c168dc519f1f1337aa26f1d76507830ade718e7576f67912996b",
+      "mechanics": "df8340bd2926d6c5659a4c1ab944605707fc571aa736044b3d21257da2455829",
+      "method": 45,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "zero": {
+    "candidate_count": 2247,
+    "character": "zero",
+    "dependencies": {
+      "initial": "59f8c2e3a32f27746995f61a7391fac5a005eaa026765467ed025b8c102b1f4a"
+    },
+    "key": "7995abeb51696ad9e787be47bed8430059c7ee7f588c870af4d7e45891bededa",
+    "kind": "stats",
+    "reference_team": [
+      "zero",
+      "generic",
+      "generic",
+      "generic"
+    ],
+    "score_groups": [
+      {
+        "battles": 20,
+        "count": 862,
+        "rank": 1,
+        "shortlisted": 3,
+        "wins": 20
+      }
+    ],
+    "shortlist_policy": "Win rate first; spread representatives across tied stat allocations.",
+    "top": [
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 12,
+            "critical_chance": 0.0,
+            "hp": 32,
+            "magical_defense": 5,
+            "physical_defense": 5,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "physical_defense",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "physical_defense",
+              "attack",
+              "magical_defense",
+              "speed"
+            ],
+            [
+              "magical_defense",
+              "attack",
+              "physical_defense",
+              "speed"
+            ],
+            [
+              "speed",
+              "attack",
+              "physical_defense",
+              "magical_defense"
+            ]
+          ],
+          "units": {
+            "attack": 3,
+            "critical_chance": 0,
+            "hp": 2,
+            "magical_defense": 5,
+            "physical_defense": 5,
+            "speed": 5
+          }
+        },
+        "win_rate": 100.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 20,
+            "critical_chance": 10.0,
+            "hp": 80,
+            "magical_defense": 0,
+            "physical_defense": 0,
+            "speed": 20
+          },
+          "layout": [
+            [
+              "hp",
+              "attack",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "attack",
+              "hp",
+              "speed",
+              "critical_chance"
+            ],
+            [
+              "speed",
+              "hp",
+              "attack",
+              "critical_chance"
+            ],
+            [
+              "critical_chance",
+              "hp",
+              "attack",
+              "speed"
+            ]
+          ],
+          "units": {
+            "attack": 5,
+            "critical_chance": 5,
+            "hp": 5,
+            "magical_defense": 0,
+            "physical_defense": 0,
+            "speed": 5
+          }
+        },
+        "win_rate": 100.0,
+        "wins": 20
+      },
+      {
+        "battles": 20,
+        "candidate": {
+          "bonuses": {
+            "attack": 8,
+            "critical_chance": 10.0,
+            "hp": 80,
+            "magical_defense": 3,
+            "physical_defense": 5,
+            "speed": 0
+          },
+          "layout": [
+            [
+              "hp",
+              "physical_defense",
+              "magical_defense",
+              "critical_chance"
+            ],
+            [
+              "attack",
+              "hp",
+              "physical_defense",
+              "critical_chance"
+            ],
+            [
+              "physical_defense",
+              "hp",
+              "magical_defense",
+              "critical_chance"
+            ],
+            [
+              "critical_chance",
+              "hp",
+              "physical_defense",
+              "magical_defense"
+            ]
+          ],
+          "units": {
+            "attack": 2,
+            "critical_chance": 5,
+            "hp": 5,
+            "magical_defense": 3,
+            "physical_defense": 5,
+            "speed": 0
+          }
+        },
+        "win_rate": 100.0,
+        "wins": 20
+      }
+    ],
+    "versions": {
+      "binary": "b6d696cc672606d6ca9956a13215cd2b0a51a7bda9b19a4ed81b3cd8b8354768",
+      "characters": {
+        "angel": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "aurora": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "autumn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dawn": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "dylan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "lily": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "logan": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "luna": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "shade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "soul": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "tsunade": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8",
+        "zero": "53e367ed0d320abc36d9fec04e790966846583f3068b30006fbc67ff7f14e3b8"
+      },
+      "encounters": "c89ef4c6e028c168dc519f1f1337aa26f1d76507830ade718e7576f67912996b",
+      "mechanics": "df8340bd2926d6c5659a4c1ab944605707fc571aa736044b3d21257da2455829",
+      "method": 45,
+      "profiles": "33351b7d2acc27530ca05f6cdc574739c261fa712de4bf4b6a5b8ad86526c498",
+      "runes": {
+        "aftermath": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "amplify": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "dark_matter": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "eternal_sun": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "guiding_light": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "recycle": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "sharpness": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "thorns": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1",
+        "unity": "9a44636739bc996bc568d30aa8db7775078899d279cd4615f2532cf7ecfcc8f1"
+      }
+    }
+  },
+  "elapsed_seconds": 4.485
+}
