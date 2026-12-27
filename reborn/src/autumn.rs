@@ -23,7 +23,7 @@ impl Battle<'_, '_> {
             self.status_edit(autumn, autumn, "status.ticked", None, |b| {
                 b.character_state[autumn].extra.dew -= 1;
             });
-            let healing = rounded(i64::from(self.prep.units[autumn].hp) * 5, 100);
+            let healing = rounded(i64::from(self.prep.units[attacker].hp) * 5, 100);
             self.heal(autumn, attacker, healing);
             if self.speed_effect(autumn, attacker, 100, 2).is_none() {
                 self.timing_error = true;
@@ -63,7 +63,7 @@ impl Battle<'_, '_> {
         if self.rune_state.is_some() { self.rune_basic_end(actor, hits); }
         for i in self.prep.range(side) {
             if self.units[i].hp > 0 {
-                self.heal(actor, i, rounded(i64::from(self.prep.units[actor].hp) * 5, 100));
+                self.heal(actor, i, rounded(i64::from(self.prep.units[i].hp) * 5, 100));
                 self.cleanse(actor, i);
             }
         }
@@ -104,7 +104,7 @@ mod tests {
         b.units[1].hp -= 20;
         let before = b.units[1].hp;
         b.autumn_dew(1, Some(3));
-        assert_eq!(b.units[1].hp, before + 5);
+        assert_eq!(b.units[1].hp, before + 6);
         assert_eq!(b.units[0].hp, 76);
         assert_eq!(b.character_state[0].extra.dew, 4);
         assert_eq!(b.current_speed(1), 35);
@@ -115,6 +115,19 @@ mod tests {
         b.opportunity += 1;
         b.autumn_dew(1, Some(3));
         assert_eq!(b.character_state[0].extra.dew, 2);
+    }
+
+    #[test]
+    fn empowered_basic_heals_each_recipient_using_their_own_max_hp() {
+        let prep = setup();
+        let mut b = Battle::new(&prep, 0, None);
+        b.units[0].hp = 50;
+        b.units[1].hp = 60;
+        b.units[2].hp = 20;
+        b.autumn_empowered_basic(0);
+        assert_eq!(b.units[0].hp, 55);
+        assert_eq!(b.units[1].hp, 66);
+        assert_eq!(b.units[2].hp, 22);
     }
 
     #[test]
