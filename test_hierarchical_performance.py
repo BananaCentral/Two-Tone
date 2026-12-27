@@ -45,21 +45,28 @@ class HierarchyTests(unittest.TestCase):
         self.assertEqual(rankings[0]["win_rate"], 60)
         self.assertEqual(rankings[1]["best_wearers"], ["logan"])
         self.assertEqual([w["character"] for w in rankings[1]["wearers"]], ["logan", "dawn"])
+        summary = h.rune_performance_summary(rankings)
+        self.assertEqual(summary["full_sets"][0]["win_rate"], 60)
+        self.assertEqual(summary["best_by_character"][0]["character"], "logan")
+        self.assertEqual(summary["best_by_character"][0]["win_rate"], 90)
+        averages = h.rune_averages_by_character(rankings)
+        self.assertEqual([r["win_rate"] for r in averages["dawn"]], [80, 30])
+        self.assertEqual([r["win_rate"] for r in averages["logan"]], [90, 40])
         best = h.best_runes_by_character(rankings)
         self.assertEqual(best, [{"character": "logan", "builds": [tuple(mixed)]},
                                 {"character": "dawn", "builds": [tuple(full)]}])
 
     def test_discovery_enemy_counts_by_scale(self):
         self.assertEqual(list(h.REFERENCE_FORMATIONS.values()),
-                         [("generic",) * 5, ("generic_1_25",) * 4, ("generic_1_5",) * 3])
+                         [("generic",) * 5, ("generic_1_5",) * 4, ("generic_2",) * 3])
         schedule = h.schedule(25, 0, reference=True)
         self.assertEqual({row[1] for row in schedule}, set(h.REFERENCE_FORMATIONS))
         self.assertEqual(schedule[20:], h.schedule(5, 20, reference=True))
 
-    def test_performance_and_discovery_use_separate_encounter_scales(self):
+    def test_performance_and_discovery_use_requested_encounter_scales(self):
         self.assertEqual(list(h.PERFORMANCE_FORMATIONS.values()),
-                         [("generic_1_25",) * 4, ("generic_1_5",) * 4,
-                          ("generic_1_75",) * 4])
+                         [("generic_2",) * 5, ("generic_2_25",) * 4,
+                          ("generic_2_5",) * 3])
         for start in (0, 10000):
             matches = h.schedule(90, start, performance=True)
             self.assertEqual({m[1] for m in matches}, set(h.PERFORMANCE_FORMATIONS))
@@ -74,7 +81,11 @@ class HierarchyTests(unittest.TestCase):
             h.batch_plan.cache_clear()
         discovery = h.schedule(90, 0, reference=True)
         self.assertEqual({m[1] for m in discovery}, set(h.REFERENCE_FORMATIONS))
-        self.assertNotIn("generic_1_75x", {m[1] for m in discovery})
+        self.assertNotIn("generic_3x", {m[1] for m in discovery})
+        self.assertEqual(h.REFERENCE_FORMATIONS["generic_2x"], ("generic_2",) * 3)
+        self.assertEqual(h.PERFORMANCE_FORMATIONS["generic_2x_performance"], ("generic_2",) * 5)
+        self.assertEqual({m[1:] for m in discovery[:9]},
+                         set(h.product(h.REFERENCE_FORMATIONS, h.PROFILES)))
         with self.assertRaises(ValueError):
             h.schedule(20, 0, reference=True, performance=True)
 
@@ -296,6 +307,9 @@ class HierarchyTests(unittest.TestCase):
                     second = runner.complete(("logan",))
             self.assertEqual(first["character_rankings"], second["character_rankings"])
             self.assertEqual(len(first["rune_rankings"]), 45)
+            self.assertEqual(len(first["rune_rankings_by_character"]["logan"]), 45)
+            self.assertEqual(len(first["rune"]["logan"]["build_averages"]), 45)
+            self.assertNotIn("top", first["rune"]["logan"])
             self.assertEqual(second["reuse"]["executed_battles"], 0)
             self.assertEqual(second["reuse"]["requested_battles"], second["reuse"]["reused_battles"])
             self.assertIn("teammates", first["discovery"]["logan"])

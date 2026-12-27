@@ -20,17 +20,18 @@ from reborn.native_engine import CHARACTERS, PROFILES, SETS, STATS, BatchPlan, P
 from runes import BASE_VALUES, Rune
 
 ROOT = Path(__file__).resolve().parent
-METHOD_VERSION = 32
+METHOD_VERSION = 42
 DISCOVERY_BATTLES = 20
+# Higher-strength tiers use smaller formations.
 REFERENCE_FORMATIONS = {
     "generic_1x": ("generic",) * 5,
-    "generic_1_25x": ("generic_1_25",) * 4,
-    "generic_1_5x": ("generic_1_5",) * 3,
+    "generic_1_5x": ("generic_1_5",) * 4,
+    "generic_2x": ("generic_2",) * 3,
 }
 PERFORMANCE_FORMATIONS = {
-    "generic_1_25x": ("generic_1_25",) * 4,
-    "generic_1_5x": ("generic_1_5",) * 4,
-    "generic_1_75x": ("generic_1_75",) * 4,
+    "generic_2x_performance": ("generic_2",) * 5,
+    "generic_2_25x": ("generic_2_25",) * 4,
+    "generic_2_5x": ("generic_2_5",) * 3,
 }
 GENERIC_FORMATIONS = REFERENCE_FORMATIONS | PERFORMANCE_FORMATIONS
 TOP = 5
@@ -145,6 +146,19 @@ def rank_rune_builds(rows_by_character):
     return sorted(rankings, key=win_rate_order)
 
 
+def rune_averages_by_character(rankings):
+    """Report every build's pooled win rate for each tested wearer."""
+    by_character = defaultdict(list)
+    for build in rankings:
+        for wearer in build["wearers"]:
+            by_character[wearer["character"]].append({
+                "sets": build["sets"], "wins": wearer["wins"],
+                "battles": wearer["battles"], "win_rate": wearer["win_rate"],
+            })
+    return {name: sorted(rows, key=win_rate_order)
+            for name, rows in sorted(by_character.items())}
+
+
 def best_runes_by_character(rankings):
     """Select full or mixed builds using each wearer's pooled validation results."""
     best = {}
@@ -159,6 +173,24 @@ def best_runes_by_character(rankings):
                 current[2].append(build["sets"])
     ordered = sorted(best.items(), key=lambda item: (-item[1][0] / item[1][1], item[0]))
     return [{"character": name, "builds": sorted(sets)} for name, (_, _, sets) in ordered]
+
+
+def rune_performance_summary(rankings):
+    """Standard report with full-set averages and each wearer's best builds."""
+    averages = rune_averages_by_character(rankings)
+    best = []
+    for name, rows in averages.items():
+        first = rows[0]
+        tied = [r["sets"] for r in rows
+                if r["wins"] * first["battles"] == first["wins"] * r["battles"]]
+        best.append({"character": name, "win_rate": first["win_rate"],
+                     "wins": first["wins"], "battles": first["battles"],
+                     "builds": tied})
+    best.sort(key=lambda r: (-Fraction(r["wins"], r["battles"]), r["character"]))
+    full = [{ "set": r["sets"][0], "wins": r["wins"], "battles": r["battles"],
+              "win_rate": r["win_rate"]}
+            for r in rankings if len(set(r["sets"])) == 1]
+    return {"full_sets": full, "best_by_character": best}
 
 
 def file_hash(path):
@@ -614,7 +646,13 @@ class Hierarchy:
             rankings = rank_rune_builds({
                 name: self.store.rows(manifest["key"], manifest["candidate_count"])
                 for name, manifest in report["rune"].items()})
+            report["rune_performance_summary"] = rune_performance_summary(rankings)
             report["rune_rankings"] = rankings
+            report["rune_rankings_by_character"] = rune_averages_by_character(rankings)
+            # A rune performance report always exposes every pooled build average.
+            for name, manifest in report["rune"].items():
+                manifest.pop("top", None)
+                manifest["build_averages"] = report["rune_rankings_by_character"][name]
             summary = [{k: r[k] for k in ("sets", "wins", "battles", "win_rate")} for r in rankings]
             report["full_rune_rankings"] = [r for r in summary if len(set(r["sets"])) == 1]
             report["mixed_rune_rankings"] = [r for r in summary if len(set(r["sets"])) == 2]
@@ -641,6 +679,8 @@ def main():
     parser.add_argument("--cache-path", type=Path, default=ROOT / ".cache/hierarchy.sqlite3")
     parser.add_argument("--no-cache", action="store_true")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--detailed-runes", action="store_true",
+                        help="Include all mixed-build and discovery details in rune reports")
     parser.add_argument("--key", help="Stage key for paginated results")
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--limit", type=int, default=20)
@@ -662,6 +702,8 @@ def main():
                     result = {n: hierarchy.discover(args.test, n) for n in ((args.name,) if args.name else ROSTER)}
                 else:
                     result = hierarchy.complete((args.name,) if args.name else ROSTER, args.test)
+            if args.test == "rune" and not args.detailed_runes:
+                result = {**result["rune_performance_summary"], "reuse": result["reuse"]}
             result["elapsed_seconds"] = round(perf_counter() - start, 3)
         content = json.dumps(result, indent=2) + "\n"
         if args.output:

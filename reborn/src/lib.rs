@@ -128,7 +128,7 @@ pub fn reference_unit() -> UnitSpec {
 
 /// Generic encounter scales in quarters, retaining the same ability kit.
 pub fn reference_enemy(scale_quarters: u8) -> Option<UnitSpec> {
-    if !matches!(scale_quarters, 4..=7) {
+    if !matches!(scale_quarters, 4..=8 | 9 | 10 | 12) {
         return None;
     }
     let mut unit = reference_unit();
@@ -1930,7 +1930,11 @@ mod tests {
         for (quarters, expected) in [(4, (80, 20, 5, 5, 20, 40)),
                                      (5, (100, 25, 6, 6, 25, 50)),
                                      (6, (120, 30, 8, 8, 30, 60)),
-                                     (7, (140, 35, 9, 9, 35, 70))] {
+                                     (7, (140, 35, 9, 9, 35, 70)),
+                                     (8, (160, 40, 10, 10, 40, 80)),
+                                     (9, (180, 45, 11, 11, 45, 90)),
+                                     (10, (200, 50, 13, 13, 50, 100)),
+                                     (12, (240, 60, 15, 15, 60, 120))] {
             let scaled = reference_enemy(quarters).unwrap();
             assert_eq!((scaled.hp, scaled.attack, scaled.physical_defense,
                         scaled.magical_defense, scaled.speed, scaled.crit_quarters),
@@ -1938,7 +1942,7 @@ mod tests {
             assert_eq!((scaled.basic, scaled.skill, scaled.ultimate, scaled.ultimate_cost),
                        (unit.basic, unit.skill, unit.ultimate, unit.ultimate_cost));
         }
-        assert!(reference_enemy(3).is_none() && reference_enemy(8).is_none());
+        assert!(reference_enemy(3).is_none() && reference_enemy(11).is_none());
         let generic = Prepared::new(&[unit], &[unit], 100).unwrap()
             .with_reference_benchmark(RatingProfile::Balanced).unwrap();
         assert!(generic.reference_benchmark);
