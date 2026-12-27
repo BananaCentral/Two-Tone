@@ -19,7 +19,7 @@ reported score groups.
   comparison uses HP, Speed and both defenses, which directly affect her kit.
   Attack and Critical Chance remain legal and are tested in every allocation.
 
-Discovery uses generic enemies at 1×, 1.5× and 2× strength and three action
+Discovery uses generic enemies at 1×, 1.25× and 1.5× strength and three action
 policies. Each candidate uses the same seed schedule. Team discovery rotates
 formation slots deterministically.
 

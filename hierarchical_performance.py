@@ -20,12 +20,12 @@ from reborn.native_engine import CHARACTERS, PROFILES, SETS, STATS, BatchPlan, P
 from runes import BASE_VALUES, Rune
 
 ROOT = Path(__file__).resolve().parent
-METHOD_VERSION = 30
+METHOD_VERSION = 31
 DISCOVERY_BATTLES = 20
 REFERENCE_FORMATIONS = {
     "generic_1x": ("generic",) * 5,
-    "generic_1_5x": ("generic_1_5",) * 4,
-    "generic_2x": ("generic_2",) * 3,
+    "generic_1_25x": ("generic_1_25",) * 4,
+    "generic_1_5x": ("generic_1_5",) * 3,
 }
 TOP = 5
 TEAM_TOP = 7

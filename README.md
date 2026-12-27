@@ -32,7 +32,7 @@ Results are persisted in `.cache/hierarchy.sqlite3` by default. Use
 Use `results --key STAGE_KEY --offset 0 --limit 20` to page through a
 stage's full ranked results. Discovery starts with twenty battles per candidate
 across all three policies and adds five for ties affecting the shortlist.
-Discovery uses generic enemies at 1×, 1.5× and 2× baseline stats and a generic ally reference.
+Discovery uses generic enemies at 1×, 1.25× and 1.5× baseline stats and a generic ally reference.
 Teammate, Rune set and stat discovery have equal priority and run independently.
 Rune and stat discovery use three unequipped generic allies. Stat discovery
 tests complete legal allocations and keeps the top five by measured results.
