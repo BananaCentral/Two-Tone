@@ -8,8 +8,6 @@ pub(super) struct Extra {
     penetration: u8,
     penetration_turn: u32,
     hydration: u8,
-    pub(super) mesh_crit: u8,
-    mesh_crit_turn: u32,
     pub(super) field: u8,
     field_turn: u32,
     empowered: u8,
@@ -126,7 +124,6 @@ impl Battle<'_, '_> {
         let s = &self.character_state[i].extra;
         for (name, value, duration) in [
             ("aurora.veil", s.veil, 0),
-            ("zero.mesh_critical", s.mesh_crit, u32::from(s.mesh_crit)),
             ("zero.screening_field", if self.prep.characters[i] == Character::Zero { s.field } else { 0 }, u32::from(s.field)),
             ("angel.hydration", s.hydration, u32::from(s.hydration)),
             ("angel.tidal_field", if self.prep.characters[i] == Character::Angel { s.field } else { 0 }, u32::from(s.field)),
@@ -552,9 +549,6 @@ impl Battle<'_, '_> {
             if extra.penetration_turn < turn {
                 extra.penetration = extra.penetration.saturating_sub(1);
             }
-            if extra.mesh_crit_turn < turn {
-                extra.mesh_crit = extra.mesh_crit.saturating_sub(1);
-            }
             if extra.field_turn < turn {
                 extra.field = extra.field.saturating_sub(1);
             }
@@ -683,22 +677,18 @@ impl Battle<'_, '_> {
         let extra = self.character_state[actor].extra;
         match character {
             Character::Zero if use_skill && self.sp[side] > 0 => {
-                if let Some(target) = self.mesh_target(actor) {
-                    self.change_sp(side, -1, actor);
-                    if self.rune_state.is_some() {
-                        self.rune_skill_begin(actor);
-                    }
-                    self.cleanse(actor, target);
-                    if target != actor && self.rune_state.is_some() {
-                        self.rune_unity(actor);
-                    }
-                    self.status_grant(actor, target, "zero.mesh_critical", |b| {
-                        b.character_state[target].extra.mesh_crit = 2;
-                        b.character_state[target].extra.mesh_crit_turn = b.units[target].turns;
-                    });
-                    self.energy(actor, 20);
-                    return;
+                self.change_sp(side, -1, actor);
+                if self.rune_state.is_some() {
+                    self.rune_skill_begin(actor);
                 }
+                if let Ability::Strike(s) = self.prep.units[actor].skill {
+                    let hits = self.character_attack(actor, s, None, u32::from(s.quarters), 0, true);
+                    for &t in &hits.targets[..hits.len] {
+                        self.apply_corrosion(actor, t, 1);
+                    }
+                }
+                self.energy(actor, 20);
+                return;
             }
             Character::Logan if use_skill && self.sp[side] > 0 => {
                 let cost = rounded(i64::from(self.prep.units[actor].hp) * 20, 100);
@@ -803,11 +793,9 @@ impl Battle<'_, '_> {
         match character {
             Character::Zero => {
                 if let Ability::Strike(s) = self.prep.units[actor].ultimate {
-                    self.character_attack(actor, s, None, u32::from(s.quarters), 0, true);
-                }
-                for ally in self.prep.range(side) {
-                    if self.units[ally].hp > 0 && self.speed_effect(actor, ally, 100, 2).is_none() {
-                        self.timing_error = true;
+                    let hits = self.character_attack(actor, s, None, u32::from(s.quarters), 0, true);
+                    for &t in &hits.targets[..hits.len] {
+                        self.apply_corrosion(actor, t, 1);
                     }
                 }
                 self.status_grant(actor, actor, "zero.screening_field", |b| {

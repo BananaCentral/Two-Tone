@@ -32,7 +32,7 @@ use wide_timing::WideTimeline;
 pub const MAX_ALLIES: usize = 4;
 pub const MAX_TEAM: usize = 5;
 pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
-pub const RULES_VERSION: u32 = 41;
+pub const RULES_VERSION: u32 = 42;
 pub const RNG_VERSION: u32 = 1;
 /// Default damage multiplier for a damaging passive, in quarters.
 /// Each passive defines its own trigger and may override this value.
@@ -721,7 +721,7 @@ impl<'a, 't> Battle<'a, 't> {
             units[i] = Unit {
                 hp: i64::from(spec.hp),
                 energy: if i < prep.split || prep.characters[i] != Character::Generic || prep.reference_benchmark {
-                    let starting_percent = if prep.characters[i] == Character::Zero { 80 } else { 40 };
+                    let starting_percent = 40;
                     rounded(i64::from(spec.ultimate_cost) * starting_percent, 100) as u32
                 } else {
                     0

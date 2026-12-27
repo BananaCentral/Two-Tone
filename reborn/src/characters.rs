@@ -79,7 +79,7 @@ impl Character {
             Self::Angel => [120, 120, 80, 80, 120, 80],
             Self::Aurora => [160, 0, 100, 100, 240, 0],
             Self::Shade => [140, 100, 60, 60, 140, 100],
-            Self::Zero => [100, 100, 60, 60, 160, 120],
+            Self::Zero => [100, 120, 60, 60, 160, 100],
             Self::Generic => return None,
         })
     }
@@ -160,9 +160,9 @@ impl Character {
                 None,
             ),
             Self::Zero => (
-                strike(Damage::Magical, Shape::Aoe, 1),
-                None,
-                strike(Damage::Magical, Shape::Aoe, 5),
+                strike(Damage::Magical, Shape::Aoe, 3),
+                Some(strike(Damage::Magical, Shape::Aoe, 5)),
+                strike(Damage::Magical, Shape::Aoe, 7),
                 80,
                 None,
             ),
@@ -183,7 +183,7 @@ impl Character {
             crit_quarters: crit,
             basic: Ability::Strike(basic),
             // Non-damaging character actions are handled by the kit.
-            skill: if self == Self::Zero { Ability::Cleanse } else { Ability::Strike(skill.unwrap_or(basic)) },
+            skill: Ability::Strike(skill.unwrap_or(basic)),
             ultimate: Ability::Strike(ult),
             ultimate_cost: cost,
             follow_up: follow,
@@ -457,13 +457,8 @@ impl Battle<'_, '_> {
         } else {
             base
         };
-        // Mesh increases the Critical Chance stat by 50% of its base value.
-        // Add it to other stat increases, including Sharpness.
-        let mesh = if self.character_state[actor].extra.mesh_crit > 0 {
-            u32::from(base).div_ceil(2)
-        } else { 0 };
         let shade = self.shade_bonus(actor);
-        let boosted = ((u32::from(equipped) + mesh) * (100 + stacks as u32 * 10) + 50) / 100;
+        let boosted = (u32::from(equipped) * (100 + stacks as u32 * 10) + 50) / 100;
         ((boosted * (100 + shade) + 50) / 100).min(400) as u16
     }
 
@@ -1157,7 +1152,7 @@ mod tests {
             (Angel, 96, 24, 4, 4, 24, 8, Magical, Blast, 3, 120),
             (Aurora, 128, 0, 5, 5, 48, 0, True, Aoe, 1, 100),
             (Shade, 112, 20, 3, 3, 28, 10, Mixed, Aoe, 3, 100),
-            (Zero, 80, 20, 3, 3, 32, 12, Magical, Aoe, 1, 80),
+            (Zero, 80, 24, 3, 3, 32, 10, Magical, Aoe, 3, 80),
         ];
         for (character, hp, attack, pd, md, speed, crit, damage, shape, quarters, cost) in expected {
             let spec = character.spec().unwrap();
@@ -1189,7 +1184,7 @@ mod tests {
             (Angel, Some((Magical, Blast, 6)), None),
             (Aurora, None, Some((True, Aoe, 5))),
             (Shade, None, None),
-            (Zero, None, Some((Magical, Aoe, 5))),
+            (Zero, Some((Magical, Aoe, 5)), Some((Magical, Aoe, 7))),
         ];
         for (character, skill, ultimate) in cases {
             let spec = character.spec().unwrap();
