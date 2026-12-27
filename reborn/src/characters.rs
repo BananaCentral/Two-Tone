@@ -16,6 +16,7 @@ pub enum Character {
     Aurora,
     Shade,
     Zero,
+    Autumn,
 }
 
 fn strike(damage: Damage, shape: Shape, quarters: u8) -> Strike {
@@ -62,6 +63,9 @@ impl Character {
             (Self::Zero, "skill") => "zero.mesh",
             (Self::Zero, "basic") => "zero.basic_attack",
             (Self::Zero, _) => "zero.screening",
+            (Self::Autumn, "skill") => "autumn.serene_grace",
+            (Self::Autumn, "basic") => "autumn.basic_attack",
+            (Self::Autumn, _) => "autumn.rally",
             _ => "combat.action",
         }
     }
@@ -80,6 +84,7 @@ impl Character {
             Self::Aurora => [160, 0, 100, 100, 240, 0],
             Self::Shade => [140, 100, 60, 60, 140, 100],
             Self::Zero => [100, 120, 60, 60, 160, 100],
+            Self::Autumn => [120, 60, 60, 60, 300, 0],
             Self::Generic => return None,
         })
     }
@@ -159,6 +164,13 @@ impl Character {
                 100,
                 None,
             ),
+            Self::Autumn => (
+                strike(Damage::Magical, Shape::Aoe, 4),
+                None,
+                strike(Damage::True, Shape::Single, 1),
+                100,
+                None,
+            ),
             Self::Zero => (
                 strike(Damage::Magical, Shape::Aoe, 3),
                 Some(strike(Damage::Magical, Shape::Aoe, 5)),
@@ -183,8 +195,8 @@ impl Character {
             crit_quarters: crit,
             basic: Ability::Strike(basic),
             // Non-damaging character actions are handled by the kit.
-            skill: Ability::Strike(skill.unwrap_or(basic)),
-            ultimate: Ability::Strike(ult),
+            skill: if self == Self::Autumn { Ability::HealTeam(10) } else { Ability::Strike(skill.unwrap_or(basic)) },
+            ultimate: if self == Self::Autumn { Ability::HealTeam(10) } else { Ability::Strike(ult) },
             ultimate_cost: cost,
             follow_up: follow,
             follow_up_charges: if self == Self::Soul { 5 } else { 0 },
@@ -916,6 +928,7 @@ impl Battle<'_, '_> {
             );
         }
         emit(&mut self.trace, Event::ActionFinished);
+        if lost + absorbed > 0 && effect != "aurora.hp_attack" { self.autumn_dew(source, Some(target)); }
     }
 
     // One source attack resolves as a batch. Reactions use the original hit
@@ -989,6 +1002,7 @@ impl Battle<'_, '_> {
         } else {
             self.strike_hits(actor, strike, primary, quarters, amp)
         };
+        if hits.landed { self.autumn_dew(actor, None); }
         let side = self.prep.side(actor);
         let character = self.prep.characters[actor];
         if character == Character::Dylan {
@@ -1154,6 +1168,7 @@ mod tests {
             (Aurora, 128, 0, 5, 5, 48, 0, True, Aoe, 1, 100),
             (Shade, 112, 20, 3, 3, 28, 10, Mixed, Aoe, 3, 100),
             (Zero, 80, 24, 3, 3, 32, 10, Magical, Aoe, 3, 80),
+            (Autumn, 96, 12, 3, 3, 60, 0, Magical, Aoe, 4, 100),
         ];
         for (character, hp, attack, pd, md, speed, crit, damage, shape, quarters, cost) in expected {
             let spec = character.spec().unwrap();
@@ -1186,6 +1201,7 @@ mod tests {
             (Aurora, None, Some((True, Aoe, 5))),
             (Shade, None, None),
             (Zero, Some((Magical, Aoe, 5)), Some((Magical, Aoe, 7))),
+            (Autumn, None, None),
         ];
         for (character, skill, ultimate) in cases {
             let spec = character.spec().unwrap();

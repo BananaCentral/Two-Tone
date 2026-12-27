@@ -64,6 +64,7 @@ fn status_duration(id: &str) -> &'static str {
         "aurora.field" | "logan.siphon" | "logan.taunt" | "lily.magic_amp" | "shade.prism"
         | "tsunade.boost.1" | "tsunade.boost.2" | "tsunade.penetration" => "target_turn_end",
         "soul.enhance_stacks"
+        | "autumn.dew"
         | "aurora.veil"
         | "basic.amplification"
         | "luna.meteor"
@@ -72,6 +73,7 @@ fn status_duration(id: &str) -> &'static str {
         | "combat.follow_up_charges" => "until_consumed",
         "status.corrosion" => "target_turn_start",
         "zero.screening_field" => "owner_turn_end",
+        "autumn.attack" => "target_turn_end",
         "tiger.attack_boost" => "permanent",
         "rune.dark_matter.immunity" => "owner_turn",
         _ if id.ends_with(".cooldown") => "owner_turn",
@@ -132,6 +134,7 @@ const BASIC: &[&str] = &[
     "tsunade.basic_attack",
     "angel.basic_attack",
     "aurora.basic_attack",
+    "autumn.basic_attack",
     "shade.basic_attack",
     "zero.basic_attack",
 ];
@@ -145,6 +148,7 @@ const SKILL: &[&str] = &[
     "tsunade.body_slam",
     "angel.pressure_jet",
     "aurora.radiant_glow",
+    "autumn.serene_grace",
     "aurora.hp_attack",
     "shade.eclipse",
     "zero.mesh",
@@ -159,6 +163,7 @@ const ULTIMATE: &[&str] = &[
     "tsunade.thrash",
     "angel.tidal_wave",
     "aurora.prismatic_field",
+    "autumn.rally",
     "shade.desolated_prism",
     "zero.screening",
 ];
@@ -170,6 +175,8 @@ const STATUSES: &[&str] = &[
     "aurora.field",
     "aurora.glow",
     "aurora.veil",
+    "autumn.dew",
+    "autumn.attack",
     "basic.amplification",
     "dylan.critical.1",
     "dylan.critical.2",
@@ -284,7 +291,7 @@ pub fn mechanic_definition(id: &str) -> Option<MechanicDefinition> {
                 Some("enemy"),
             )
         } else if SKILL.contains(&id) {
-            let side = if matches!(id, "dawn.sponsor" | "logan.blood_shield" | "shade.eclipse" | "zero.mesh") {
+            let side = if matches!(id, "dawn.sponsor" | "logan.blood_shield" | "shade.eclipse" | "autumn.serene_grace" | "zero.mesh") {
                 "ally"
             } else {
                 "enemy"
@@ -304,6 +311,7 @@ pub fn mechanic_definition(id: &str) -> Option<MechanicDefinition> {
                     | "angel.tidal_wave"
                     | "aurora.prismatic_field"
                     | "shade.desolated_prism"
+                    | "autumn.rally"
             ) {
                 "ally"
             } else {
@@ -363,6 +371,7 @@ pub fn mechanic_definition(id: &str) -> Option<MechanicDefinition> {
         Character::Aurora,
         Character::Shade,
         Character::Zero,
+        Character::Autumn,
     ]
     .into_iter()
     .find_map(|character| {

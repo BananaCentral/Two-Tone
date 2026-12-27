@@ -170,7 +170,7 @@ def versions():
                     ROOT / "benchmark_config.py")})
     return {
         "method": METHOD_VERSION,
-        "characters": {n: digest([source["reborn/src/characters.rs"], source["reborn/src/extended.rs"], source["reborn/src/zero.rs"]]) for n in ROSTER},
+        "characters": {n: digest([source["reborn/src/characters.rs"], source["reborn/src/extended.rs"], source["reborn/src/zero.rs"], source["reborn/src/autumn.rs"]]) for n in ROSTER},
         "runes": {n: source["reborn/src/runes.rs"] for n in SETS},
         "mechanics": digest(source),
         "binary": file_hash(ROOT / "reborn/target/release" / binary),

@@ -4,6 +4,10 @@ use super::{emit, rounded, Ability, Battle, Character, Damage, Event, HitSet, Sh
 #[derive(Clone, Copy, Default)]
 pub(super) struct Extra {
     pub(super) veil: u8,
+    pub(super) dew: u8,
+    pub(super) serene_turn: Option<u32>,
+    pub(super) autumn_attack: u8,
+    pub(super) autumn_attack_turn: u32,
     mode: u8,
     penetration: u8,
     penetration_turn: u32,
@@ -38,7 +42,7 @@ impl Character {
     pub(super) fn extended(self) -> bool {
         matches!(
             self,
-            Self::Logan | Self::Lily | Self::Tsunade | Self::Angel | Self::Aurora | Self::Shade | Self::Zero
+            Self::Logan | Self::Lily | Self::Tsunade | Self::Angel | Self::Aurora | Self::Shade | Self::Zero | Self::Autumn
         )
     }
 }
@@ -124,6 +128,8 @@ impl Battle<'_, '_> {
         let s = &self.character_state[i].extra;
         for (name, value, duration) in [
             ("aurora.veil", s.veil, 0),
+            ("autumn.dew", s.dew, 0),
+            ("autumn.attack", s.autumn_attack, u32::from(s.autumn_attack)),
             ("zero.screening_field", if self.prep.characters[i] == Character::Zero { s.field } else { 0 }, u32::from(s.field)),
             ("angel.hydration", s.hydration, u32::from(s.hydration)),
             ("angel.tidal_field", if self.prep.characters[i] == Character::Angel { s.field } else { 0 }, u32::from(s.field)),
@@ -145,6 +151,9 @@ impl Battle<'_, '_> {
     pub(super) fn extended_init(&mut self) {
         for i in 0..self.prep.units.len() {
             match self.prep.characters[i] {
+                Character::Autumn => self.status_grant(i, i, "autumn.dew", |b| {
+                    b.character_state[i].extra.dew = 5;
+                }),
                 Character::Zero if self.trace.is_some() => {
                     self.effect(i, i, "zero.filter", 50);
                 }
@@ -174,6 +183,7 @@ impl Battle<'_, '_> {
             return i64::from(self.prep.units[actor].attack);
         }
         let bonus = self.enemy_attack_bonus(actor)
+            + if self.character_state[actor].extra.autumn_attack > 0 { 25 } else { 0 }
             + self.character_state[actor]
                 .extra
                 .boost
@@ -548,6 +558,9 @@ impl Battle<'_, '_> {
         self.status_edit(actor, actor, "status.ticked", None, |b| {
             let turn = b.units[actor].turns;
             let extra = &mut b.character_state[actor].extra;
+            if extra.autumn_attack_turn < turn {
+                extra.autumn_attack = extra.autumn_attack.saturating_sub(1);
+            }
             if extra.penetration_turn < turn {
                 extra.penetration = extra.penetration.saturating_sub(1);
             }
@@ -602,6 +615,13 @@ impl Battle<'_, '_> {
     }
 
     pub(super) fn extended_basic(&mut self, actor: usize) {
+        if self.prep.characters[actor] == Character::Autumn
+            && self.character_state[actor].extra.serene_turn
+                .is_some_and(|turn| turn.checked_add(1) == Some(self.units[actor].turns))
+        {
+            self.autumn_empowered_basic(actor);
+            return;
+        }
         let side = self.prep.side(actor);
         if let Ability::Strike(s) = self.prep.units[actor].basic {
             let amp = self.character_state[actor].amplification
@@ -678,6 +698,10 @@ impl Battle<'_, '_> {
         let character = self.prep.characters[actor];
         let extra = self.character_state[actor].extra;
         match character {
+            Character::Autumn if use_skill && self.sp[side] > 0 => {
+                self.autumn_serene_grace(actor);
+                return;
+            }
             Character::Zero if use_skill && self.sp[side] > 0 => {
                 self.change_sp(side, -1, actor);
                 if self.rune_state.is_some() {
@@ -793,6 +817,7 @@ impl Battle<'_, '_> {
         let side = self.prep.side(actor);
         let character = self.prep.characters[actor];
         match character {
+            Character::Autumn => self.autumn_rally(actor),
             Character::Zero => {
                 if let Ability::Strike(s) = self.prep.units[actor].ultimate {
                     let hits = self.character_attack(actor, s, None, u32::from(s.quarters), 0, true);
