@@ -39,6 +39,10 @@ tests complete legal allocations and keeps the top five by measured results.
 Validation defaults to 90 independent battles per configuration and can be
 changed with `--validation-battles`. A complete cold run can be substantial.
 
+## Mechanics
+
+See the [Bleed standard](Documentation/Bleed.md) for stack consumption and turn timing.
+
 ## Checks
 
 ```bash

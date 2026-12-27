@@ -66,25 +66,19 @@ pub(super) struct Vulnerability {
 pub(super) struct EnemyState {
     tiger_stacks: [u8; super::MAX_UNITS],
     bleed: [u8; super::MAX_UNITS],
-    bleed_turns: [[u8; 3]; super::MAX_UNITS],
     bleed_source: [Option<usize>; super::MAX_UNITS],
     vulnerability: Vec<Vulnerability>,
 }
 
 impl EnemyState {
     fn add_bleed(&mut self, target: usize, count: u8, cap: u8) {
-        let turns = &mut self.bleed_turns[target][..usize::from(cap.min(3))];
-        for _ in 0..count {
-            let slot = turns.iter().enumerate().min_by_key(|(_, t)| **t).unwrap().0;
-            turns[slot] = 2;
-        }
-        self.bleed[target] = turns.iter().filter(|&&turns| turns > 0).count() as u8;
+        self.bleed[target] = self.bleed[target].saturating_add(count).min(cap);
     }
 }
 
 impl Battle<'_, '_> {
     pub(super) fn has_enemy_debuffs(&self, target: usize) -> bool {
-        self.enemy_state.as_ref().is_some_and(|s| s.bleed[target] > 0 || s.vulnerability.iter().any(|v| v.target == target))
+        self.enemy_state.as_ref().is_some_and(|s| s.vulnerability.iter().any(|v| v.target == target))
     }
 
     pub(super) fn transfer_bleed(&mut self, target: usize, next: usize) {
@@ -92,28 +86,15 @@ impl Battle<'_, '_> {
         let count = state.bleed[target];
         let Some(source) = state.bleed_source[target] else { return; };
         if count == 0 { return; }
-        let turns = state.bleed_turns[target];
-        let cap = self.dot_cap(source, 2).min(3) as usize;
+        let cap = self.dot_cap(source, 10);
         self.trace_bleed(target, count, 0, "status.removed");
         let state = self.enemy_state.as_mut().unwrap();
         state.bleed[target] = 0;
-        state.bleed_turns[target] = [0; 3];
         state.bleed_source[target] = None;
         let before = state.bleed[next];
+        let added = count.div_ceil(2).min(cap.saturating_sub(before));
+        if added == 0 { return; }
         let old_source = state.bleed_source[next];
-        let mut durations = turns;
-        durations.sort_unstable_by(|a, b| b.cmp(a));
-        let mut needed = count.div_ceil(2);
-        let mut updated = state.bleed_turns[next];
-        for duration in durations {
-            if needed == 0 || duration == 0 { break; }
-            if let Some(slot) = updated[..cap].iter_mut().find(|t| **t == 0) {
-                *slot = duration;
-                needed -= 1;
-            }
-        }
-        let after = updated.iter().filter(|&&t| t > 0).count() as u8;
-        if after == before { return; }
         if before > 0 && old_source != Some(source) {
             self.trace_bleed(next, before, 0, "status.removed");
         }
@@ -123,11 +104,10 @@ impl Battle<'_, '_> {
             self.trace_tokens.as_ref().map_or(0, |t| t.bleed[next])
         };
         let state = self.enemy_state.as_mut().unwrap();
-        state.bleed_turns[next] = updated;
-        state.bleed[next] = after;
+        state.bleed[next] = before + added;
         state.bleed_source[next] = Some(source);
         if let Some(tokens) = self.trace_tokens.as_mut() { tokens.bleed[next] = token; }
-        self.trace_bleed(next, if old_source == Some(source) { before } else { 0 }, after,
+        self.trace_bleed(next, if old_source == Some(source) { before } else { 0 }, before + added,
             if before > 0 && old_source == Some(source) { "status.refreshed" } else { "status.applied" });
     }
 
@@ -138,7 +118,6 @@ impl Battle<'_, '_> {
             self.trace_bleed(target, bleed, 0, "status.removed");
             let state = self.enemy_state.as_mut().unwrap();
             state.bleed[target] = 0;
-            state.bleed_turns[target] = [0; 3];
             state.bleed_source[target] = None;
         }
         let state = self.enemy_state.as_mut().unwrap();
@@ -187,7 +166,7 @@ impl Battle<'_, '_> {
                 transition,
                 before: i64::from(before),
                 after: i64::from(after),
-                remaining: if transition == "status.removed" { 0 } else { u32::from(*state.bleed_turns[target].iter().max().unwrap()) },
+                remaining: 0,
                 value: 2,
                 tick_at: "turn_start",
             },
@@ -261,69 +240,31 @@ impl Battle<'_, '_> {
         if state.bleed[actor] == 0 || self.units[actor].hp <= 0 {
             return;
         }
-        let before = state.bleed[actor];
-        let remaining = {
-            let turns = &mut state.bleed_turns[actor];
-            for remaining in turns.iter_mut() {
-                *remaining = remaining.saturating_sub(1);
-            }
-            let remaining = turns.iter().filter(|&&turns| turns > 0).count() as u8;
-            state.bleed[actor] = remaining;
-            remaining
-        };
+        let stacks = state.bleed[actor];
         let source = state.bleed_source[actor].unwrap_or(actor);
-        self.trace_bleed(actor, before, remaining, "status.ticked");
-        let stacks = before;
-        let amount = rounded(i64::from(self.prep.units[actor].hp) * 2, 100) * i64::from(stacks);
-        let damage = rounded(amount * (1000 + self.vulnerability_tenths(actor)), 1000);
-        let damage = rounded(damage * (100 - self.enemy_fortified(actor)), 100);
-        let crit = self.critical_chance(source);
-        let damage = if damage > 0 && crit > 0 && self.rng.below(400) < u64::from(crit) {
-            self.rune_critical_damage(source, damage)
+        // All current stacks deal damage, then one stack is consumed.
+        state.bleed[actor] = stacks - 1;
+        self.trace_bleed(actor, stacks, stacks - 1, "status.ticked");
+        let max_hp = i64::from(self.prep.units[actor].hp);
+        let raw = rounded(max_hp * 2 * i64::from(stacks), 100);
+        let attack = self.effective_attack(source);
+        let chance = self.critical_chance(source);
+        let critical = raw > 0 && chance > 0 && self.rng.below(400) < u64::from(chance);
+        let defense = self.effective_defense(source, actor);
+        let damage = if critical {
+            super::defended_ignoring(raw, attack, defense, Damage::Physical, 50)
         } else {
-            damage
+            super::defended(raw, attack, defense, Damage::Physical)
         };
-        let absorbed = self.units[actor].shield.min(damage);
-        let shield_before = self.units[actor].shield;
-        let hp_before = self.units[actor].hp;
-        self.units[actor].shield -= absorbed;
-        let lost = self.units[actor].hp.min(damage - absorbed);
-        self.units[actor].hp -= lost;
-        emit(
-            &mut self.trace,
-            Event::DerivedDamage {
-                source,
-                target: actor,
-                effect: "bleed",
-                hp_lost: lost,
-                hp_before,
-                final_damage: damage,
-                absorbed,
-                basis: Some(super::DamageBasis {
-                    source_amount: i64::from(self.prep.units[actor].hp),
-                    percent_quarters: 8 * u32::from(stacks),
-                    pool: amount,
-                }),
-                critical: false,
-            },
-        );
-        self.trace_shield_change(source, actor, shield_before, self.units[actor].shield);
-        if hp_before > 0 && self.units[actor].hp == 0 {
-            emit(
-                &mut self.trace,
-                Event::Knockout {
-                    source,
-                    target: actor,
-                    execute: false,
-                    hp_before,
-                },
-            );
-        }
-        if remaining == 0 {
+        self.derived_damage_critical(source, actor, damage, "bleed",
+            super::DamageBasis {
+                source_amount: max_hp,
+                percent_quarters: 8 * u32::from(stacks),
+                pool: raw,
+            }, critical);
+        if stacks == 1 {
             self.trace_bleed(actor, 0, 0, "status.expired");
-        }
-        if self.units[actor].hp == 0 {
-            self.extended_death(actor);
+            self.enemy_state.as_mut().unwrap().bleed_source[actor] = None;
         }
     }
 
@@ -520,7 +461,7 @@ impl Battle<'_, '_> {
                 for &target in &hits.targets[..hits.len] {
                     if self.units[target].hp > 0 {
                         let count = self.dot_stacks(target, 1);
-                        let cap = self.dot_cap(actor, 2);
+                        let cap = self.dot_cap(actor, 10);
                         if self.trace.is_none() {
                             let state = self.enemy_state.as_mut().unwrap();
                             state.add_bleed(target, count, cap);
@@ -572,7 +513,7 @@ mod tests {
             .with_characters(&[Character::Aurora, Character::Generic, Character::Generic]).unwrap();
         let mut b = Battle::new(&prep, 0, None);
         let state = b.enemy_state.as_mut().unwrap();
-        state.add_bleed(1, 3, 3);
+        state.add_bleed(1, 3, 10);
         state.bleed_source[1] = Some(0);
         b.units[1].hp = 0;
         b.extended_death(1);
@@ -587,7 +528,7 @@ mod tests {
         let prep = crate::Prepared::against_enemies(&units, &[Enemy::Bear], 100).unwrap();
         let mut b = Battle::new(&prep, 0, None);
         let state = b.enemy_state.as_mut().unwrap();
-        state.add_bleed(0, 2, 2);
+        state.add_bleed(0, 2, 10);
         state.bleed_source[0] = Some(1);
         state.vulnerability.push(Vulnerability {
             target: 0, source: 1, remaining: 2, applied_on_turn: 0, trace_token: 0,
@@ -779,6 +720,29 @@ mod tests {
         }
     }
     #[test]
+    fn bleed_ticks_physical_damage_and_consumes_one_stack() {
+        let unit = UnitSpec {
+            hp: 1000, attack: 100, physical_defense: 20, crit_quarters: 0,
+            ..crate::reference_unit()
+        };
+        let prep = Prepared::against_enemies(&[unit], &[Enemy::Bear], 100).unwrap();
+        let mut battle = Battle::new(&prep, 0, None);
+        let state = battle.enemy_state.as_mut().unwrap();
+        state.add_bleed(0, 20, 10);
+        state.bleed_source[0] = Some(0);
+        assert!(!battle.has_enemy_debuffs(0)); // DoTs are not debuffs.
+        battle.units[0].immunity = 2;
+        battle.enemy_start(0);
+        assert_eq!(battle.units[0].hp, 840); // 20% max HP, mitigated by physical defense
+        assert_eq!(battle.enemy_state.as_ref().unwrap().bleed[0], 9);
+        battle.enemy_start(0);
+        assert_eq!(battle.units[0].hp, 696);
+        assert_eq!(battle.enemy_state.as_ref().unwrap().bleed[0], 8);
+        battle.cleanse(0, 0);
+        assert_eq!(battle.enemy_state.as_ref().unwrap().bleed[0], 0);
+    }
+
+    #[test]
     fn residue_and_bleed_tick_and_expire() {
         let p = Prepared::against_enemies(&[Character::Soul.spec().unwrap()], &[Enemy::Slime], 500)
             .unwrap();
@@ -791,8 +755,8 @@ mod tests {
             applied_on_turn: 0,
             trace_token: 0,
         });
-        state.add_bleed(0, 1, 2);
-        state.add_bleed(0, 1, 2);
+        state.add_bleed(0, 1, 10);
+        state.add_bleed(0, 1, 10);
         state.bleed_source[0] = Some(1);
         assert_eq!(b.vulnerability_tenths(0), 250);
         let hp = b.units[0].hp;
@@ -804,7 +768,7 @@ mod tests {
         b.units[0].turns = 2;
         b.enemy_finish(0);
         assert_eq!(b.vulnerability_tenths(0), 0);
-        assert_eq!(b.enemy_state.as_ref().unwrap().bleed[0], 2);
+        assert_eq!(b.enemy_state.as_ref().unwrap().bleed[0], 1);
         b.enemy_start(0);
         assert_eq!(b.enemy_state.as_ref().unwrap().bleed[0], 0);
     }
