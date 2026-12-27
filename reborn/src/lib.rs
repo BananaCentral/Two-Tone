@@ -1200,8 +1200,7 @@ impl<'a, 't> Battle<'a, 't> {
         let total = rounded(total * (100 + i64::from(amplification)), 100);
         // Reflection resolves after all direct hits in the reference engine.
         let crit = if self.prep.characters[actor] == Character::Dylan {
-            let factor = match strike.quarters { 4 => 2, 6 => 3, 8 => 4, _ => 1 };
-            self.critical_chance(actor).saturating_mul(factor).min(400)
+            ((u32::from(self.critical_chance(actor)) * 5 + 1) / 2).min(400) as u16
         } else {
             self.critical_chance(actor)
         };
