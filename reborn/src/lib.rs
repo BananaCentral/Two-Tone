@@ -32,7 +32,7 @@ use wide_timing::WideTimeline;
 pub const MAX_ALLIES: usize = 4;
 pub const MAX_TEAM: usize = 5;
 pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
-pub const RULES_VERSION: u32 = 32;
+pub const RULES_VERSION: u32 = 33;
 pub const RNG_VERSION: u32 = 1;
 /// Default damage multiplier for a damaging passive, in quarters.
 /// Each passive defines its own trigger and may override this value.
@@ -1135,6 +1135,12 @@ impl<'a, 't> Battle<'a, 't> {
         quarters: u32,
         amplification: u32,
     ) -> HitSet {
+        let mut strike = strike;
+        if self.prep.characters[actor] == Character::Angel
+            && self.character_state[actor].extra.field > 0 && strike.shape == Shape::Single
+        {
+            strike.shape = Shape::Aoe;
+        }
         let side = self.prep.side(actor);
         let range = self.prep.range(1 - side);
         let mut living = [0usize; MAX_TEAM];
@@ -1207,7 +1213,13 @@ impl<'a, 't> Battle<'a, 't> {
         let mut absorbed_by_target = [0; MAX_TEAM];
         let mut hits = HitSet::default();
         for (position, &target) in targets[..n].iter().enumerate() {
-            let raw = damage_share(total, position, n);
+            let raw = if self.prep.characters[actor] == Character::Angel
+                && self.character_state[actor].extra.field > 0
+            {
+                total
+            } else {
+                damage_share(total, position, n)
+            };
             let critical = raw > 0 && crit > 0 && self.rng.below(400) < u64::from(crit);
             let mut damage = if strike.damage == Damage::True {
                 if attack == 0 {

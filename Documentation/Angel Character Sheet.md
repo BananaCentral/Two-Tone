@@ -4,30 +4,34 @@
 
 | HP | Attack | Critical Chance | Physical Defense | Magical Defense | Speed |
 |---:|---:|---:|---:|---:|---:|
-| 96 | 24 | 10% | 3 | 3 | 28 |
+| 96 | 24 | 8% | 4 | 4 | 24 |
 
 ## Passive — Hydration
 
-At the start of every Angel turn, heal 5% of maximum HP, up to maximum HP. The turn-start heal also occurs on a stunned turn.
-
-After Monsoon Spring, Hydration heals 10% of maximum HP on Angel's next two turns. Using Monsoon Spring again refreshes the duration.
+At the start of each Angel turn, heal 5% of maximum HP. After Tidal Wave,
+heal 10% instead for the next two Angel turns. Reusing Tidal Wave refreshes
+the duration. Healing also occurs on stunned turns.
 
 ## Basic Attack
 
-Deal single-target Magical damage with a 0.75 multiplier. Apply 25% Slow for two target turns. Restore 10 Energy and 1 shared Skill Point.
+Deal 0.75× single-target Magical damage and apply 25% Slow for two target
+turns. Restore 10 Energy and 1 Skill Point.
 
-Slow reduces Speed. Each source refreshes its own duration on reapplication. Separate sources add together, with effective Speed floored at 1.
+## Skill — Pressure Jet
 
-## Skill — Tidal Wave
+Each use costs 1 Skill Point and restores 20 Energy. The modes cycle in order.
 
-Each use costs 1 Skill Point and restores 20 Energy. The mode advances after use and wraps to the first mode.
-
-| Mode | Target | Magical damage multiplier |
+| Mode | Target | Magical multiplier |
 |---:|---|---:|
-| 1 | AoE | 0.5 |
-| 2 | Blast | 1.25 |
-| 3 | Single | 2.0 |
+| 1 | Single | 1.5× |
+| 2 | Single | 1.5× |
+| 3 | Single | 2.0× |
 
-## Ultimate — Monsoon Spring
+After mode three, the next use returns to mode one.
 
-Costs 100 Energy. Drain 25% of current HP, leaving at least 1 HP. Heal each other living ally for the amount actually drained, capped at their maximum HP.
+## Ultimate — Tidal Wave
+
+Costs 120 Energy. Create a field for two Angel turns. While active, Angel's
+single-target attacks hit every living enemy, each for the full single-target
+damage before individual defenses and modifiers. Damage is not divided among
+targets. Tidal Wave also activates enhanced Hydration.

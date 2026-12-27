@@ -41,6 +41,7 @@ fn status_tags(id: &str) -> &'static [&'static str] {
 fn status_duration(id: &str) -> &'static str {
     match id {
         "shield" => "until_depleted",
+        "angel.tidal_field" => "target_turn_end",
         "dylan.lethality"
         | "luna.ricochet"
         | "luna.exposed.1"
@@ -143,7 +144,7 @@ const SKILL: &[&str] = &[
     "logan.blood_shield",
     "lily.arcane_acid",
     "tsunade.body_slam",
-    "angel.tidal_wave",
+    "angel.pressure_jet",
     "aurora.radiant_glow",
     "aurora.hp_attack",
     "aurora.magical_shred",
@@ -158,7 +159,7 @@ const ULTIMATE: &[&str] = &[
     "logan.blood_thirst",
     "lily.primordial_energy",
     "tsunade.thrash",
-    "angel.monsoon_spring",
+    "angel.tidal_wave",
     "aurora.prismatic_field",
     "shade.desolated_prison",
     "zero.screening",
@@ -167,6 +168,7 @@ const STATUSES: &[&str] = &[
     "soul.enhance_stacks",
     "combat.follow_up_charges",
     "angel.hydration",
+    "angel.tidal_field",
     "aurora.field",
     "aurora.glow",
     "aurora.veil",
@@ -303,7 +305,7 @@ pub fn mechanic_definition(id: &str) -> Option<MechanicDefinition> {
             let side = if matches!(
                 id,
                 "dawn.investment_ultimate"
-                    | "angel.monsoon_spring"
+                    | "angel.tidal_wave"
                     | "aurora.prismatic_field"
                     | "shade.desolated_prison"
             ) {

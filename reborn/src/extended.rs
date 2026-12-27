@@ -134,6 +134,7 @@ impl Battle<'_, '_> {
             ("zero.mesh_critical", s.mesh_crit, u32::from(s.mesh_crit)),
             ("zero.screening_field", if self.prep.characters[i] == Character::Zero { s.field } else { 0 }, u32::from(s.field)),
             ("angel.hydration", s.hydration, u32::from(s.hydration)),
+            ("angel.tidal_field", if self.prep.characters[i] == Character::Angel { s.field } else { 0 }, u32::from(s.field)),
             ("aurora.field", if self.prep.characters[i] == Character::Aurora { s.field } else { 0 }, u32::from(s.field)),
             ("logan.siphon", s.empowered, u32::from(s.empowered)),
             ("lily.magic_amp", s.magic_amp, u32::from(s.magic_amp)),
@@ -699,9 +700,10 @@ impl Battle<'_, '_> {
                     }
                 }
                 Character::Angel if hits.len > 0 => {
-                    let t = hits.targets[0];
-                    if self.units[t].hp > 0 && self.speed_effect(actor, t, -100, 2).is_none() {
-                        self.timing_error = true;
+                    for &t in &hits.targets[..hits.len] {
+                        if self.units[t].hp > 0 && self.speed_effect(actor, t, -100, 2).is_none() {
+                            self.timing_error = true;
+                        }
                     }
                 }
                 Character::Shade if self.proc_roll(actor, 20) => {
@@ -800,22 +802,10 @@ impl Battle<'_, '_> {
                     self.rune_skill_begin(actor);
                 }
                 let s = if character == Character::Angel {
-                    match extra.mode {
-                        0 => Strike {
-                            damage: Damage::Magical,
-                            shape: Shape::Aoe,
-                            quarters: 2,
-                        },
-                        1 => Strike {
-                            damage: Damage::Magical,
-                            shape: Shape::Blast,
-                            quarters: 5,
-                        },
-                        _ => Strike {
-                            damage: Damage::Magical,
-                            shape: Shape::Single,
-                            quarters: 8,
-                        },
+                    Strike {
+                        damage: Damage::Magical,
+                        shape: Shape::Single,
+                        quarters: if extra.mode == 2 { 8 } else { 6 },
                     }
                 } else if let Ability::Strike(s) = self.prep.units[actor].skill {
                     s
@@ -949,15 +939,12 @@ impl Battle<'_, '_> {
                 }
             }
             Character::Angel => {
-                let cost = rounded(self.units[actor].hp * 25, 100).min(self.units[actor].hp - 1);
-                self.units[actor].hp -= cost;
-                for i in self.prep.range(side) {
-                    if i != actor {
-                        self.heal(actor, i, cost);
-                    }
-                }
                 self.status_grant(actor, actor, "angel.hydration", |b| {
                     b.character_state[actor].extra.hydration = 2;
+                });
+                self.status_grant(actor, actor, "angel.tidal_field", |b| {
+                    b.character_state[actor].extra.field = 2;
+                    b.character_state[actor].extra.field_turn = b.units[actor].turns;
                 });
             }
             Character::Aurora => {
@@ -1166,7 +1153,20 @@ mod tests {
     }
 
     #[test]
-    fn angel_hydrates_while_stunned_and_cycles_tidal_wave() {
+    fn tidal_wave_hits_each_enemy_for_full_single_target_damage() {
+        let mut prep = setup(&[Character::Angel], &[Character::Soul, Character::Soul]);
+        prep.units[0].crit_quarters = 0;
+        let mut b = Battle::new(&prep, 0, None);
+        b.character_ultimate(0);
+        let Ability::Strike(basic) = prep.units[0].basic else { panic!("missing basic") };
+        let hits = b.character_attack(0, basic, None, u32::from(basic.quarters), 0, true);
+        assert_eq!(hits.len, 2);
+        assert!(hits.lost[0] > 0);
+        assert_eq!(hits.lost[0], hits.lost[1]);
+    }
+
+    #[test]
+    fn angel_hydrates_while_stunned_and_cycles_pressure_jet() {
         let prep = setup(&[Character::Angel, Character::Soul], &[Character::Logan]);
         let mut b = Battle::new(&prep, 0, None);
         b.units[0].hp = 80;
@@ -1174,9 +1174,9 @@ mod tests {
         b.extended_start(0);
         assert_eq!(b.units[0].hp, 85);
         b.character_ultimate(0);
-        assert_eq!(b.units[0].hp, 64);
+        assert_eq!(b.units[0].hp, 85);
         b.extended_start(0);
-        assert_eq!(b.units[0].hp, 74);
+        assert_eq!(b.units[0].hp, 95);
         b.units[0].stunned = 0;
         for expected in [1, 2, 0] {
             b.sp[0] = 5;
