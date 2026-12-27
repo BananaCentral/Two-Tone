@@ -514,32 +514,34 @@ impl Battle<'_, '_> {
                 });
             }
         }
-        let extra = self.character_state[target].extra;
-        if extra.glow == 0 {
+        // Cosmic Veil transfers DoTs only while an Aurora is alive.
+        if !(0..self.prep.units.len()).any(|i|
+            self.prep.characters[i] == Character::Aurora && self.units[i].hp > 0)
+        {
             return;
         }
-        self.character_state[target].extra.glow = 0;
-        self.character_state[target].extra.glow_turns = 0;
-        self.character_state[target].extra.glow_source = None;
-        let cleared = self.character_state[target].extra;
-        self.trace_glow(target, extra, cleared, "status.removed");
-        let side = self.prep.side(target);
-        let range = self.prep.range(side);
-        let count = range.len();
+        let range = self.prep.range(self.prep.side(target));
         let start = target - range.start;
-        for offset in 1..count {
-            let next = range.start + (start + offset) % count;
-            if self.units[next].hp > 0 {
-                let dest = self.character_state[next].extra;
-                self.apply_glow(
-                    next,
-                    extra.glow_source,
-                    (dest.glow + extra.glow.div_ceil(2)).min(self.dot_cap(extra.glow_source.unwrap_or(next), 10).max(dest.glow)),
-                    dest.glow_turns.max(extra.glow_turns),
-                );
-                break;
-            }
+        let Some(next) = (1..range.len())
+            .map(|offset| range.start + (start + offset) % range.len())
+            .find(|&i| self.units[i].hp > 0) else { return; };
+        let extra = self.character_state[target].extra;
+        if extra.glow > 0 {
+            self.character_state[target].extra.glow = 0;
+            self.character_state[target].extra.glow_turns = 0;
+            self.character_state[target].extra.glow_source = None;
+            let cleared = self.character_state[target].extra;
+            self.trace_glow(target, extra, cleared, "status.removed");
+            let dest = self.character_state[next].extra;
+            self.apply_glow(
+                next, extra.glow_source,
+                (dest.glow + extra.glow.div_ceil(2))
+                    .min(self.dot_cap(extra.glow_source.unwrap_or(next), 10).max(dest.glow)),
+                dest.glow_turns.max(extra.glow_turns),
+            );
         }
+        self.transfer_corrosion(target, next);
+        self.transfer_bleed(target, next);
     }
 
     pub(super) fn extended_finish(&mut self, actor: usize) {

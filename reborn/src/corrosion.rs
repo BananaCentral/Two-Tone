@@ -106,6 +106,46 @@ impl Battle<'_, '_> {
         }
     }
 
+    /// Transfer half the total stacks without applying Screening a second time.
+    pub(super) fn transfer_corrosion(&mut self, target: usize, next: usize) {
+        let Some(state) = self.corrosion.as_ref() else { return; };
+        let entries = state.stacks[target];
+        let turns = state.turns[target];
+        let total: u8 = entries.iter().map(|e| e.count).sum();
+        if total == 0 { return; }
+        // Preserve source credit. Round the total up, assigning remaining
+        // half-stacks in formation order.
+        let mut shares = [0u8; MAX_UNITS];
+        for (source, entry) in entries.iter().enumerate() {
+            shares[source] = entry.count / 2;
+        }
+        let mut remainder = total.div_ceil(2) - shares.iter().sum::<u8>();
+        for (source, entry) in entries.iter().enumerate() {
+            if remainder > 0 && entry.count % 2 == 1 {
+                shares[source] += 1;
+                remainder -= 1;
+            }
+        }
+        self.clear_corrosion(target);
+        for (source, share) in shares.iter().copied().enumerate() {
+            if share == 0 { continue; }
+            let cap = self.dot_cap(source, CAP);
+            let state = self.corrosion.as_ref().unwrap();
+            let existing: u8 = state.stacks[next].iter().map(|e| e.count).sum();
+            let added = share.min(cap.saturating_sub(existing));
+            if added == 0 { continue; }
+            let old = state.stacks[next][source];
+            let token = if old.count == 0 { self.next_trace_status_token() } else { old.token };
+            let state = self.corrosion.as_mut().unwrap();
+            let entry = SourceStacks { count: old.count + added, token };
+            state.stacks[next][source] = entry;
+            state.turns[next] = state.turns[next].max(turns);
+            let remaining = state.turns[next];
+            self.trace_corrosion(source, next, entry, (old.count, entry.count),
+                if old.count == 0 { "status.applied" } else { "status.refreshed" }, remaining);
+        }
+    }
+
     pub(super) fn has_corrosion(&self, target: usize) -> bool {
         self.corrosion.as_ref().is_some_and(|s| s.turns[target] > 0)
     }
@@ -166,6 +206,7 @@ impl Battle<'_, '_> {
                 critical,
             );
         }
+        if self.units[target].hp <= 0 { return; }
         let state = self.corrosion.as_mut().unwrap();
         state.turns[target] -= 1;
         if state.turns[target] == 0 {
@@ -201,6 +242,23 @@ mod tests {
         u.skill = Ability::Corrosion(2);
         u.ultimate = Ability::Corrosion(3);
         u
+    }
+
+    #[test]
+    fn cosmic_veil_transfers_corrosion_without_doubling() {
+        let allies = [crate::Character::Aurora.spec().unwrap(), crate::Character::Zero.spec().unwrap()];
+        let enemies = [unit(20, 0), unit(20, 0)];
+        let prep = Prepared::new(&allies, &enemies, 100).unwrap()
+            .with_characters(&[crate::Character::Aurora, crate::Character::Zero,
+                crate::Character::Generic, crate::Character::Generic]).unwrap();
+        let mut b = Battle::new(&prep, 0, None);
+        b.apply_corrosion(1, 2, 5);
+        b.units[2].hp = 0;
+        b.extended_death(2);
+        let state = b.corrosion.as_ref().unwrap();
+        assert_eq!(state.stacks[2][1].count, 0);
+        assert_eq!(state.stacks[3][1].count, 3);
+        assert_eq!(state.turns[3], 2);
     }
 
     #[test]

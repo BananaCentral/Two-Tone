@@ -87,6 +87,50 @@ impl Battle<'_, '_> {
         self.enemy_state.as_ref().is_some_and(|s| s.bleed[target] > 0 || s.vulnerability.iter().any(|v| v.target == target))
     }
 
+    pub(super) fn transfer_bleed(&mut self, target: usize, next: usize) {
+        let Some(state) = self.enemy_state.as_ref() else { return; };
+        let count = state.bleed[target];
+        let Some(source) = state.bleed_source[target] else { return; };
+        if count == 0 { return; }
+        let turns = state.bleed_turns[target];
+        let cap = self.dot_cap(source, 2).min(3) as usize;
+        self.trace_bleed(target, count, 0, "status.removed");
+        let state = self.enemy_state.as_mut().unwrap();
+        state.bleed[target] = 0;
+        state.bleed_turns[target] = [0; 3];
+        state.bleed_source[target] = None;
+        let before = state.bleed[next];
+        let old_source = state.bleed_source[next];
+        let mut durations = turns;
+        durations.sort_unstable_by(|a, b| b.cmp(a));
+        let mut needed = count.div_ceil(2);
+        let mut updated = state.bleed_turns[next];
+        for duration in durations {
+            if needed == 0 || duration == 0 { break; }
+            if let Some(slot) = updated[..cap].iter_mut().find(|t| **t == 0) {
+                *slot = duration;
+                needed -= 1;
+            }
+        }
+        let after = updated.iter().filter(|&&t| t > 0).count() as u8;
+        if after == before { return; }
+        if before > 0 && old_source != Some(source) {
+            self.trace_bleed(next, before, 0, "status.removed");
+        }
+        let token = if before == 0 || old_source != Some(source) {
+            self.next_trace_status_token()
+        } else {
+            self.trace_tokens.as_ref().map_or(0, |t| t.bleed[next])
+        };
+        let state = self.enemy_state.as_mut().unwrap();
+        state.bleed_turns[next] = updated;
+        state.bleed[next] = after;
+        state.bleed_source[next] = Some(source);
+        if let Some(tokens) = self.trace_tokens.as_mut() { tokens.bleed[next] = token; }
+        self.trace_bleed(next, if old_source == Some(source) { before } else { 0 }, after,
+            if before > 0 && old_source == Some(source) { "status.refreshed" } else { "status.applied" });
+    }
+
     pub(super) fn clear_enemy_debuffs(&mut self, target: usize) {
         let Some(state) = self.enemy_state.as_ref() else { return; };
         let bleed = state.bleed[target];
@@ -521,6 +565,22 @@ impl Battle<'_, '_> {
 mod tests {
     use super::*;
     use crate::{simulate, simulate_parallel, trace_battle, Character, Prepared};
+    #[test]
+    fn cosmic_veil_transfers_bleed_to_next_living_target() {
+        let prep = Prepared::against_enemies(&[Character::Aurora.spec().unwrap()],
+            &[Enemy::Bear, Enemy::Slime], 100).unwrap()
+            .with_characters(&[Character::Aurora, Character::Generic, Character::Generic]).unwrap();
+        let mut b = Battle::new(&prep, 0, None);
+        let state = b.enemy_state.as_mut().unwrap();
+        state.add_bleed(1, 3, 3);
+        state.bleed_source[1] = Some(0);
+        b.units[1].hp = 0;
+        b.extended_death(1);
+        let state = b.enemy_state.as_ref().unwrap();
+        assert_eq!(state.bleed[1], 0);
+        assert_eq!(state.bleed[2], 2);
+    }
+
     #[test]
     fn cleanse_removes_bleed_and_vulnerability() {
         let units = [crate::reference_unit()];
