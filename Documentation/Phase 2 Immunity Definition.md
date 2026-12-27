@@ -1,12 +1,12 @@
 # Phase 2 Immunity
 
-Immunity prevents new debuffs, including taunts and slows, from being applied to the protected entity. The source specifies the duration in target turns.
+Immunity prevents new debuffs, including taunts, slows and action delay, from being applied to the protected entity. The source specifies the duration in target turns.
 
 ## Rules
 
-- Immunity blocks harmful marks, defense shred, vulnerability, taunts and slows.
+- Immunity blocks harmful marks, defense shred, vulnerability, taunts, slows and action delay.
 - DoTs such as Corrosion, Radiant Glow and Bleed can still be applied, refreshed, transferred and tick normally.
-- Stun and action delay can still be applied.
+- Stun can still be applied.
 - Existing debuffs remain until they expire or are cleansed. Immunity does not cleanse.
 - Buffs, healing and action advances are unaffected.
 - Reapplying Immunity keeps the longer remaining duration. A duration of zero does nothing.

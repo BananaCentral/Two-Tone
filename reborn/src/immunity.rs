@@ -24,7 +24,7 @@ mod tests {
     use crate::{Ability, Character, Prepared, reference_unit};
 
     #[test]
-    fn immunity_allows_dots_and_stun_but_blocks_slow() {
+    fn immunity_allows_dots_and_stun_but_blocks_slow_and_delay() {
         let mut source = reference_unit();
         source.skill = Ability::Corrosion(1);
         let prep = Prepared::new(&[source], &[reference_unit()], 100).unwrap();
@@ -38,7 +38,10 @@ mod tests {
         assert_eq!(b.speed_effects.len(), 1);
         b.ability(0, Ability::StunEnemy(1), true);
         assert_eq!(b.units[1].stunned, 1);
+        b.ensure_timeline().unwrap();
+        let before = b.trace_progress(1);
         b.ability(0, Ability::DelayEnemy(100), true);
+        assert_eq!(b.trace_progress(1), before);
         assert!(b.is_immune(1));
         b.finish_turn(1).unwrap();
         assert!(b.is_immune(1));

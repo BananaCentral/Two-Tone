@@ -855,6 +855,7 @@ impl<'a, 't> Battle<'a, 't> {
         Some(())
     }
     fn adjust_progress(&mut self, target: usize, quarters: i32) -> Option<()> {
+        if quarters < 0 && self.is_immune(target) { return Some(()); }
         if self.wide_mode {
             self.ensure_wide_timeline();
             let before = self.trace_progress(target);
