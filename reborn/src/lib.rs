@@ -32,7 +32,7 @@ use wide_timing::WideTimeline;
 pub const MAX_ALLIES: usize = 4;
 pub const MAX_TEAM: usize = 5;
 pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
-pub const RULES_VERSION: u32 = 33;
+pub const RULES_VERSION: u32 = 34;
 pub const RNG_VERSION: u32 = 1;
 /// Default damage multiplier for a damaging passive, in quarters.
 /// Each passive defines its own trigger and may override this value.
@@ -114,8 +114,8 @@ pub fn reference_unit() -> UnitSpec {
         speed: i32::from(RuneStat::Speed.baseline()),
         crit_quarters: RuneStat::CriticalChance.baseline(),
         basic: strike(Shape::Single, 4),
-        skill: strike(Shape::Single, 6),
-        ultimate: strike(Shape::Single, 8),
+        skill: strike(Shape::Blast, 6),
+        ultimate: strike(Shape::Aoe, 8),
         ultimate_cost: 100,
         follow_up: None,
         follow_up_charges: 0,
@@ -1135,12 +1135,6 @@ impl<'a, 't> Battle<'a, 't> {
         quarters: u32,
         amplification: u32,
     ) -> HitSet {
-        let mut strike = strike;
-        if self.prep.characters[actor] == Character::Angel
-            && self.character_state[actor].extra.field > 0 && strike.shape == Shape::Single
-        {
-            strike.shape = Shape::Aoe;
-        }
         let side = self.prep.side(actor);
         let range = self.prep.range(1 - side);
         let mut living = [0usize; MAX_TEAM];
@@ -1215,6 +1209,7 @@ impl<'a, 't> Battle<'a, 't> {
         for (position, &target) in targets[..n].iter().enumerate() {
             let raw = if self.prep.characters[actor] == Character::Angel
                 && self.character_state[actor].extra.field > 0
+                && strike.shape != Shape::Single
             {
                 total
             } else {
@@ -1914,8 +1909,8 @@ mod tests {
             (80, 20, 5, 5, 20, 40)
         );
         assert!(matches!(unit.basic, Ability::Strike(Strike { shape: Shape::Single, quarters: 4, .. })));
-        assert!(matches!(unit.skill, Ability::Strike(Strike { shape: Shape::Single, quarters: 6, .. })));
-        assert!(matches!(unit.ultimate, Ability::Strike(Strike { shape: Shape::Single, quarters: 8, .. })));
+        assert!(matches!(unit.skill, Ability::Strike(Strike { shape: Shape::Blast, quarters: 6, .. })));
+        assert!(matches!(unit.ultimate, Ability::Strike(Strike { shape: Shape::Aoe, quarters: 8, .. })));
         for (quarters, expected) in [(4, (80, 20, 5, 5, 20, 40)),
                                      (5, (100, 25, 6, 6, 25, 50)),
                                      (6, (120, 30, 8, 8, 30, 60))] {

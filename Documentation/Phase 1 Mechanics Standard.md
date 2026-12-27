@@ -197,8 +197,8 @@ remain per target.
 | --- | --- |
 | Damaging passive | 0.5× |
 | Basic | 1.0× |
-| Single-target skill | 1.5× |
-| Single-target ultimate | 2.0× |
+| Blast skill | 1.5× |
+| AoE ultimate | 2.0× |
 
 Passive triggers and kit-specific overrides are defined by the character.
 The generic reference unit has no automatic passive trigger.

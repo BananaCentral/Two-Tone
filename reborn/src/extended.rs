@@ -802,10 +802,10 @@ impl Battle<'_, '_> {
                     self.rune_skill_begin(actor);
                 }
                 let s = if character == Character::Angel {
-                    Strike {
-                        damage: Damage::Magical,
-                        shape: Shape::Single,
-                        quarters: if extra.mode == 2 { 8 } else { 6 },
+                    match extra.mode {
+                        0 => Strike { damage: Damage::Magical, shape: Shape::Single, quarters: 4 },
+                        1 => Strike { damage: Damage::Magical, shape: Shape::Blast, quarters: 6 },
+                        _ => Strike { damage: Damage::Magical, shape: Shape::Aoe, quarters: 8 },
                     }
                 } else if let Ability::Strike(s) = self.prep.units[actor].skill {
                     s
