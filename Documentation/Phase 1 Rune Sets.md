@@ -14,7 +14,7 @@ The following values follow the existing half-strength rule. Cooldown lengths re
 | Recycle | Restore 2 shared Skill Points | Restore 1 | 2 turns |
 | Aftermath | 50% Echo | 25% Echo | 1 turn |
 | Unity | 25% Action Advance | 13% Action Advance | 2 turns |
-| Dark Matter | 100% / 80% / 60% Action Delay on Ultimate | 50% / 40% / 30% Action Delay | 2 target turns of immunity |
+| Dark Matter | 100% to 60% Action Delay on Ultimate, −10 points per additional enemy | 50% to 30% Action Delay | 2 target turns of immunity |
 | Eternal Sun | Restore 20 Energy after a Skill | Restore 10 Energy | 1 wearer turn |
 | Thorns | 10% max HP Shield, 25% Shield damage Reflect | 5% Shield, 13% Reflect | 2 wearer turns for Shield grant |
 | Sharpness | +50% relative Critical Chance, +50% relative Critical Damage | +25% Critical Chance, +25% Critical Damage | None |
@@ -45,7 +45,9 @@ When the wearer targets another ally with a Skill, Action Advance all living all
 
 ## 6. Dark Matter
 
-When the wearer uses an Ultimate, Action Delay eligible living enemies based on the number of living enemies at resolution. One enemy receives 100% delay, two to three receive 80%, and four to five receive 60% at full strength. Half strength halves these values. Immune enemies count toward the threshold but receive no delay. Each affected entity gains immunity to Dark Matter for two turns. Immunity is shared across wearers and expires after the target completes two turns, including stunned turns. Other enemies remain eligible. The wearer has no additional cooldown. For formations above five, the simulator currently uses the 60% group rate.
+When the wearer uses an Ultimate, Action Delay all eligible living enemies. The delay starts at 100% for one living enemy and decreases by 10 percentage points per additional living enemy. For one through five enemies, full strength gives 100%, 90%, 80%, 70%, and 60%. Half strength gives 50%, 45%, 40%, 35%, and 30%.
+
+Immune enemies count toward the delay calculation but receive no delay. Each affected entity gains immunity to Dark Matter for two of its own turns, including stunned turns. Immunity is shared across wearers. The wearer has no additional cooldown.
 
 ## 7. Eternal Sun
 

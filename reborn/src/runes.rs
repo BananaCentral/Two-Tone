@@ -413,12 +413,8 @@ impl Battle<'_, '_> {
         if living == 0 {
             return;
         }
-        // Count immune enemies too. For formations above five, retain the group rate.
-        let full = match living {
-            1 => 100,
-            2..=3 => 80,
-            _ => 60,
-        };
+        // Count all living enemies, including those immune to this activation.
+        let full = 100u32.saturating_sub(10 * (living as u32 - 1));
         let percent = self.prep.runes[actor].value(RuneSet::DarkMatter, full);
         for i in enemies {
             if self.units[i].hp <= 0
@@ -628,7 +624,7 @@ mod tests {
 
     #[test]
     fn dark_matter_scales_with_living_enemies() {
-        for (count, full) in [(1, 100), (2, 80), (3, 80), (4, 60), (5, 60)] {
+        for (count, full) in [(1, 100), (2, 90), (3, 80), (4, 70), (5, 60)] {
             for (pieces, percent) in [(2, full / 2), (4, full)] {
                 let p = Prepared::against_enemies(&[Character::Soul.spec().unwrap()],
                     &vec![Enemy::Bear; count], 500).unwrap()

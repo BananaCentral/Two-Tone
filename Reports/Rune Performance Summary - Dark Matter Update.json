@@ -1,0 +1,262 @@
+{
+  "full_sets": [
+    {
+      "set": "eternal_sun",
+      "wins": 5596,
+      "battles": 6300,
+      "win_rate": 88.83
+    },
+    {
+      "set": "thorns",
+      "wins": 5558,
+      "battles": 6300,
+      "win_rate": 88.22
+    },
+    {
+      "set": "sharpness",
+      "wins": 5539,
+      "battles": 6300,
+      "win_rate": 87.92
+    },
+    {
+      "set": "dark_matter",
+      "wins": 5514,
+      "battles": 6300,
+      "win_rate": 87.52
+    },
+    {
+      "set": "guiding_light",
+      "wins": 5479,
+      "battles": 6300,
+      "win_rate": 86.97
+    },
+    {
+      "set": "aftermath",
+      "wins": 5465,
+      "battles": 6300,
+      "win_rate": 86.75
+    },
+    {
+      "set": "unity",
+      "wins": 5437,
+      "battles": 6300,
+      "win_rate": 86.3
+    },
+    {
+      "set": "recycle",
+      "wins": 5430,
+      "battles": 6300,
+      "win_rate": 86.19
+    },
+    {
+      "set": "amplify",
+      "wins": 5427,
+      "battles": 6300,
+      "win_rate": 86.14
+    }
+  ],
+  "best_by_character": [
+    {
+      "character": "autumn",
+      "win_rate": 95.24,
+      "wins": 500,
+      "battles": 525,
+      "builds": [
+        [
+          "unity",
+          "unity",
+          "thorns",
+          "thorns"
+        ]
+      ]
+    },
+    {
+      "character": "dylan",
+      "win_rate": 95.05,
+      "wins": 499,
+      "battles": 525,
+      "builds": [
+        [
+          "sharpness",
+          "sharpness",
+          "sharpness",
+          "sharpness"
+        ]
+      ]
+    },
+    {
+      "character": "zero",
+      "win_rate": 92.57,
+      "wins": 486,
+      "battles": 525,
+      "builds": [
+        [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ]
+      ]
+    },
+    {
+      "character": "logan",
+      "win_rate": 91.05,
+      "wins": 478,
+      "battles": 525,
+      "builds": [
+        [
+          "thorns",
+          "thorns",
+          "thorns",
+          "thorns"
+        ],
+        [
+          "unity",
+          "unity",
+          "unity",
+          "unity"
+        ]
+      ]
+    },
+    {
+      "character": "tsunade",
+      "win_rate": 90.67,
+      "wins": 476,
+      "battles": 525,
+      "builds": [
+        [
+          "eternal_sun",
+          "eternal_sun",
+          "guiding_light",
+          "guiding_light"
+        ],
+        [
+          "thorns",
+          "thorns",
+          "thorns",
+          "thorns"
+        ]
+      ]
+    },
+    {
+      "character": "luna",
+      "win_rate": 90.48,
+      "wins": 475,
+      "battles": 525,
+      "builds": [
+        [
+          "dark_matter",
+          "dark_matter",
+          "eternal_sun",
+          "eternal_sun"
+        ],
+        [
+          "dark_matter",
+          "dark_matter",
+          "thorns",
+          "thorns"
+        ],
+        [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ]
+      ]
+    },
+    {
+      "character": "dawn",
+      "win_rate": 90.29,
+      "wins": 474,
+      "battles": 525,
+      "builds": [
+        [
+          "dark_matter",
+          "dark_matter",
+          "dark_matter",
+          "dark_matter"
+        ]
+      ]
+    },
+    {
+      "character": "shade",
+      "win_rate": 90.29,
+      "wins": 474,
+      "battles": 525,
+      "builds": [
+        [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ]
+      ]
+    },
+    {
+      "character": "soul",
+      "win_rate": 90.1,
+      "wins": 473,
+      "battles": 525,
+      "builds": [
+        [
+          "sharpness",
+          "sharpness",
+          "sharpness",
+          "sharpness"
+        ]
+      ]
+    },
+    {
+      "character": "aurora",
+      "win_rate": 87.43,
+      "wins": 459,
+      "battles": 525,
+      "builds": [
+        [
+          "dark_matter",
+          "dark_matter",
+          "dark_matter",
+          "dark_matter"
+        ]
+      ]
+    },
+    {
+      "character": "lily",
+      "win_rate": 86.48,
+      "wins": 454,
+      "battles": 525,
+      "builds": [
+        [
+          "dark_matter",
+          "dark_matter",
+          "eternal_sun",
+          "eternal_sun"
+        ]
+      ]
+    },
+    {
+      "character": "angel",
+      "win_rate": 80.95,
+      "wins": 425,
+      "battles": 525,
+      "builds": [
+        [
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun",
+          "eternal_sun"
+        ]
+      ]
+    }
+  ],
+  "reuse": {
+    "stage_hits": 0,
+    "battle_hits": 1532,
+    "battle_batches_executed": 39304,
+    "requested_battles": 873420,
+    "executed_battles": 842545,
+    "reused_battles": 30875,
+    "failed_battles": 0
+  },
+  "elapsed_seconds": 8.846
+}
