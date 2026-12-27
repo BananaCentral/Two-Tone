@@ -119,7 +119,7 @@ impl Character {
                 strike(Damage::Physical, Shape::Blast, 4),
                 Some(strike(Damage::Physical, Shape::Single, 6)),
                 strike(Damage::Physical, Shape::Aoe, 8),
-                100,
+                80,
                 None,
             ),
             Self::Luna => (
@@ -140,7 +140,7 @@ impl Character {
                 strike(Damage::Magical, Shape::Aoe, 4),
                 Some(strike(Damage::Magical, Shape::Aoe, 5)),
                 strike(Damage::Magical, Shape::Aoe, 7),
-                90,
+                100,
                 None,
             ),
             Self::Tsunade => (
@@ -158,9 +158,9 @@ impl Character {
                 None,
             ),
             Self::Aurora => (
-                strike(Damage::True, Shape::Aoe, 1),
-                None,
                 strike(Damage::True, Shape::Aoe, 5),
+                None,
+                strike(Damage::True, Shape::Aoe, 20),
                 100,
                 None,
             ),
@@ -556,8 +556,8 @@ impl Battle<'_, '_> {
         let character = self.prep.characters[actor];
         if self.trace.is_some() {
             let side = self.prep.side(actor);
-            let free = character == Character::Aurora
-                && self.character_state[actor].extra.veil > 0;
+            let free = (character == Character::Aurora && self.character_state[actor].extra.veil > 0)
+                || (character == Character::Angel && self.character_state[actor].extra.mode == 1);
             let eligible = (free || self.sp[side] > 0)
                 && (character != Character::Logan
                     || self.units[actor].hp
@@ -731,7 +731,7 @@ impl Battle<'_, '_> {
         if self.rune_state.is_some() {
             self.rune_basic_end(actor, hits);
         }
-        self.energy(actor, if character == Character::Dawn { 20 } else { 10 });
+        self.energy(actor, if matches!(character, Character::Dawn | Character::Dylan) { 20 } else { 10 });
         self.change_sp(side, 1, actor);
     }
 
@@ -971,21 +971,21 @@ impl Battle<'_, '_> {
         let amp = amp + self.magical_amplification(actor, strike.damage);
         let hits = if self.prep.characters[actor] == Character::Aurora {
             // Aurora's attacks use a percentage of each target's maximum HP.
-            // Here the strike value represents whole percent points.
+            // The strike value represents quarters of a percentage point.
             let mut hits = HitSet::default();
             let mut absorbed = [0; MAX_TEAM];
             let side = self.prep.side(actor);
             for target in self.prep.range(1 - side) {
                 if self.units[target].hp <= 0 { continue; }
                 let basis = i64::from(self.prep.units[target].hp);
-                let raw = rounded(basis * i64::from(quarters), 100);
+                let raw = rounded(basis * i64::from(quarters), 400);
                 let raw = rounded(raw * (100 + i64::from(amp)), 100);
                 let hp_before = self.units[target].hp;
                 let shield_before = self.units[target].shield;
                 self.derived_damage(actor, target, raw, "aurora.hp_attack",
                     super::DamageBasis {
                         source_amount: basis,
-                        percent_quarters: quarters * 4,
+                        percent_quarters: quarters,
                         pool: raw,
                     });
                 let lost = hp_before - self.units[target].hp;
@@ -1162,13 +1162,13 @@ mod tests {
         let expected = [
             (Soul, 80, 20, 5, 5, 20, 10, True, Single, 3, 100),
             (Dawn, 64, 32, 3, 7, 32, 0, Magical, Single, 4, 80),
-            (Dylan, 48, 36, 2, 2, 36, 10, Physical, Blast, 4, 100),
+            (Dylan, 48, 36, 2, 2, 36, 10, Physical, Blast, 4, 80),
             (Luna, 112, 20, 3, 3, 28, 10, Mixed, Aoe, 4, 100),
             (Logan, 128, 12, 8, 8, 12, 0, Magical, Blast, 4, 100),
-            (Lily, 80, 16, 3, 5, 32, 10, Magical, Aoe, 4, 90),
+            (Lily, 80, 16, 3, 5, 32, 10, Magical, Aoe, 4, 100),
             (Tsunade, 112, 28, 7, 3, 4, 10, Physical, Single, 4, 100),
             (Angel, 96, 24, 4, 4, 24, 8, Magical, Blast, 3, 120),
-            (Aurora, 128, 0, 5, 5, 48, 0, True, Aoe, 1, 100),
+            (Aurora, 128, 0, 5, 5, 48, 0, True, Aoe, 5, 100),
             (Shade, 112, 20, 3, 3, 28, 10, Mixed, Aoe, 3, 100),
             (Zero, 80, 24, 3, 3, 32, 10, Magical, Aoe, 3, 80),
             (Autumn, 96, 12, 3, 3, 60, 0, Magical, Aoe, 4, 100),
@@ -1201,7 +1201,7 @@ mod tests {
             (Lily, Some((Magical, Aoe, 5)), Some((Magical, Aoe, 7))),
             (Tsunade, Some((Physical, Blast, 6)), Some((Physical, Aoe, 8))),
             (Angel, Some((Magical, Blast, 6)), None),
-            (Aurora, None, Some((True, Aoe, 5))),
+            (Aurora, None, Some((True, Aoe, 20))),
             (Shade, None, None),
             (Zero, Some((Magical, Aoe, 5)), Some((Magical, Aoe, 7))),
             (Autumn, None, None),

@@ -20,4 +20,4 @@ General and type-specific Penetration add together for each relevant Defense typ
 
 ## Implementation
 
-Set `UnitSpec.penetration_percent`, `physical_penetration_percent` or `magical_penetration_percent` for permanent personal Penetration. Lily's Diminishing Light supplies 25% Magical Penetration. Damage replay preserves Penetration when evaluating the extra damage enabled by Shred.
+Set `UnitSpec.penetration_percent`, `physical_penetration_percent` or `magical_penetration_percent` for permanent personal Penetration. Lily's Diminishing Light supplies 50% Magical Penetration. Damage replay preserves Penetration when evaluating the extra damage enabled by Shred.

@@ -21,7 +21,7 @@ Logan supports the party through Siphon and Shields, and applies Bleed with his 
 
 **Mechanic ID:** `logan.blood_pact`
 
-All allies on the field, including Logan, permanently gain 10% Siphon on damage they deal. The effect persists after Logan is defeated. Resolve Siphon using actual HP lost, excluding overkill.
+All allies on the field, including Logan, permanently gain 10% Siphon on damage they deal. The effect persists after Logan is defeated. Resolve Siphon using actual HP lost, excluding overkill. Blood Thirst increases party Siphon to 15% for two recipient turns. Reapplying refreshes the duration.
 
 Whenever Logan attacks, he applies one Bleed stack to each surviving target hit. Bleed is a DoT, and Immunity does not block it. See [Bleed](Bleed.md) for damage, timing, consumption, and the stack cap.
 

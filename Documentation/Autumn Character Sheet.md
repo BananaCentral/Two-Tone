@@ -8,7 +8,7 @@
 
 ## Passive — Dew
 
-Start with five Dew charges. When an ally other than Autumn deals damage to an enemy, consume one charge to heal only the attacker for 5% of the attacker's maximum HP. The attacker gains 25% Speed for two turns. Each unique ally can trigger Dew once per turn, even if they hit multiple enemies or attack repeatedly during that turn. Autumn cannot trigger Dew. Rally refills Dew to five charges without resetting the per-turn trigger limit.
+Start with five Dew charges. When an ally other than Autumn deals damage to an enemy, consume one charge to heal only the attacker for 5% of the attacker's maximum HP. The attacker gains 20% Speed for two turns. Each unique ally can trigger Dew once per turn, even if they hit multiple enemies or attack repeatedly during that turn. Autumn cannot trigger Dew. Rally refills Dew to five charges without resetting the per-turn trigger limit.
 
 ## Basic Attack
 
@@ -18,7 +18,7 @@ If Autumn used Serene Grace on her previous turn, the Basic becomes 1.0× AoE Tr
 
 ## Skill — Serene Grace
 
-Cost 1 Skill Point. Heal Autumn and adjacent living allies in formation for 10% of each recipient's maximum HP. Increase each recipient's Attack by 25% for two target turns. Reapplication refreshes the buff. Restore 20 Energy.
+Cost 1 Skill Point. Heal Autumn and adjacent living allies in formation for 10% of each recipient's maximum HP. Increase each recipient's Attack by 20% for two target turns. Reapplication refreshes the buff. Restore 20 Energy.
 
 ## Ultimate — Rally
 

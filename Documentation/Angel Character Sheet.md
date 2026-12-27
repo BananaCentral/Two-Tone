@@ -14,11 +14,11 @@ the duration. Healing also occurs on stunned turns.
 
 ## Basic Attack
 
-Deal 0.75× Blast Magical damage. Restore 10 Energy and 1 Skill Point.
+Deal 0.75× Blast Magical damage. Restore 20 Energy and 1 Skill Point.
 
 ## Skill — Pressure Jet
 
-Each use costs 1 Skill Point and restores 20 Energy. The modes cycle in order.
+The modes cycle in order. Mode one costs 1 Skill Point. Mode two is free. Each use restores 20 Energy.
 
 | Mode | Target | Magical multiplier |
 |---:|---|---:|

@@ -10,7 +10,7 @@ pub(super) struct Extra {
     pub(super) serene_turn: Option<u32>,
     pub(super) autumn_attack: u8,
     pub(super) autumn_attack_turn: u32,
-    mode: u8,
+    pub(super) mode: u8,
     penetration: u8,
     penetration_turn: u32,
     hydration: u8,
@@ -18,6 +18,8 @@ pub(super) struct Extra {
     field_turn: u32,
     boost: [u8; 2],
     boost_turn: [u32; 2],
+    siphon_boost: u8,
+    siphon_turn: u32,
     magic_amp: u8,
     magic_turn: u32,
     pub(super) glow: u8,
@@ -135,6 +137,7 @@ impl Battle<'_, '_> {
             ("angel.tidal_field", if self.prep.characters[i] == Character::Angel { s.field } else { 0 }, u32::from(s.field)),
             ("aurora.field", if self.prep.characters[i] == Character::Aurora { s.field } else { 0 }, u32::from(s.field)),
             ("lily.magic_amp", s.magic_amp, u32::from(s.magic_amp)),
+            ("logan.siphon", s.siphon_boost, u32::from(s.siphon_boost)),
             ("shade.prism", if self.prep.characters[i] == Character::Shade { s.field } else { 0 }, u32::from(s.field)),
             ("logan.taunt", s.taunt, u32::from(s.taunt)),
             ("tsunade.penetration", s.penetration, u32::from(s.penetration)),
@@ -157,7 +160,7 @@ impl Battle<'_, '_> {
                     self.effect(i, i, "zero.filter", 50);
                 }
                 Character::Aurora => self.status_grant(i, i, "aurora.veil", |b| {
-                    b.character_state[i].extra.veil = 3;
+                    b.character_state[i].extra.veil = 5;
                 }),
                 Character::Tsunade if self.adjust_progress(i, 100).is_none() => {
                     self.timing_error = true;
@@ -182,7 +185,7 @@ impl Battle<'_, '_> {
             return i64::from(self.prep.units[actor].attack);
         }
         let bonus = self.enemy_attack_bonus(actor)
-            + if self.character_state[actor].extra.autumn_attack > 0 { 25 } else { 0 }
+            + if self.character_state[actor].extra.autumn_attack > 0 { 20 } else { 0 }
             + self.character_state[actor]
                 .extra
                 .boost
@@ -231,7 +234,7 @@ impl Battle<'_, '_> {
     pub(super) fn effective_defense(&self, actor: usize, target: usize) -> super::Defenses {
         let mut spec = self.shredded_defenses(target);
         if self.prep.characters[actor] == Character::Lily {
-            let n = i64::from(self.prep.units[target].magical_defense) * 25;
+            let n = i64::from(self.prep.units[target].magical_defense) * 50;
             let reduction = if n < 0 {
                 -rounded(-n, 100)
             } else {
@@ -316,7 +319,7 @@ impl Battle<'_, '_> {
     }
 
     fn shred(&mut self, source: usize, target: usize, magical: bool) {
-        self.shred_amount(source, target, magical, 25);
+        self.shred_amount(source, target, magical, if self.prep.characters[source] == Character::Lily && magical { 50 } else { 25 });
     }
 
     fn shred_amount(&mut self, source: usize, target: usize, magical: bool, percent: u8) {
@@ -396,7 +399,7 @@ impl Battle<'_, '_> {
             return 0;
         }
         let extra = self.character_state[actor].extra;
-        if extra.magic_amp > 0 { 25 } else { 0 }
+        if extra.magic_amp > 0 { 50 } else { 0 }
     }
 
     pub(super) fn heal(&mut self, source: usize, target: usize, amount: i64) {
@@ -425,7 +428,8 @@ impl Battle<'_, '_> {
         }
         for i in self.prep.range(self.prep.side(actor)) {
             if self.prep.characters[i] == Character::Logan {
-                self.heal(i, actor, rounded(lost * 10, 100));
+                let percent = if self.character_state[actor].extra.siphon_boost > 0 { 15 } else { 10 };
+                self.heal(i, actor, rounded(lost * percent, 100));
             }
         }
     }
@@ -561,6 +565,9 @@ impl Battle<'_, '_> {
             if extra.field_turn < turn {
                 extra.field = extra.field.saturating_sub(1);
             }
+            if extra.siphon_turn < turn {
+                extra.siphon_boost = extra.siphon_boost.saturating_sub(1);
+            }
             if extra.magic_turn < turn {
                 extra.magic_amp = extra.magic_amp.saturating_sub(1);
             }
@@ -663,7 +670,7 @@ impl Battle<'_, '_> {
             }
         }
         self.change_sp(side, 1, actor);
-        self.energy(actor, 10);
+        self.energy(actor, if self.prep.characters[actor] == Character::Angel { 20 } else { 10 });
     }
 
     pub(super) fn shade_eclipse(&mut self, actor: usize) {
@@ -741,9 +748,11 @@ impl Battle<'_, '_> {
                 }
             }
             Character::Lily | Character::Tsunade | Character::Angel
-                if use_skill && self.sp[side] > 0 =>
+                if use_skill && (self.sp[side] > 0 || (character == Character::Angel && extra.mode == 1)) =>
             {
-                self.change_sp(side, -1, actor);
+                if character != Character::Angel || extra.mode == 0 {
+                    self.change_sp(side, -1, actor);
+                }
                 if self.rune_state.is_some() {
                     self.rune_skill_begin(actor);
                 }
@@ -784,7 +793,7 @@ impl Battle<'_, '_> {
                 } else {
                     self.change_sp(side, -1, actor);
                 }
-                self.character_attack(actor, Strike { damage: Damage::True, shape: Shape::Aoe, quarters: 2 }, None, 2, 0, true);
+                self.character_attack(actor, Strike { damage: Damage::True, shape: Shape::Aoe, quarters: 10 }, None, 10, 0, true);
                 for t in self.prep.range(1 - side) {
                     if self.units[t].hp > 0 {
                         let old = self.character_state[t].extra.glow;
@@ -827,6 +836,14 @@ impl Battle<'_, '_> {
                 }
                 match character {
                     Character::Logan => {
+                        for i in self.prep.range(side) {
+                            if self.units[i].hp > 0 {
+                                self.status_grant(actor, i, "logan.siphon", |b| {
+                                    b.character_state[i].extra.siphon_boost = 2;
+                                    b.character_state[i].extra.siphon_turn = b.units[i].turns;
+                                });
+                            }
+                        }
                         for t in self.prep.range(1 - side) {
                             if self.units[t].hp > 0 && !self.is_immune(t) {
                                 self.status_grant(actor, t, "logan.taunt", |b| {
@@ -871,7 +888,7 @@ impl Battle<'_, '_> {
                     self.character_attack(actor, s, None, u32::from(s.quarters), 0, true);
                 }
                 self.status_grant(actor, actor, "aurora.veil", |b| {
-                    b.character_state[actor].extra.veil = 3;
+                    b.character_state[actor].extra.veil = 5;
                 });
                 self.status_grant(actor, actor, "aurora.field", |b| {
                     b.character_state[actor].extra.field = 2;
@@ -926,10 +943,42 @@ mod tests {
         let mut b = Battle::new(&prep, 0, None);
         let initial_energy = b.units[0].energy;
         b.extended_basic(0);
-        assert_eq!((b.units[1].hp, b.units[2].hp), (99, 396));
+        assert_eq!((b.units[1].hp, b.units[2].hp), (99, 395));
         assert_eq!(b.units[0].energy, initial_energy + 10);
         b.extended_ultimate(0);
-        assert_eq!((b.units[1].hp, b.units[2].hp), (94, 376));
+        assert_eq!((b.units[1].hp, b.units[2].hp), (94, 375));
+    }
+
+    #[test]
+    fn aurora_fractional_damage_and_veil_refresh() {
+        let mut enemy = crate::reference_unit();
+        enemy.hp = 10_000;
+        let prep = Prepared::new(&[Character::Aurora.spec().unwrap()], &[enemy], 100)
+            .unwrap().with_characters(&[Character::Aurora, Character::Generic]).unwrap();
+        let mut b = Battle::new(&prep, 0, None);
+        assert_eq!(b.character_state[0].extra.veil, 5);
+        b.extended_basic(0);
+        assert_eq!(b.units[1].hp, 9875);
+        b.extended_turn(0, true);
+        assert_eq!(b.units[1].hp, 9625);
+        assert_eq!(b.character_state[0].extra.veil, 4);
+        b.character_ultimate(0);
+        assert_eq!(b.units[1].hp, 9125);
+        assert_eq!(b.character_state[0].extra.veil, 5);
+    }
+
+    #[test]
+    fn angel_second_pressure_jet_is_free() {
+        let prep = setup(&[Character::Angel], &[Character::Logan]);
+        let mut b = Battle::new(&prep, 0, None);
+        b.sp[0] = 1;
+        let initial_energy = b.units[0].energy;
+        b.extended_turn(0, true);
+        assert_eq!((b.sp[0], b.character_state[0].extra.mode), (0, 1));
+        b.extended_turn(0, true);
+        assert_eq!((b.sp[0], b.character_state[0].extra.mode), (0, 0));
+        b.extended_basic(0);
+        assert_eq!(b.units[0].energy, initial_energy + 60);
     }
 
     #[test]
@@ -956,10 +1005,10 @@ mod tests {
         let mut b = Battle::new(&prep, 0, None);
         let energy = b.units[0].energy;
         b.extended_turn(0, true);
-        assert_eq!(b.units[1].hp, 980);
+        assert_eq!(b.units[1].hp, 975);
         assert_eq!(b.character_state[1].extra.glow, 1);
         assert_eq!(b.character_state[1].extra.glow_turns, 2);
-        assert_eq!(b.character_state[0].extra.veil, 2);
+        assert_eq!(b.character_state[0].extra.veil, 4);
         assert_eq!(b.units[0].energy, energy + 20);
     }
 
@@ -991,7 +1040,7 @@ mod tests {
         assert_eq!(b.enemy_state.as_ref().unwrap().bleed[2], 1);
         b.units[0].hp = 100;
         b.siphon(0, 100);
-        assert_eq!(b.units[0].hp, 110);
+        assert_eq!(b.units[0].hp, 115);
         b.units[0].hp = 0;
         assert_eq!(b.taunt_target(2), None);
     }
@@ -1013,7 +1062,7 @@ mod tests {
     }
 
     #[test]
-    fn logan_basic_bleeds_each_hit_and_siphon_stays_at_ten_percent() {
+    fn logan_basic_bleeds_and_siphon_boost_expires() {
         let prep = setup(&[Character::Logan, Character::Lily], &[Character::Dylan, Character::Soul]);
         let mut b = Battle::new(&prep, 0, None);
         b.extended_basic(0);
@@ -1025,10 +1074,14 @@ mod tests {
         b.character_ultimate(0);
         b.units[1].hp = 20;
         b.siphon(1, 100);
-        assert_eq!(b.units[1].hp, 30);
+        assert_eq!(b.units[1].hp, 35);
+        b.units[1].turns += 1;
+        b.extended_finish(1);
+        b.units[1].turns += 1;
+        b.extended_finish(1);
         b.units[0].hp = 0;
         b.siphon(1, 100);
-        assert_eq!(b.units[1].hp, 40);
+        assert_eq!(b.units[1].hp, 45);
     }
 
     #[test]
@@ -1055,18 +1108,18 @@ mod tests {
             .unwrap();
         let mut b = Battle::new(&prep, 0, None);
         b.shred(0, 2, true);
-        assert_eq!(b.effective_defense(0, 2).magical_defense, 10);
-        assert_eq!(b.effective_defense(1, 2).magical_defense, 15);
+        assert_eq!(b.effective_defense(0, 2).magical_defense, 0);
+        assert_eq!(b.effective_defense(1, 2).magical_defense, 10);
         b.extended_start(2);
         b.extended_start(2);
         assert_eq!(b.effective_defense(1, 2).magical_defense, 20);
         b.character_ultimate(0);
         assert_eq!(b.magical_amplification(1, Damage::Physical), 0);
-        assert_eq!(b.magical_amplification(1, Damage::Magical), 25);
-        assert_eq!(b.magical_amplification(1, Damage::Magical), 25);
+        assert_eq!(b.magical_amplification(1, Damage::Magical), 50);
+        assert_eq!(b.magical_amplification(1, Damage::Magical), 50);
         b.units[1].turns += 1;
         b.extended_finish(1);
-        assert_eq!(b.magical_amplification(1, Damage::Magical), 25);
+        assert_eq!(b.magical_amplification(1, Damage::Magical), 50);
         b.units[1].turns += 1;
         b.extended_finish(1);
         assert_eq!(b.magical_amplification(1, Damage::Magical), 0);

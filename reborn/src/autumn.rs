@@ -25,7 +25,7 @@ impl Battle<'_, '_> {
             });
             let healing = rounded(i64::from(self.prep.units[attacker].hp) * 5, 100);
             self.heal(autumn, attacker, healing);
-            if self.speed_effect(autumn, attacker, 100, 2).is_none() {
+            if self.speed_effect(autumn, attacker, 80, 2).is_none() {
                 self.timing_error = true;
             }
         }
@@ -107,7 +107,7 @@ mod tests {
         assert_eq!(b.units[1].hp, before + 6);
         assert_eq!(b.units[0].hp, 76);
         assert_eq!(b.character_state[0].extra.dew, 4);
-        assert_eq!(b.current_speed(1), 35);
+        assert_eq!(b.current_speed(1), 34);
         for _ in 0..6 { b.autumn_dew(1, Some(3)); }
         assert_eq!(b.character_state[0].extra.dew, 4);
         b.autumn_dew(2, Some(3));
@@ -159,7 +159,7 @@ mod tests {
         b.units[0].turns = 1;
         b.autumn_serene_grace(0);
         assert_eq!(b.character_state[0].extra.serene_turn, Some(1));
-        assert_eq!(b.effective_attack(1), 25);
+        assert_eq!(b.effective_attack(1), 24);
         assert_eq!(b.effective_attack(2), 36);
         b.units[0].turns = 2;
         let sp = b.sp[0];
