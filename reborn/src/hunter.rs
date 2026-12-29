@@ -32,7 +32,8 @@ impl Battle<'_, '_> {
         let ally = self.rating_ally(actor);
         for target in [Some(actor), ally].into_iter().flatten() {
             self.status_grant(actor, target, "hunter.duality.damage", |b| {
-                b.character_state[target].extra.hunter_duality = 50;
+                b.character_state[target].extra.hunter_duality = 2;
+                b.character_state[target].extra.hunter_duality_turn = b.units[target].turns;
             });
             self.status_grant(actor, target, "hunter.critical", |b| {
                 let extra = &mut b.character_state[target].extra;
@@ -46,15 +47,13 @@ impl Battle<'_, '_> {
         self.energy(actor, 20);
     }
 
-    /// One bonus applies to the entire ability, including every target.
-    pub(super) fn hunter_duality_amp(&mut self, actor: usize) -> u32 {
-        let bonus = self.character_state[actor].extra.hunter_duality;
-        if bonus > 0 {
-            self.status_edit(actor, actor, "status.removed", None, |b| {
-                b.character_state[actor].extra.hunter_duality = 0;
-            });
+    /// Duality amplifies physical damage throughout its duration.
+    pub(super) fn hunter_duality_amp(&self, actor: usize, damage: Damage) -> u32 {
+        if damage == Damage::Physical && self.character_state[actor].extra.hunter_duality > 0 {
+            50
+        } else {
+            0
         }
-        u32::from(bonus)
     }
 
     pub(super) fn hunter_basic(&mut self, actor: usize) {
@@ -144,16 +143,17 @@ mod tests {
     }
 
     #[test]
-    fn duality_empowers_basic_and_consumes_damage_once() {
+    fn duality_empowers_basic_and_buffs_both_physical_damage() {
         let prep = battle_prep();
         let mut b = Battle::new(&prep, 0, None);
         b.units[0].turns = 1;
         b.hunter_duality(0);
         assert!(b.character_state[0].extra.hunter_empowered);
-        assert_eq!(b.character_state[1].extra.hunter_duality, 50);
+        assert_eq!(b.character_state[1].extra.hunter_duality, 2);
         assert_eq!(b.critical_chance(0), 48); // 8% x 1.50
-        assert_eq!(b.hunter_duality_amp(0), 50);
-        assert_eq!(b.hunter_duality_amp(0), 0);
+        assert_eq!(b.hunter_duality_amp(0, Damage::Physical), 50);
+        assert_eq!(b.hunter_duality_amp(1, Damage::Physical), 50);
+        assert_eq!(b.hunter_duality_amp(1, Damage::Magical), 0);
         b.units[0].hp -= 20;
         let before = b.units[0].hp;
         b.hunter_basic(0);

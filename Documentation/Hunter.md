@@ -18,7 +18,7 @@ Deals single-target physical damage at 1.0×, restores 10 energy and one skill p
 
 ## Duality
 
-Grants Hunter and one other ally 50% increased damage on their next damaging ability and 50% critical chance and critical damage stat amplification for two recipient turns. Critical chance amplification multiplies the recipient's critical chance by 1.5. Critical damage increases the normal 1.5× multiplier to 2.25×. Critical damage amplification adds to Sharpness. The damage bonus applies to Basics, Skills and Ultimates. Restores 20 energy.
+Grants Hunter and one other ally 50% increased physical damage and 50% critical chance and critical damage stat amplification for two recipient turns. Critical chance amplification multiplies the recipient's critical chance by 1.5. Critical damage increases the normal 1.5× multiplier to 2.25×. Critical damage amplification adds to Sharpness. The physical damage bonus applies to Basics, Skills and Ultimates throughout the duration. Reapplication refreshes the duration. Restores 20 energy.
 
 ## Battle Cry
 

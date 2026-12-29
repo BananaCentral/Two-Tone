@@ -931,7 +931,7 @@ impl Battle<'_, '_> {
                 mechanic: "attack.resolve",
             },
         );
-        let amp = amp + self.rune_skill_amp(actor) + self.hunter_duality_amp(actor);
+        let amp = amp + self.rune_skill_amp(actor) + self.hunter_duality_amp(actor, strike.damage);
         let hits = self.character_attack_inner(actor, strike, primary, quarters, amp, reactions);
         if self.prep.characters[actor] == Character::Logan {
             for &target in &hits.targets[..hits.len] {

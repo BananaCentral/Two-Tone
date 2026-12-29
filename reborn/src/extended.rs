@@ -18,6 +18,7 @@ pub(super) struct Extra {
     pub(super) hunter_fortified_turn: u32,
     pub(super) hunter_empowered: bool,
     pub(super) hunter_duality: u8,
+    pub(super) hunter_duality_turn: u32,
     pub(super) hunter_crit: u8,
     pub(super) hunter_crit_turn: u32,
     pub(super) taunt_chance: u8,
@@ -138,7 +139,7 @@ impl Battle<'_, '_> {
         for (name, value, duration) in [
             ("status.fortified", s.hunter_fortified, u32::from(s.hunter_fortified)),
             ("hunter.empowered", u8::from(s.hunter_empowered), 0),
-            ("hunter.duality.damage", s.hunter_duality, 0),
+            ("hunter.duality.damage", s.hunter_duality, u32::from(s.hunter_duality)),
             ("hunter.critical", s.hunter_crit, u32::from(s.hunter_crit)),
             ("hunter.critical_damage", s.hunter_crit, u32::from(s.hunter_crit)),
             ("aurora.veil", s.veil, 0),
@@ -573,6 +574,9 @@ impl Battle<'_, '_> {
             let extra = &mut b.character_state[actor].extra;
             if extra.hunter_fortified_turn < turn {
                 extra.hunter_fortified = extra.hunter_fortified.saturating_sub(1);
+            }
+            if extra.hunter_duality_turn < turn {
+                extra.hunter_duality = extra.hunter_duality.saturating_sub(1);
             }
             if extra.hunter_crit_turn < turn {
                 extra.hunter_crit = extra.hunter_crit.saturating_sub(1);
