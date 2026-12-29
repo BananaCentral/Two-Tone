@@ -14,6 +14,8 @@ fn roster_and_rune_traces_use_registered_mechanics() {
         RuneSet::EternalSun,
         RuneSet::Thorns,
         RuneSet::Sharpness,
+        RuneSet::GuidingLight,
+        RuneSet::Adaptability,
     ];
     let teams = [
         [

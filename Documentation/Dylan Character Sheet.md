@@ -6,10 +6,10 @@
 |---:|---:|---:|---:|---:|---:|---:|
 | 48 | 36 | 10% | 2 | 2 | 36 |
 
-## Passive — Execution
+## Passive — Lethality
 
-After Dylan attacks, execute each surviving target at or below 5% maximum HP.
-If that hit critically strikes, the threshold is 10%. No mark is required.
+Permanently increases Dylan's Critical Chance stat and Critical Damage by 50%.
+The Critical Chance stat increase applies before each ability's 200% multiplier.
 
 ## Basic Attack
 

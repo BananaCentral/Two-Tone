@@ -17,6 +17,7 @@ pub enum Character {
     Shade,
     Zero,
     Autumn,
+    Hunter,
 }
 
 fn strike(damage: Damage, shape: Shape, quarters: u8) -> Strike {
@@ -63,6 +64,9 @@ impl Character {
             (Self::Zero, "skill") => "zero.mesh",
             (Self::Zero, "basic") => "zero.basic_attack",
             (Self::Zero, _) => "zero.screening",
+            (Self::Hunter, "skill") => "hunter.duality",
+            (Self::Hunter, "basic") => "hunter.basic_attack",
+            (Self::Hunter, _) => "hunter.battle_cry",
             (Self::Autumn, "skill") => "autumn.serene_grace",
             (Self::Autumn, "basic") => "autumn.basic_attack",
             (Self::Autumn, _) => "autumn.rally",
@@ -85,6 +89,7 @@ impl Character {
             Self::Shade => [140, 100, 60, 60, 140, 100],
             Self::Zero => [100, 120, 60, 60, 160, 100],
             Self::Autumn => [120, 60, 60, 60, 300, 0],
+            Self::Hunter => [120, 80, 120, 120, 80, 80],
             Self::Generic => return None,
         })
     }
@@ -164,6 +169,13 @@ impl Character {
                 100,
                 None,
             ),
+            Self::Hunter => (
+                strike(Damage::Physical, Shape::Single, 4),
+                None,
+                strike(Damage::Physical, Shape::Aoe, 4),
+                80,
+                None,
+            ),
             Self::Autumn => (
                 strike(Damage::Magical, Shape::Aoe, 4),
                 None,
@@ -195,8 +207,8 @@ impl Character {
             crit_quarters: crit,
             basic: Ability::Strike(basic),
             // Non-damaging character actions are handled by the kit.
-            skill: if self == Self::Autumn { Ability::HealTeam(10) } else { Ability::Strike(skill.unwrap_or(basic)) },
-            ultimate: if self == Self::Autumn { Ability::HealTeam(10) } else { Ability::Strike(ult) },
+            skill: if self == Self::Hunter { Ability::HealTeam(0) } else if self == Self::Autumn { Ability::HealTeam(10) } else { Ability::Strike(skill.unwrap_or(basic)) },
+            ultimate: if self == Self::Hunter || self == Self::Autumn { Ability::HealTeam(10) } else { Ability::Strike(ult) },
             ultimate_cost: cost,
             follow_up: follow,
             follow_up_charges: if self == Self::Soul { 5 } else { 0 },
@@ -213,10 +225,8 @@ pub(super) struct Timed {
 
 #[derive(Clone, Copy)]
 enum TimedKind {
-    DylanMark,
     Ricochet,
     Exposed(usize),
-    Critical(usize),
 }
 
 impl TimedKind {
@@ -229,7 +239,6 @@ impl TimedKind {
         &'static str,
     ) {
         match self {
-            Self::DylanMark => ("dylan.lethality", None, "effect.mark", "turn_start"),
             Self::Ricochet => ("luna.ricochet", None, "effect.mark", "turn_start"),
             Self::Exposed(i) => (
                 ["luna.exposed.1", "luna.exposed.2"][i],
@@ -242,18 +251,7 @@ impl TimedKind {
                 "effect.mark",
                 "turn_start",
             ),
-            Self::Critical(i) => (
-                [
-                    "dylan.critical.1",
-                    "dylan.critical.2",
-                    "dylan.critical.3",
-                    "dylan.critical.4",
-                    "dylan.critical.5",
-                ][i],
-                None,
-                "effect.buff",
-                "turn_end",
-            ),
+
         }
     }
 }
@@ -274,10 +272,8 @@ impl Timed {
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct CharacterState {
-    dylan_mark: Timed,
     ricochet: Timed,
     exposed: [Timed; 2],
-    critical: [Timed; 5],
     pub(super) amplification: u32,
     enhance: u32,
     meteor: u8,
@@ -320,10 +316,8 @@ impl Battle<'_, '_> {
     fn timed_slot(&mut self, target: usize, kind: TimedKind) -> &mut Timed {
         let state = &mut self.character_state[target];
         match kind {
-            TimedKind::DylanMark => &mut state.dylan_mark,
             TimedKind::Ricochet => &mut state.ricochet,
             TimedKind::Exposed(i) => &mut state.exposed[i],
-            TimedKind::Critical(i) => &mut state.critical[i],
         }
     }
 
@@ -459,11 +453,6 @@ impl Battle<'_, '_> {
 
     pub(super) fn critical_chance(&self, actor: usize) -> u16 {
         if self.prep.characters[actor] == Character::Aurora { return 0; }
-        let stacks = self.character_state[actor]
-            .critical
-            .iter()
-            .filter(|t| t.active())
-            .count();
         let base = self.prep.units[actor].crit_quarters;
         let equipped = if self.rune_state.is_some() {
             self.rune_crit_chance(actor, base)
@@ -471,8 +460,11 @@ impl Battle<'_, '_> {
             base
         };
         let shade = self.shade_bonus(actor);
-        let boosted = (u32::from(equipped) * (100 + stacks as u32 * 10) + 50) / 100;
-        ((boosted * (100 + shade) + 50) / 100).min(400) as u16
+        let boosted = if self.prep.characters[actor] == Character::Dylan {
+            (u32::from(equipped) * 150 + 50) / 100
+        } else { u32::from(equipped) };
+        let duality = if self.character_state[actor].extra.hunter_crit > 0 { 150 } else { 100 };
+        (((boosted * (100 + shade) + 50) / 100 * duality + 50) / 100).min(400) as u16
     }
 
     pub(super) fn character_ultimate_available(&self, actor: usize) -> bool {
@@ -796,11 +788,11 @@ impl Battle<'_, '_> {
 
     pub(super) fn has_character_marks(&self, target: usize) -> bool {
         let s = &self.character_state[target];
-        s.dylan_mark.active() || s.ricochet.active() || s.exposed.iter().any(|t| t.active())
+        s.ricochet.active() || s.exposed.iter().any(|t| t.active())
     }
 
     pub(super) fn clear_character_marks(&mut self, source: usize, target: usize) {
-        for kind in [TimedKind::DylanMark, TimedKind::Ricochet, TimedKind::Exposed(0), TimedKind::Exposed(1)] {
+        for kind in [TimedKind::Ricochet, TimedKind::Exposed(0), TimedKind::Exposed(1)] {
             let slot = self.timed_slot(target, kind);
             let old = *slot;
             if old.active() {
@@ -820,8 +812,7 @@ impl Battle<'_, '_> {
         if self.trace.is_none() {
             let turn = self.units[actor].turns;
             let state = &mut self.character_state[actor];
-            for effect in std::iter::once(&mut state.dylan_mark)
-                .chain(std::iter::once(&mut state.ricochet))
+            for effect in std::iter::once(&mut state.ricochet)
                 .chain(state.exposed.iter_mut())
             {
                 effect.tick(turn);
@@ -830,7 +821,6 @@ impl Battle<'_, '_> {
         }
         // Marks tick at the start of the target's turns.
         for kind in [
-            TimedKind::DylanMark,
             TimedKind::Ricochet,
             TimedKind::Exposed(0),
             TimedKind::Exposed(1),
@@ -840,16 +830,6 @@ impl Battle<'_, '_> {
     }
 
     pub(super) fn character_finish_turn(&mut self, actor: usize) {
-        if self.trace.is_none() {
-            let turn = self.units[actor].turns;
-            for effect in &mut self.character_state[actor].critical {
-                effect.tick(turn);
-            }
-        } else {
-            for i in 0..5 {
-                self.tick_timed(actor, TimedKind::Critical(i));
-            }
-        }
         self.extended_finish(actor);
     }
 
@@ -884,19 +864,19 @@ impl Battle<'_, '_> {
         } else {
             damage
         };
+        let damage = rounded(damage * (100 - self.hunter_fortified(target)), 100);
         let damage = if critical {
-            if self.rune_state.is_some() {
-                self.rune_critical_damage(source, damage)
-            } else {
-                rounded(damage * 3, 2)
-            }
+            self.rune_critical_damage(source, damage)
         } else { damage };
+        let transfer = self.redirect_split(source, target, damage);
+        let damage = damage - transfer.map_or(0, |(_, amount)| amount);
         let absorbed = self.units[target].shield.min(damage);
         let shield_before = self.units[target].shield;
         let hp_before = self.units[target].hp;
         self.units[target].shield -= absorbed;
         let lost = self.units[target].hp.min(damage - absorbed);
         self.units[target].hp -= lost;
+        self.kinetic_store(target, lost);
         if self.units[target].hp == 0 {
             self.extended_death(target);
         }
@@ -922,12 +902,14 @@ impl Battle<'_, '_> {
                 Event::Knockout {
                     source,
                     target,
-                    execute: false,
                     hp_before,
                 },
             );
         }
         emit(&mut self.trace, Event::ActionFinished);
+        if let Some((protector, amount)) = transfer {
+            self.redirect_transfer(source, protector, amount);
+        }
         if lost + absorbed > 0 && effect != "aurora.hp_attack" { self.autumn_dew(source, Some(target)); }
     }
 
@@ -949,6 +931,7 @@ impl Battle<'_, '_> {
                 mechanic: "attack.resolve",
             },
         );
+        let amp = amp + self.rune_skill_amp(actor) + self.hunter_duality_amp(actor);
         let hits = self.character_attack_inner(actor, strike, primary, quarters, amp, reactions);
         if self.prep.characters[actor] == Character::Logan {
             for &target in &hits.targets[..hits.len] {
@@ -1003,27 +986,11 @@ impl Battle<'_, '_> {
             }
             hits
         } else {
-            self.strike_hits(actor, strike, primary, quarters, amp)
+            self.strike_hits(actor, strike, primary, quarters, amp, self.prep.characters[actor] == Character::Dylan)
         };
         if hits.landed { self.autumn_dew(actor, None); }
         let side = self.prep.side(actor);
         let character = self.prep.characters[actor];
-        if character == Character::Dylan {
-            for k in 0..hits.len {
-                let target = hits.targets[k];
-                let threshold = if hits.critical[k] { 10 } else { 5 };
-                if self.units[target].hp > 0
-                    && self.units[target].hp * 100 <= i64::from(self.prep.units[target].hp) * threshold
-                {
-                    let lost = self.units[target].hp;
-                    self.units[target].hp = 0;
-                    self.extended_death(target);
-                    emit(&mut self.trace, Event::Knockout {
-                        source: actor, target, execute: true, hp_before: lost,
-                    });
-                }
-            }
-        }
         if self.prep.characters[actor] != Character::Aurora {
             self.extended_after_attack(actor, hits);
         }
@@ -1144,14 +1111,11 @@ mod tests {
     fn cleanse_removes_marks_and_exposed_but_preserves_critical_buffs() {
         let prep = setup(&[Character::Zero, Character::Dylan], &[Character::Luna]);
         let mut b = Battle::new(&prep, 0, None);
-        b.set_timed(2, 1, TimedKind::DylanMark);
         b.set_timed(2, 1, TimedKind::Ricochet);
         b.set_timed(2, 1, TimedKind::Exposed(0));
-        b.set_timed(2, 1, TimedKind::Critical(0));
         assert!(b.has_character_marks(1));
         b.cleanse(0, 1);
         assert!(!b.has_character_marks(1));
-        assert!(b.character_state[1].critical[0].active());
     }
 
     #[test]
@@ -1172,6 +1136,7 @@ mod tests {
             (Shade, 112, 20, 3, 3, 28, 10, Mixed, Aoe, 3, 100),
             (Zero, 80, 24, 3, 3, 32, 10, Magical, Aoe, 3, 80),
             (Autumn, 96, 12, 3, 3, 60, 0, Magical, Aoe, 4, 100),
+            (Hunter, 96, 16, 6, 6, 16, 8, Physical, Single, 4, 80),
         ];
         for (character, hp, attack, pd, md, speed, crit, damage, shape, quarters, cost) in expected {
             let spec = character.spec().unwrap();
@@ -1205,6 +1170,7 @@ mod tests {
             (Shade, None, None),
             (Zero, Some((Magical, Aoe, 5)), Some((Magical, Aoe, 7))),
             (Autumn, None, None),
+            (Hunter, None, None),
         ];
         for (character, skill, ultimate) in cases {
             let spec = character.spec().unwrap();
@@ -1265,12 +1231,11 @@ mod tests {
     }
 
     #[test]
-    fn dylan_executes_on_the_first_hit_at_the_threshold() {
+    fn dylan_lethality_increases_critical_stats() {
         let prep = setup(&[Character::Dylan], &[Character::Soul]);
-        let mut b = Battle::new(&prep, 2, None);
-        b.units[1].hp = 4;
-        b.character_attack(0, strike(Damage::True, Shape::Single, 1), Some(1), 1, 0, true);
-        assert_eq!(b.units[1].hp, 0);
+        let b = Battle::new(&prep, 2, None);
+        assert_eq!(b.critical_chance(0), 60); // 10% × 1.5, in quarters
+        assert_eq!(b.rune_critical_damage(0, 100), 225);
     }
 
     #[test]

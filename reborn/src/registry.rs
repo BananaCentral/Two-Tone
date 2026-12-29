@@ -17,7 +17,7 @@ pub struct MechanicDefinition {
 
 fn status_tags(id: &str) -> &'static [&'static str] {
     match id {
-        "dylan.lethality" | "luna.exposed.1" | "luna.exposed.2" => &["effect.mark"],
+        "luna.exposed.1" | "luna.exposed.2" => &["effect.mark"],
         "luna.exposed.vulnerability.1"
         | "luna.exposed.vulnerability.2"
         | "status.vulnerability" => &["effect.debuff"],
@@ -28,7 +28,7 @@ fn status_tags(id: &str) -> &'static [&'static str] {
         "status.speed_boost" => &["effect.speed_boost"],
         "status.stun" | "logan.taunt" => &["effect.control"],
         "aurora.glow" | "status.bleed" | "status.corrosion" => &["effect.dot"],
-        "basic.amplification" | "rune.amplify" | "lily.magic_amp" => {
+        "basic.amplification" | "rune.amplify" | "rune.adaptability" | "lily.magic_amp" => {
             &["effect.amplification"]
         }
         "status.immunity" => &["effect.buff"],
@@ -43,8 +43,7 @@ fn status_duration(id: &str) -> &'static str {
         "shield" => "until_depleted",
         "status.immunity" => "target_turn_end",
         "angel.tidal_field" => "target_turn_end",
-        "dylan.lethality"
-        | "luna.ricochet"
+        "luna.ricochet"
         | "luna.exposed.1"
         | "luna.exposed.2"
         | "luna.exposed.vulnerability.1"
@@ -54,12 +53,7 @@ fn status_duration(id: &str) -> &'static str {
         | "status.stun" => "target_turn_start",
         "status.vulnerability"
         | "status.slow"
-        | "status.speed_boost"
-        | "dylan.critical.1"
-        | "dylan.critical.2"
-        | "dylan.critical.3"
-        | "dylan.critical.4"
-        | "dylan.critical.5" => "target_turn_end",
+        | "status.speed_boost" => "target_turn_end",
         "aurora.glow" | "status.bleed" | "angel.hydration" => "target_turn_start",
         "aurora.field" | "logan.siphon" | "logan.taunt" | "lily.magic_amp" | "shade.prism"
         | "tsunade.boost.1" | "tsunade.boost.2" | "tsunade.penetration" => "target_turn_end",
@@ -69,9 +63,13 @@ fn status_duration(id: &str) -> &'static str {
         | "basic.amplification"
         | "luna.meteor"
         | "rune.amplify"
+        | "rune.adaptability"
         | "soul.follow_up_charges"
         | "combat.follow_up_charges" => "until_consumed",
         "status.corrosion" => "target_turn_start",
+        "status.kinetic" | "status.redirect" => "owner_turn_end",
+        "hunter.critical" | "hunter.critical_damage" | "hunter.taunt" | "status.fortified" => "target_turn_end",
+        "hunter.empowered" | "hunter.duality.damage" => "until_consumed",
         "zero.screening_field" => "owner_turn_end",
         "autumn.attack" => "target_turn_end",
         "tiger.attack_boost" => "permanent",
@@ -135,6 +133,7 @@ const BASIC: &[&str] = &[
     "angel.basic_attack",
     "aurora.basic_attack",
     "autumn.basic_attack",
+    "hunter.basic_attack",
     "shade.basic_attack",
     "zero.basic_attack",
 ];
@@ -149,6 +148,7 @@ const SKILL: &[&str] = &[
     "angel.pressure_jet",
     "aurora.radiant_glow",
     "autumn.serene_grace",
+    "hunter.duality",
     "aurora.hp_attack",
     "shade.eclipse",
     "zero.mesh",
@@ -164,6 +164,7 @@ const ULTIMATE: &[&str] = &[
     "angel.tidal_wave",
     "aurora.prismatic_field",
     "autumn.rally",
+    "hunter.battle_cry",
     "shade.desolated_prism",
     "zero.screening",
 ];
@@ -175,15 +176,15 @@ const STATUSES: &[&str] = &[
     "aurora.field",
     "aurora.glow",
     "aurora.veil",
+    "hunter.no_guard",
+    "hunter.empowered",
+    "hunter.duality.damage",
+    "hunter.critical",
+    "hunter.critical_damage",
+    "hunter.taunt",
     "autumn.dew",
     "autumn.attack",
     "basic.amplification",
-    "dylan.critical.1",
-    "dylan.critical.2",
-    "dylan.critical.3",
-    "dylan.critical.4",
-    "dylan.critical.5",
-    "dylan.lethality",
     "lily.magic_amp",
     "logan.siphon",
     "logan.taunt",
@@ -193,6 +194,9 @@ const STATUSES: &[&str] = &[
     "luna.exposed.vulnerability.2",
     "luna.meteor",
     "rune.amplify",
+    "rune.adaptability",
+    "status.kinetic",
+    "status.redirect",
     "rune.amplify.cooldown",
     "rune.recycle.cooldown",
     "rune.aftermath.cooldown",
@@ -202,6 +206,7 @@ const STATUSES: &[&str] = &[
     "rune.thorns.cooldown",
     "rune.sharpness.cooldown",
     "rune.guiding_light.cooldown",
+    "rune.adaptability.cooldown",
     "rune.dark_matter.immunity",
     "shade.prism",
     "soul.follow_up_charges",
@@ -215,6 +220,7 @@ const STATUSES: &[&str] = &[
     "status.speed_boost",
     "status.stun",
     "status.immunity",
+    "status.fortified",
     "tiger.attack_boost",
     "tsunade.penetration",
     "tsunade.boost.1",
@@ -223,20 +229,18 @@ const STATUSES: &[&str] = &[
 ];
 const REACTIONS: &[&str] = &[
     "luna.ricochet",
-    "dylan.lethality.execute",
     "rune.aftermath",
     "rune.thorns",
     "bear.recoil",
     "bleed",
 ];
 const EFFECTS: &[&str] = &[
+    "dylan.lethality",
     "angel.hydration",
     "aurora.radiant_glow",
     "aurora.hp_attack",
     "dawn.investment",
     "dawn.sponsor",
-    "dylan.critical_boost",
-    "dylan.lethality.mark",
     "lily.magical_shred",
     "luna.ricochet.mark",
     "luna.meteor_shower.charge",
@@ -247,6 +251,9 @@ const EFFECTS: &[&str] = &[
     "rune.dark_matter",
     "rune.eternal_sun",
     "rune.guiding_light",
+    "rune.adaptability",
+    "kinetic.release",
+    "redirect.transfer",
     "rune.thorns.shield",
     "soul.follow_up.refill",
     "slime.residue",
@@ -276,7 +283,14 @@ const SYSTEM_IDS: &[&str] = &[
 /// on each damage event, including the different stages of Tidal Wave.
 pub fn mechanic_definition(id: &str) -> Option<MechanicDefinition> {
     let (list, tags, event_types, duration_policy, ability_type, target_side) =
-        if id == "status.corrosion.tick" {
+        if matches!(id, "redirect.transfer" | "kinetic.release") {
+            return Some(MechanicDefinition {
+                id: if id == "redirect.transfer" { "redirect.transfer" } else { "kinetic.release" },
+                tags: &[], event_types: REACTION, duration_policy: None, ability_type: None,
+                target_side: None, target_shape: None, multiplier_quarters: None,
+                speed_effect_percent: None, action_progress_percent: None,
+            });
+        } else if id == "status.corrosion.tick" {
             return Some(MechanicDefinition {
                 id: "status.corrosion.tick", tags: &["effect.dot"], event_types: REACTION, duration_policy: None,
                 ability_type: None, target_side: None, target_shape: None,
@@ -374,6 +388,7 @@ pub fn mechanic_definition(id: &str) -> Option<MechanicDefinition> {
         Character::Shade,
         Character::Zero,
         Character::Autumn,
+        Character::Hunter,
     ]
     .into_iter()
     .find_map(|character| {

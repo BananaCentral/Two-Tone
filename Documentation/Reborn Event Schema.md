@@ -19,7 +19,7 @@ Ratings use win rate only. Damage and healing totals require a detailed trace.
 
 ## Lifecycle coverage
 
-Luna's marks and separate Vulnerability stacks, Dylan's mark and critical
+Luna's marks and separate Vulnerability stacks, Dylan's Lethality and critical
 stacks, Shred, enemy Vulnerability, speed effects, Stun, Bleed, Radiant Glow
 and shield changes have explicit lifecycle recording. Source-derived damage
 records its source amount, percentage in quarter units and pool. Progress

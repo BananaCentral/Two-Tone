@@ -14,6 +14,13 @@ pub(super) struct Extra {
     penetration: u8,
     penetration_turn: u32,
     hydration: u8,
+    pub(super) hunter_fortified: u8,
+    pub(super) hunter_fortified_turn: u32,
+    pub(super) hunter_empowered: bool,
+    pub(super) hunter_duality: u8,
+    pub(super) hunter_crit: u8,
+    pub(super) hunter_crit_turn: u32,
+    pub(super) taunt_chance: u8,
     pub(super) field: u8,
     field_turn: u32,
     boost: [u8; 2],
@@ -25,9 +32,9 @@ pub(super) struct Extra {
     pub(super) glow: u8,
     glow_turns: u8,
     glow_source: Option<usize>,
-    taunt: u8,
-    taunt_turn: u32,
-    taunt_source: Option<usize>,
+    pub(super) taunt: u8,
+    pub(super) taunt_turn: u32,
+    pub(super) taunt_source: Option<usize>,
 }
 
 #[derive(Clone, Copy)]
@@ -44,7 +51,7 @@ impl Character {
     pub(super) fn extended(self) -> bool {
         matches!(
             self,
-            Self::Logan | Self::Lily | Self::Tsunade | Self::Angel | Self::Aurora | Self::Shade | Self::Zero | Self::Autumn
+            Self::Logan | Self::Lily | Self::Tsunade | Self::Angel | Self::Aurora | Self::Shade | Self::Zero | Self::Autumn | Self::Hunter
         )
     }
 }
@@ -129,6 +136,11 @@ impl Battle<'_, '_> {
     pub(super) fn extended_statuses(&self, i: usize, out: &mut super::trace::Statuses) {
         let s = &self.character_state[i].extra;
         for (name, value, duration) in [
+            ("status.fortified", s.hunter_fortified, u32::from(s.hunter_fortified)),
+            ("hunter.empowered", u8::from(s.hunter_empowered), 0),
+            ("hunter.duality.damage", s.hunter_duality, 0),
+            ("hunter.critical", s.hunter_crit, u32::from(s.hunter_crit)),
+            ("hunter.critical_damage", s.hunter_crit, u32::from(s.hunter_crit)),
             ("aurora.veil", s.veil, 0),
             ("autumn.dew", s.dew, 0),
             ("autumn.attack", s.autumn_attack, u32::from(s.autumn_attack)),
@@ -139,7 +151,9 @@ impl Battle<'_, '_> {
             ("lily.magic_amp", s.magic_amp, u32::from(s.magic_amp)),
             ("logan.siphon", s.siphon_boost, u32::from(s.siphon_boost)),
             ("shade.prism", if self.prep.characters[i] == Character::Shade { s.field } else { 0 }, u32::from(s.field)),
-            ("logan.taunt", s.taunt, u32::from(s.taunt)),
+            (if s.taunt_source.is_some_and(|source| self.prep.characters[source] == Character::Hunter) {
+                "hunter.taunt"
+            } else { "logan.taunt" }, s.taunt, u32::from(s.taunt)),
             ("tsunade.penetration", s.penetration, u32::from(s.penetration)),
             ("tsunade.boost.1", s.boost[0], u32::from(s.boost[0])),
             ("tsunade.boost.2", s.boost[1], u32::from(s.boost[1])),
@@ -387,7 +401,7 @@ impl Battle<'_, '_> {
         }
         let extra = self.character_state[actor].extra;
         let source = extra.taunt_source?;
-        if extra.taunt > 0 && self.units[source].hp > 0 && self.proc_roll(source, 25) {
+        if extra.taunt > 0 && self.units[source].hp > 0 && self.proc_roll(source, if extra.taunt_chance > 0 { u32::from(extra.taunt_chance) } else { 25 }) {
             Some(source)
         } else {
             None
@@ -406,8 +420,9 @@ impl Battle<'_, '_> {
         if self.units[target].hp <= 0 {
             return;
         }
-        let actual =
-            amount.min((i64::from(self.prep.units[target].hp) - self.units[target].hp).max(0));
+        let cap = i64::from(self.prep.units[target].hp)
+            * if self.prep.characters[target] == Character::Hunter { 2 } else { 1 };
+        let actual = amount.min((cap - self.units[target].hp).max(0));
         let before = self.units[target].hp;
         self.units[target].hp += actual;
         emit(
@@ -556,6 +571,12 @@ impl Battle<'_, '_> {
         self.status_edit(actor, actor, "status.ticked", None, |b| {
             let turn = b.units[actor].turns;
             let extra = &mut b.character_state[actor].extra;
+            if extra.hunter_fortified_turn < turn {
+                extra.hunter_fortified = extra.hunter_fortified.saturating_sub(1);
+            }
+            if extra.hunter_crit_turn < turn {
+                extra.hunter_crit = extra.hunter_crit.saturating_sub(1);
+            }
             if extra.autumn_attack_turn < turn {
                 extra.autumn_attack = extra.autumn_attack.saturating_sub(1);
             }
@@ -576,6 +597,7 @@ impl Battle<'_, '_> {
             }
             if extra.taunt == 0 {
                 extra.taunt_source = None;
+                extra.taunt_chance = 0;
             }
             for i in 0..2 {
                 if extra.boost_turn[i] < turn {
@@ -696,6 +718,14 @@ impl Battle<'_, '_> {
         let character = self.prep.characters[actor];
         let extra = self.character_state[actor].extra;
         match character {
+            Character::Hunter if use_skill && self.sp[side] > 0 => {
+                self.hunter_duality(actor);
+                return;
+            }
+            Character::Hunter => {
+                self.hunter_basic(actor);
+                return;
+            }
             Character::Autumn if use_skill && self.sp[side] > 0 => {
                 self.autumn_serene_grace(actor);
                 return;
@@ -724,16 +754,7 @@ impl Battle<'_, '_> {
                     self.units[actor].hp -= cost;
                     for i in self.prep.range(side) {
                         if self.units[i].hp > 0 {
-                            let before = self.units[i].shield;
-                            self.units[i].shield += cost;
-                            self.trace_shield_change(actor, i, before, self.units[i].shield);
-                            emit(
-                                &mut self.trace,
-                                Event::Shield {
-                                    target: i,
-                                    amount: cost,
-                                },
-                            );
+                            self.gain_shield(actor, i, cost);
                         }
                     }
                     if self.rune_state.is_some()
@@ -817,6 +838,7 @@ impl Battle<'_, '_> {
         let side = self.prep.side(actor);
         let character = self.prep.characters[actor];
         match character {
+            Character::Hunter => self.hunter_battle_cry(actor),
             Character::Autumn => self.autumn_rally(actor),
             Character::Zero => {
                 if let Ability::Strike(s) = self.prep.units[actor].ultimate {
@@ -850,6 +872,7 @@ impl Battle<'_, '_> {
                                     b.character_state[t].extra.taunt = 2;
                                     b.character_state[t].extra.taunt_turn = b.units[t].turns;
                                     b.character_state[t].extra.taunt_source = Some(actor);
+                                    b.character_state[t].extra.taunt_chance = 25;
                                 });
                             }
                         }
@@ -1225,7 +1248,7 @@ mod tests {
     fn shade_boosts_chance_and_grants_party_speed_and_energy() {
         let prep = setup(&[Character::Shade, Character::Dylan], &[Character::Logan]);
         let mut b = Battle::new(&prep, 0, None);
-        assert_eq!(b.critical_chance(1), 60);
+        assert_eq!(b.critical_chance(1), 90);
         assert_eq!(b.shade_bonus(1), 50);
         let before = b.units[1].energy;
         b.character_ultimate(0);

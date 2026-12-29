@@ -6,7 +6,10 @@ use std::thread;
 
 mod characters;
 mod autumn;
+mod hunter;
 mod corrosion;
+mod kinetic;
+mod redirect;
 mod immunity;
 mod zero;
 mod enemies;
@@ -21,6 +24,7 @@ mod wide_timing;
 pub use characters::Character;
 use characters::{CharacterState, HitSet};
 pub use enemies::Enemy;
+pub use kinetic::Kinetic;
 pub use rating_policy::RatingProfile;
 pub use registry::{mechanic_definition, MechanicDefinition};
 pub use runes::{Rune, RuneSet, RuneStat};
@@ -34,7 +38,7 @@ use wide_timing::WideTimeline;
 pub const MAX_ALLIES: usize = 4;
 pub const MAX_TEAM: usize = 5;
 pub const MAX_UNITS: usize = MAX_ALLIES + MAX_TEAM;
-pub const RULES_VERSION: u32 = 56;
+pub const RULES_VERSION: u32 = 71;
 pub const RNG_VERSION: u32 = 1;
 /// Default damage multiplier for a damaging passive, in quarters.
 /// Each passive defines its own trigger and may override this value.
@@ -83,6 +87,11 @@ pub enum Ability {
     StunEnemy(u8),
     /// Prevent new debuffs on the user for this many target turns.
     ImmunitySelf(u8),
+    /// Protect other allies with a fraction of incoming damage for owner turns.
+    Redirect { turns: u8, percent: u8 },
+    /// Store HP damage received for owner turns, then release the configured
+    /// percentage using the source's damage type and target shape.
+    Kinetic { turns: u8, release_percent: u16, damage: Damage, shape: Shape },
     /// Apply this many Corrosion stacks to one random living enemy.
     Corrosion(u8),
 }
@@ -152,6 +161,7 @@ pub struct Prepared {
     force_timeline: bool,
     characters: Vec<Character>,
     has_characters: bool,
+    hunter_hp_bonus: Vec<i32>,
     /// Permanent percentage modifiers granted at battle start, in quarter points.
     passive_speed: Vec<i32>,
     has_corrosion: bool,
@@ -205,6 +215,9 @@ impl Prepared {
                 return Err("invalid unit stats");
             }
             for a in [u.basic, u.skill, u.ultimate] {
+                if matches!(a, Ability::Redirect { percent, .. } if percent > 100) {
+                    return Err("redirect percentage must be at most 100");
+                }
                 if matches!(a, Ability::Strike(s) if s.quarters == 0) {
                     return Err("strike multiplier must be positive");
                 }
@@ -216,6 +229,8 @@ impl Prepared {
                         | Ability::StunEnemy(0)
                         | Ability::ImmunitySelf(0)
                         | Ability::Corrosion(0)
+                    | Ability::Kinetic { turns: 0, .. }
+                    | Ability::Redirect { turns: 0, .. }
                         | Ability::SpeedSelf { turns: 0, .. }
                         | Ability::SlowEnemy { turns: 0, .. }
                 ) {
@@ -238,6 +253,7 @@ impl Prepared {
             force_timeline: false,
             characters: vec![Character::Generic; allies.len() + enemies.len()],
             has_characters: false,
+            hunter_hp_bonus: vec![0; allies.len() + enemies.len()],
             passive_speed: vec![0; allies.len() + enemies.len()],
             has_corrosion: allies.iter().chain(enemies).any(|u| [u.basic, u.skill, u.ultimate].iter().any(|a| matches!(a, Ability::Corrosion(_)))),
             enemies: vec![None; allies.len() + enemies.len()],
@@ -273,6 +289,9 @@ impl Prepared {
     /// Attach kit behavior to the prepared unit stats, in ally then enemy order.
     /// Each named kit may appear once per side until per-source status storage is expanded.
     pub fn with_characters(mut self, characters: &[Character]) -> Result<Self, &'static str> {
+        if self.has_characters {
+            return Err("character kits must be supplied once");
+        }
         if characters.len() != self.units.len() {
             return Err("one character identifier is required per unit");
         }
@@ -298,6 +317,8 @@ impl Prepared {
                 Character::Aurora,
                 Character::Shade,
                 Character::Zero,
+                Character::Autumn,
+                Character::Hunter,
             ] {
                 if roster.iter().filter(|&&c| c == character).count() > 1 {
                     return Err("named characters must be unique on each side");
@@ -314,6 +335,14 @@ impl Prepared {
         self.has_characters = characters.iter().any(|&c| c != Character::Generic);
         self.has_corrosion |= characters.contains(&Character::Zero);
         self.characters = characters.to_vec();
+        for (i, &character) in characters.iter().enumerate() {
+            if character == Character::Hunter {
+                let bonus = rounded(i64::from(self.units[i].hp) * 25, 100) as i32;
+                self.units[i].hp = self.units[i].hp.checked_add(bonus).ok_or("Hunter HP overflow")?;
+                if self.units[i].hp > 1_000_000 { return Err("Hunter HP exceeds supported limits"); }
+                self.hunter_hp_bonus[i] = bonus;
+            }
+        }
         self.passive_speed.fill(0);
         Ok(self)
     }
@@ -566,7 +595,6 @@ pub enum Event {
     Knockout {
         source: usize,
         target: usize,
-        execute: bool,
         hp_before: i64,
     },
     FollowUp(usize),
@@ -709,6 +737,8 @@ struct Battle<'a, 't> {
     sp_cap: [u32; 2],
     shreds: Vec<extended::Shred>,
     corrosion: Option<Box<corrosion::CorrosionState>>,
+    kinetic: Option<Box<[Option<kinetic::Active>; MAX_UNITS]>>,
+    redirect: Option<Box<[Option<redirect::Active>; MAX_UNITS]>>,
     opportunity: u32,
     enemy_state: Option<Box<enemies::EnemyState>>,
     rune_state: Option<Box<runes::RuneState>>,
@@ -761,6 +791,12 @@ impl<'a, 't> Battle<'a, 't> {
             sp_cap: [5, 5],
             shreds: Vec::new(),
             corrosion: prep.has_corrosion.then(|| Box::new(corrosion::CorrosionState::default())),
+            redirect: prep.units.iter().any(|u| [u.basic, u.skill, u.ultimate].iter()
+                .any(|a| matches!(a, Ability::Redirect { .. })))
+                .then(|| Box::new([None; MAX_UNITS])),
+            kinetic: prep.units.iter().any(|u| [u.basic, u.skill, u.ultimate].iter()
+                .any(|a| matches!(a, Ability::Kinetic { .. })))
+                .then(|| Box::new([None; MAX_UNITS])),
             opportunity: 0,
             enemy_state: (prep.has_enemies || prep.characters.contains(&Character::Logan))
                 .then(|| Box::new(enemies::EnemyState::default())),
@@ -970,6 +1006,8 @@ impl<'a, 't> Battle<'a, 't> {
         self.update_speed(target)
     }
     fn finish_turn(&mut self, actor: usize) -> Option<()> {
+        self.kinetic_finish(actor);
+        self.redirect_finish(actor);
         if self.units[actor].immunity > 0
             && self.units[actor].immunity_applied_on_turn < self.units[actor].turns
         {
@@ -1139,7 +1177,7 @@ impl<'a, 't> Battle<'a, 't> {
     }
     fn strike(&mut self, actor: usize, strike: Strike) -> bool {
         !self
-            .strike_hits(actor, strike, None, u32::from(strike.quarters), 0)
+            .strike_hits(actor, strike, None, u32::from(strike.quarters), 0, false)
             .is_empty()
     }
     fn strike_hits(
@@ -1149,6 +1187,7 @@ impl<'a, 't> Battle<'a, 't> {
         primary: Option<usize>,
         quarters: u32,
         amplification: u32,
+        double_crit: bool,
     ) -> HitSet {
         let side = self.prep.side(actor);
         let range = self.prep.range(1 - side);
@@ -1199,7 +1238,7 @@ impl<'a, 't> Battle<'a, 't> {
                 n = count;
             }
         }
-        self.resolve_targets(actor, strike, &targets[..n], quarters, amplification)
+        self.resolve_targets_with_crit(actor, strike, &targets[..n], quarters, amplification, double_crit)
     }
     fn resolve_targets(
         &mut self,
@@ -1209,12 +1248,24 @@ impl<'a, 't> Battle<'a, 't> {
         quarters: u32,
         amplification: u32,
     ) -> HitSet {
+        self.resolve_targets_with_crit(actor, strike, targets, quarters, amplification, false)
+    }
+
+    fn resolve_targets_with_crit(
+        &mut self,
+        actor: usize,
+        strike: Strike,
+        targets: &[usize],
+        quarters: u32,
+        amplification: u32,
+        double_crit: bool,
+    ) -> HitSet {
         let n = targets.len();
         let attack = self.effective_attack(actor);
         let total = rounded(attack * i64::from(quarters), 4);
         let total = rounded(total * (100 + i64::from(amplification)), 100);
         // Reflection resolves after all direct hits in the reference engine.
-        let crit = if self.prep.characters[actor] == Character::Dylan {
+        let crit = if double_crit {
             self.critical_chance(actor).saturating_mul(2).min(400)
         } else {
             self.critical_chance(actor)
@@ -1257,31 +1308,24 @@ impl<'a, 't> Battle<'a, 't> {
             if self.enemy_state.is_some() {
                 damage = rounded(damage * (100 - self.enemy_fortified(target)), 100);
             }
+            damage = rounded(damage * (100 - self.hunter_fortified(target)), 100);
             if critical {
-                damage = if self.rune_state.is_some() {
-                    self.rune_critical_damage(actor, damage)
-                } else {
-                    rounded(damage * 3, 2)
-                };
+                damage = self.rune_critical_damage(actor, damage);
             }
+            let transfer = self.redirect_split(actor, target, damage);
+            if let Some((_, amount)) = transfer { damage -= amount; }
             let absorbed = self.units[target].shield.min(damage);
             let shield_before = self.units[target].shield;
             self.units[target].shield -= absorbed;
             let hp_before = self.units[target].hp;
             let lost = self.units[target].hp.min(damage - absorbed);
             self.units[target].hp -= lost;
+            self.kinetic_store(target, lost);
             let critical_multiplier_percent = if critical {
-                150 + if self.trace.is_some() && self.rune_state.is_some() {
-                    rounded(
-                        i64::from(self.prep.runes[actor].value(RuneSet::Sharpness, 50)) * 3,
-                        2,
-                    ) as u32
-                } else {
-                    0
-                }
-            } else {
-                100
-            };
+                150 + if self.trace.is_some() {
+                    rounded(i64::from(self.critical_damage_bonus(actor)) * 3, 2) as u32
+                } else { 0 }
+            } else { 100 };
             emit(
                 &mut self.trace,
                 Event::HitResolved {
@@ -1310,8 +1354,7 @@ impl<'a, 't> Battle<'a, 't> {
                     Event::Knockout {
                         source: actor,
                         target,
-                        execute: false,
-                        hp_before,
+                            hp_before,
                     },
                 );
             }
@@ -1330,6 +1373,9 @@ impl<'a, 't> Battle<'a, 't> {
             );
             if self.prep.has_characters && self.units[target].hp == 0 {
                 self.extended_death(target);
+            }
+            if let Some((protector, amount)) = transfer {
+                self.redirect_transfer(actor, protector, amount);
             }
             hits.push(target, lost, critical);
             hits.landed |= lost + absorbed > 0;
@@ -1436,6 +1482,10 @@ impl<'a, 't> Battle<'a, 't> {
                     self.cleanse(actor, target);
                 }
             }
+            Ability::Redirect { turns, percent } => self.redirect_start(actor, turns, percent),
+            Ability::Kinetic { turns, release_percent, damage, shape } => {
+                self.kinetic_start(actor, turns, release_percent, damage, shape);
+            }
             Ability::Corrosion(stacks) => {
                 if let Some(target) = self.random_living(1 - side, None) {
                     self.apply_corrosion(actor, target, stacks);
@@ -1478,10 +1528,7 @@ impl<'a, 't> Battle<'a, 't> {
                 );
                 for i in self.prep.range(side) {
                     if self.units[i].hp > 0 {
-                        let before = self.units[i].shield;
-                        self.units[i].shield = before.saturating_add(amount);
-                        self.trace_shield_change(actor, i, before, self.units[i].shield);
-                        emit(&mut self.trace, Event::Shield { target: i, amount });
+                        self.gain_shield(actor, i, amount);
                     }
                 }
             }
@@ -1688,9 +1735,20 @@ impl<'a, 't> Battle<'a, 't> {
                 self.change_sp(side, 1, actor);
                 spec.basic
             };
+            if skill && self.rune_state.is_some() {
+                self.rune_skill_begin(actor);
+            }
             if let Ability::Strike(strike) = ability {
                 let target = self.rating_target(actor, strike.shape);
-                self.character_attack(actor, strike, target, u32::from(strike.quarters), 0, true);
+                let amp = if !skill && self.rune_state.is_some() {
+                    self.rune_basic_amp(actor)
+                } else {
+                    0
+                };
+                let hits = self.character_attack(actor, strike, target, u32::from(strike.quarters), amp, true);
+                if !skill && self.rune_state.is_some() {
+                    self.rune_basic_end(actor, hits);
+                }
             }
             self.energy(actor, if skill { 20 } else { 10 });
         } else {

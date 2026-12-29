@@ -8,7 +8,7 @@ The subsequent [Phase 1 Combat Mechanics](Reborn%20Phase%201%20Combat%20Mechanic
 
 The Rust engine now supports Soul, Dawn, Dylan and Luna through `Character::spec()` and `Prepared::with_characters()`. The existing generic ability path remains available. Named kits may appear once per side. Base stats and tuning use the current balance parameters and character sheets where applicable.
 
-The slice includes Soul's Enhance, charged follow-ups and refill, Dawn's SP passive, Sponsor and Investment, Dylan's marks, execute, critical boost and advance, and Luna's Ricochet, independently timed Exposed stacks and Meteor Shower launches. Attack batches retain actual HP loss and target identity for reactions. Marks tick at target turn start. Dylan's critical boost scales the base chance and ticks at turn end.
+The slice includes Soul's Enhance, charged follow-ups and refill, Dawn's SP passive, Sponsor and Investment, Dylan's Lethality, critical chance scaling and advance, and Luna's Ricochet, independently timed Exposed stacks and Meteor Shower launches. Attack batches retain actual HP loss and target identity for reactions. Marks tick at target turn start. Dylan's Lethality permanently increases Critical Chance and Critical Damage stats by 50%.
 
 ## Policy and boundaries
 
@@ -27,7 +27,7 @@ cargo clippy --manifest-path reborn/Cargo.toml --offline --all-targets -- -D war
 cargo run --release --manifest-path reborn/Cargo.toml --offline --bin reborn-bench -- --characters --battles 1000000 --workers 4
 ```
 
-Tests cover resources, Sponsor and Enhance separation, Exposed expiration, Dylan's execute and relative critical chance, Soul's targeting and Luna's reaction, Meteor charges, and trace/worker agreement for 500 seeds.
+Tests cover resources, Sponsor and Enhance separation, Exposed expiration, Dylan's Lethality and relative critical chance, Soul's targeting and Luna's reaction, Meteor charges, and trace/worker agreement for 500 seeds.
 
 ## Release measurements
 

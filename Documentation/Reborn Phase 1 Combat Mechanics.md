@@ -8,7 +8,7 @@
 |---|---|
 | Soul | True-damage Follow Ups, Enhance, charge refill |
 | Dawn | Starting and maximum SP, Basic amplification, ally Action Advance |
-| Dylan | Critical chance scaling, execution, action advance |
+| Dylan | Lethality critical stat amplification, critical chance scaling, action advance |
 | Luna | Ricochet marks, Exposed vulnerability, Meteor Shower charges |
 | Logan | HP drain, stacking shields, Siphon and empowered Siphon, Bleed, Taunt |
 | Lily | 50% Magical Penetration, 50% Magical Shred, 50% party Magical amplification |

@@ -1,5 +1,5 @@
 //! Phase 1 rune equipment and combat triggers.
-use super::{emit, rounded, Battle, Event, HitSet, Prepared, MAX_UNITS};
+use super::{rounded, Battle, HitSet, Prepared, MAX_UNITS};
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 #[repr(usize)]
@@ -13,9 +13,10 @@ pub enum RuneSet {
     Thorns,
     Sharpness,
     GuidingLight,
+    Adaptability,
 }
 
-const COOLDOWN_NAMES: [&str; 9] = [
+const COOLDOWN_NAMES: [&str; 10] = [
     "rune.amplify.cooldown",
     "rune.recycle.cooldown",
     "rune.aftermath.cooldown",
@@ -25,6 +26,7 @@ const COOLDOWN_NAMES: [&str; 9] = [
     "rune.thorns.cooldown",
     "rune.sharpness.cooldown",
     "rune.guiding_light.cooldown",
+    "rune.adaptability.cooldown",
 ];
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -67,7 +69,7 @@ impl RuneStat {
 
 #[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
 pub(super) struct Loadout {
-    strength: [u8; 9],
+    strength: [u8; 10],
 }
 
 impl Loadout {
@@ -85,11 +87,16 @@ impl Prepared {
         if self.has_runes || equipment.len() != self.units.len() {
             return Err("rune equipment must be supplied once for every unit");
         }
+        // Apply Hunter's permanent HP multiplier to the final equipped HP.
+        for i in 0..self.units.len() {
+            self.units[i].hp -= self.hunter_hp_bonus[i];
+            self.hunter_hp_bonus[i] = 0;
+        }
         for (i, runes) in equipment.iter().enumerate() {
             if runes.len() > 4 {
                 return Err("a unit can equip at most four runes");
             }
-            let mut counts = [0u8; 9];
+            let mut counts = [0u8; 10];
             let mut main_stats = 0u8;
             for rune in runes {
                 let main_bit = 1u8 << rune.stats[0] as usize;
@@ -141,6 +148,13 @@ impl Prepared {
                 };
             }
         }
+        for i in 0..self.units.len() {
+            if self.characters[i] == super::Character::Hunter {
+                let bonus = rounded(i64::from(self.units[i].hp) * 25, 100) as i32;
+                self.units[i].hp = self.units[i].hp.checked_add(bonus).ok_or("Hunter HP overflow")?;
+                self.hunter_hp_bonus[i] = bonus;
+            }
+        }
         // Revalidate stat limits after adding equipment.
         if self.units.iter().any(|u| {
             u.hp > 1_000_000
@@ -157,8 +171,10 @@ impl Prepared {
 
 #[derive(Clone, Copy, Default)]
 struct Wearer {
-    ready_at: [u32; 9],
+    ready_at: [u32; 10],
     amplify: u8,
+    adaptability: bool,
+    adaptability_active: bool,
     dark_immunity_turn: Option<u32>,
 }
 
@@ -181,6 +197,9 @@ impl Battle<'_, '_> {
     pub(super) fn rune_statuses(&self, i: usize, out: &mut super::trace::Statuses) {
         if let Some(state) = &self.rune_state {
             let wearer = &state.wearers[i];
+            if wearer.adaptability {
+                out.insert((i, "rune.adaptability"), (1, 0));
+            }
             if wearer.amplify > 0 {
                 out.insert((i, "rune.amplify"), (i64::from(wearer.amplify), 0));
             }
@@ -221,9 +240,13 @@ impl Battle<'_, '_> {
         let bonus = self.prep.runes[actor].value(RuneSet::Sharpness, 50);
         ((u32::from(chance) * (100 + bonus) + 50) / 100).min(400) as u16
     }
+    pub(super) fn critical_damage_bonus(&self, actor: usize) -> u32 {
+        self.prep.runes[actor].value(RuneSet::Sharpness, 50)
+            + if self.prep.characters[actor] == super::Character::Dylan { 50 } else { 0 }
+            + if self.character_state[actor].extra.hunter_crit > 0 { 50 } else { 0 }
+    }
     pub(super) fn rune_critical_damage(&self, actor: usize, damage: i64) -> i64 {
-        let bonus = self.prep.runes[actor].value(RuneSet::Sharpness, 50);
-        rounded(damage * 3 * i64::from(100 + bonus), 200)
+        rounded(damage * 3 * i64::from(100 + self.critical_damage_bonus(actor)), 200)
     }
     pub(super) fn rune_skill_begin(&mut self, actor: usize) {
         if self.rune_state.is_none() {
@@ -259,6 +282,7 @@ impl Battle<'_, '_> {
         state.skill = None;
         let count = state.skill_count;
         state.skill_count = 0;
+        state.wearers[actor].adaptability_active = false;
         if self.rune_ready(actor, RuneSet::Amplify) {
             self.status_grant(actor, actor, "rune.amplify", |b| {
                 let w = &mut b.rune_state.as_mut().unwrap().wearers[actor];
@@ -282,6 +306,23 @@ impl Battle<'_, '_> {
             self.rune_cooldown(actor, RuneSet::EternalSun, 1);
         }
     }
+    /// Apply the bonus to every hit of the next damaging Skill only.
+    pub(super) fn rune_skill_amp(&mut self, actor: usize) -> u32 {
+        let Some(state) = self.rune_state.as_ref() else { return 0 };
+        if state.skill != Some(actor) { return 0; }
+        let wearer = state.wearers[actor];
+        if !wearer.adaptability && !wearer.adaptability_active { return 0; }
+        if wearer.adaptability {
+            self.status_edit(actor, actor, "status.removed", None, |b| {
+                let w = &mut b.rune_state.as_mut().unwrap().wearers[actor];
+                w.adaptability = false;
+                w.adaptability_active = true;
+            });
+            self.effect(actor, actor, "rune.adaptability", i64::from(self.prep.runes[actor].value(RuneSet::Adaptability, 50)));
+            self.rune_cooldown(actor, RuneSet::Adaptability, 1);
+        }
+        self.prep.runes[actor].value(RuneSet::Adaptability, 50)
+    }
     pub(super) fn rune_basic_amp(&self, actor: usize) -> u32 {
         self.rune_state.as_ref().map_or(0, |s| {
             u32::from(s.wearers[actor].amplify) * self.prep.runes[actor].value(RuneSet::Amplify, 20)
@@ -290,6 +331,14 @@ impl Battle<'_, '_> {
     pub(super) fn rune_basic_end(&mut self, actor: usize, hits: HitSet) {
         if self.rune_state.is_none() {
             return;
+        }
+        if self.rune_ready(actor, RuneSet::Adaptability)
+            && !self.rune_state.as_ref().unwrap().wearers[actor].adaptability
+        {
+            self.status_grant(actor, actor, "rune.adaptability", |b| {
+                b.rune_state.as_mut().unwrap().wearers[actor].adaptability = true;
+            });
+            self.effect(actor, actor, "rune.adaptability", i64::from(self.prep.runes[actor].value(RuneSet::Adaptability, 50)));
         }
         if hits.landed && self.rune_state.as_ref().unwrap().wearers[actor].amplify > 0 {
             self.status_edit(actor, actor, "status.removed", None, |b| {
@@ -303,16 +352,7 @@ impl Battle<'_, '_> {
                     * i64::from(self.prep.runes[actor].value(RuneSet::Thorns, 10)),
                 100,
             );
-            let before = self.units[actor].shield;
-            self.units[actor].shield += amount;
-            self.trace_shield_change(actor, actor, before, self.units[actor].shield);
-            emit(
-                &mut self.trace,
-                Event::Shield {
-                    target: actor,
-                    amount,
-                },
-            );
+            self.gain_shield(actor, actor, amount);
             self.effect(actor, actor, "rune.thorns.shield", amount);
             self.rune_cooldown(actor, RuneSet::Thorns, 2);
         }
@@ -532,6 +572,62 @@ mod tests {
         assert_eq!(b.units[0].energy, 40);
     }
     #[test]
+    fn adaptability_arms_on_basic_and_consumes_only_on_damaging_skill() {
+        for (pieces, bonus) in [(2, 25), (4, 50)] {
+            let p = prepared(RuneSet::Adaptability, pieces);
+            let mut b = Battle::new(&p, 0, None);
+            b.units[0].turns = 1;
+            assert_eq!(b.rune_skill_amp(0), 0);
+            b.rune_basic_end(0, HitSet::default());
+            assert!(b.rune_ready(0, RuneSet::Adaptability));
+            // A non-damaging Skill leaves the bonus available.
+            b.rune_skill_begin(0);
+            b.rune_skill_end(0);
+            assert_eq!(b.rune_skill_amp(0), 0);
+            b.units[0].turns = 2;
+            assert!(b.rune_ready(0, RuneSet::Adaptability));
+            b.rune_skill_begin(0);
+            assert_eq!(b.rune_skill_amp(0), bonus);
+            assert!(!b.rune_ready(0, RuneSet::Adaptability));
+            assert_eq!(b.rune_skill_amp(0), bonus); // all hits of this Skill
+            b.rune_skill_end(0);
+            b.rune_skill_begin(0);
+            assert_eq!(b.rune_skill_amp(0), 0);
+            b.rune_skill_end(0);
+            b.rune_basic_end(0, HitSet::default());
+            b.rune_skill_begin(0);
+            assert_eq!(b.rune_skill_amp(0), 0);
+            b.rune_skill_end(0);
+            b.units[0].turns = 4;
+            assert!(b.rune_ready(0, RuneSet::Adaptability));
+            b.rune_basic_end(0, HitSet::default());
+            b.rune_skill_begin(0);
+            assert_eq!(b.rune_skill_amp(0), bonus);
+        }
+    }
+    #[test]
+    fn adaptability_increases_each_skill_hit_without_boosting_basics() {
+        use crate::{reference_unit, Damage, Shape, Strike};
+        let unit = crate::UnitSpec { attack: 100, crit_quarters: 0, ..reference_unit() };
+        let target = crate::UnitSpec { hp: 1000, ..unit };
+        let prep = Prepared::new(&[unit], &[target, target], 100).unwrap()
+            .with_runes(&[equipment(RuneSet::Adaptability, 4), vec![], vec![]]).unwrap();
+        let strike = Strike { damage: Damage::True, shape: Shape::Aoe, quarters: 4 };
+        let mut b = Battle::new(&prep, 0, None);
+        b.rune_basic_end(0, HitSet::default());
+        let before = b.units[1].hp;
+        b.character_attack(0, strike, None, 4, 0, false);
+        let basic_damage = before - b.units[1].hp;
+        b.rune_skill_begin(0);
+        let before = [b.units[1].hp, b.units[2].hp];
+        b.character_attack(0, strike, None, 4, 0, false);
+        assert_eq!(before[0] - b.units[1].hp, basic_damage * 3 / 2);
+        assert_eq!(before[1] - b.units[2].hp, basic_damage * 3 / 2);
+        b.rune_skill_end(0);
+        b.rune_skill_begin(0);
+        assert_eq!(b.rune_skill_amp(0), 0);
+    }
+    #[test]
     fn guiding_light_boosts_speed_and_respects_owner_turn_cooldown() {
         for (pieces, bonus) in [(2, 50), (4, 100)] {
             let p = prepared(RuneSet::GuidingLight, pieces);
@@ -609,6 +705,7 @@ mod tests {
             RuneSet::Thorns,
             RuneSet::Sharpness,
             RuneSet::GuidingLight,
+            RuneSet::Adaptability,
         ] {
             let p = prepared(set, 4);
             let seeds: Vec<_> = (0..100).collect();

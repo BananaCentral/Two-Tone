@@ -144,7 +144,7 @@ class HierarchyTests(unittest.TestCase):
         self.assertEqual(units[0][0], "shade")
 
     def test_builds_and_constructed_allocations_are_legal(self):
-        self.assertEqual(len(list(h.builds())), 45)
+        self.assertEqual(len(list(h.builds())), 55)
         for amounts in h.product(range(6), repeat=6):
             if sum(amounts) != 20:
                 continue
@@ -212,7 +212,7 @@ class HierarchyTests(unittest.TestCase):
             with patch.object(h, "simulate_job", return_value=5):
                 with h.Hierarchy(store, version={"test": 1}) as runner:
                     self.assertEqual(runner.discover("teammates", "soul")["candidate_count"], __import__("math").comb(len(h.ROSTER) - 1, 3))
-                    self.assertEqual(runner.discover("runes", "soul")["candidate_count"], 45)
+                    self.assertEqual(runner.discover("runes", "soul")["candidate_count"], 55)
         finally:
             store.close()
 
@@ -298,9 +298,9 @@ class HierarchyTests(unittest.TestCase):
                     char = runner.performance("character", subject, lists)
                     rune = runner.performance("rune", subject, lists)
             self.assertEqual(char["candidate_count"], 105)
-            self.assertEqual(rune["candidate_count"], 945)
+            self.assertEqual(rune["candidate_count"], 1155)
             self.assertEqual(len(store.rows(char["key"], 105)), 105)
-            self.assertEqual(len(store.rows(rune["key"], 945)), 945)
+            self.assertEqual(len(store.rows(rune["key"], 1155)), 1155)
         finally:
             store.close()
 
@@ -326,9 +326,9 @@ class HierarchyTests(unittest.TestCase):
                     first = runner.complete(("logan",))
                     second = runner.complete(("logan",))
             self.assertEqual(first["character_rankings"], second["character_rankings"])
-            self.assertEqual(len(first["rune_rankings"]), 45)
-            self.assertEqual(len(first["rune_rankings_by_character"]["logan"]), 45)
-            self.assertEqual(len(first["rune"]["logan"]["build_averages"]), 45)
+            self.assertEqual(len(first["rune_rankings"]), 55)
+            self.assertEqual(len(first["rune_rankings_by_character"]["logan"]), 55)
+            self.assertEqual(len(first["rune"]["logan"]["build_averages"]), 55)
             self.assertNotIn("top", first["rune"]["logan"])
             self.assertEqual(second["reuse"]["executed_battles"], 0)
             self.assertEqual(second["reuse"]["requested_battles"], second["reuse"]["reused_battles"])

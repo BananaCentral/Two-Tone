@@ -5,10 +5,10 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-CHARACTERS = ("soul", "dawn", "dylan", "luna", "logan", "lily", "tsunade", "angel", "aurora", "shade", "zero", "autumn")
+CHARACTERS = ("soul", "dawn", "dylan", "luna", "logan", "lily", "tsunade", "angel", "aurora", "shade", "zero", "autumn", "hunter")
 ENEMIES = ("monkey", "goblin", "slime", "tiger", "unicorn", "bear")
 SETS = ("amplify", "recycle", "aftermath", "unity", "dark_matter", "eternal_sun",
-        "thorns", "sharpness", "guiding_light")
+        "thorns", "sharpness", "guiding_light", "adaptability")
 STATS = ("hp", "attack", "physical_defense", "magical_defense", "speed", "critical_chance")
 PROFILES = ("basic_focused", "skill_focused", "balanced")
 GENERIC_ENEMIES = {"generic": 255, "generic_1_25": 254, "generic_1_5": 253, "generic_1_75": 252, "generic_2": 251, "generic_3": 250, "generic_2_5": 249, "generic_2_25": 248}
@@ -23,8 +23,8 @@ def library():
                 "libtwotone_reborn.dylib" if sys.platform == "darwin" else "libtwotone_reborn.so")
     lib = c.CDLL(str(ROOT / "reborn/target/release" / filename))
     lib.reborn_abi_version.restype = c.c_uint32
-    if lib.reborn_abi_version() != 14:
-        raise RuntimeError("Rebuild the Reborn release library for ABI 14")
+    if lib.reborn_abi_version() != 16:
+        raise RuntimeError("Rebuild the Reborn release library for ABI 16")
     byteptr = c.POINTER(c.c_uint8)
     lib.reborn_prepare.argtypes = [byteptr, c.c_size_t, byteptr, c.c_size_t, byteptr, c.c_uint8]
     lib.reborn_prepare.restype = c.c_void_p

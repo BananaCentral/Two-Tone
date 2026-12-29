@@ -99,6 +99,8 @@ impl Battle<'_, '_> {
         self.extended_statuses(target, &mut out);
         self.enemy_statuses(target, &mut out);
         self.rune_statuses(target, &mut out);
+        self.kinetic_status(target, &mut out);
+        self.redirect_status(target, &mut out);
         out
     }
 
@@ -794,27 +796,14 @@ pub fn detailed_trace(
             Event::Knockout {
                 source,
                 target,
-                execute,
                 hp_before,
             } => {
                 row.actor_id = Some(source);
                 row.credit_source_id = Some(source);
                 row.target_id = Some(target);
                 row.event_type = "unit.knocked_out";
-                row.mechanic_id = if execute {
-                    "dylan.lethality.execute"
-                } else {
-                    "unit.knockout"
-                };
-                row.tags.extend([
-                    "domain.health",
-                    if execute {
-                        "effect.execute"
-                    } else {
-                        "effect.knockout"
-                    },
-                    "metric.units_knocked_out",
-                ]);
+                row.mechanic_id = "unit.knockout";
+                row.tags.extend(["domain.health", "effect.knockout", "metric.units_knocked_out"]);
                 row.state_change = Some(StateChange {
                     field: "current_hp",
                     before: hp_before,
@@ -834,7 +823,7 @@ pub fn detailed_trace(
                 row.target_id = Some(target);
                 row.mechanic_id = effect;
                 let (domain, effect_tag) = match effect {
-                    "dylan.lethality.mark" | "luna.ricochet.mark" | "luna.exposed" => {
+                    "luna.ricochet.mark" | "luna.exposed" => {
                         ("domain.status", "effect.mark")
                     }
                     "dawn.sponsor" | "soul.enhance" | "rune.amplify" => {
@@ -1118,7 +1107,6 @@ pub fn validate_trace(events: &[DetailedEvent]) -> Result<(), String> {
         "effect.shield",
         "effect.dot",
         "effect.amplification",
-        "effect.execute",
         "effect.knockout",
         "effect.action_advance",
         "effect.action_delay",

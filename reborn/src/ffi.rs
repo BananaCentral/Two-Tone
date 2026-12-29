@@ -7,7 +7,7 @@ use std::{
     slice,
 };
 
-const CHARACTERS: [Character; 12] = [
+const CHARACTERS: [Character; 13] = [
     Character::Soul,
     Character::Dawn,
     Character::Dylan,
@@ -20,6 +20,7 @@ const CHARACTERS: [Character; 12] = [
     Character::Shade,
     Character::Zero,
     Character::Autumn,
+    Character::Hunter,
 ];
 const ENEMIES: [Enemy; 6] = [
     Enemy::Monkey,
@@ -29,7 +30,7 @@ const ENEMIES: [Enemy; 6] = [
     Enemy::Unicorn,
     Enemy::Bear,
 ];
-const RUNES: [RuneSet; 9] = [
+const RUNES: [RuneSet; 10] = [
     RuneSet::Amplify,
     RuneSet::Recycle,
     RuneSet::Aftermath,
@@ -39,6 +40,7 @@ const RUNES: [RuneSet; 9] = [
     RuneSet::Thorns,
     RuneSet::Sharpness,
     RuneSet::GuidingLight,
+    RuneSet::Adaptability,
 ];
 const STATS: [RuneStat; 6] = [
     RuneStat::Hp,
@@ -51,7 +53,7 @@ const STATS: [RuneStat; 6] = [
 
 #[no_mangle]
 pub extern "C" fn reborn_abi_version() -> u32 {
-    14
+    16
 }
 
 fn add_bonus(unit: &mut crate::UnitSpec, stat: RuneStat, bonus: u16) {
