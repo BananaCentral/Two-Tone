@@ -39,6 +39,10 @@ tests complete legal allocations and keeps the top five by measured results.
 Validation defaults to 90 independent battles per configuration and can be
 changed with `--validation-battles`. A complete cold run can be substantial.
 
+## Progression design
+
+See the [Gacha and Character Progression Standard](Documentation/Gacha%20and%20Character%20Progression%20Standard.md) for acquisition, investment, and patch progression rules.
+
 ## Mechanics
 
 See the [Bleed standard](Documentation/Bleed.md) for stack consumption and turn timing.
